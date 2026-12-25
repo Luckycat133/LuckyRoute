@@ -1,0 +1,3218 @@
+{
+  "evaluation_name": "LuckyRoute Unified Online and Burst Speculative Co-Design Benchmark",
+  "execution_environment": "pure_cpu_numpy_deterministic",
+  "bootstrap_resamples": 1000,
+  "confidence_level": 0.95,
+  "families_evaluated": [
+    "DeepSeek-V4.1",
+    "GLM-5.3-Flash",
+    "Mistral-5-Nano",
+    "Mistral-5-Flash",
+    "Qwen4-35B"
+  ],
+  "regimes_evaluated": [
+    "cold_start",
+    "warm_coding",
+    "topic_switch",
+    "verbatim_burst"
+  ],
+  "strategies_compared": [
+    "exact_baseline",
+    "static_calibrated_luckyroute",
+    "zero_shot_online_clique",
+    "unified_online_burst_tree"
+  ],
+  "non_regression_audit": {
+    "total_cells": 20,
+    "zero_shot_online_non_regressive_vs_exact": "20/20",
+    "unified_non_regressive_vs_exact": "20/20",
+    "unified_non_regressive_vs_static": "20/20",
+    "all_passed": true,
+    "static_cold_or_switch_regressions_eliminated": [],
+    "geomean_online_speedup_vs_exact": 2.176,
+    "geomean_unified_speedup_vs_exact": 2.954,
+    "geomean_unified_speedup_vs_static": 1.477,
+    "max_unified_speedup_vs_exact": 6.36,
+    "min_unified_speedup_vs_exact": 1.588
+  },
+  "zero_shot_sensitivity_proxy_validation": {
+    "DeepSeek-V4.1": {
+      "n_layers": 40.0,
+      "spearman_rho": 0.9788,
+      "pearson_r": 0.8999,
+      "log_pearson_r": 0.9608,
+      "measured_max_min_ratio": 237.69
+    },
+    "GLM-5.3-Flash": {
+      "n_layers": 42.0,
+      "spearman_rho": 0.9622,
+      "pearson_r": 0.9179,
+      "log_pearson_r": 0.9552,
+      "measured_max_min_ratio": 42.36
+    },
+    "Mistral-5-Nano": {
+      "n_layers": 28.0,
+      "spearman_rho": 0.9053,
+      "pearson_r": 0.8466,
+      "log_pearson_r": 0.8889,
+      "measured_max_min_ratio": 31.4
+    },
+    "Mistral-5-Nano-HighResidency": {
+      "n_layers": 28.0,
+      "spearman_rho": 0.9557,
+      "pearson_r": 0.874,
+      "log_pearson_r": 0.9621,
+      "measured_max_min_ratio": 108.86
+    },
+    "Qwen4-35B": {
+      "n_layers": 40.0,
+      "spearman_rho": 0.9184,
+      "pearson_r": 0.7972,
+      "log_pearson_r": 0.8808,
+      "measured_max_min_ratio": 35.22
+    }
+  },
+  "planted_clique_eviction_ablation": {
+    "n_seeds": 10,
+    "tracker_memory_bytes": 173056,
+    "lru": {
+      "demand_miss_rate": {
+        "mean": 0.0729,
+        "ci95": [
+          0.0725,
+          0.0732
+        ]
+      },
+      "post_switch_miss_rate": {
+        "mean": 0.2806,
+        "ci95": [
+          0.2786,
+          0.2824
+        ]
+      }
+    },
+    "lfu": {
+      "demand_miss_rate": {
+        "mean": 0.4229,
+        "ci95": [
+          0.4188,
+          0.4262
+        ]
+      },
+      "post_switch_miss_rate": {
+        "mean": 0.6221,
+        "ci95": [
+          0.6109,
+          0.6315
+        ]
+      }
+    },
+    "co_activation_clique_evict_only": {
+      "demand_miss_rate": {
+        "mean": 0.079,
+        "ci95": [
+          0.0783,
+          0.0796
+        ]
+      },
+      "post_switch_miss_rate": {
+        "mean": 0.2878,
+        "ci95": [
+          0.2856,
+          0.29
+        ]
+      }
+    },
+    "co_activation_clique_cache": {
+      "demand_miss_rate": {
+        "mean": 0.072,
+        "ci95": [
+          0.0713,
+          0.0725
+        ]
+      },
+      "post_switch_miss_rate": {
+        "mean": 0.2497,
+        "ci95": [
+          0.2472,
+          0.252
+        ]
+      },
+      "prefetch_immediate_precision": {
+        "mean": 0.4674,
+        "ci95": [
+          0.4562,
+          0.4793
+        ]
+      },
+      "prefetch_window_precision": {
+        "mean": 0.5429,
+        "ci95": [
+          0.5325,
+          0.553
+        ]
+      },
+      "demand_miss_reduction_vs_lru": {
+        "mean": 0.0124,
+        "ci95": [
+          0.0064,
+          0.0194
+        ]
+      },
+      "demand_miss_reduction_vs_lfu": {
+        "mean": 0.8298,
+        "ci95": [
+          0.8271,
+          0.8319
+        ]
+      },
+      "post_switch_miss_reduction_vs_lfu": {
+        "mean": 0.5981,
+        "ci95": [
+          0.5874,
+          0.6067
+        ]
+      }
+    }
+  },
+  "live_cpu_engine_verification": {
+    "disabled_identity_max_abs_diff": 0.0,
+    "modes": {
+      "calibrated": {
+        "step_count": 36,
+        "slot_conservation_exact": true,
+        "allocated_slots": 256,
+        "shallow_mean_cap": 32.0,
+        "deep_mean_cap": 32.0,
+        "shallow_mean_delta": 0.0586,
+        "deep_mean_delta": 0.2814,
+        "mean_hit_rate": 0.9242,
+        "current_draft_len": 4,
+        "sam_triggers": 0,
+        "total_prefetches_issued": 0,
+        "prefetch_window_precision": 0.0,
+        "clique_memory_bytes": 86528,
+        "avg_step_regret_bound": null
+      },
+      "zero_shot_online": {
+        "step_count": 36,
+        "slot_conservation_exact": true,
+        "allocated_slots": 256,
+        "shallow_mean_cap": 34.0,
+        "deep_mean_cap": 29.0,
+        "shallow_mean_delta": 0.0069,
+        "deep_mean_delta": 0.168,
+        "mean_hit_rate": 0.9158,
+        "current_draft_len": 4,
+        "sam_triggers": 0,
+        "total_prefetches_issued": 41,
+        "prefetch_window_precision": 0.6829,
+        "clique_memory_bytes": 86528,
+        "avg_step_regret_bound": 2.4989
+      },
+      "burst_co_design": {
+        "step_count": 36,
+        "slot_conservation_exact": true,
+        "allocated_slots": 256,
+        "shallow_mean_cap": 35.0,
+        "deep_mean_cap": 28.0,
+        "shallow_mean_delta": 0.0071,
+        "deep_mean_delta": 0.1691,
+        "mean_hit_rate": 0.9246,
+        "current_draft_len": 8,
+        "sam_triggers": 36,
+        "total_prefetches_issued": 47,
+        "prefetch_window_precision": 0.766,
+        "clique_memory_bytes": 86528,
+        "avg_step_regret_bound": 2.4989
+      }
+    }
+  },
+  "cross_model_results": {
+    "DeepSeek-V4.1": {
+      "model_name": "DeepSeek-V4.1-Flash-1214",
+      "architecture": {
+        "n_layers": 40,
+        "n_experts": 384,
+        "topk": 6,
+        "resident_fraction": 0.5,
+        "mb_per_expert": 18.8,
+        "penalty_space": "score",
+        "native_mtp_depth": 4
+      },
+      "calibration_source": "live_m2_ultra_telemetry_and_generalization_profile",
+      "measured_max_min_kl_ratio": 237.69,
+      "measured_margin_p50": 0.196,
+      "regimes": {
+        "cold_start": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 10.41,
+              "throughput_tps_ci95": [
+                10.31,
+                10.49
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.59,
+              "speedup_vs_static_ci95": [
+                0.588,
+                0.593
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -7.22,
+              "paired_tps_delta_vs_static_ci95": [
+                -7.33,
+                -7.11
+              ],
+              "mean_draft_nodes_minus_anchor": 4.0,
+              "mean_accepted_tokens": 3.37,
+              "ssd_mb_per_tok": 437.76,
+              "ssd_mb_per_tok_ci95": [
+                434.08,
+                441.9
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 17.63,
+              "throughput_tps_ci95": [
+                17.44,
+                17.8
+              ],
+              "speedup_vs_exact": 1.694,
+              "speedup_vs_exact_ci95": [
+                1.687,
+                1.701
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 7.22,
+              "paired_tps_delta_vs_exact_ci95": [
+                7.11,
+                7.33
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 4.0,
+              "mean_accepted_tokens": 3.01,
+              "ssd_mb_per_tok": 270.45,
+              "ssd_mb_per_tok_ci95": [
+                267.45,
+                273.53
+              ],
+              "ssd_reduction_vs_exact": 1.62
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 19.05,
+              "throughput_tps_ci95": [
+                18.21,
+                19.89
+              ],
+              "speedup_vs_exact": 1.83,
+              "speedup_vs_exact_ci95": [
+                1.758,
+                1.903
+              ],
+              "speedup_vs_static": 1.081,
+              "speedup_vs_static_ci95": [
+                1.03,
+                1.127
+              ],
+              "paired_tps_delta_vs_exact": 8.64,
+              "paired_tps_delta_vs_exact_ci95": [
+                7.9,
+                9.45
+              ],
+              "paired_tps_delta_vs_static": 1.42,
+              "paired_tps_delta_vs_static_ci95": [
+                0.67,
+                2.2
+              ],
+              "mean_draft_nodes_minus_anchor": 4.0,
+              "mean_accepted_tokens": 3.34,
+              "ssd_mb_per_tok": 249.05,
+              "ssd_mb_per_tok_ci95": [
+                237.31,
+                261.32
+              ],
+              "ssd_reduction_vs_exact": 1.76
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 21.12,
+              "throughput_tps_ci95": [
+                20.28,
+                21.93
+              ],
+              "speedup_vs_exact": 2.029,
+              "speedup_vs_exact_ci95": [
+                1.954,
+                2.103
+              ],
+              "speedup_vs_static": 1.198,
+              "speedup_vs_static_ci95": [
+                1.147,
+                1.243
+              ],
+              "paired_tps_delta_vs_exact": 10.71,
+              "paired_tps_delta_vs_exact_ci95": [
+                9.95,
+                11.52
+              ],
+              "paired_tps_delta_vs_static": 3.49,
+              "paired_tps_delta_vs_static_ci95": [
+                2.72,
+                4.28
+              ],
+              "mean_draft_nodes_minus_anchor": 2.38,
+              "mean_accepted_tokens": 2.63,
+              "ssd_mb_per_tok": 222.95,
+              "ssd_mb_per_tok_ci95": [
+                213.9,
+                232.98
+              ],
+              "ssd_reduction_vs_exact": 1.96
+            }
+          }
+        },
+        "warm_coding": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 25.97,
+              "throughput_tps_ci95": [
+                25.59,
+                26.34
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.546,
+              "speedup_vs_static_ci95": [
+                0.539,
+                0.552
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -21.62,
+              "paired_tps_delta_vs_static_ci95": [
+                -21.99,
+                -21.27
+              ],
+              "mean_draft_nodes_minus_anchor": 4.0,
+              "mean_accepted_tokens": 3.44,
+              "ssd_mb_per_tok": 127.06,
+              "ssd_mb_per_tok_ci95": [
+                124.49,
+                129.85
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 47.59,
+              "throughput_tps_ci95": [
+                47.22,
+                48.01
+              ],
+              "speedup_vs_exact": 1.833,
+              "speedup_vs_exact_ci95": [
+                1.812,
+                1.854
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 21.62,
+              "paired_tps_delta_vs_exact_ci95": [
+                21.27,
+                21.97
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 4.0,
+              "mean_accepted_tokens": 3.26,
+              "ssd_mb_per_tok": 13.15,
+              "ssd_mb_per_tok_ci95": [
+                11.08,
+                15.54
+              ],
+              "ssd_reduction_vs_exact": 9.66
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 49.81,
+              "throughput_tps_ci95": [
+                49.42,
+                50.26
+              ],
+              "speedup_vs_exact": 1.918,
+              "speedup_vs_exact_ci95": [
+                1.896,
+                1.941
+              ],
+              "speedup_vs_static": 1.047,
+              "speedup_vs_static_ci95": [
+                1.047,
+                1.047
+              ],
+              "paired_tps_delta_vs_exact": 23.84,
+              "paired_tps_delta_vs_exact_ci95": [
+                23.48,
+                24.2
+              ],
+              "paired_tps_delta_vs_static": 2.22,
+              "paired_tps_delta_vs_static_ci95": [
+                2.2,
+                2.24
+              ],
+              "mean_draft_nodes_minus_anchor": 4.0,
+              "mean_accepted_tokens": 3.42,
+              "ssd_mb_per_tok": 11.51,
+              "ssd_mb_per_tok_ci95": [
+                9.61,
+                13.74
+              ],
+              "ssd_reduction_vs_exact": 11.04
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 63.81,
+              "throughput_tps_ci95": [
+                61.41,
+                66.42
+              ],
+              "speedup_vs_exact": 2.457,
+              "speedup_vs_exact_ci95": [
+                2.357,
+                2.57
+              ],
+              "speedup_vs_static": 1.341,
+              "speedup_vs_static_ci95": [
+                1.288,
+                1.397
+              ],
+              "paired_tps_delta_vs_exact": 37.85,
+              "paired_tps_delta_vs_exact_ci95": [
+                35.28,
+                40.46
+              ],
+              "paired_tps_delta_vs_static": 16.22,
+              "paired_tps_delta_vs_static_ci95": [
+                13.79,
+                18.73
+              ],
+              "mean_draft_nodes_minus_anchor": 11.2,
+              "mean_accepted_tokens": 5.31,
+              "ssd_mb_per_tok": 14.39,
+              "ssd_mb_per_tok_ci95": [
+                11.99,
+                17.21
+              ],
+              "ssd_reduction_vs_exact": 8.83
+            }
+          }
+        },
+        "topic_switch": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 8.29,
+              "throughput_tps_ci95": [
+                8.2,
+                8.37
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.378,
+              "speedup_vs_static_ci95": [
+                0.375,
+                0.382
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -13.61,
+              "paired_tps_delta_vs_static_ci95": [
+                -13.94,
+                -13.3
+              ],
+              "mean_draft_nodes_minus_anchor": 4.0,
+              "mean_accepted_tokens": 2.23,
+              "ssd_mb_per_tok": 528.28,
+              "ssd_mb_per_tok_ci95": [
+                522.75,
+                533.73
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 21.9,
+              "throughput_tps_ci95": [
+                21.49,
+                22.31
+              ],
+              "speedup_vs_exact": 2.643,
+              "speedup_vs_exact_ci95": [
+                2.614,
+                2.67
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 13.61,
+              "paired_tps_delta_vs_exact_ci95": [
+                13.31,
+                13.93
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 4.0,
+              "mean_accepted_tokens": 2.21,
+              "ssd_mb_per_tok": 196.83,
+              "ssd_mb_per_tok_ci95": [
+                192.47,
+                201.15
+              ],
+              "ssd_reduction_vs_exact": 2.68
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 27.2,
+              "throughput_tps_ci95": [
+                26.59,
+                27.79
+              ],
+              "speedup_vs_exact": 3.281,
+              "speedup_vs_exact_ci95": [
+                3.233,
+                3.328
+              ],
+              "speedup_vs_static": 1.242,
+              "speedup_vs_static_ci95": [
+                1.237,
+                1.247
+              ],
+              "paired_tps_delta_vs_exact": 18.91,
+              "paired_tps_delta_vs_exact_ci95": [
+                18.42,
+                19.41
+              ],
+              "paired_tps_delta_vs_static": 5.29,
+              "paired_tps_delta_vs_static_ci95": [
+                5.11,
+                5.49
+              ],
+              "mean_draft_nodes_minus_anchor": 4.0,
+              "mean_accepted_tokens": 2.22,
+              "ssd_mb_per_tok": 145.31,
+              "ssd_mb_per_tok_ci95": [
+                140.99,
+                149.5
+              ],
+              "ssd_reduction_vs_exact": 3.64
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 33.1,
+              "throughput_tps_ci95": [
+                32.25,
+                34.07
+              ],
+              "speedup_vs_exact": 3.993,
+              "speedup_vs_exact_ci95": [
+                3.907,
+                4.101
+              ],
+              "speedup_vs_static": 1.511,
+              "speedup_vs_static_ci95": [
+                1.476,
+                1.552
+              ],
+              "paired_tps_delta_vs_exact": 24.81,
+              "paired_tps_delta_vs_exact_ci95": [
+                24.01,
+                25.78
+              ],
+              "paired_tps_delta_vs_static": 11.19,
+              "paired_tps_delta_vs_static_ci95": [
+                10.48,
+                12.15
+              ],
+              "mean_draft_nodes_minus_anchor": 4.53,
+              "mean_accepted_tokens": 2.36,
+              "ssd_mb_per_tok": 122.47,
+              "ssd_mb_per_tok_ci95": [
+                119.03,
+                125.52
+              ],
+              "ssd_reduction_vs_exact": 4.31
+            }
+          }
+        },
+        "verbatim_burst": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 29.67,
+              "throughput_tps_ci95": [
+                29.19,
+                30.16
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.594,
+              "speedup_vs_static_ci95": [
+                0.587,
+                0.601
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -20.27,
+              "paired_tps_delta_vs_static_ci95": [
+                -20.67,
+                -19.88
+              ],
+              "mean_draft_nodes_minus_anchor": 4.0,
+              "mean_accepted_tokens": 3.62,
+              "ssd_mb_per_tok": 104.86,
+              "ssd_mb_per_tok_ci95": [
+                102.34,
+                107.28
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 49.95,
+              "throughput_tps_ci95": [
+                49.5,
+                50.37
+              ],
+              "speedup_vs_exact": 1.683,
+              "speedup_vs_exact_ci95": [
+                1.663,
+                1.706
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 20.27,
+              "paired_tps_delta_vs_exact_ci95": [
+                19.82,
+                20.67
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 4.0,
+              "mean_accepted_tokens": 3.43,
+              "ssd_mb_per_tok": 10.0,
+              "ssd_mb_per_tok_ci95": [
+                8.21,
+                11.93
+              ],
+              "ssd_reduction_vs_exact": 10.49
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 52.28,
+              "throughput_tps_ci95": [
+                51.81,
+                52.73
+              ],
+              "speedup_vs_exact": 1.762,
+              "speedup_vs_exact_ci95": [
+                1.741,
+                1.786
+              ],
+              "speedup_vs_static": 1.047,
+              "speedup_vs_static_ci95": [
+                1.047,
+                1.047
+              ],
+              "paired_tps_delta_vs_exact": 22.61,
+              "paired_tps_delta_vs_exact_ci95": [
+                22.14,
+                23.0
+              ],
+              "paired_tps_delta_vs_static": 2.33,
+              "paired_tps_delta_vs_static_ci95": [
+                2.31,
+                2.35
+              ],
+              "mean_draft_nodes_minus_anchor": 4.0,
+              "mean_accepted_tokens": 3.59,
+              "ssd_mb_per_tok": 8.89,
+              "ssd_mb_per_tok_ci95": [
+                7.23,
+                10.65
+              ],
+              "ssd_reduction_vs_exact": 11.79
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 88.89,
+              "throughput_tps_ci95": [
+                84.96,
+                92.45
+              ],
+              "speedup_vs_exact": 2.996,
+              "speedup_vs_exact_ci95": [
+                2.848,
+                3.128
+              ],
+              "speedup_vs_static": 1.78,
+              "speedup_vs_static_ci95": [
+                1.702,
+                1.854
+              ],
+              "paired_tps_delta_vs_exact": 59.21,
+              "paired_tps_delta_vs_exact_ci95": [
+                55.38,
+                62.67
+              ],
+              "paired_tps_delta_vs_static": 38.94,
+              "paired_tps_delta_vs_static_ci95": [
+                35.12,
+                42.57
+              ],
+              "mean_draft_nodes_minus_anchor": 10.91,
+              "mean_accepted_tokens": 7.14,
+              "ssd_mb_per_tok": 10.06,
+              "ssd_mb_per_tok_ci95": [
+                8.11,
+                12.07
+              ],
+              "ssd_reduction_vs_exact": 10.42
+            }
+          }
+        }
+      }
+    },
+    "GLM-5.3-Flash": {
+      "model_name": "GLM-5.3-Flash-oQ4e-mtp",
+      "architecture": {
+        "n_layers": 42,
+        "n_experts": 288,
+        "topk": 8,
+        "resident_fraction": 0.48,
+        "mb_per_expert": 14.16,
+        "penalty_space": "score",
+        "native_mtp_depth": 3
+      },
+      "calibration_source": "live_m2_ultra_telemetry_and_generalization_profile",
+      "measured_max_min_kl_ratio": 42.36,
+      "measured_margin_p50": 0.0417,
+      "regimes": {
+        "cold_start": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 4.54,
+              "throughput_tps_ci95": [
+                4.5,
+                4.57
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.446,
+              "speedup_vs_static_ci95": [
+                0.444,
+                0.447
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -5.64,
+              "paired_tps_delta_vs_static_ci95": [
+                -5.7,
+                -5.59
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.26,
+              "ssd_mb_per_tok": 1092.38,
+              "ssd_mb_per_tok_ci95": [
+                1084.04,
+                1100.37
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 10.18,
+              "throughput_tps_ci95": [
+                10.08,
+                10.27
+              ],
+              "speedup_vs_exact": 2.244,
+              "speedup_vs_exact_ci95": [
+                2.237,
+                2.25
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 5.64,
+              "paired_tps_delta_vs_exact_ci95": [
+                5.59,
+                5.71
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.63,
+              "ssd_mb_per_tok": 492.59,
+              "ssd_mb_per_tok_ci95": [
+                487.89,
+                497.11
+              ],
+              "ssd_reduction_vs_exact": 2.22
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 9.78,
+              "throughput_tps_ci95": [
+                9.31,
+                10.26
+              ],
+              "speedup_vs_exact": 2.156,
+              "speedup_vs_exact_ci95": [
+                2.049,
+                2.269
+              ],
+              "speedup_vs_static": 0.961,
+              "speedup_vs_static_ci95": [
+                0.918,
+                1.007
+              ],
+              "paired_tps_delta_vs_exact": 5.24,
+              "paired_tps_delta_vs_exact_ci95": [
+                4.77,
+                5.68
+              ],
+              "paired_tps_delta_vs_static": -0.4,
+              "paired_tps_delta_vs_static_ci95": [
+                -0.88,
+                0.05
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.63,
+              "ssd_mb_per_tok": 512.15,
+              "ssd_mb_per_tok_ci95": [
+                486.46,
+                536.41
+              ],
+              "ssd_reduction_vs_exact": 2.13
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 11.02,
+              "throughput_tps_ci95": [
+                10.54,
+                11.5
+              ],
+              "speedup_vs_exact": 2.43,
+              "speedup_vs_exact_ci95": [
+                2.315,
+                2.545
+              ],
+              "speedup_vs_static": 1.083,
+              "speedup_vs_static_ci95": [
+                1.036,
+                1.129
+              ],
+              "paired_tps_delta_vs_exact": 6.49,
+              "paired_tps_delta_vs_exact_ci95": [
+                6.0,
+                6.95
+              ],
+              "paired_tps_delta_vs_static": 0.84,
+              "paired_tps_delta_vs_static_ci95": [
+                0.36,
+                1.31
+              ],
+              "mean_draft_nodes_minus_anchor": 1.25,
+              "mean_accepted_tokens": 1.85,
+              "ssd_mb_per_tok": 447.16,
+              "ssd_mb_per_tok_ci95": [
+                426.54,
+                466.94
+              ],
+              "ssd_reduction_vs_exact": 2.44
+            }
+          }
+        },
+        "warm_coding": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 5.73,
+              "throughput_tps_ci95": [
+                5.69,
+                5.77
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.353,
+              "speedup_vs_static_ci95": [
+                0.351,
+                0.355
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -10.52,
+              "paired_tps_delta_vs_static_ci95": [
+                -10.67,
+                -10.39
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.69,
+              "ssd_mb_per_tok": 859.74,
+              "ssd_mb_per_tok_ci95": [
+                854.01,
+                866.11
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 16.26,
+              "throughput_tps_ci95": [
+                16.09,
+                16.42
+              ],
+              "speedup_vs_exact": 2.836,
+              "speedup_vs_exact_ci95": [
+                2.82,
+                2.852
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 10.52,
+              "paired_tps_delta_vs_exact_ci95": [
+                10.38,
+                10.65
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.46,
+              "ssd_mb_per_tok": 290.74,
+              "ssd_mb_per_tok_ci95": [
+                287.53,
+                294.03
+              ],
+              "ssd_reduction_vs_exact": 2.96
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 19.54,
+              "throughput_tps_ci95": [
+                19.33,
+                19.75
+              ],
+              "speedup_vs_exact": 3.409,
+              "speedup_vs_exact_ci95": [
+                3.386,
+                3.431
+              ],
+              "speedup_vs_static": 1.202,
+              "speedup_vs_static_ci95": [
+                1.201,
+                1.203
+              ],
+              "paired_tps_delta_vs_exact": 13.81,
+              "paired_tps_delta_vs_exact_ci95": [
+                13.62,
+                13.98
+              ],
+              "paired_tps_delta_vs_static": 3.28,
+              "paired_tps_delta_vs_static_ci95": [
+                3.24,
+                3.33
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.68,
+              "ssd_mb_per_tok": 235.83,
+              "ssd_mb_per_tok_ci95": [
+                232.94,
+                238.8
+              ],
+              "ssd_reduction_vs_exact": 3.65
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 23.7,
+              "throughput_tps_ci95": [
+                22.98,
+                24.37
+              ],
+              "speedup_vs_exact": 4.136,
+              "speedup_vs_exact_ci95": [
+                4.019,
+                4.246
+              ],
+              "speedup_vs_static": 1.458,
+              "speedup_vs_static_ci95": [
+                1.414,
+                1.495
+              ],
+              "paired_tps_delta_vs_exact": 17.97,
+              "paired_tps_delta_vs_exact_ci95": [
+                17.19,
+                18.64
+              ],
+              "paired_tps_delta_vs_static": 7.44,
+              "paired_tps_delta_vs_static_ci95": [
+                6.73,
+                8.11
+              ],
+              "mean_draft_nodes_minus_anchor": 1.76,
+              "mean_accepted_tokens": 2.37,
+              "ssd_mb_per_tok": 193.88,
+              "ssd_mb_per_tok_ci95": [
+                189.91,
+                198.02
+              ],
+              "ssd_reduction_vs_exact": 4.43
+            }
+          }
+        },
+        "topic_switch": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 5.77,
+              "throughput_tps_ci95": [
+                5.73,
+                5.81
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.412,
+              "speedup_vs_static_ci95": [
+                0.409,
+                0.414
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -8.25,
+              "paired_tps_delta_vs_static_ci95": [
+                -8.38,
+                -8.12
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.25,
+              "ssd_mb_per_tok": 835.87,
+              "ssd_mb_per_tok_ci95": [
+                829.78,
+                841.69
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 14.02,
+              "throughput_tps_ci95": [
+                13.86,
+                14.18
+              ],
+              "speedup_vs_exact": 2.429,
+              "speedup_vs_exact_ci95": [
+                2.416,
+                2.443
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 8.25,
+              "paired_tps_delta_vs_exact_ci95": [
+                8.13,
+                8.39
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.08,
+              "ssd_mb_per_tok": 335.9,
+              "ssd_mb_per_tok_ci95": [
+                331.54,
+                339.89
+              ],
+              "ssd_reduction_vs_exact": 2.49
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 19.35,
+              "throughput_tps_ci95": [
+                19.07,
+                19.6
+              ],
+              "speedup_vs_exact": 3.352,
+              "speedup_vs_exact_ci95": [
+                3.326,
+                3.38
+              ],
+              "speedup_vs_static": 1.38,
+              "speedup_vs_static_ci95": [
+                1.376,
+                1.383
+              ],
+              "paired_tps_delta_vs_exact": 13.57,
+              "paired_tps_delta_vs_exact_ci95": [
+                13.35,
+                13.83
+              ],
+              "paired_tps_delta_vs_static": 5.32,
+              "paired_tps_delta_vs_static_ci95": [
+                5.21,
+                5.44
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.24,
+              "ssd_mb_per_tok": 230.42,
+              "ssd_mb_per_tok_ci95": [
+                226.51,
+                233.93
+              ],
+              "ssd_reduction_vs_exact": 3.63
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 23.99,
+              "throughput_tps_ci95": [
+                23.51,
+                24.51
+              ],
+              "speedup_vs_exact": 4.156,
+              "speedup_vs_exact_ci95": [
+                4.086,
+                4.238
+              ],
+              "speedup_vs_static": 1.711,
+              "speedup_vs_static_ci95": [
+                1.683,
+                1.744
+              ],
+              "paired_tps_delta_vs_exact": 18.22,
+              "paired_tps_delta_vs_exact_ci95": [
+                17.79,
+                18.77
+              ],
+              "paired_tps_delta_vs_static": 9.97,
+              "paired_tps_delta_vs_static_ci95": [
+                9.57,
+                10.46
+              ],
+              "mean_draft_nodes_minus_anchor": 1.07,
+              "mean_accepted_tokens": 1.69,
+              "ssd_mb_per_tok": 177.52,
+              "ssd_mb_per_tok_ci95": [
+                174.24,
+                180.75
+              ],
+              "ssd_reduction_vs_exact": 4.71
+            }
+          }
+        },
+        "verbatim_burst": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 5.98,
+              "throughput_tps_ci95": [
+                5.94,
+                6.03
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.351,
+              "speedup_vs_static_ci95": [
+                0.349,
+                0.353
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -11.07,
+              "paired_tps_delta_vs_static_ci95": [
+                -11.24,
+                -10.9
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.76,
+              "ssd_mb_per_tok": 822.09,
+              "ssd_mb_per_tok_ci95": [
+                816.13,
+                828.1
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 17.05,
+              "throughput_tps_ci95": [
+                16.85,
+                17.25
+              ],
+              "speedup_vs_exact": 2.85,
+              "speedup_vs_exact_ci95": [
+                2.831,
+                2.867
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 11.07,
+              "paired_tps_delta_vs_exact_ci95": [
+                10.91,
+                11.22
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.53,
+              "ssd_mb_per_tok": 276.31,
+              "ssd_mb_per_tok_ci95": [
+                272.55,
+                279.93
+              ],
+              "ssd_reduction_vs_exact": 2.98
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 20.84,
+              "throughput_tps_ci95": [
+                20.57,
+                21.1
+              ],
+              "speedup_vs_exact": 3.483,
+              "speedup_vs_exact_ci95": [
+                3.455,
+                3.508
+              ],
+              "speedup_vs_static": 1.222,
+              "speedup_vs_static_ci95": [
+                1.221,
+                1.224
+              ],
+              "paired_tps_delta_vs_exact": 14.85,
+              "paired_tps_delta_vs_exact_ci95": [
+                14.64,
+                15.08
+              ],
+              "paired_tps_delta_vs_static": 3.79,
+              "paired_tps_delta_vs_static_ci95": [
+                3.72,
+                3.86
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.75,
+              "ssd_mb_per_tok": 219.58,
+              "ssd_mb_per_tok_ci95": [
+                216.15,
+                222.74
+              ],
+              "ssd_reduction_vs_exact": 3.74
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 28.17,
+              "throughput_tps_ci95": [
+                27.47,
+                28.74
+              ],
+              "speedup_vs_exact": 4.708,
+              "speedup_vs_exact_ci95": [
+                4.601,
+                4.799
+              ],
+              "speedup_vs_static": 1.652,
+              "speedup_vs_static_ci95": [
+                1.619,
+                1.682
+              ],
+              "paired_tps_delta_vs_exact": 22.18,
+              "paired_tps_delta_vs_exact_ci95": [
+                21.56,
+                22.76
+              ],
+              "paired_tps_delta_vs_static": 11.12,
+              "paired_tps_delta_vs_static_ci95": [
+                10.57,
+                11.62
+              ],
+              "mean_draft_nodes_minus_anchor": 3.26,
+              "mean_accepted_tokens": 3.74,
+              "ssd_mb_per_tok": 169.79,
+              "ssd_mb_per_tok_ci95": [
+                166.84,
+                172.82
+              ],
+              "ssd_reduction_vs_exact": 4.84
+            }
+          }
+        }
+      }
+    },
+    "Mistral-5-Nano": {
+      "model_name": "Mistral-5-Nano-95B-oQ4e-mtp",
+      "architecture": {
+        "n_layers": 28,
+        "n_experts": 512,
+        "topk": 10,
+        "resident_fraction": 0.48,
+        "mb_per_expert": 3.34,
+        "penalty_space": "score",
+        "native_mtp_depth": 3
+      },
+      "calibration_source": "live_m2_ultra_telemetry_and_generalization_profile",
+      "measured_max_min_kl_ratio": 31.4,
+      "measured_margin_p50": 0.0531,
+      "regimes": {
+        "cold_start": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 26.1,
+              "throughput_tps_ci95": [
+                25.91,
+                26.3
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.527,
+              "speedup_vs_static_ci95": [
+                0.526,
+                0.528
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -23.42,
+              "paired_tps_delta_vs_static_ci95": [
+                -23.68,
+                -23.15
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.37,
+              "ssd_mb_per_tok": 139.83,
+              "ssd_mb_per_tok_ci95": [
+                138.63,
+                140.94
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 49.52,
+              "throughput_tps_ci95": [
+                49.06,
+                49.97
+              ],
+              "speedup_vs_exact": 1.898,
+              "speedup_vs_exact_ci95": [
+                1.892,
+                1.903
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 23.42,
+              "paired_tps_delta_vs_exact_ci95": [
+                23.16,
+                23.7
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.34,
+              "ssd_mb_per_tok": 79.97,
+              "ssd_mb_per_tok_ci95": [
+                79.08,
+                80.79
+              ],
+              "ssd_reduction_vs_exact": 1.75
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 48.52,
+              "throughput_tps_ci95": [
+                46.93,
+                50.18
+              ],
+              "speedup_vs_exact": 1.859,
+              "speedup_vs_exact_ci95": [
+                1.802,
+                1.919
+              ],
+              "speedup_vs_static": 0.98,
+              "speedup_vs_static_ci95": [
+                0.947,
+                1.011
+              ],
+              "paired_tps_delta_vs_exact": 22.43,
+              "paired_tps_delta_vs_exact_ci95": [
+                20.76,
+                23.89
+              ],
+              "paired_tps_delta_vs_static": -1.0,
+              "paired_tps_delta_vs_static_ci95": [
+                -2.57,
+                0.52
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.35,
+              "ssd_mb_per_tok": 80.65,
+              "ssd_mb_per_tok_ci95": [
+                76.89,
+                84.31
+              ],
+              "ssd_reduction_vs_exact": 1.73
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 53.96,
+              "throughput_tps_ci95": [
+                52.83,
+                55.06
+              ],
+              "speedup_vs_exact": 2.068,
+              "speedup_vs_exact_ci95": [
+                2.027,
+                2.107
+              ],
+              "speedup_vs_static": 1.09,
+              "speedup_vs_static_ci95": [
+                1.065,
+                1.11
+              ],
+              "paired_tps_delta_vs_exact": 27.86,
+              "paired_tps_delta_vs_exact_ci95": [
+                26.74,
+                28.81
+              ],
+              "paired_tps_delta_vs_static": 4.44,
+              "paired_tps_delta_vs_static_ci95": [
+                3.31,
+                5.45
+              ],
+              "mean_draft_nodes_minus_anchor": 2.65,
+              "mean_accepted_tokens": 2.18,
+              "ssd_mb_per_tok": 73.44,
+              "ssd_mb_per_tok_ci95": [
+                71.58,
+                75.32
+              ],
+              "ssd_reduction_vs_exact": 1.9
+            }
+          }
+        },
+        "warm_coding": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 31.28,
+              "throughput_tps_ci95": [
+                31.04,
+                31.51
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.633,
+              "speedup_vs_static_ci95": [
+                0.631,
+                0.636
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -18.13,
+              "paired_tps_delta_vs_static_ci95": [
+                -18.3,
+                -17.95
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.14,
+              "ssd_mb_per_tok": 98.01,
+              "ssd_mb_per_tok_ci95": [
+                97.04,
+                98.95
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 49.41,
+              "throughput_tps_ci95": [
+                49.1,
+                49.73
+              ],
+              "speedup_vs_exact": 1.58,
+              "speedup_vs_exact_ci95": [
+                1.573,
+                1.586
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 18.13,
+              "paired_tps_delta_vs_exact_ci95": [
+                17.96,
+                18.29
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 1.93,
+              "ssd_mb_per_tok": 19.38,
+              "ssd_mb_per_tok_ci95": [
+                18.54,
+                20.21
+              ],
+              "ssd_reduction_vs_exact": 5.06
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 54.38,
+              "throughput_tps_ci95": [
+                54.03,
+                54.73
+              ],
+              "speedup_vs_exact": 1.738,
+              "speedup_vs_exact_ci95": [
+                1.731,
+                1.746
+              ],
+              "speedup_vs_static": 1.1,
+              "speedup_vs_static_ci95": [
+                1.1,
+                1.101
+              ],
+              "paired_tps_delta_vs_exact": 23.09,
+              "paired_tps_delta_vs_exact_ci95": [
+                22.89,
+                23.29
+              ],
+              "paired_tps_delta_vs_static": 4.96,
+              "paired_tps_delta_vs_static_ci95": [
+                4.93,
+                5.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.13,
+              "ssd_mb_per_tok": 15.49,
+              "ssd_mb_per_tok_ci95": [
+                14.73,
+                16.26
+              ],
+              "ssd_reduction_vs_exact": 6.33
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 82.76,
+              "throughput_tps_ci95": [
+                74.15,
+                91.23
+              ],
+              "speedup_vs_exact": 2.646,
+              "speedup_vs_exact_ci95": [
+                2.375,
+                2.928
+              ],
+              "speedup_vs_static": 1.675,
+              "speedup_vs_static_ci95": [
+                1.5,
+                1.847
+              ],
+              "paired_tps_delta_vs_exact": 51.48,
+              "paired_tps_delta_vs_exact_ci95": [
+                42.84,
+                60.18
+              ],
+              "paired_tps_delta_vs_static": 33.35,
+              "paired_tps_delta_vs_static_ci95": [
+                25.79,
+                41.9
+              ],
+              "mean_draft_nodes_minus_anchor": 7.14,
+              "mean_accepted_tokens": 3.63,
+              "ssd_mb_per_tok": 14.51,
+              "ssd_mb_per_tok_ci95": [
+                13.45,
+                15.56
+              ],
+              "ssd_reduction_vs_exact": 6.75
+            }
+          }
+        },
+        "topic_switch": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 26.03,
+              "throughput_tps_ci95": [
+                25.85,
+                26.21
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.555,
+              "speedup_vs_static_ci95": [
+                0.553,
+                0.557
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -20.89,
+              "paired_tps_delta_vs_static_ci95": [
+                -21.01,
+                -20.75
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.0,
+              "ssd_mb_per_tok": 127.87,
+              "ssd_mb_per_tok_ci95": [
+                126.78,
+                128.98
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 46.92,
+              "throughput_tps_ci95": [
+                46.67,
+                47.15
+              ],
+              "speedup_vs_exact": 1.802,
+              "speedup_vs_exact_ci95": [
+                1.796,
+                1.809
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 20.89,
+              "paired_tps_delta_vs_exact_ci95": [
+                20.76,
+                21.02
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 1.83,
+              "ssd_mb_per_tok": 43.86,
+              "ssd_mb_per_tok_ci95": [
+                42.97,
+                44.72
+              ],
+              "ssd_reduction_vs_exact": 2.92
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 50.92,
+              "throughput_tps_ci95": [
+                50.65,
+                51.18
+              ],
+              "speedup_vs_exact": 1.956,
+              "speedup_vs_exact_ci95": [
+                1.95,
+                1.963
+              ],
+              "speedup_vs_static": 1.085,
+              "speedup_vs_static_ci95": [
+                1.085,
+                1.085
+              ],
+              "paired_tps_delta_vs_exact": 24.89,
+              "paired_tps_delta_vs_exact_ci95": [
+                24.75,
+                25.05
+              ],
+              "paired_tps_delta_vs_static": 4.0,
+              "paired_tps_delta_vs_static_ci95": [
+                3.98,
+                4.03
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 1.99,
+              "ssd_mb_per_tok": 29.94,
+              "ssd_mb_per_tok_ci95": [
+                29.13,
+                30.72
+              ],
+              "ssd_reduction_vs_exact": 4.27
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 58.48,
+              "throughput_tps_ci95": [
+                56.0,
+                61.82
+              ],
+              "speedup_vs_exact": 2.247,
+              "speedup_vs_exact_ci95": [
+                2.163,
+                2.354
+              ],
+              "speedup_vs_static": 1.246,
+              "speedup_vs_static_ci95": [
+                1.202,
+                1.306
+              ],
+              "paired_tps_delta_vs_exact": 32.45,
+              "paired_tps_delta_vs_exact_ci95": [
+                30.3,
+                35.29
+              ],
+              "paired_tps_delta_vs_static": 11.56,
+              "paired_tps_delta_vs_static_ci95": [
+                9.44,
+                14.36
+              ],
+              "mean_draft_nodes_minus_anchor": 7.15,
+              "mean_accepted_tokens": 2.57,
+              "ssd_mb_per_tok": 31.0,
+              "ssd_mb_per_tok_ci95": [
+                29.89,
+                32.2
+              ],
+              "ssd_reduction_vs_exact": 4.12
+            }
+          }
+        },
+        "verbatim_burst": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 33.12,
+              "throughput_tps_ci95": [
+                32.86,
+                33.41
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.652,
+              "speedup_vs_static_ci95": [
+                0.649,
+                0.654
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -17.7,
+              "paired_tps_delta_vs_static_ci95": [
+                -17.87,
+                -17.51
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.2,
+              "ssd_mb_per_tok": 90.51,
+              "ssd_mb_per_tok_ci95": [
+                89.56,
+                91.53
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 50.82,
+              "throughput_tps_ci95": [
+                50.48,
+                51.2
+              ],
+              "speedup_vs_exact": 1.534,
+              "speedup_vs_exact_ci95": [
+                1.527,
+                1.541
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 17.7,
+              "paired_tps_delta_vs_exact_ci95": [
+                17.52,
+                17.88
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 1.99,
+              "ssd_mb_per_tok": 16.29,
+              "ssd_mb_per_tok_ci95": [
+                15.45,
+                17.05
+              ],
+              "ssd_reduction_vs_exact": 5.56
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 55.94,
+              "throughput_tps_ci95": [
+                55.56,
+                56.37
+              ],
+              "speedup_vs_exact": 1.689,
+              "speedup_vs_exact_ci95": [
+                1.681,
+                1.696
+              ],
+              "speedup_vs_static": 1.101,
+              "speedup_vs_static_ci95": [
+                1.101,
+                1.101
+              ],
+              "paired_tps_delta_vs_exact": 22.82,
+              "paired_tps_delta_vs_exact_ci95": [
+                22.61,
+                23.03
+              ],
+              "paired_tps_delta_vs_static": 5.12,
+              "paired_tps_delta_vs_static_ci95": [
+                5.08,
+                5.17
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.19,
+              "ssd_mb_per_tok": 12.75,
+              "ssd_mb_per_tok_ci95": [
+                12.0,
+                13.44
+              ],
+              "ssd_reduction_vs_exact": 7.1
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 137.84,
+              "throughput_tps_ci95": [
+                127.61,
+                147.57
+              ],
+              "speedup_vs_exact": 4.162,
+              "speedup_vs_exact_ci95": [
+                3.834,
+                4.455
+              ],
+              "speedup_vs_static": 2.712,
+              "speedup_vs_static_ci95": [
+                2.5,
+                2.902
+              ],
+              "paired_tps_delta_vs_exact": 104.72,
+              "paired_tps_delta_vs_exact_ci95": [
+                93.24,
+                113.58
+              ],
+              "paired_tps_delta_vs_static": 87.02,
+              "paired_tps_delta_vs_static_ci95": [
+                76.74,
+                96.14
+              ],
+              "mean_draft_nodes_minus_anchor": 9.3,
+              "mean_accepted_tokens": 6.29,
+              "ssd_mb_per_tok": 10.81,
+              "ssd_mb_per_tok_ci95": [
+                10.2,
+                11.4
+              ],
+              "ssd_reduction_vs_exact": 8.37
+            }
+          }
+        }
+      }
+    },
+    "Mistral-5-Flash": {
+      "model_name": "Mistral-5-Flash-422B-oQ4e-mtp",
+      "architecture": {
+        "n_layers": 40,
+        "n_experts": 512,
+        "topk": 10,
+        "resident_fraction": 0.5,
+        "mb_per_expert": 10.5,
+        "penalty_space": "score",
+        "native_mtp_depth": 3
+      },
+      "calibration_source": "hardware_profile_scaled_from_mistral_5_nano_architecture",
+      "measured_max_min_kl_ratio": 31.4,
+      "measured_margin_p50": 0.0531,
+      "regimes": {
+        "cold_start": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 7.33,
+              "throughput_tps_ci95": [
+                7.28,
+                7.39
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.452,
+              "speedup_vs_static_ci95": [
+                0.45,
+                0.454
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -8.89,
+              "paired_tps_delta_vs_static_ci95": [
+                -9.01,
+                -8.77
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.43,
+              "ssd_mb_per_tok": 632.61,
+              "ssd_mb_per_tok_ci95": [
+                628.34,
+                637.42
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 16.22,
+              "throughput_tps_ci95": [
+                16.06,
+                16.39
+              ],
+              "speedup_vs_exact": 2.213,
+              "speedup_vs_exact_ci95": [
+                2.202,
+                2.225
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 8.89,
+              "paired_tps_delta_vs_exact_ci95": [
+                8.77,
+                9.01
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.37,
+              "ssd_mb_per_tok": 287.99,
+              "ssd_mb_per_tok_ci95": [
+                284.94,
+                291.23
+              ],
+              "ssd_reduction_vs_exact": 2.2
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 15.13,
+              "throughput_tps_ci95": [
+                14.26,
+                16.0
+              ],
+              "speedup_vs_exact": 2.064,
+              "speedup_vs_exact_ci95": [
+                1.96,
+                2.188
+              ],
+              "speedup_vs_static": 0.933,
+              "speedup_vs_static_ci95": [
+                0.884,
+                0.986
+              ],
+              "paired_tps_delta_vs_exact": 7.8,
+              "paired_tps_delta_vs_exact_ci95": [
+                6.98,
+                8.56
+              ],
+              "paired_tps_delta_vs_static": -1.09,
+              "paired_tps_delta_vs_static_ci95": [
+                -1.94,
+                -0.3
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.41,
+              "ssd_mb_per_tok": 310.11,
+              "ssd_mb_per_tok_ci95": [
+                290.15,
+                330.57
+              ],
+              "ssd_reduction_vs_exact": 2.04
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 17.97,
+              "throughput_tps_ci95": [
+                16.93,
+                18.98
+              ],
+              "speedup_vs_exact": 2.451,
+              "speedup_vs_exact_ci95": [
+                2.331,
+                2.591
+              ],
+              "speedup_vs_static": 1.107,
+              "speedup_vs_static_ci95": [
+                1.049,
+                1.168
+              ],
+              "paired_tps_delta_vs_exact": 10.63,
+              "paired_tps_delta_vs_exact_ci95": [
+                9.69,
+                11.51
+              ],
+              "paired_tps_delta_vs_static": 1.74,
+              "paired_tps_delta_vs_static_ci95": [
+                0.76,
+                2.64
+              ],
+              "mean_draft_nodes_minus_anchor": 1.02,
+              "mean_accepted_tokens": 1.68,
+              "ssd_mb_per_tok": 251.5,
+              "ssd_mb_per_tok_ci95": [
+                235.6,
+                267.66
+              ],
+              "ssd_reduction_vs_exact": 2.52
+            }
+          }
+        },
+        "warm_coding": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 11.57,
+              "throughput_tps_ci95": [
+                11.47,
+                11.67
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.283,
+              "speedup_vs_static_ci95": [
+                0.282,
+                0.284
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -29.32,
+              "paired_tps_delta_vs_static_ci95": [
+                -29.54,
+                -29.13
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.66,
+              "ssd_mb_per_tok": 370.8,
+              "ssd_mb_per_tok_ci95": [
+                367.55,
+                374.2
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 40.89,
+              "throughput_tps_ci95": [
+                40.6,
+                41.17
+              ],
+              "speedup_vs_exact": 3.533,
+              "speedup_vs_exact_ci95": [
+                3.515,
+                3.551
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 29.32,
+              "paired_tps_delta_vs_exact_ci95": [
+                29.1,
+                29.52
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.6,
+              "ssd_mb_per_tok": 66.77,
+              "ssd_mb_per_tok_ci95": [
+                64.25,
+                69.47
+              ],
+              "ssd_reduction_vs_exact": 5.55
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 41.62,
+              "throughput_tps_ci95": [
+                41.33,
+                41.9
+              ],
+              "speedup_vs_exact": 3.596,
+              "speedup_vs_exact_ci95": [
+                3.577,
+                3.615
+              ],
+              "speedup_vs_static": 1.018,
+              "speedup_vs_static_ci95": [
+                1.017,
+                1.019
+              ],
+              "paired_tps_delta_vs_exact": 30.05,
+              "paired_tps_delta_vs_exact_ci95": [
+                29.84,
+                30.26
+              ],
+              "paired_tps_delta_vs_static": 0.73,
+              "paired_tps_delta_vs_static_ci95": [
+                0.7,
+                0.78
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.65,
+              "ssd_mb_per_tok": 57.74,
+              "ssd_mb_per_tok_ci95": [
+                55.27,
+                60.37
+              ],
+              "ssd_reduction_vs_exact": 6.42
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 58.29,
+              "throughput_tps_ci95": [
+                54.8,
+                61.96
+              ],
+              "speedup_vs_exact": 5.037,
+              "speedup_vs_exact_ci95": [
+                4.745,
+                5.364
+              ],
+              "speedup_vs_static": 1.426,
+              "speedup_vs_static_ci95": [
+                1.339,
+                1.51
+              ],
+              "paired_tps_delta_vs_exact": 46.72,
+              "paired_tps_delta_vs_exact_ci95": [
+                43.37,
+                50.28
+              ],
+              "paired_tps_delta_vs_static": 17.4,
+              "paired_tps_delta_vs_static_ci95": [
+                14.17,
+                21.23
+              ],
+              "mean_draft_nodes_minus_anchor": 7.96,
+              "mean_accepted_tokens": 4.34,
+              "ssd_mb_per_tok": 61.97,
+              "ssd_mb_per_tok_ci95": [
+                58.52,
+                65.54
+              ],
+              "ssd_reduction_vs_exact": 5.98
+            }
+          }
+        },
+        "topic_switch": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 7.08,
+              "throughput_tps_ci95": [
+                7.03,
+                7.13
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.338,
+              "speedup_vs_static_ci95": [
+                0.335,
+                0.341
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -13.88,
+              "paired_tps_delta_vs_static_ci95": [
+                -14.11,
+                -13.66
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.03,
+              "ssd_mb_per_tok": 637.88,
+              "ssd_mb_per_tok_ci95": [
+                633.63,
+                642.12
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 20.96,
+              "throughput_tps_ci95": [
+                20.69,
+                21.22
+              ],
+              "speedup_vs_exact": 2.961,
+              "speedup_vs_exact_ci95": [
+                2.936,
+                2.984
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 13.88,
+              "paired_tps_delta_vs_exact_ci95": [
+                13.65,
+                14.12
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 1.97,
+              "ssd_mb_per_tok": 202.9,
+              "ssd_mb_per_tok_ci95": [
+                199.86,
+                206.06
+              ],
+              "ssd_reduction_vs_exact": 3.14
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 26.5,
+              "throughput_tps_ci95": [
+                26.1,
+                26.89
+              ],
+              "speedup_vs_exact": 3.744,
+              "speedup_vs_exact_ci95": [
+                3.703,
+                3.784
+              ],
+              "speedup_vs_static": 1.265,
+              "speedup_vs_static_ci95": [
+                1.261,
+                1.268
+              ],
+              "paired_tps_delta_vs_exact": 19.42,
+              "paired_tps_delta_vs_exact_ci95": [
+                19.05,
+                19.81
+              ],
+              "paired_tps_delta_vs_static": 5.54,
+              "paired_tps_delta_vs_static_ci95": [
+                5.41,
+                5.69
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.02,
+              "ssd_mb_per_tok": 146.74,
+              "ssd_mb_per_tok_ci95": [
+                143.73,
+                149.79
+              ],
+              "ssd_reduction_vs_exact": 4.35
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 32.18,
+              "throughput_tps_ci95": [
+                31.02,
+                33.36
+              ],
+              "speedup_vs_exact": 4.546,
+              "speedup_vs_exact_ci95": [
+                4.405,
+                4.708
+              ],
+              "speedup_vs_static": 1.535,
+              "speedup_vs_static_ci95": [
+                1.491,
+                1.592
+              ],
+              "paired_tps_delta_vs_exact": 25.1,
+              "paired_tps_delta_vs_exact_ci95": [
+                24.05,
+                26.39
+              ],
+              "paired_tps_delta_vs_static": 11.22,
+              "paired_tps_delta_vs_static_ci95": [
+                10.23,
+                12.35
+              ],
+              "mean_draft_nodes_minus_anchor": 3.02,
+              "mean_accepted_tokens": 2.1,
+              "ssd_mb_per_tok": 123.05,
+              "ssd_mb_per_tok_ci95": [
+                119.09,
+                126.96
+              ],
+              "ssd_reduction_vs_exact": 5.18
+            }
+          }
+        },
+        "verbatim_burst": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 12.41,
+              "throughput_tps_ci95": [
+                12.31,
+                12.51
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.291,
+              "speedup_vs_static_ci95": [
+                0.29,
+                0.293
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -30.21,
+              "paired_tps_delta_vs_static_ci95": [
+                -30.4,
+                -30.02
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.76,
+              "ssd_mb_per_tok": 342.39,
+              "ssd_mb_per_tok_ci95": [
+                339.25,
+                345.59
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 42.62,
+              "throughput_tps_ci95": [
+                42.35,
+                42.87
+              ],
+              "speedup_vs_exact": 3.434,
+              "speedup_vs_exact_ci95": [
+                3.415,
+                3.452
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 30.21,
+              "paired_tps_delta_vs_exact_ci95": [
+                30.0,
+                30.41
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.72,
+              "ssd_mb_per_tok": 54.41,
+              "ssd_mb_per_tok_ci95": [
+                51.58,
+                57.32
+              ],
+              "ssd_reduction_vs_exact": 6.29
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 43.04,
+              "throughput_tps_ci95": [
+                42.76,
+                43.29
+              ],
+              "speedup_vs_exact": 3.468,
+              "speedup_vs_exact_ci95": [
+                3.449,
+                3.486
+              ],
+              "speedup_vs_static": 1.01,
+              "speedup_vs_static_ci95": [
+                1.009,
+                1.011
+              ],
+              "paired_tps_delta_vs_exact": 30.63,
+              "paired_tps_delta_vs_exact_ci95": [
+                30.44,
+                30.83
+              ],
+              "paired_tps_delta_vs_static": 0.42,
+              "paired_tps_delta_vs_static_ci95": [
+                0.4,
+                0.46
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.74,
+              "ssd_mb_per_tok": 46.57,
+              "ssd_mb_per_tok_ci95": [
+                43.78,
+                49.45
+              ],
+              "ssd_reduction_vs_exact": 7.35
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 78.95,
+              "throughput_tps_ci95": [
+                73.75,
+                83.61
+              ],
+              "speedup_vs_exact": 6.36,
+              "speedup_vs_exact_ci95": [
+                5.963,
+                6.724
+              ],
+              "speedup_vs_static": 1.852,
+              "speedup_vs_static_ci95": [
+                1.741,
+                1.971
+              ],
+              "paired_tps_delta_vs_exact": 66.53,
+              "paired_tps_delta_vs_exact_ci95": [
+                61.55,
+                70.87
+              ],
+              "paired_tps_delta_vs_static": 36.33,
+              "paired_tps_delta_vs_static_ci95": [
+                31.42,
+                41.27
+              ],
+              "mean_draft_nodes_minus_anchor": 8.15,
+              "mean_accepted_tokens": 5.79,
+              "ssd_mb_per_tok": 43.22,
+              "ssd_mb_per_tok_ci95": [
+                40.68,
+                46.06
+              ],
+              "ssd_reduction_vs_exact": 7.92
+            }
+          }
+        }
+      }
+    },
+    "Qwen4-35B": {
+      "model_name": "Qwen4-35B-A3B-oQ4e-mtp",
+      "architecture": {
+        "n_layers": 40,
+        "n_experts": 256,
+        "topk": 8,
+        "resident_fraction": 0.48,
+        "mb_per_expert": 1.77,
+        "penalty_space": "logit",
+        "native_mtp_depth": 3
+      },
+      "calibration_source": "live_m2_ultra_telemetry_and_generalization_profile",
+      "measured_max_min_kl_ratio": 35.22,
+      "measured_margin_p50": 0.1562,
+      "regimes": {
+        "cold_start": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 53.86,
+              "throughput_tps_ci95": [
+                53.5,
+                54.21
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.753,
+              "speedup_vs_static_ci95": [
+                0.751,
+                0.756
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -17.64,
+              "paired_tps_delta_vs_static_ci95": [
+                -17.86,
+                -17.42
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.76,
+              "ssd_mb_per_tok": 50.62,
+              "ssd_mb_per_tok_ci95": [
+                50.18,
+                51.05
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 71.49,
+              "throughput_tps_ci95": [
+                71.04,
+                71.94
+              ],
+              "speedup_vs_exact": 1.327,
+              "speedup_vs_exact_ci95": [
+                1.323,
+                1.332
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 17.64,
+              "paired_tps_delta_vs_exact_ci95": [
+                17.42,
+                17.86
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.4,
+              "ssd_mb_per_tok": 31.46,
+              "ssd_mb_per_tok_ci95": [
+                31.02,
+                31.9
+              ],
+              "ssd_reduction_vs_exact": 1.61
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 81.59,
+              "throughput_tps_ci95": [
+                81.04,
+                82.15
+              ],
+              "speedup_vs_exact": 1.515,
+              "speedup_vs_exact_ci95": [
+                1.508,
+                1.522
+              ],
+              "speedup_vs_static": 1.141,
+              "speedup_vs_static_ci95": [
+                1.138,
+                1.144
+              ],
+              "paired_tps_delta_vs_exact": 27.74,
+              "paired_tps_delta_vs_exact_ci95": [
+                27.41,
+                28.06
+              ],
+              "paired_tps_delta_vs_static": 10.1,
+              "paired_tps_delta_vs_static_ci95": [
+                9.84,
+                10.29
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.74,
+              "ssd_mb_per_tok": 28.29,
+              "ssd_mb_per_tok_ci95": [
+                26.92,
+                29.69
+              ],
+              "ssd_reduction_vs_exact": 1.79
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 91.87,
+              "throughput_tps_ci95": [
+                90.87,
+                92.84
+              ],
+              "speedup_vs_exact": 1.706,
+              "speedup_vs_exact_ci95": [
+                1.693,
+                1.719
+              ],
+              "speedup_vs_static": 1.285,
+              "speedup_vs_static_ci95": [
+                1.275,
+                1.294
+              ],
+              "paired_tps_delta_vs_exact": 38.02,
+              "paired_tps_delta_vs_exact_ci95": [
+                37.28,
+                38.73
+              ],
+              "paired_tps_delta_vs_static": 20.38,
+              "paired_tps_delta_vs_static_ci95": [
+                19.66,
+                21.05
+              ],
+              "mean_draft_nodes_minus_anchor": 8.69,
+              "mean_accepted_tokens": 3.72,
+              "ssd_mb_per_tok": 34.5,
+              "ssd_mb_per_tok_ci95": [
+                33.56,
+                35.44
+              ],
+              "ssd_reduction_vs_exact": 1.47
+            }
+          }
+        },
+        "warm_coding": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 61.97,
+              "throughput_tps_ci95": [
+                61.54,
+                62.43
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.789,
+              "speedup_vs_static_ci95": [
+                0.786,
+                0.792
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -16.57,
+              "paired_tps_delta_vs_static_ci95": [
+                -16.82,
+                -16.32
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.6,
+              "ssd_mb_per_tok": 34.37,
+              "ssd_mb_per_tok_ci95": [
+                34.02,
+                34.74
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 78.55,
+              "throughput_tps_ci95": [
+                78.03,
+                79.09
+              ],
+              "speedup_vs_exact": 1.267,
+              "speedup_vs_exact_ci95": [
+                1.263,
+                1.271
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 16.57,
+              "paired_tps_delta_vs_exact_ci95": [
+                16.33,
+                16.81
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.63,
+              "ssd_mb_per_tok": 7.95,
+              "ssd_mb_per_tok_ci95": [
+                7.64,
+                8.25
+              ],
+              "ssd_reduction_vs_exact": 4.33
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 78.55,
+              "throughput_tps_ci95": [
+                78.03,
+                79.09
+              ],
+              "speedup_vs_exact": 1.267,
+              "speedup_vs_exact_ci95": [
+                1.263,
+                1.271
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 16.57,
+              "paired_tps_delta_vs_exact_ci95": [
+                16.33,
+                16.81
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.63,
+              "ssd_mb_per_tok": 7.01,
+              "ssd_mb_per_tok_ci95": [
+                6.71,
+                7.31
+              ],
+              "ssd_reduction_vs_exact": 4.9
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 106.33,
+              "throughput_tps_ci95": [
+                99.77,
+                113.2
+              ],
+              "speedup_vs_exact": 1.716,
+              "speedup_vs_exact_ci95": [
+                1.609,
+                1.84
+              ],
+              "speedup_vs_static": 1.354,
+              "speedup_vs_static_ci95": [
+                1.275,
+                1.439
+              ],
+              "paired_tps_delta_vs_exact": 44.35,
+              "paired_tps_delta_vs_exact_ci95": [
+                37.83,
+                51.53
+              ],
+              "paired_tps_delta_vs_static": 27.78,
+              "paired_tps_delta_vs_static_ci95": [
+                21.24,
+                34.34
+              ],
+              "mean_draft_nodes_minus_anchor": 9.4,
+              "mean_accepted_tokens": 4.35,
+              "ssd_mb_per_tok": 8.27,
+              "ssd_mb_per_tok_ci95": [
+                7.81,
+                8.72
+              ],
+              "ssd_reduction_vs_exact": 4.16
+            }
+          }
+        },
+        "topic_switch": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 55.56,
+              "throughput_tps_ci95": [
+                55.14,
+                55.96
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.788,
+              "speedup_vs_static_ci95": [
+                0.785,
+                0.79
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -14.98,
+              "paired_tps_delta_vs_static_ci95": [
+                -15.19,
+                -14.78
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.5,
+              "ssd_mb_per_tok": 42.45,
+              "ssd_mb_per_tok_ci95": [
+                42.02,
+                42.89
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 70.54,
+              "throughput_tps_ci95": [
+                70.08,
+                70.98
+              ],
+              "speedup_vs_exact": 1.27,
+              "speedup_vs_exact_ci95": [
+                1.266,
+                1.274
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 14.98,
+              "paired_tps_delta_vs_exact_ci95": [
+                14.76,
+                15.19
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.36,
+              "ssd_mb_per_tok": 18.22,
+              "ssd_mb_per_tok_ci95": [
+                17.87,
+                18.61
+              ],
+              "ssd_reduction_vs_exact": 2.33
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 74.3,
+              "throughput_tps_ci95": [
+                73.81,
+                74.77
+              ],
+              "speedup_vs_exact": 1.337,
+              "speedup_vs_exact_ci95": [
+                1.333,
+                1.342
+              ],
+              "speedup_vs_static": 1.053,
+              "speedup_vs_static_ci95": [
+                1.053,
+                1.053
+              ],
+              "paired_tps_delta_vs_exact": 18.74,
+              "paired_tps_delta_vs_exact_ci95": [
+                18.5,
+                18.96
+              ],
+              "paired_tps_delta_vs_static": 3.76,
+              "paired_tps_delta_vs_static_ci95": [
+                3.73,
+                3.79
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.49,
+              "ssd_mb_per_tok": 12.86,
+              "ssd_mb_per_tok_ci95": [
+                12.53,
+                13.22
+              ],
+              "ssd_reduction_vs_exact": 3.3
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 88.26,
+              "throughput_tps_ci95": [
+                86.21,
+                90.84
+              ],
+              "speedup_vs_exact": 1.588,
+              "speedup_vs_exact_ci95": [
+                1.552,
+                1.629
+              ],
+              "speedup_vs_static": 1.251,
+              "speedup_vs_static_ci95": [
+                1.222,
+                1.285
+              ],
+              "paired_tps_delta_vs_exact": 32.7,
+              "paired_tps_delta_vs_exact_ci95": [
+                30.55,
+                35.31
+              ],
+              "paired_tps_delta_vs_static": 17.72,
+              "paired_tps_delta_vs_static_ci95": [
+                15.6,
+                20.1
+              ],
+              "mean_draft_nodes_minus_anchor": 9.31,
+              "mean_accepted_tokens": 3.62,
+              "ssd_mb_per_tok": 15.93,
+              "ssd_mb_per_tok_ci95": [
+                15.41,
+                16.47
+              ],
+              "ssd_reduction_vs_exact": 2.66
+            }
+          }
+        },
+        "verbatim_burst": {
+          "n_steps": 80,
+          "strategies": {
+            "exact_baseline": {
+              "throughput_tps": 65.77,
+              "throughput_tps_ci95": [
+                65.25,
+                66.31
+              ],
+              "speedup_vs_exact": 1.0,
+              "speedup_vs_exact_ci95": [
+                1.0,
+                1.0
+              ],
+              "speedup_vs_static": 0.813,
+              "speedup_vs_static_ci95": [
+                0.809,
+                0.817
+              ],
+              "paired_tps_delta_vs_exact": 0.0,
+              "paired_tps_delta_vs_exact_ci95": [
+                0.0,
+                0.0
+              ],
+              "paired_tps_delta_vs_static": -15.12,
+              "paired_tps_delta_vs_static_ci95": [
+                -15.42,
+                -14.82
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.68,
+              "ssd_mb_per_tok": 30.86,
+              "ssd_mb_per_tok_ci95": [
+                30.43,
+                31.3
+              ],
+              "ssd_reduction_vs_exact": 1.0
+            },
+            "static_calibrated_luckyroute": {
+              "throughput_tps": 80.89,
+              "throughput_tps_ci95": [
+                80.31,
+                81.49
+              ],
+              "speedup_vs_exact": 1.23,
+              "speedup_vs_exact_ci95": [
+                1.224,
+                1.235
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 15.12,
+              "paired_tps_delta_vs_exact_ci95": [
+                14.79,
+                15.42
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.71,
+              "ssd_mb_per_tok": 6.4,
+              "ssd_mb_per_tok_ci95": [
+                6.03,
+                6.76
+              ],
+              "ssd_reduction_vs_exact": 4.82
+            },
+            "zero_shot_online_clique": {
+              "throughput_tps": 80.89,
+              "throughput_tps_ci95": [
+                80.31,
+                81.49
+              ],
+              "speedup_vs_exact": 1.23,
+              "speedup_vs_exact_ci95": [
+                1.224,
+                1.235
+              ],
+              "speedup_vs_static": 1.0,
+              "speedup_vs_static_ci95": [
+                1.0,
+                1.0
+              ],
+              "paired_tps_delta_vs_exact": 15.12,
+              "paired_tps_delta_vs_exact_ci95": [
+                14.79,
+                15.42
+              ],
+              "paired_tps_delta_vs_static": 0.0,
+              "paired_tps_delta_vs_static_ci95": [
+                0.0,
+                0.0
+              ],
+              "mean_draft_nodes_minus_anchor": 3.0,
+              "mean_accepted_tokens": 2.71,
+              "ssd_mb_per_tok": 5.51,
+              "ssd_mb_per_tok_ci95": [
+                5.15,
+                5.87
+              ],
+              "ssd_reduction_vs_exact": 5.6
+            },
+            "unified_online_burst_tree": {
+              "throughput_tps": 169.47,
+              "throughput_tps_ci95": [
+                159.35,
+                178.06
+              ],
+              "speedup_vs_exact": 2.577,
+              "speedup_vs_exact_ci95": [
+                2.426,
+                2.718
+              ],
+              "speedup_vs_static": 2.095,
+              "speedup_vs_static_ci95": [
+                1.971,
+                2.204
+              ],
+              "paired_tps_delta_vs_exact": 103.7,
+              "paired_tps_delta_vs_exact_ci95": [
+                93.59,
+                112.49
+              ],
+              "paired_tps_delta_vs_static": 88.58,
+              "paired_tps_delta_vs_static_ci95": [
+                78.35,
+                97.25
+              ],
+              "mean_draft_nodes_minus_anchor": 9.89,
+              "mean_accepted_tokens": 6.74,
+              "ssd_mb_per_tok": 5.57,
+              "ssd_mb_per_tok_ci95": [
+                5.21,
+                5.96
+              ],
+              "ssd_reduction_vs_exact": 5.54
+            }
+          }
+        }
+      }
+    }
+  }
+}

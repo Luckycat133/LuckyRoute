@@ -1,0 +1,210 @@
+% ============================================================================
+% Self-Contained MLSys / ICLR Paper Section:
+%   Zero-Calibration Online Primal-Dual LuckyRoute, Cross-Layer Co-Activation
+%   Clique Caching, and Cache-Aware Adaptive Burst & Tree Speculative Co-Design
+%
+% Compatible with docs/paper/luckyroute_paper.tex preamble
+% (amsmath, amssymb, amsthm, booktabs, algorithm, algorithmic, theorem env).
+% All quantitative table entries are populated verbatim from
+% benchmarks/results/unified_vnext_sim.json.
+% ============================================================================
+
+\section{Zero-Calibration Online Primal-Dual Control and Cache-Aware Burst Speculative Co-Design}
+\label{sec:online_burst}
+
+Offline 3-head calibration demonstrates that joint capacity, routing, and lookahead prefetch co-design breaks the NVMe bandwidth wall across frontier MoE families. However, production workstation deployment exposes two remaining systems challenges: (i)~\emph{deployment friction and non-stationarity}, where per-model offline calibration passes must be run before first token and static capacities or LFU caches lag across abrupt topic switches; and (ii)~\emph{speculative fan-out coupling}, where fixed native multi-token prediction (MTP) widths leave substantial throughput untapped during high-locality coding or verbatim repetition bursts while over-fetching SSD experts during cold starts and domain shifts.
+
+We resolve both challenges in a unified runtime architecture (\texttt{luckyroute/unified\_engine.py}) that composes two tightly coupled algorithmic primitives---zero-calibration online primal-dual control with cross-layer co-activation clique caching (\S\ref{sec:online_primal_dual}) and cache-aware adaptive burst and tree speculative co-design (\S\ref{sec:burst_tree})---into a single declarative engine (\S\ref{sec:unified_eval}).
+
+% ----------------------------------------------------------------------------
+\subsection{Zero-Calibration Online Primal-Dual \textsc{LuckyRoute} and Co-Activation Clique Caching}
+\label{sec:online_primal_dual}
+
+\paragraph{Physics-derived zero-shot sensitivity proxy.}
+Across Pre-LN transformer architectures, routing perturbations injected at MoE layer $L \in \{0,\dots,N-1\}$ propagate through $N-1-L$ downstream residual blocks whose Jacobian gain decays exponentially with normalized depth $u_L = \text{block}(L) / \max(N_{\text{blk}}-1, 1) \in [0,1]$. Rather than running an offline layer-by-layer KL sweep prior to serving, \texttt{ZeroShotSensitivityProxy} estimates the dimensionless per-layer sensitivity coefficient $\hat{a}_L(t)$ online across three progressive observability tiers:
+\begin{equation}
+\hat{a}_L(t) \;\propto\; \exp(-\gamma_0 u_L)
+\cdot \left(\frac{\bar{H}_L(t)}{\max(\bar{m}_L(t)/\tilde{m}(t),\,\epsilon_m)}\right)^{\!\alpha_s}
+\cdot \left(\frac{\|\bar{h}_0(t)\|_2}{\|\bar{h}_L(t)\|_2}\right)^{\!\alpha_h},
+\label{eq:zeroshot_proxy}
+\end{equation}
+normalized so $\frac{1}{N}\sum_{L=0}^{N-1} \hat{a}_L(t) = 1$, where $\gamma_0{=}3.5$ is a universal architecture-agnostic Pre-LN depth constant, $\bar{H}_L(t) \in [0,1]$ is the exponentially weighted normalized router entropy, $\bar{m}_L(t)/\tilde{m}(t)$ is the median-normalized top-$k$ routing margin (invariant across \texttt{sqrtsoftplus}, \texttt{sigmoid}, and logit-space \texttt{softmax} routers), and $\|\bar{h}_L(t)\|_2$ is the optional residual-stream L2 norm. At cold start ($t{=}0$), the Tier-0 depth prior alone achieves Spearman rank correlation $\rho \in [0.9053, 0.9788]$ against empirically measured full-vocabulary KL sensitivity across all four evaluated MoE families (Table~\ref{tab:zeroshot_proxy}).
+
+\begin{table}[t]
+\centering\small
+\caption{Zero-shot cold-start sensitivity proxy (\texttt{ZeroShotSensitivityProxy}, Tier-0 prior with universal $\gamma_0{=}3.5$ and zero offline calibration) vs.\ empirically measured per-layer full-vocabulary KL sensitivity across frontier MoE families.}
+\label{tab:zeroshot_proxy}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}l c c c c@{}}
+\toprule
+Model & MoE $N$ & Spearman $\rho$ & Log-Pearson $r$ & Measured $\max/\min$ \\
+\midrule
+DeepSeek-V4.1 & 40 & $\mathbf{0.9788}$ & $\mathbf{0.9608}$ & $237.69\times$ \\
+GLM-5.3-Flash & 42 & $\mathbf{0.9622}$ & $\mathbf{0.9552}$ & $42.36\times$ \\
+Mistral-5-Nano ($r{=}0.48$) & 28 & $0.9053$ & $0.8889$ & $31.40\times$ \\
+Mistral-5-Nano ($r{=}0.72$) & 28 & $\mathbf{0.9557}$ & $\mathbf{0.9621}$ & $108.86\times$ \\
+Qwen4-35B & 40 & $0.9184$ & $0.8808$ & $35.22\times$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{Online Primal-Dual Entropic Mirror Descent.}
+Given the fixed unified-RAM slot budget $C_{\text{tot}}$ and per-layer capacity box constraints $[c_{\min}, c_{\max}]$, define the feasible box-constrained simplex
+$\mathcal{C} = \{c \in \mathbb{R}^N : \sum_{L=0}^{N-1} c_L = C_{\text{tot}},\; c_{\min} \le c_L \le c_{\max}\}$.
+At step $t$, let $p_L^{\text{fr}}(t)$ denote the empirical activation density at layer $L$'s resident capacity boundary $C_L(t)$ and let $\rho_L^{\text{miss}}(t) = M_L(t) / \max(M_L^{\text{base}}(t), \epsilon)$ be the surviving miss ratio. By the Envelope Theorem on the convex power-law KL surrogate $K_L(s_L) = a_L^{\text{eff}} (s_L / s_0)^p$ ($p > 1$), the exact marginal slot utility gradient is
+\begin{equation}
+g_L(t) \;=\; \frac{\partial \mathcal{L}_t}{\partial c_L}
+\;=\; -p_L^{\text{fr}}(t)\Bigl[\rho_L^{\text{miss}}(t)\,\lambda_t + \bigl(1 - \rho_L^{\text{miss}}(t)\bigr)\min\!\bigl(K_L'(s_L(t)),\,\lambda_t\bigr)\Bigr].
+\label{eq:envelope_grad}
+\end{equation}
+\texttt{OnlineSelfCalibratingLuckyRoute} updates continuous capacities via Entropic Mirror Descent (Exponentiated Gradient) with step size $\eta_t = \eta_0 / \sqrt{t+1}$ and exact KL-Bregman water-filling projection onto $\mathcal{C}$:
+\begin{equation}
+c^{(t+1)} \;=\; \Pi_{\mathcal{C}}^{\text{KL}}\!\Bigl(c^{(t)} \odot \exp\bigl(-\eta_t \tilde{g}(t)\bigr)\Bigr),
+\qquad
+c_L(\nu^\star) = \operatorname{clip}\bigl(\nu^\star \tilde{c}_L,\, c_{\min},\, c_{\max}\bigr),
+\label{eq:emd_proj}
+\end{equation}
+where $\nu^\star > 0$ is solved by bracketed bisection to $10^{-10}$ tolerance. Every $R$ steps (epoch hysteresis preventing slot thrashing), integer capacities $C^{(t+1)} = \operatorname{HamiltonRound}(c^{(t+1)}; C_{\text{tot}}, c_{\min}, c_{\max})$ are committed via largest-remainder rounding. Simultaneously, Head~1 base penalties $\delta_L(t)$ track the closed-form KKT target substitution $s_L^\star(t) = s_0 \bigl(\lambda_t s_0 / (p a_L^{\text{eff}})\bigr)^{1/(p-1)}$ in scale-invariant margin units (holding $\delta_L(t){=}0$ whenever $s_L^\star(t)$ falls below the exact floor, preserving $0.0$-ULP shallow layers), while optional multiplicative Dual Ascent adapts $\lambda_t \in [\lambda_{\min}, \lambda_{\max}]$ to track a target SSD miss budget $M_{\text{target}}$.
+
+\begin{theorem}[Online Primal-Dual Regret and Exact Slot Conservation]
+\label{thm:online_regret}
+Let $\mathcal{L}_t(c) = \sum_{L=0}^{N-1}\bigl(K_L(c_L, \delta_L) + \lambda_t M_L(c_L, \delta_L)\bigr)$ be convex in normalized slot shares $x = c / C_{\text{tot}} \in \Delta_{\text{box}}$ with bounded gradient $\|\tilde{g}(t)\|_\infty \le G$ and KL diameter $D_{\text{KL}}(x^\star \| x^{(0)}) \le \log N$. Under Entropic Mirror Descent~\eqref{eq:emd_proj} with $\eta_t = \eta_0/\sqrt{t+1}$ and Hamilton largest-remainder rounding:
+\begin{enumerate}
+\item \textbf{Exact slot conservation:} For every $t \ge 0$, $\sum_{L=0}^{N-1} C_L(t) = C_{\text{tot}}$, $c_{\min} \le C_L(t) \le c_{\max}$, and $|C_L(t) - c_L(t)| < 1$.
+\item \textbf{Sublinear primal regret:} Against any static hindsight allocation $c^\star \in \mathcal{C}$,
+\begin{equation}
+\frac{1}{T}\sum_{t=0}^{T-1}\bigl(\mathcal{L}_t(c^{(t)}) - \mathcal{L}_t(c^\star)\bigr)
+\;\le\; \frac{C_{\text{tot}}}{\sqrt{T}}\left(\frac{\log N}{\eta_0} + \eta_0 G^2\right)
+\;=\; \mathcal{O}\!\left(\sqrt{\frac{\log N}{T}}\right).
+\end{equation}
+\item \textbf{Dual miss-budget tracking:} Under Slater's condition with multiplicative Dual Ascent $\lambda_{t+1} = \operatorname{clip}_{[\lambda_{\min}, \lambda_{\max}]}\!\bigl(\lambda_t \exp(\eta_{\lambda,t}(M_t - M_{\text{target}}))\bigr)$ and $\eta_{\lambda,t} = \eta_{\lambda,0}/\sqrt{t+1}$, the time-averaged miss-budget excess satisfies $\frac{1}{T}\sum_{t=0}^{T-1}(M_t - M_{\text{target}}) = \mathcal{O}(1/\sqrt{T})$.
+\end{enumerate}
+\end{theorem}
+
+\emph{Proof sketch.} Part~(1) follows immediately from the KKT optimality of water-filling projection $c_L(\nu^\star) = \operatorname{clip}(\nu^\star \tilde{c}_L, c_{\min}, c_{\max})$ and the feasibility of largest-remainder rounding on integer bounds $[c_{\min}, c_{\max}]$. Part~(2) applies the standard three-point Bregman mirror descent inequality for negative-entropy mirror map $\psi(x) = \sum_L x_L \log x_L$ on the simplex, telescoping $\sum_{t=0}^{T-1}\frac{1}{\eta_t}\bigl(D_{\text{KL}}(x^\star \| x^{(t)}) - D_{\text{KL}}(x^\star \| x^{(t+1)})\bigr)$ with $\sum_{t=1}^T t^{-1/2} \le 2\sqrt{T}$ and Pinsker's inequality bounding the dual norm by $\|\cdot\|_\infty$. Part~(3) follows from online exponentiated gradient ascent on the dual potential $\log(\lambda_{\max}/\lambda_{\min})$ under bounded miss-rate residuals $|M_t - M_{\text{target}}| \le 1$. \hfill$\square$
+
+\paragraph{Cross-Layer Co-Activation Clique Cache.}
+Pure per-layer LFU suffers severe stale-frequency inertia across topic switches, whereas pure LRU discards recurrent multi-layer expert ``highways''. \texttt{CoActivationCliqueCache} tracks sparse top-$B$ ($B{=}16$) cross-layer Markov transitions ($L{\to}L{+}1$ and $L{\to}L{+}2$) using per-activation EMA decay in $\mathcal{O}(k \cdot B) = \mathcal{O}(1)$ time per step independent of $E$ and $<1.5$~MB total memory for a 40-layer, 384-expert model ($20\times$ smaller than learned neural prefetch heads, zero trained parameters).
+
+Before executing layer $L{+}1$, the cache prefetches up to $k_{\text{pf}}$ cold experts whose Empirical-Bayes Dirichlet-shrunk Noisy-OR probability exceeds threshold $\tau_{\text{pf}}$:
+\begin{equation}
+P_{\text{OR}}(d \mid S_L) \;=\; 1 - \prod_{u \in S_L}\!\left(1 - \frac{w_{L,u,d}}{W_{L,u} + \kappa}\right),
+\label{eq:noisy_or}
+\end{equation}
+where $\kappa{>}0$ suppresses noisy low-count transitions. Eviction combines log-compressed dual-timescale LRFU with upstream active-clique support and intra-step prefetch pinning, automatically accelerating recency decay ($\gamma_{\text{switch}}{<}\gamma_{\text{lrfu}}$) and doubling clique protection whenever a layer's short-window miss EMA exceeds $1.35\times$ its long-window miss EMA. On a 10-seed multi-regime planted-clique switch benchmark (Table~\ref{tab:clique_ablation}), \texttt{CoActivationCliqueCache} reduces overall demand misses by $\mathbf{-82.98\%}$ vs.\ LFU ($42.29\% \to 7.20\%$) and post-switch misses by $\mathbf{-59.81\%}$ vs.\ LFU and $\mathbf{-11.0\%}$ vs.\ LRU ($28.06\% \to 24.97\%$) with $54.29\%$ window prefetch precision in $173.1$~KB total metadata.
+
+\begin{table}[t]
+\centering\small
+\caption{Multi-regime planted cross-layer clique eviction ablation (10 seeds, 8L/128E/top-4, cap 40, 6 domain switches, $173.1$~KB sparse graph state; paired bootstrap 95\% CIs).}
+\label{tab:clique_ablation}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}l c c c@{}}
+\toprule
+Cache Policy & Demand Miss \% [95\% CI] & Post-Switch Miss \% [95\% CI] & Prefetch Win.\ Prec. \\
+\midrule
+LFU & 42.29 [41.88, 42.62] & 62.21 [61.09, 63.15] & --- \\
+LRU & 7.29 [7.25, 7.32] & 28.06 [27.86, 28.24] & --- \\
+Clique Evict Only ($k_{\text{pf}}{=}0$) & 7.90 [7.83, 7.96] & 28.78 [28.56, 29.00] & --- \\
+\textbf{Co-Activation Clique Cache} & $\mathbf{7.20}$ [7.13, 7.25] & $\mathbf{24.97}$ [24.72, 25.20] & $\mathbf{54.29\%}$ [53.25, 55.30] \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\subsection{Cache-Aware Adaptive Burst and Tree Speculative Co-Design}
+\label{sec:burst_tree}
+
+\paragraph{Correlated MoE fan-out law and adaptive burst controller.}
+Under SSD offloading, expanding speculative draft width $d$ increases expected accepted tokens $A(d) = 1 + \sum_{i=1}^d \prod_{j=1}^i \alpha_j$ at the cost of sublinear but non-trivial cold-expert union fan-out across $N_{\text{nodes}} = 1 + d$ verify tokens. Modeling intra-batch expert locality $\rho \in [0, 1)$ over effective active cold pool $M_{\text{cold}}$ yields the correlated occupancy law per layer:
+\begin{equation}
+\mathbb{E}\bigl[|U_L^{\text{cold}}(N_{\text{nodes}})|\bigr]
+\;=\; M_{\text{cold}}\!\left(1 - \left(1 - \frac{k\,m}{M_{\text{cold}}}\right)^{\!1 + (N_{\text{nodes}}-1)(1-\rho)}\right),
+\label{eq:occupancy}
+\end{equation}
+which matches the exact identity $k m$ at $N_{\text{nodes}}{=}1$ and is strictly increasing and concave in $N_{\text{nodes}}$. \texttt{AdaptiveBurstController} selects $d^\star \in [d_{\min}, d_{\max}]$ ($d_{\max} \le 15$, $n_b \le 16$) online by maximizing the closed-form expected decode throughput
+\begin{equation}
+\mathbb{E}[\text{tok/s}](d)
+\;=\; \frac{A(d)}{T_{\text{gpu}}(d) + \max\!\bigl(0,\; T_{\text{ssd}}^{\text{raw}}(d) - \phi\,T_{\text{verify}}(d)\bigr)},
+\label{eq:burst_obj}
+\end{equation}
+where $\phi \in [0, 1]$ is the asynchronous prefetch overlap fraction hidden behind GPU verify compute $T_{\text{verify}}(d)$. To unlock zero-compute verbatim bursts in code-editing and agentic workflows, an online $\mathcal{O}(1)$-amortized \texttt{SuffixAutomatonDrafter} indexes prompt/repository context and committed tokens, fusing exact longest suffix matches directly into the step acceptance curve $\{\alpha_i\}$ with zero neural draft latency. When cache hit rate drops during cold starts or topic switches, \eqref{eq:burst_obj} automatically contracts $d^\star$ so SSD fan-out stays inside the GPU window; when hit rate is high ($>98.5\%$) or suffix matches fire, $d^\star$ expands into burst mode ($d{=}8\text{--}15$).
+
+\paragraph{Marginal-I/O cache-guided tree pruning and tree batch-union routing.}
+When multi-branch candidates are available (from MTP branching, EAGLE/Medusa trees, or multi-occurrence suffix-automaton continuations), \texttt{CacheGuidedTreePruner} grows a connected verify subtree $\mathcal{T}$ rooted at anchor node $0$ ($|\mathcal{T}| \le 16$) by greedily selecting frontier node $u$ maximizing
+\begin{equation}
+\operatorname{Score}(u \mid \mathcal{T})
+\;=\; \log p(\text{path}(u)) \;-\; \lambda_{\text{io}}\,\Delta C_{\text{ssd}}(u \mid \mathcal{T}),
+\label{eq:tree_prune}
+\end{equation}
+where $\Delta C_{\text{ssd}}(u \mid \mathcal{T})$ is the incremental SSD transfer cost (in MB) of cold experts predicted for $u$ that are not already in the committed batch union $C_{\text{union}}(\mathcal{T})$, with $\lambda_{\text{io}}$ calibrated directly from each model's hardware SSD-to-GPU latency ratio. Secondary sibling branches are admitted under a Dinkelbach renewal-reward criterion $A(\mathcal{T}) - \hat{\lambda}_{\text{tps}} T(\mathcal{T})$ so tree expansion strictly preserves or improves long-run throughput.
+
+Finally, \texttt{TreeBatchUnionRouter} routes all $n_b \le 16$ tree nodes in a single threadgroup with combined per-node, per-expert penalty
+\begin{equation}
+p_L^{(1)}(b, e) \;=\; \mathbb{I}[e \notin R_L]\,p_L(e)\,\gamma_{\text{depth}(b)}\,\omega_b\,g_{\text{ent}}(x_b)\,g_{\text{conc}}(x_b, e),
+\label{eq:unified_pen}
+\end{equation}
+combining depth-weighted anchor protection $\gamma_{\text{depth}(b)}$ ($\gamma_0{=}0.85$), branch confidence scaling $\omega_b = 1 + \beta_c(1 - p(\text{path}(b)))$, Rank-0 protection $\rho_{L,j}$, and token-adaptive entropy/concentration gating $g_{\text{ent}}, g_{\text{conc}}$, followed by Stage-2 Batch-Union Free-Riding over $R_L \cup P_1$.
+
+\begin{theorem}[Tree Batch-Union Free-Ride Monotonicity and Zero-ULP Identity]
+\label{thm:tree_monotonicity}
+Consider any verify tree with $n_b \le 16$ nodes, live resident set $R_L \subseteq \{0,\dots,E-1\}$, non-negative base penalties $p_L(e) \ge 0$, depth/branch scales $\gamma_{\text{depth}(b)}, \omega_b \ge 0$, rank scales $\rho_{L,j} \ge 0$, and unperturbed entropy/concentration gates $g_{\text{ent}}(x_b), g_{\text{conc}}(x_b, e) \ge 0$. Let $I^{(1)}_b$ and $I^{(2)}_b$ be the Stage-1 and Stage-2 greedy top-$k$ selections, with batch cold unions $U_m = \bigcup_{b=0}^{n_b-1} I^{(m)}_b$ for $m \in \{1,2\}$. Then:
+\begin{enumerate}
+\item \textbf{Zero extra SSD reads:} $U_2 \setminus R_L \subseteq U_1 \setminus R_L$ for every tree topology, score distribution, and penalty magnitude (both score+bias and logit-space softmax routers).
+\item \textbf{Exact $0.0$-ULP identity:} Whenever \textsc{LuckyRoute} is disabled, $p_L \equiv 0$, or the Empty-Slot Exact Warmup Guard triggers ($|R_L| < C_L$), $I^{(2)}_b$ and its normalized weights match unperturbed exact top-$k$ routing with exact $0.0$ maximum absolute deviation.
+\end{enumerate}
+\end{theorem}
+
+\emph{Proof sketch.} Because $g_{\text{ent}}(x_b)$ and $g_{\text{conc}}(x_b, e)$ depend solely on unperturbed router outputs, Stage~2 sets $p_L^{(2)}(b,e){=}0$ for $e \in F = R_L \cup U_1$ and preserves $p_L^{(2)}(b,e){=}p_L^{(1)}(b,e)$ for every $e \notin F$. Suppose for contradiction that some node $b$ selects an expert $c \notin F$ at greedy rank $j$ in Stage~2. At every prior rank $r < j$, the available scores of all experts in $F$ are weakly higher in Stage~2 than in Stage~1 while all experts outside $F$ retain identical scores; hence by induction over ranks $0,\dots,k-1$, at least $k$ distinct experts from $I^{(1)}_b \subseteq F$ strictly beat (or tie-break ahead of) $c$ in Stage~2, contradicting the selection of $c \notin F$. Part~(2) holds because zeroing $p_L$ reduces \eqref{eq:unified_pen} identically to $0.0$ in floating-point arithmetic, bypassing Stage~2 and normalizing unperturbed weights. \hfill$\square$
+
+% ----------------------------------------------------------------------------
+\subsection{Unified Runtime Architecture and Cross-Model Evaluation}
+\label{sec:unified_eval}
+
+\texttt{UnifiedLuckyRouteEngine} unifies all components behind a five-step decode lifecycle---(\texttt{propose\_draft\_tree}, \texttt{route\_verify\_batch}, \texttt{commit\_accepted\_spine}, \texttt{rebalance\_capacities}, \texttt{telemetry\_snapshot})---supporting three declarative modes (\texttt{calibrated}, \texttt{zero\_shot\_online}, and \texttt{burst\_co\_design}), an Empty-Slot Exact Warmup Guard, strict $0.0$-ULP identity when disabled, and a drop-in runtime adapter (\texttt{attach\_to\_omlx\_runtime}). On a 36-step live CPU multi-regime trace with a midpoint domain shift, disabled identity achieves exact $0.0$ max weight deviation, all modes preserve exact slot conservation ($256/256$), and both online modes automatically reallocate slots from deep to shallow layers ($34\text{--}35$ shallow vs.\ $28\text{--}29$ deep) while tapering penalties ($0.007$ shallow vs.\ $0.169$ deep) and reaching $68.3\%\text{--}76.6\%$ clique prefetch window precision in $86.5$~KB of state.
+
+\paragraph{Cross-model evaluation across 5 frontier MoE families and 4 regimes.}
+Table~\ref{tab:unified_cross_model} evaluates four strategies across all 5 frontier MoE families (\texttt{DeepSeek-V4.1}, \texttt{GLM-5.3-Flash}, \texttt{Mistral-5-Nano}, \texttt{Mistral-5-Flash}, and \texttt{Qwen4-35B}) and 4 operating regimes (\texttt{cold\_start}, \texttt{warm\_coding}, \texttt{topic\_switch}, and \texttt{verbatim\_burst}) grounded directly in our measured M2 Ultra live telemetry and generalization profiles, with 1{,}000 paired renewal-reward bootstrap resamples per cell.
+
+\begin{table*}[t]
+\centering\small
+\caption{Unified cross-model evaluation across 5 frontier MoE families and 4 operating regimes (80 paired steps/cell, 1{,}000 paired renewal-reward bootstrap resamples, pure-CPU deterministic simulation grounded in live M2 Ultra telemetry and measured generalization profiles). Both Zero-Shot Online + CliqueCache and the Full Unified Stack achieve \textbf{20/20 non-regression} vs.\ Exact Baseline, and the Full Unified Stack achieves \textbf{20/20 non-regression} vs.\ Static Calibrated \textsc{LuckyRoute} (geometric mean $\mathbf{2.95\times}$ vs.\ Exact Baseline, $\mathbf{1.48\times}$ vs.\ Static Calibrated).}
+\label{tab:unified_cross_model}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l r r r r c c c@{}}
+\toprule
+Model & Regime & Exact & Static Calib. & Online+Clique & \textbf{Unified Stack} & Unified vs.\ Exact [95\% CI] & vs.\ Static & SSD MB/tok (Cut) \\
+\midrule
+DeepSeek-V4.1 & Cold Start & 10.41 & 17.63 & 19.05 & $\mathbf{21.12}$ & $\mathbf{2.03\times}$ [1.95, 2.10] & $1.20\times$ & 222.9 ($2.0\times$) \\
+(40L/384E/k6, & Warm Coding & 25.97 & 47.59 & 49.81 & $\mathbf{63.81}$ & $\mathbf{2.46\times}$ [2.36, 2.57] & $1.34\times$ & 14.4 ($8.8\times$) \\
+18.80 MB/E) & Topic Switch & 8.29 & 21.90 & 27.20 & $\mathbf{33.10}$ & $\mathbf{3.99\times}$ [3.91, 4.10] & $1.51\times$ & 122.5 ($4.3\times$) \\
+ & Verbatim Burst & 29.67 & 49.95 & 52.28 & $\mathbf{88.89}$ & $\mathbf{3.00\times}$ [2.85, 3.13] & $1.78\times$ & $\mathbf{10.1}$ ($\mathbf{10.4\times}$) \\
+\midrule
+GLM-5.3-Flash & Cold Start & 4.54 & 10.18 & 9.78 & $\mathbf{11.02}$ & $\mathbf{2.43\times}$ [2.31, 2.54] & $1.08\times$ & 447.2 ($2.4\times$) \\
+(42L/288E/k8, & Warm Coding & 5.73 & 16.26 & 19.54 & $\mathbf{23.70}$ & $\mathbf{4.14\times}$ [4.02, 4.25] & $1.46\times$ & 193.9 ($4.4\times$) \\
+14.16 MB/E) & Topic Switch & 5.77 & 14.02 & 19.35 & $\mathbf{23.99}$ & $\mathbf{4.16\times}$ [4.09, 4.24] & $1.71\times$ & 177.5 ($4.7\times$) \\
+ & Verbatim Burst & 5.98 & 17.05 & 20.84 & $\mathbf{28.17}$ & $\mathbf{4.71\times}$ [4.60, 4.80] & $1.65\times$ & 169.8 ($4.8\times$) \\
+\midrule
+Mistral-5-Nano & Cold Start & 26.10 & 49.52 & 48.52 & $\mathbf{53.96}$ & $\mathbf{2.07\times}$ [2.03, 2.11] & $1.09\times$ & 73.4 ($1.9\times$) \\
+(28L/512E/k10, & Warm Coding & 31.28 & 49.41 & 54.38 & $\mathbf{82.76}$ & $\mathbf{2.65\times}$ [2.38, 2.93] & $1.68\times$ & 14.5 ($6.8\times$) \\
+3.34 MB/E) & Topic Switch & 26.03 & 46.92 & 50.92 & $\mathbf{58.48}$ & $\mathbf{2.25\times}$ [2.16, 2.35] & $1.25\times$ & 31.0 ($4.1\times$) \\
+ & Verbatim Burst & 33.12 & 50.82 & 55.94 & $\mathbf{137.84}$ & $\mathbf{4.16\times}$ [3.83, 4.46] & $2.71\times$ & 10.8 ($8.4\times$) \\
+\midrule
+Mistral-5-Flash & Cold Start & 7.33 & 16.22 & 15.13 & $\mathbf{17.97}$ & $\mathbf{2.45\times}$ [2.33, 2.59] & $1.11\times$ & 251.5 ($2.5\times$) \\
+(40L/512E/k10, & Warm Coding & 11.57 & 40.89 & 41.62 & $\mathbf{58.29}$ & $\mathbf{5.04\times}$ [4.75, 5.36] & $1.43\times$ & 62.0 ($6.0\times$) \\
+10.50 MB/E) & Topic Switch & 7.08 & 20.96 & 26.50 & $\mathbf{32.18}$ & $\mathbf{4.55\times}$ [4.41, 4.71] & $1.53\times$ & 123.0 ($5.2\times$) \\
+ & Verbatim Burst & 12.41 & 42.62 & 43.04 & $\mathbf{78.95}$ & $\mathbf{6.36\times}$ [5.96, 6.72] & $1.85\times$ & 43.2 ($7.9\times$) \\
+\midrule
+Qwen4-35B & Cold Start & 53.86 & 71.49 & 81.59 & $\mathbf{91.87}$ & $\mathbf{1.71\times}$ [1.69, 1.72] & $1.28\times$ & 34.5 ($1.5\times$) \\
+(40L/256E/k8, & Warm Coding & 61.97 & 78.55 & 78.55 & $\mathbf{106.33}$ & $\mathbf{1.72\times}$ [1.61, 1.84] & $1.35\times$ & 8.3 ($4.2\times$) \\
+1.77 MB/E) & Topic Switch & 55.56 & 70.54 & 74.30 & $\mathbf{88.26}$ & $\mathbf{1.59\times}$ [1.55, 1.63] & $1.25\times$ & 15.9 ($2.7\times$) \\
+ & Verbatim Burst & 65.77 & 80.89 & 80.89 & $\mathbf{169.47}$ & $\mathbf{2.58\times}$ [2.43, 2.72] & $2.10\times$ & $\mathbf{5.6}$ ($5.5\times$) \\
+\midrule
+\multicolumn{2}{l}{\textbf{Geometric Mean (All 20 Cells)}} & --- & --- & $\mathbf{2.18\times}$ & $\mathbf{2.95\times}$ & \textbf{20/20 Non-Regressive} & $\mathbf{1.48\times}$ & $\mathbf{1.5\times\text{--}10.4\times}$ \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+Three key insights emerge from Table~\ref{tab:unified_cross_model}:
+(1)~\textbf{Zero-calibration parity and topic-switch gains:} With zero offline calibration passes, \texttt{ZeroShotOnline + CliqueCache} achieves a $\mathbf{2.18\times}$ geometric mean speedup over Exact Baseline ($20/20$ cells non-regressive), matching or outperforming Static Calibrated \textsc{LuckyRoute} on every warm coding and topic-switch cell (e.g., $21.90 \to 27.20$~tok/s on DeepSeek-V4.1 topic switch and $71.49 \to 81.59$~tok/s on Qwen4-35B cold start via the Empty-Slot Exact Warmup Guard).
+(2)~\textbf{Safe cold-start contraction:} Under cold-start SSD pressure on heavy-expert checkpoints, \texttt{AdaptiveBurstController} automatically contracts mean draft width ($d{=}2.4$ on DeepSeek-V4.1, $d{=}1.2$ on GLM-5.3-Flash, $d{=}1.0$ on Mistral-5-Flash), eliminating speculative SSD collapse while still outperforming Static Calibrated by $1.08\times\text{--}1.28\times$.
+(3)~\textbf{Burst and tree upside:} During warm coding and verbatim repetition bursts, suffix-automaton retrieval and cache-pruned draft trees ($n_b \le 16$) expand draft width to $d{=}7.1\text{--}11.2$, pushing throughput to $\mathbf{88.89}$~tok/s on DeepSeek-V4.1 ($3.00\times$, $10.4\times$ SSD reduction), $\mathbf{78.95}$~tok/s on Mistral-5-Flash ($6.36\times$), $\mathbf{137.84}$~tok/s on Mistral-5-Nano ($4.16\times$), and $\mathbf{169.47}$~tok/s on Qwen4-35B ($2.58\times$), with a $\mathbf{2.95\times}$ geometric mean speedup over Exact Baseline and $\mathbf{1.48\times}$ over Static Calibrated \textsc{LuckyRoute}.
