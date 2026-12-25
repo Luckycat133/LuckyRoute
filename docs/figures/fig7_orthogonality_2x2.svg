@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 410" width="980" height="410" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; background:#ffffff;">
-<text x="490" y="28" text-anchor="middle" font-size="16" font-weight="700" fill="#111827">2×2 Kernel–Algorithm Orthogonality, Head-0 Co-Design Necessity &amp; LuckyRoute v3 (Pristine SpeedBench, n=3)</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 415" width="980" height="415" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; background:#ffffff;">
+<text x="490" y="28" text-anchor="middle" font-size="16" font-weight="700" fill="#111827">2×2 Kernel–Algorithm Orthogonality, Head 0 Co-Design Necessity &amp; LuckyRoute Tiers (SpeedBench, n=3)</text>
 <rect x="58" y="62" width="500" height="268" fill="#f9fafb" stroke="#e5e7eb" rx="6"/>
 <text x="308.0" y="52" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1f2937">(a) Decode Throughput (tok/s, 95% CI): Coding Warm vs 50k Cached</text>
 <line x1="58" y1="280.4" x2="558" y2="280.4" stroke="#e5e7eb" stroke-dasharray="3,3"/>
@@ -20,10 +20,10 @@
 <line x1="105.2" y1="264.9" x2="105.2" y2="281.8" stroke="#111827" stroke-width="1.2"/>
 <line x1="102.2" y1="264.9" x2="108.2" y2="264.9" stroke="#111827" stroke-width="1.2"/>
 <line x1="102.2" y1="281.8" x2="108.2" y2="281.8" stroke="#111827" stroke-width="1.2"/>
-<text x="82.7" y="242.5" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">24.9</text>
-<text x="104.7" y="268.4" text-anchor="middle" font-size="8.5" fill="#374151">17.1</text>
-<text x="93.7" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">S0: Stock</text>
-<text x="93.7" y="356" text-anchor="middle" font-size="8.5" fill="#4b5563">Off</text>
+<text x="82.2" y="222.2" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">24.9</text>
+<text x="105.2" y="259.9" text-anchor="middle" font-size="8.5" fill="#374151">17.1</text>
+<text x="93.7" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">Stock</text>
+<text x="93.7" y="356" text-anchor="middle" font-size="8.5" fill="#4b5563">Baseline</text>
 <rect x="144.1" y="248.3" width="19" height="81.7" fill="#64748b" rx="2"/>
 <rect x="167.1" y="271.9" width="19" height="58.1" fill="#64748b" fill-opacity="0.52" stroke="#64748b" stroke-width="1" rx="2"/>
 <line x1="153.6" y1="222.8" x2="153.6" y2="273.8" stroke="#111827" stroke-width="1.2"/>
@@ -32,10 +32,10 @@
 <line x1="176.6" y1="265.5" x2="176.6" y2="278.3" stroke="#111827" stroke-width="1.2"/>
 <line x1="173.6" y1="265.5" x2="179.6" y2="265.5" stroke="#111827" stroke-width="1.2"/>
 <line x1="173.6" y1="278.3" x2="179.6" y2="278.3" stroke="#111827" stroke-width="1.2"/>
-<text x="154.1" y="243.3" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">24.7</text>
-<text x="176.1" y="266.9" text-anchor="middle" font-size="8.5" fill="#374151">17.6</text>
-<text x="165.1" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">E0: R10</text>
-<text x="165.1" y="356" text-anchor="middle" font-size="8.5" fill="#4b5563">Off</text>
+<text x="153.6" y="217.8" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">24.7</text>
+<text x="176.6" y="260.5" text-anchor="middle" font-size="8.5" fill="#374151">17.6</text>
+<text x="165.1" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">Kernels</text>
+<text x="165.1" y="356" text-anchor="middle" font-size="8.5" fill="#4b5563">Only</text>
 <rect x="215.6" y="250.8" width="19" height="79.2" fill="#d97706" rx="2"/>
 <rect x="238.6" y="264.6" width="19" height="65.4" fill="#d97706" fill-opacity="0.52" stroke="#d97706" stroke-width="1" rx="2"/>
 <line x1="225.1" y1="226.4" x2="225.1" y2="275.2" stroke="#111827" stroke-width="1.2"/>
@@ -44,10 +44,10 @@
 <line x1="248.1" y1="254.2" x2="248.1" y2="275.1" stroke="#111827" stroke-width="1.2"/>
 <line x1="245.1" y1="254.2" x2="251.1" y2="254.2" stroke="#111827" stroke-width="1.2"/>
 <line x1="245.1" y1="275.1" x2="251.1" y2="275.1" stroke="#111827" stroke-width="1.2"/>
-<text x="225.6" y="245.8" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">23.9</text>
-<text x="247.6" y="259.6" text-anchor="middle" font-size="8.5" fill="#374151">19.8</text>
-<text x="236.6" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">E15: R10</text>
-<text x="236.6" y="356" text-anchor="middle" font-size="8.5" fill="#4b5563">Head0 Only</text>
+<text x="225.1" y="221.4" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">23.9</text>
+<text x="248.1" y="249.2" text-anchor="middle" font-size="8.5" fill="#374151">19.8</text>
+<text x="236.6" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">Head 0</text>
+<text x="236.6" y="356" text-anchor="middle" font-size="8.5" fill="#4b5563">Only</text>
 <rect x="287.0" y="206.4" width="19" height="123.6" fill="#0284c7" rx="2"/>
 <rect x="310.0" y="235.9" width="19" height="94.1" fill="#0284c7" fill-opacity="0.52" stroke="#0284c7" stroke-width="1" rx="2"/>
 <line x1="296.5" y1="186.5" x2="296.5" y2="226.3" stroke="#111827" stroke-width="1.2"/>
@@ -56,10 +56,10 @@
 <line x1="319.5" y1="212.3" x2="319.5" y2="259.4" stroke="#111827" stroke-width="1.2"/>
 <line x1="316.5" y1="212.3" x2="322.5" y2="212.3" stroke="#111827" stroke-width="1.2"/>
 <line x1="316.5" y1="259.4" x2="322.5" y2="259.4" stroke="#111827" stroke-width="1.2"/>
-<text x="297.0" y="201.4" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">37.4</text>
-<text x="319.0" y="230.9" text-anchor="middle" font-size="8.5" fill="#374151">28.5</text>
-<text x="308.0" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">S0+Lucky</text>
-<text x="308.0" y="356" text-anchor="middle" font-size="8.5" fill="#4b5563">(No R10)</text>
+<text x="296.5" y="181.5" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">37.4</text>
+<text x="319.5" y="207.3" text-anchor="middle" font-size="8.5" fill="#374151">28.5</text>
+<text x="308.0" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">LuckyRoute</text>
+<text x="308.0" y="356" text-anchor="middle" font-size="8.5" fill="#4b5563">(Stock K.)</text>
 <rect x="358.4" y="151.3" width="19" height="178.7" fill="#2563eb" rx="2"/>
 <rect x="381.4" y="172.9" width="19" height="157.1" fill="#2563eb" fill-opacity="0.52" stroke="#2563eb" stroke-width="1" rx="2"/>
 <line x1="367.9" y1="116.8" x2="367.9" y2="185.8" stroke="#111827" stroke-width="1.2"/>
@@ -68,10 +68,10 @@
 <line x1="390.9" y1="140.6" x2="390.9" y2="205.3" stroke="#111827" stroke-width="1.2"/>
 <line x1="387.9" y1="140.6" x2="393.9" y2="140.6" stroke="#111827" stroke-width="1.2"/>
 <line x1="387.9" y1="205.3" x2="393.9" y2="205.3" stroke="#111827" stroke-width="1.2"/>
-<text x="368.4" y="146.3" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">54.0</text>
-<text x="390.4" y="167.9" text-anchor="middle" font-size="8.5" fill="#374151">47.5</text>
-<text x="379.4" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">E10: R10</text>
-<text x="379.4" y="356" text-anchor="middle" font-size="8.5" fill="#4b5563">Joint v2</text>
+<text x="367.9" y="111.8" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">54.0</text>
+<text x="390.9" y="135.6" text-anchor="middle" font-size="8.5" fill="#374151">47.5</text>
+<text x="379.4" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">LuckyRoute</text>
+<text x="379.4" y="356" text-anchor="middle" font-size="8.5" fill="#4b5563">(Base)</text>
 <rect x="429.9" y="143.2" width="19" height="186.8" fill="#7c3aed" rx="2"/>
 <rect x="452.9" y="179.6" width="19" height="150.4" fill="#7c3aed" fill-opacity="0.52" stroke="#7c3aed" stroke-width="1" rx="2"/>
 <line x1="439.4" y1="116.4" x2="439.4" y2="170.0" stroke="#111827" stroke-width="1.2"/>
@@ -80,10 +80,10 @@
 <line x1="462.4" y1="169.5" x2="462.4" y2="189.8" stroke="#111827" stroke-width="1.2"/>
 <line x1="459.4" y1="169.5" x2="465.4" y2="169.5" stroke="#111827" stroke-width="1.2"/>
 <line x1="459.4" y1="189.8" x2="465.4" y2="189.8" stroke="#111827" stroke-width="1.2"/>
-<text x="439.9" y="138.2" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">56.5</text>
-<text x="461.9" y="174.6" text-anchor="middle" font-size="8.5" fill="#374151">45.5</text>
-<text x="450.9" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">E14: R10</text>
-<text x="450.9" y="356" text-anchor="middle" font-size="8.5" fill="#4b5563">Lucky v3S</text>
+<text x="439.4" y="111.4" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">56.5</text>
+<text x="462.4" y="164.5" text-anchor="middle" font-size="8.5" fill="#374151">45.5</text>
+<text x="450.9" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">LuckyRoute</text>
+<text x="450.9" y="356" text-anchor="middle" font-size="8.5" fill="#4b5563">(Speed)</text>
 <rect x="501.3" y="130.3" width="19" height="199.7" fill="#059669" rx="2"/>
 <rect x="524.3" y="188.4" width="19" height="141.6" fill="#059669" fill-opacity="0.52" stroke="#059669" stroke-width="1" rx="2"/>
 <line x1="510.8" y1="97.2" x2="510.8" y2="163.3" stroke="#111827" stroke-width="1.2"/>
@@ -92,11 +92,11 @@
 <line x1="533.8" y1="168.6" x2="533.8" y2="208.1" stroke="#111827" stroke-width="1.2"/>
 <line x1="530.8" y1="168.6" x2="536.8" y2="168.6" stroke="#111827" stroke-width="1.2"/>
 <line x1="530.8" y1="208.1" x2="536.8" y2="208.1" stroke="#111827" stroke-width="1.2"/>
-<text x="511.3" y="125.3" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">60.4</text>
-<text x="533.3" y="183.4" text-anchor="middle" font-size="8.5" fill="#374151">42.8</text>
-<text x="522.3" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">E13: R10</text>
-<text x="522.3" y="356" text-anchor="middle" font-size="8.5" fill="#4b5563">Lucky v3P</text>
-<text x="68" y="78" font-size="9.5" fill="#374151">Solid = Coding Warm | Light = 50k Cached (R10 alone: 1.03×; Lucky alone: 1.66×; Together: 2.77×)</text>
+<text x="510.8" y="92.2" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">60.4</text>
+<text x="533.8" y="163.6" text-anchor="middle" font-size="8.5" fill="#374151">42.8</text>
+<text x="522.3" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">LuckyRoute</text>
+<text x="522.3" y="356" text-anchor="middle" font-size="8.5" fill="#4b5563">(Balanced)</text>
+<text x="68" y="78" font-size="9.5" fill="#374151">Solid = Coding Warm | Light = 50k Cached (Kernels alone: 1.03×; LuckyRoute alone: 1.66×; Together: 2.77×)</text>
 <rect x="610" y="62" width="340" height="268" fill="#f9fafb" stroke="#e5e7eb" rx="6"/>
 <text x="780.0" y="52" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1f2937">(b) 50k SSD Reads (GiB) &amp; GPU Power (W)</text>
 <line x1="610" y1="280.4" x2="950" y2="280.4" stroke="#e5e7eb" stroke-dasharray="3,3"/>
@@ -111,25 +111,32 @@
 <text x="602" y="86.0" text-anchor="end" font-size="10" fill="#6b7280">75</text>
 <rect x="620.3" y="111.6" width="28" height="218.4" fill="#ef4444" fill-opacity="0.72" rx="2"/>
 <text x="634.3" y="107.6" text-anchor="middle" font-size="8.5" font-weight="700" fill="#991b1b">66.1G</text>
-<text x="634.3" y="346" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">S0: Stock</text>
+<text x="634.3" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">Stock</text>
+<text x="634.3" y="356" text-anchor="middle" font-size="8" fill="#4b5563">Base</text>
 <rect x="668.9" y="145.0" width="28" height="185.0" fill="#ef4444" fill-opacity="0.72" rx="2"/>
 <text x="682.9" y="141.0" text-anchor="middle" font-size="8.5" font-weight="700" fill="#991b1b">56.0G</text>
-<text x="682.9" y="346" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">E0: R10</text>
+<text x="682.9" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">Kernels</text>
+<text x="682.9" y="356" text-anchor="middle" font-size="8" fill="#4b5563">Only</text>
 <rect x="717.4" y="117.8" width="28" height="212.2" fill="#ef4444" fill-opacity="0.72" rx="2"/>
 <text x="731.4" y="113.8" text-anchor="middle" font-size="8.5" font-weight="700" fill="#991b1b">64.2G</text>
-<text x="731.4" y="346" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">E15: R10</text>
+<text x="731.4" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">Head 0</text>
+<text x="731.4" y="356" text-anchor="middle" font-size="8" fill="#4b5563">Only</text>
 <rect x="766.0" y="323.6" width="28" height="6.4" fill="#ef4444" fill-opacity="0.72" rx="2"/>
 <text x="780.0" y="319.6" text-anchor="middle" font-size="8.5" font-weight="700" fill="#991b1b">1.9G</text>
-<text x="780.0" y="346" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">S0+Lucky</text>
+<text x="780.0" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">LR</text>
+<text x="780.0" y="356" text-anchor="middle" font-size="8" fill="#4b5563">Stock</text>
 <rect x="814.6" y="322.8" width="28" height="7.2" fill="#ef4444" fill-opacity="0.72" rx="2"/>
 <text x="828.6" y="318.8" text-anchor="middle" font-size="8.5" font-weight="700" fill="#991b1b">2.2G</text>
-<text x="828.6" y="346" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">E10: R10</text>
+<text x="828.6" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">LR</text>
+<text x="828.6" y="356" text-anchor="middle" font-size="8" fill="#4b5563">Base</text>
 <rect x="863.1" y="323.5" width="28" height="6.5" fill="#ef4444" fill-opacity="0.72" rx="2"/>
 <text x="877.1" y="319.5" text-anchor="middle" font-size="8.5" font-weight="700" fill="#991b1b">2.0G</text>
-<text x="877.1" y="346" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">E14: R10</text>
+<text x="877.1" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">LR</text>
+<text x="877.1" y="356" text-anchor="middle" font-size="8" fill="#4b5563">Speed</text>
 <rect x="911.7" y="308.4" width="28" height="21.6" fill="#ef4444" fill-opacity="0.72" rx="2"/>
 <text x="925.7" y="304.4" text-anchor="middle" font-size="8.5" font-weight="700" fill="#991b1b">6.5G</text>
-<text x="925.7" y="346" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">E13: R10</text>
+<text x="925.7" y="344" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">LR</text>
+<text x="925.7" y="356" text-anchor="middle" font-size="8" fill="#4b5563">Bal.</text>
 <polyline fill="none" stroke="#1d4ed8" stroke-width="2.5" points="634.3,279.3 682.9,284.3 731.4,285.8 780.0,248.3 828.6,166.5 877.1,164.8 925.7,162.6"/>
 <circle cx="634.3" cy="279.3" r="4.5" fill="#1d4ed8" stroke="#ffffff" stroke-width="1.2"/>
 <text x="634.3" y="271.3" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1e40af">15W</text>
@@ -145,5 +152,5 @@
 <text x="877.1" y="156.8" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1e40af">50W</text>
 <circle cx="925.7" cy="162.6" r="4.5" fill="#1d4ed8" stroke="#ffffff" stroke-width="1.2"/>
 <text x="925.7" y="154.6" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1e40af">51W</text>
-<text x="620" y="78" font-size="9.5" fill="#374151">Red bars = 50k SSD GiB (-35×!) | Blue line = Mean GPU W (15→51W)</text>
+<text x="620" y="78" font-size="9.5" fill="#374151">Red bars = 50k SSD GiB (-35×) | Blue line = Mean GPU W (15→51W)</text>
 </svg>

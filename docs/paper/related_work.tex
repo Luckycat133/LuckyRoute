@@ -22,6 +22,7 @@ Speculative offloading systems---including SpecMoEOff~\cite{wang2025specmoeoff},
 \small
 \caption{Positioning of 2023--2026 offloaded-MoE inference systems against \textsc{LuckyRoute}. \checkmark: full support; $\partial$: partial/related mechanism; ---: not addressed.}
 \label{tab:related-work}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l c c c c c c l@{}}
 \toprule
 System & arXiv ID & \begin{tabular}[c]{@{}c@{}}Zero Weight\\Mutation\end{tabular} & \begin{tabular}[c]{@{}c@{}}Head~0 Sens.\\Capacity Alloc.\end{tabular} & \begin{tabular}[c]{@{}c@{}}Depth-Tapered\\Redund. Routing\end{tabular} & \begin{tabular}[c]{@{}c@{}}Speculative\\Batch-Union\end{tabular} & \begin{tabular}[c]{@{}c@{}}Co-Designed\\Lookahead PF\end{tabular} & Primary Medium \\
@@ -46,5 +47,5 @@ CECAR (NeurIPS'26)~\cite{kim2026cecar} & 2611.20119 & \checkmark & --- & $\parti
 \midrule
 \textbf{\textsc{LuckyRoute} (Ours)} & --- & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{NVMe SSD (UMA)} \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table*}

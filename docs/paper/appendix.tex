@@ -26,23 +26,19 @@ be the layer-wise routing KL divergence, where $a_L > 0$ is the layer-wise
 sensitivity coefficient, $\delta_L \ge 0$ the cache-aware routing penalty,
 and $\gamma > 1$ the convex growth exponent.  Let $M_L(C_L,\delta_L)$
 be the layer-wise cold-miss rate (fraction of routed experts fetched from SSD).
-The Head-0 / Head-1 co-design problem solved by \texttt{solve\_joint\_allocation}
-(\texttt{moe\_hotroute/joint\_allocator.py}) is:
+The Head~0 / Head~1 co-design problem solved by \texttt{solve\_joint\_allocation}
+(\texttt{luckyroute/joint\_allocator.py}) is:
 
-\begin{equation}
+\begin{align}
     \label{eq:opt}
-    \min_{\{C_L,\delta_L\}_{L=0}^{N-1}}
-    \quad
-    \sum_{L=0}^{N-1} K_L(C_L,\delta_L)
-    \;+\;
-    \lambda \sum_{L=0}^{N-1} M_L(C_L,\delta_L)
-    \quad
-    \text{s.t.}\quad
+    &\min_{\{C_L,\delta_L\}_{L=0}^{N-1}}
+    \sum_{L=0}^{N-1} \Bigl( K_L(C_L,\delta_L) + \lambda M_L(C_L,\delta_L) \Bigr) \nonumber\\
+    &\quad\text{s.t.}\quad
     \sum_{L=0}^{N-1} C_L = C_{\mathrm{tot}},
-\end{equation}
+\end{align}
 
 where $C_{\mathrm{tot}} = 7680$ is the fixed unified-RAM expert-slot budget
-(Head 0 capacity) and $\lambda > 0$ trades off KL against SSD misses.  The
+(Head~0 capacity) and $\lambda > 0$ trades off KL against SSD misses.  The
 constraint is an equality (not an inequality) because every unassigned RAM slot
 is pure waste under SSD offloading: allocating it to any layer can only reduce
 or preserve misses and KL, never increase either.
@@ -54,14 +50,13 @@ or preserve misses and KL, never increase either.
 Introduce the slot shadow price $\mu \in \mathbb{R}$ for the exact budget
 constraint.  The Lagrangian is
 
-\begin{equation}
+\begin{align}
     \label{eq:app-lagrangian}
     \mathcal{L}
-    =
-    \sum_{L=0}^{N-1} K_L(C_L,\delta_L)
-    + \lambda \sum_{L=0}^{N-1} M_L(C_L,\delta_L)
-    + \mu\Bigl(\sum_{L=0}^{N-1} C_L - C_{\mathrm{tot}}\Bigr).
-\end{equation}
+    &= \sum_{L=0}^{N-1} K_L(C_L,\delta_L)
+    + \lambda \sum_{L=0}^{N-1} M_L(C_L,\delta_L) \nonumber\\
+    &\quad + \mu\Bigl(\sum_{L=0}^{N-1} C_L - C_{\mathrm{tot}}\Bigr).
+\end{align}
 
 Because each layer's feasible set $\{(C_L,\delta_L)\}$ is a finite grid
 (and the continuous relaxation is convex in $s_L$ for $\gamma>1$), a point
@@ -69,7 +64,6 @@ $\{C_L^\star,\delta_L^\star\}$ is globally optimal iff there exists
 $\mu^\star$ such that, for every layer $L$,
 
 \begin{align}
-    \text{(stationarity)}\quad
     &
     \frac{\partial K_L}{\partial C_L}(C_L^\star,\delta_L^\star)
     + \lambda \frac{\partial M_L}{\partial C_L}(C_L^\star,\delta_L^\star)
@@ -79,17 +73,15 @@ $\mu^\star$ such that, for every layer $L$,
     \frac{\partial K_L}{\partial \delta_L}(C_L^\star,\delta_L^\star)
     + \lambda \frac{\partial M_L}{\partial \delta_L}(C_L^\star,\delta_L^\star) = 0,
     \label{eq:kkt-delta}\\
-    \text{(primal feasibility)}\quad
     &
     \sum_{L=0}^{N-1} C_L^\star = C_{\mathrm{tot}},
-    \quad
+    \qquad
     112 \le C_L^\star \le 384,        \label{eq:kkt-primal}\\
-    \text{(complementary slackness)}\quad
     &
     \nu_L^{-}(C_L^\star - 112) = 0,
-    \quad
+    \;\;
     \nu_L^{+}(384 - C_L^\star) = 0,
-    \quad
+    \;\;
     \nu_L^{-},\nu_L^{+} \ge 0 .   \label{eq:kkt-slack}
 \end{align}
 
@@ -99,8 +91,7 @@ common shadow price $\mu^\star$ (up to the active box-constraint multipliers).
 Layers whose marginal benefit per slot exceeds $\mu^\star$ receive more slots;
 layers below it give slots up.  This is exactly the binary search over $\mu$
 implemented in \texttt{solve\_generic\_joint\_allocation} and
-\texttt{solve\_joint\_allocation} (\texttt{joint\_allocator.py:55--109},
-\texttt{joint\_allocator.py:176--313}), which converges to
+\texttt{solve\_joint\_allocation} (\texttt{joint\_allocator.py}), which converges to
 $\sum_L C_L = C_{\mathrm{tot}}$ exactly.
 
 % ----------------------------------------------------------------------------
@@ -112,12 +103,10 @@ penalty sweep recorded in \texttt{artifacts/pareto\_report.json}.  Using the
 three uniform penalty points $\delta \in \{0.20, 0.40, 0.70\}$ (which induce
 measured substituted fractions $s \in \{0.215, 0.296, 0.354\}$),
 
-\begin{equation}
-    s(\delta) = \text{cold\_miss\_rate}(\text{exact})
-    - \text{cold\_miss\_rate}(\text{uniform}_\delta),
-    \qquad
-    \text{KL}(\delta) = \text{kl\_mean}(\text{uniform}_\delta),
-\end{equation}
+\begin{align}
+    s(\delta) &= \mathrm{miss}(\text{exact}) - \mathrm{miss}(\text{uniform}_\delta), \\
+    \mathrm{KL}(\delta) &= \mathrm{kl\_mean}(\text{uniform}_\delta),
+\end{align}
 
 an ordinary least-squares fit of $\log \mathrm{KL} = \log a + \gamma \log s$
 over $(\log s, \log \mathrm{KL})$ yields
@@ -203,8 +192,8 @@ strictly decreases.
 
 For misses, $M_L(C_L)$ is monotonically non-increasing and concave in
 $C_L$ (diminishing returns: each additional resident slot yields fewer
-avoided SSD fetches).  Deep layers under HotRoute are already over-provisioned
-by stock MoE-CORE v2 (L24--L39 receive 232--240 of 384 slots despite $238\times$
+avoided SSD fetches).  Deep layers under \textsc{LuckyRoute} are over-provisioned
+by stock trace-only slot allocators ($L24$--$L39$ receive 232--240 of 384 slots despite $238\times$
 lower KL sensitivity), placing them on the flat tail of their miss curve where
 $\partial M_d/\partial C_d \approx 0$.  Shallow layers are under-provisioned
 and sit on the steep knee where $\partial M_h/\partial C_h < 0$ is large in
@@ -219,9 +208,9 @@ magnitude.  Therefore
 
 Both inequalities are strict whenever $\rho \gg 1$ and the deep layer is on
 the flat tail while the shallow layer is on the steep knee---precisely the
-empirical regime of DeepSeek-V4.1 (sensitivity decays $238\times$ from L01 to
-L39).  Hence shifting $\sim 700$--1000 RAM slots from ultra-insensitive deep
-layers (absorbed by Head 1 at $<0.01$ KL) into sensitive shallow/mid layers
+empirical regime of DeepSeek-V4.1 (sensitivity decays $238\times$ from $L01$ to
+$L39$).  Hence shifting $\sim 700$--1000 RAM slots from ultra-insensitive deep
+layers (absorbed by Head~1 at $<0.01$ KL) into sensitive shallow/mid layers
 strictly lowers \emph{both} total KL and total SSD misses at zero extra RAM.
 
 % ----------------------------------------------------------------------------
@@ -229,19 +218,18 @@ strictly lowers \emph{both} total KL and total SSD misses at zero extra RAM.
 \label{app:theorem1:anticircular}
 
 To certify that the co-design gain is not an artifact of fitting on the same
-live trace used for evaluation, \texttt{register\_luckyroute\_v3\_profiles}
-supports \texttt{--pure-val} (zero live-trace feedback).  The resulting
-estimates are:
+live trace used for evaluation, the capacity--routing solver
+(\texttt{luckyroute/joint\_allocator.py}) supports \texttt{--pure-val}
+(zero live-trace feedback).  The resulting estimates are:
 
-\begin{equation}
-    \mathrm{KL}_{\text{pure-val}} = 0.2832,
-    \qquad
-    \mathrm{KL}_{\text{live-feedback}} = 0.2827,
-    \qquad
-    \frac{|\mathrm{KL}_{\text{pure-val}} - \mathrm{KL}_{\text{live-feedback}}|}
-         {\mathrm{KL}_{\text{live-feedback}}}
-    = 0.18\%.
-\end{equation}
+\begin{align}
+    \mathrm{KL}_{\text{pure-val}} &= 0.2832,
+    \quad
+    \mathrm{KL}_{\text{live-fb}} = 0.2827, \\
+    \frac{|\mathrm{KL}_{\text{pure-val}} - \mathrm{KL}_{\text{live-fb}}|}
+         {\mathrm{KL}_{\text{live-fb}}}
+    &= 0.18\%.
+\end{align}
 
 The $0.18\%$ gap confirms that the sensitivity-weighted joint allocation is
 driven by the convex power-law structure ($a_L$, $\gamma$) and the
@@ -267,7 +255,7 @@ $e$ at token $b$, and let the per-token position scale be
 \end{equation}
 
 with anchor scale $\gamma_0 = 0.85$ and position slope $\beta = 0.15$
-(\texttt{omlx\_plugin.py:193}).  The exact unperturbed objective selects, per
+(\texttt{luckyroute/omlx\_plugin.py}).  The exact unperturbed objective selects, per
 token, the top-$k$ experts by $\mathrm{score}_b(e)$.
 
 % ----------------------------------------------------------------------------
@@ -284,7 +272,7 @@ zero for resident experts, and selects per token
 \end{equation}
 
 where $\rho_{L,j} \in \{ \mathrm{rank\_scale}[0], \dots \}$ is the
-rank weight (rank-0 protection via \texttt{rank0\_scales}).  Let
+rank weight (Rank-0 protection via \texttt{rank0\_scales}).  Let
 
 \begin{equation}
     U_1 = \bigcup_{b=0}^{n_b-1} \operatorname{TopK}_k\bigl(u^{(1)}_b\bigr)
@@ -320,7 +308,7 @@ It re-selects per token
 
 producing $U_2 = \bigcup_b \operatorname{TopK}_k(u^{(2)}_b)$.  The fused Metal
 kernel \texttt{hotroute\_spec\_batch\_union} implements exactly this two-stage
-logic in a single threadgroup (\texttt{moe\_hotroute/metal\_kernels.py:16--133}).
+logic in a single threadgroup (\texttt{luckyroute/metal\_kernels.py}).
 
 % ----------------------------------------------------------------------------
 \subsection{Theorem: cold-fetch monotonicity}
@@ -402,10 +390,10 @@ at zero marginal I/O cost.
 
 \texttt{hotroute\_spec\_batch\_union} is the fused single-threadgroup Apple
 Silicon Metal kernel that implements the 2-Stage Speculative Batch-Union
-Free-Ride routing (Theorem 2) together with Rank-Aware Top-1 protection and
+Free-Ride routing (Theorem~2) together with Rank-Aware Top-1 protection and
 live dynamic residency gating.  It is sourced from
-\texttt{moe\_hotroute/metal\_kernels.py} and launched via
-\texttt{route\_batch\_union\_metal} (\texttt{metal\_kernels.py:149--190}).
+\texttt{luckyroute/metal\_kernels.py} and launched via
+\texttt{route\_batch\_union\_metal}.
 
 % ----------------------------------------------------------------------------
 \subsection{Threadgroup geometry and launch parameters}
@@ -428,7 +416,7 @@ $t \in [0,31]$ strides over experts in chunks of 32:
     \texttt{PER} = \lceil E / 32 \rceil .
 \end{equation}
 
-The kernel requires $n_b \le 16$ (\texttt{metal\_kernels.py:180}) so that the
+The kernel requires $n_b \le 16$ so that the
 threadgroup never exceeds 512 threads, fitting within a single Apple Silicon
 threadgroup execution slice with zero global scratch buffers.
 
@@ -437,11 +425,10 @@ threadgroup execution slice with zero global scratch buffers.
 \label{app:kernel:sharedmem}
 
 All inter-lane communication resides in threadgroup shared memory; no
-device-global scratch is allocated.  The exact layout (declared at
-\texttt{metal\_kernels.py:23--28}) is:
+device-global scratch is allocated.  The exact layout is:
 
 \begin{center}
-\small
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{l l l}
 \toprule
 Symbol & Type & Meaning \\
@@ -449,13 +436,13 @@ Symbol & Type & Meaning \\
 \texttt{picked[$E$]} & \texttt{threadgroup uint} & per-expert ``picked by any token in batch'' flag \\
 \texttt{has\_cold} & \texttt{threadgroup uint} & fast-exit flag: any token picked a cold expert \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 
 Per-simdgroup (per-thread) registers (private, not shared):
 
 \begin{center}
-\small
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{l l l}
 \toprule
 Symbol & Type & Meaning \\
@@ -466,23 +453,23 @@ Symbol & Type & Meaning \\
 \texttt{chosen[TOPK]} & \texttt{int} & the $k$ chosen expert indices \\
 \texttt{pen2[PER]} & \texttt{float} & Stage-2 penalty (zeroed on $R_L \cup P_1$) \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 
-Initialization (\texttt{metal\_kernels.py:25--29}): each thread zeroes its
+During initialization, each thread zeroes its
 strided slice of \texttt{picked}, thread 0 zeroes \texttt{has\_cold}, followed by
 \texttt{threadgroup\_barrier}.  Stage 1 writes \texttt{picked[e]=1} and sets
-\texttt{has\_cold=1} when a cold expert is chosen (\texttt{metal\_kernels.py:77--79});
+\texttt{has\_cold=1} when a cold expert is chosen;
 after a second barrier, Stage 2 builds \texttt{pen2} from
-\texttt{slot\_table[e] $\ge 0$ $\lor$ picked[e] $\neq$ 0} (\texttt{metal\_kernels.py:97}).
+\texttt{slot\_table[e] $\ge 0$ $\lor$ picked[e] $\neq$ 0}.
 
 % ----------------------------------------------------------------------------
 \subsection{\texttt{has\_cold} fast-exit branch probability}
 \label{app:kernel:fastexit}
 
 After Stage 1, if \texttt{has\_cold == 0} (no token in the batch selected a cold
-expert), Stage 2 is mathematically identical to Stage 1 and is skipped
-(\texttt{metal\_kernels.py:91--93}).  Under HotRoute, resident coverage is high
+expert), Stage 2 is mathematically identical to Stage 1 and is skipped.
+Under \textsc{LuckyRoute}, resident coverage is high
 (97\%--99.7\% hit rate across the joint suites), so a verify batch almost never
 contains a cold fetch.  Empirically the fast exit is taken with probability
 $\gtrsim 90\%$ of layers per decode step, which is why the measured
@@ -509,7 +496,7 @@ The fused Metal kernel matches the NumPy reference for 2-stage batch-union + ran
 All benchmarks were executed on:
 
 \begin{center}
-\small
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{l l}
 \toprule
 Item & Specification \\
@@ -521,40 +508,36 @@ iGPU wired limit & \texttt{iogpu.wired\_limit\_mb = 176128} \\
 Companion kit & M5 Pro 64 GB (memory-configuration variant) \\
 OS & Darwin 27.3.0 (macOS) \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 
 The wired GPU limit of 176{,}128~MiB ($172$~GiB) leaves headroom for the
-475~GB base model's resident working set plus LuckyRoute's 28.53~MB Head-2 v2
+475~GB base model's resident working set plus \textsc{LuckyRoute}'s 28.53~MB Head~2
 \texttt{DirectLogitRes} and spectral-embedding GPU tensors (\texttt{omlx\_plugin.py}).
 
 % ----------------------------------------------------------------------------
 \subsection{Code fingerprints (SHA-256, first 16 hex chars)}
 \label{app:repro:fingerprints}
 
-Exact SHA-256 fingerprints recorded in
-\texttt{benchmarks/results/joint\_breakthrough\_report.json} (manifest,
-\texttt{code\_fingerprints}, truncated to 16 hex chars as stored):
+Exact SHA-256 fingerprints recorded in the reproducibility manifest
+(\texttt{collect\_repro\_manifest} in \texttt{benchmarks/harness\_common.py},
+truncated to 16 hex chars as stored):
 
 \begin{center}
-\small
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{l l}
 \toprule
 Artifact & Fingerprint (sha16) \\
 \midrule
-\texttt{omlx patches/deepseek\_v41/decode\_moe.py} & \texttt{71292f397ed71505} \\
-\texttt{omlx patches/deepseek\_v41/decode\_fused.py} & \texttt{3e66f90a81b6a2d9} \\
-\texttt{moe\_hotroute/metal\_kernels.py} & \texttt{71b508a94c38ed7c} \\
-\texttt{moe\_hotroute/omlx\_plugin.py} & \texttt{e5aed29d8f428385} \\
+\texttt{omlx/patches/deepseek\_v41/decode\_moe.py} & \texttt{71292f397ed71505} \\
+\texttt{omlx/patches/deepseek\_v41/decode\_fused.py} & \texttt{3e66f90a81b6a2d9} \\
+\texttt{luckyroute/metal\_kernels.py} & \texttt{71b508a94c38ed7c} \\
+\texttt{luckyroute/omlx\_plugin.py} & \texttt{e5aed29d8f428385} \\
 \texttt{artifacts/hotroute\_head2.safetensors} & \texttt{c4c0c6cda8a83213} \\
 \texttt{artifacts/deepseek\_v41\_profiles\_v2.json} & \texttt{8d326e9dd308c918} \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
-
-These fingerprints are collected by
-\texttt{collect\_repro\_manifest} (\texttt{benchmarks/harness\_common.py:263--299})
-and bound every reported number to an exact code revision.
 
 % ----------------------------------------------------------------------------
 \subsection{Zero-steering purity guarantee}
@@ -569,24 +552,61 @@ detection aborts the run as a \emph{purity violation}.  Hence:
 
 \begin{enumerate}
     \item \textbf{No abliteration / steering:} the pristine official
-          DeepSeek-V4.1-Flash-1214 checkpoint is evaluated with zero steering.
-    \item \textbf{Unambiguous experiment IDs:} E0--E9 plus B1\_1bit, never
-          colliding with Apple M-series chip names.
+          checkpoints are evaluated with zero steering.
+    \item \textbf{Deterministic CLI registry:} every canonical paper configuration
+          maps 1-to-1 to a reproducible entry in
+          \texttt{benchmarks/harness\_common.py} (Table~\ref{tab:artifact-map}).
     \item \textbf{Strict kernel/engine isolation:} exact oMLX env flags pinned,
           per-request \texttt{server.log} plus IOReport / AppleSMC power
           telemetry recorded.
 \end{enumerate}
 
 % ----------------------------------------------------------------------------
-\subsection{Exact single-command reproduction}
+\subsection{Artifact Config Mapping \& Single-Command Reproduction}
 \label{app:repro:reproduction}
 
-Set the HotRoute profile and launch the pristine server:
+Table~\ref{tab:artifact-map} maps every canonical configuration name used in the
+main paper to its exact CLI \texttt{--configs} identifier in
+\texttt{benchmarks/harness\_common.py} and its runtime profile preset.
 
+\begin{table*}[t]
+\centering\small
+\caption{Artifact Config Mapping: 1-to-1 correspondence between canonical paper names and exact CLI \texttt{--configs} IDs in \texttt{benchmarks/harness\_common.py} (pass directly to \texttt{benchmarks/speed\_bench.py} or \texttt{benchmarks/quality\_bench.py}).}
+\label{tab:artifact-map}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l l@{}}
+\toprule
+Canonical Paper Name & CLI \texttt{--configs} ID (\texttt{harness\_common.py}) & Runtime Profile / Key Preset \\
+\midrule
+Stock Baseline (DS-V4.1) & \texttt{S0\_stock\_omlx\_off} & \texttt{off} (stock kernels, uniform slots) \\
+LuckyRoute (Stock Kernels) & \texttt{S0\_stock\_omlx\_lucky} & \texttt{joint\_fast\_v2} (stock kernels) \\
+Kernels Only (DS-V4.1) & \texttt{E0\_stock} & \texttt{off} (0.0-ULP Metal/I/O kernels) \\
+Head 0 Only & \texttt{E15\_head0\_only} & \texttt{head0\_only\_v2} (0.0-ULP exact) \\
+Head 2 Only & \texttt{E1\_head2\_lossless} & \texttt{prefetch\_only} (0.0-ULP exact) \\
+Uniform Penalty & \texttt{E2\_uniform\_d040} & \texttt{uniform\_d040} \\
+Head 1+2 (Conservative / Balanced / Fast) & \texttt{E3\_hr\_cons} / \texttt{E4\_hr\_bal} / \texttt{E5\_hr\_fast} & \texttt{taper\_\{cons,bal,fast\}\_red} \\
+Head 1+2 (Batch-Union) & \texttt{E8\_hr\_fast\_bu\_rp} & \texttt{taper\_fast\_bu\_rp} \\
+LuckyRoute (Base / Turbo) & \texttt{E10\_joint\_fast\_v2} / \texttt{E11\_joint\_turbo\_v2} & \texttt{joint\_\{fast,turbo\}\_v2} \\
+LuckyRoute (Balanced / Speed) & \texttt{E13\_lucky\_pareto} / \texttt{E14\_lucky\_speed} & \texttt{lucky\_\{pareto,speed\}\_v3} \\
+LuckyRoute (Full Champion) & \texttt{E16b\_hyst\_d7} & \texttt{lucky\_pareto\_v4} + hot-init / warm hyst. \\
+2-bit Trellis (\texttt{oQ2h}) & \texttt{B1\_ds\_oq2h\_omlx} & \texttt{off}, $r{=}0.80$, unmodified \texttt{oMLX 0.8.9} \\
+GLM-5.3-Flash (Baseline / Balanced / Speed) & \texttt{M1\_glm53\_\{off,lucky,speed\}} & \texttt{off} / \texttt{lucky\_\{pareto,speed\}}, $r{=}0.48$ \\
+Qwen4-35B-A3B (Baseline / LuckyRoute) & \texttt{M2\_qwen4\_\{off,lucky\}} & \texttt{off} / \texttt{lucky\_pareto}, $r{=}0.48$ \\
+NemoChonk-Nano-95B ($r{=}0.48$ / $r{=}0.72$) & \texttt{M3\_nano\_r\{48,72\}\_\{off,lucky\}} & \texttt{off} / \texttt{lucky\_pareto} \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+To reproduce the primary \textsc{LuckyRoute} server configuration manually:
+
+\begin{scriptsize}
 \begin{verbatim}
-export OMLX_HOTROUTE_PROFILE=<profile>
-export OMLX_HOTROUTE_REPO=/Users/Shared/projects/moe-hotroute
-export OMLX_HOTROUTE_PROFILES_JSON=$OMLX_HOTROUTE_REPO/artifacts/deepseek_v41_profiles_v2.json
+export OMLX_HOTROUTE_PROFILE=lucky_pareto_v4
+export OMLX_HOTROUTE_REPO=/Users/Shared/projects/LuckyRoute
+export OMLX_HOTROUTE_PROFILES_JSON=\
+  $OMLX_HOTROUTE_REPO/artifacts/deepseek_v41_profiles_v2.json
+export OMLX_HOTROUTE_HEAD2_WEIGHTS=\
+  $OMLX_HOTROUTE_REPO/artifacts/hotroute_head2.safetensors
 export OMLX_V41_PREFETCH_DEPTH=2
 export OMLX_V41_WARM_NOSYNC_40L=0
 export OMLX_V41_ADAPTIVE_PREFETCH=64
@@ -595,43 +615,14 @@ export OMLX_V41_PREFETCH_MIN_SCORE_L2=0.55
 export OMLX_V41_PREFETCH_MAX=4
 export OMLX_V41_PREFETCH_L2_MAX=3
 export OMLX_V41_DIRECT_SLOT_MIN_SCORE=0.75
-export OMLX_HOTROUTE_HEAD2_WEIGHTS=/Users/Shared/projects/moe-hotroute/artifacts/hotroute_head2.safetensors
 unset OMLX_STEER_PROFILES
-omlx serve --model-dir /Volumes/Models/omlx-models --host 127.0.0.1 --port 8080
+omlx serve --model-dir /Volumes/Models/omlx-models \
+  --host 127.0.0.1 --port 8080
 \end{verbatim}
+\end{scriptsize}
 
-Representative profiles and the commands used to produce the reported numbers:
-
-\begin{center}
-\small
-\begin{tabular}{l l l}
-\toprule
-Experiment & Profile command & Reported in \\
-\midrule
-E8 champion (ref) &
-\texttt{OMLX\_HOTROUTE\_PROFILE=taper\_fast\_bu\_rp} &
-\texttt{joint\_breakthrough\_report.json} \\
-E10 joint fast v2 &
-\texttt{OMLX\_HOTROUTE\_PROFILE=joint\_fast\_v2} &
-\texttt{E10\_joint\_fast\_v2} \\
-E11 joint turbo v2 &
-\texttt{OMLX\_HOTROUTE\_PROFILE=joint\_turbo\_v2} &
-\texttt{E11\_joint\_turbo\_v2} \\
-E13 lucky pareto v3 &
-\texttt{OMLX\_HOTROUTE\_PROFILE=lucky\_pareto\_v3} &
-\texttt{E13\_lucky\_pareto} (P1) \\
-E14 lucky speed v3 &
-\texttt{OMLX\_HOTROUTE\_PROFILE=lucky\_speed\_v3} &
-\texttt{E14\_lucky\_speed} (P1) \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-The full experiment registry (E0--E9, S0, B1\_1bit, E10--E14) is defined in
-\texttt{benchmarks/harness\_common.py:77--250} (\texttt{EXPERIMENTS}); each
-entry specifies backend, model id, HotRoute profile, and extra env.  The
-single-command entry point is the \texttt{PristineServerSession} context manager
-(\texttt{benchmarks/harness\_common.py:369--441}), which launches the server,
+All benchmark runs use the \texttt{PristineServerSession} context manager
+(\texttt{benchmarks/harness\_common.py}), which launches the server,
 verifies readiness on \texttt{http://127.0.0.1:\{port\}/v1/models}, enforces the
 zero-steering guard, and tears the process down on exit.
 
@@ -640,7 +631,7 @@ zero-steering guard, and tears the process down on exit.
 \label{app:repro:checklist}
 
 \begin{center}
-\small
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{l l l}
 \toprule
 Item & Status & Evidence \\
@@ -649,11 +640,11 @@ Hardware fully specified & Done & \S\ref{app:repro:hardware} (Mac14,14, 192 GB M
 && \texttt{iogpu.wired\_limit\_mb=176128}, M5 Pro 64 GB kit) \\
 Code fingerprints recorded & Done & \S\ref{app:repro:fingerprints} (SHA-256 of all modified files) \\
 Zero-steering purity & Done & \S\ref{app:repro:purity}; hard guard in \texttt{harness\_common.py} \\
-Exact reproduction CLI & Done & \S\ref{app:repro:reproduction}; single-command launch \\
+Exact reproduction CLI & Done & \S\ref{app:repro:reproduction}; Table~\ref{tab:artifact-map} \\
 Randomness / seeds controlled & Done & Deterministic Metal kernel (fixed tie-break $e<\texttt{bi}$) \\
 Anti-circularity validated & Done & \S\ref{app:theorem1:anticircular} (pure-val vs live-feedback KL, 0.18\%) \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 
 % ------------------------------------------------------------------------------

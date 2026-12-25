@@ -1,0 +1,95 @@
+{
+  "ExactBaseline": {
+    "tokens_evaluated": 2048,
+    "chunks": 4,
+    "mean_nll": 1.097044,
+    "ppl": 2.9953,
+    "wall_s": 42.64,
+    "cold_miss_rate_pct": 20.644,
+    "delta_ppl_pct": 0.0
+  },
+  "MarginBoundedCECAR": {
+    "tokens_evaluated": 2048,
+    "chunks": 4,
+    "mean_nll": 1.124456,
+    "ppl": 3.0785,
+    "wall_s": 32.9,
+    "cold_miss_rate_pct": 6.738,
+    "kl_mean": 0.102919,
+    "top1_agree_pct": 92.68,
+    "top5_agree_pct": 99.02,
+    "delta_ppl_pct": 2.778
+  },
+  "UniformPenalty": {
+    "tokens_evaluated": 2048,
+    "chunks": 4,
+    "mean_nll": 1.127733,
+    "ppl": 3.0886,
+    "wall_s": 31.54,
+    "cold_miss_rate_pct": 6.481,
+    "kl_mean": 0.103784,
+    "top1_agree_pct": 92.43,
+    "top5_agree_pct": 99.17,
+    "delta_ppl_pct": 3.115
+  },
+  "LuckyRoute_IsoMiss": {
+    "tokens_evaluated": 2048,
+    "chunks": 4,
+    "mean_nll": 1.126679,
+    "ppl": 3.0854,
+    "wall_s": 37.45,
+    "cold_miss_rate_pct": 8.408,
+    "kl_mean": 0.0829,
+    "top1_agree_pct": 93.16,
+    "top5_agree_pct": 99.41,
+    "delta_ppl_pct": 3.008
+  },
+  "EntropyGated_IsoMiss": {
+    "tokens_evaluated": 2048,
+    "chunks": 4,
+    "mean_nll": 1.12652,
+    "ppl": 3.0849,
+    "wall_s": 32.9,
+    "cold_miss_rate_pct": 7.549,
+    "kl_mean": 0.089608,
+    "top1_agree_pct": 93.16,
+    "top5_agree_pct": 99.27,
+    "delta_ppl_pct": 2.991
+  },
+  "LuckyRoute_Balanced": {
+    "tokens_evaluated": 2048,
+    "chunks": 4,
+    "mean_nll": 1.267764,
+    "ppl": 3.5529,
+    "wall_s": 26.58,
+    "cold_miss_rate_pct": 4.501,
+    "kl_mean": 0.236511,
+    "top1_agree_pct": 87.84,
+    "top5_agree_pct": 98.05,
+    "delta_ppl_pct": 18.616
+  },
+  "LuckyRoute_Champion": {
+    "tokens_evaluated": 2048,
+    "chunks": 4,
+    "mean_nll": 1.272839,
+    "ppl": 3.571,
+    "wall_s": 25.25,
+    "cold_miss_rate_pct": 4.457,
+    "kl_mean": 0.242248,
+    "top1_agree_pct": 87.99,
+    "top5_agree_pct": 97.95,
+    "delta_ppl_pct": 19.22
+  },
+  "EntropyGated_Champion": {
+    "tokens_evaluated": 2048,
+    "chunks": 4,
+    "mean_nll": 1.163879,
+    "ppl": 3.2023,
+    "wall_s": 25.14,
+    "cold_miss_rate_pct": 5.997,
+    "kl_mean": 0.136967,
+    "top1_agree_pct": 90.72,
+    "top5_agree_pct": 99.02,
+    "delta_ppl_pct": 6.911
+  }
+}

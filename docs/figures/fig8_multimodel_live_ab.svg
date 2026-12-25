@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 415" width="1000" height="415" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; background:#ffffff;">
 <text x="500" y="28" text-anchor="middle" font-size="16" font-weight="700" fill="#111827">Controlled Same-Hardware Live oMLX A/B Across 4 Frontier 2026 MoE Families (M2 Ultra, Zero Steering)</text>
 <rect x="58" y="62" width="515" height="270" fill="#f9fafb" stroke="#e5e7eb" rx="6"/>
-<text x="315.5" y="52" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1f2937">(a) Coding Warm Throughput: Stock Offload OFF vs LuckyRoute ON (tok/s)</text>
+<text x="315.5" y="52" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1f2937">(a) Coding Warm Throughput: Exact Baseline vs LuckyRoute (tok/s)</text>
 <line x1="58" y1="280.3" x2="573" y2="280.3" stroke="#e5e7eb" stroke-dasharray="3,3"/>
 <text x="50" y="284.3" text-anchor="end" font-size="10" fill="#6b7280">15</text>
 <line x1="58" y1="228.7" x2="573" y2="228.7" stroke="#e5e7eb" stroke-dasharray="3,3"/>
@@ -24,7 +24,7 @@
 <text x="173.2" y="307.2" text-anchor="middle" font-size="8.5" fill="#4b5563">6.0</text>
 <text x="199.2" y="281.6" text-anchor="middle" font-size="9" font-weight="700" fill="#2563eb">13.5</text>
 <text x="199.2" y="270.6" text-anchor="middle" font-size="8.5" font-weight="700" fill="#111827">2.24×</text>
-<text x="186.8" y="347" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">GLM-5.3 Pareto</text>
+<text x="186.8" y="347" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">GLM-5.3 Bal.</text>
 <text x="186.8" y="359" text-anchor="middle" font-size="8" fill="#4b5563">(r=0.48, 14MB)</text>
 <rect x="248.6" y="311.2" width="21" height="20.8" fill="#9ca3af" rx="2"/>
 <rect x="274.6" y="277.1" width="21" height="54.9" fill="#1d4ed8" rx="2"/>
@@ -46,7 +46,7 @@
 <text x="456.8" y="173.3" text-anchor="middle" font-size="9" font-weight="700" fill="#a855f7">44.9</text>
 <text x="456.8" y="162.3" text-anchor="middle" font-size="8.5" font-weight="700" fill="#111827">1.04×</text>
 <text x="444.2" y="347" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">Nano-95B</text>
-<text x="444.2" y="359" text-anchor="middle" font-size="8" fill="#4b5563">(r=0.72, M5P)</text>
+<text x="444.2" y="359" text-anchor="middle" font-size="8" fill="#4b5563">(r=0.72, 64GB)</text>
 <rect x="506.1" y="170.7" width="21" height="161.3" fill="#9ca3af" rx="2"/>
 <rect x="532.1" y="132.7" width="21" height="199.3" fill="#d97706" rx="2"/>
 <text x="516.6" y="166.7" text-anchor="middle" font-size="8.5" fill="#4b5563">46.8</text>
@@ -54,7 +54,7 @@
 <text x="542.6" y="117.7" text-anchor="middle" font-size="8.5" font-weight="700" fill="#111827">1.24×</text>
 <text x="530.1" y="347" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1f2937">Qwen4-35B</text>
 <text x="530.1" y="359" text-anchor="middle" font-size="8" fill="#4b5563">(r=0.48, 1.8MB)</text>
-<text x="68" y="78" font-size="9.5" fill="#374151">Gray = Stock Offload OFF | Color = LuckyRoute ON (4/4 architectures faster on identical M2 Ultra!)</text>
+<text x="68" y="78" font-size="9.5" fill="#374151">Gray = Exact Baseline | Color = LuckyRoute (4/4 architectures faster on identical M2 Ultra)</text>
 <rect x="622" y="62" width="348" height="270" fill="#f9fafb" stroke="#e5e7eb" rx="6"/>
 <text x="796.0" y="52" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1f2937">(b) Live Warm SSD Read Cut (×) &amp; Hit Rate (%)</text>
 <line x1="622" y1="332.0" x2="970" y2="332.0" stroke="#e5e7eb" stroke-dasharray="3,3"/>
@@ -74,7 +74,7 @@
 <rect x="694.0" y="242.4" width="30" height="89.6" fill="#2563eb" fill-opacity="0.82" rx="2"/>
 <text x="709.0" y="237.4" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">3.3×</text>
 <text x="709.0" y="226.4" text-anchor="middle" font-size="8" fill="#374151">94.8%</text>
-<text x="709.0" y="347" text-anchor="middle" font-size="8" font-weight="600" fill="#1f2937">GLM-Pareto</text>
+<text x="709.0" y="347" text-anchor="middle" font-size="8" font-weight="600" fill="#1f2937">GLM-Bal.</text>
 <rect x="752.0" y="206.6" width="30" height="125.4" fill="#1d4ed8" fill-opacity="0.82" rx="2"/>
 <text x="767.0" y="201.6" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">5.2×</text>
 <text x="767.0" y="190.6" text-anchor="middle" font-size="8" fill="#374151">96.5%</text>

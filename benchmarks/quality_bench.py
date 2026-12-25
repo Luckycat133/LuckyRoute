@@ -143,6 +143,134 @@ def parse_gsm8k_pred(text: str) -> str:
     return nums[-1].replace(",", "").strip().rstrip(".") if nums else ""
 
 
+def extract_last_boxed(text: str) -> str:
+    """Extract the innermost balanced content of the final \\boxed{...} or \\fbox{...}."""
+    idx = text.rfind("\\boxed")
+    if idx < 0:
+        idx = text.rfind("\\fbox")
+    if idx < 0:
+        # Fallback: final line after 'Answer:' or '####'
+        m = re.search(r"(?:####|final answer\s*(?:is)?\s*:?)\s*([^\n]+)", text, re.I)
+        return m.group(1).strip().strip("$").rstrip(".") if m else ""
+    i = text.find("{", idx)
+    if i < 0:
+        return ""
+    depth = 0
+    for j in range(i, len(text)):
+        if text[j] == "{":
+            depth += 1
+        elif text[j] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[i + 1 : j].strip()
+    return text[i + 1 :].strip()
+
+
+def _norm_math_expr(s: str) -> str:
+    s = s.strip()
+    s = s.replace("\\left", "").replace("\\right", "").replace("\\!", "")
+    s = s.replace("\\,", "").replace("\\;", "").replace("\\:", "").replace("\\ ", "")
+    s = s.replace("\\dfrac", "\\frac").replace("\\tfrac", "\\frac")
+    s = s.replace("^{\\circ}", "").replace("^\\circ", "").replace("\\circ", "")
+    s = s.replace("\\%", "%").replace("\\$", "")
+    s = re.sub(r"\\text\{([^}]*)\}", r"\1", s)
+    s = re.sub(r"\\mathrm\{([^}]*)\}", r"\1", s)
+    s = re.sub(r"\s+", "", s)
+    s = s.strip("$").rstrip(".")
+    # Canonicalize simple \frac{a}{b} -> a/b for numeric eval
+    return s
+
+
+def _try_eval_math_float(s: str) -> float | None:
+    import math as _m
+    expr = _norm_math_expr(s)
+    if not expr:
+        return None
+    # Replace \frac{a}{b} iteratively
+    for _ in range(4):
+        m = re.search(r"\\frac\{([^{}]+)\}\{([^{}]+)\}", expr)
+        if not m:
+            break
+        expr = expr[: m.start()] + f"(({m.group(1)})/({m.group(2)}))" + expr[m.end() :]
+    expr = re.sub(r"\\sqrt\{([^{}]+)\}", r"sqrt(\1)", expr)
+    expr = expr.replace("\\pi", "pi").replace("^", "**").replace(",", "")
+    if re.search(r"[^0-9\.\+\-\*/\(\)eE_a-zA-Z]", expr):
+        return None
+    try:
+        val = eval(expr, {"__builtins__": {}}, {"sqrt": _m.sqrt, "pi": _m.pi})
+        if isinstance(val, (int, float)) and _m.isfinite(val):
+            return float(val)
+    except Exception:
+        return None
+    return None
+
+
+def grade_math500(pred_text: str, gold_answer: str) -> Tuple[bool, str]:
+    pred_raw = extract_last_boxed(pred_text)
+    np_ = _norm_math_expr(pred_raw)
+    ng_ = _norm_math_expr(gold_answer)
+    if not np_:
+        return False, pred_raw
+    if np_ == ng_:
+        return True, pred_raw
+    # Handle trailing units/percent or outer parens
+    if np_.strip("()") == ng_.strip("()"):
+        return True, pred_raw
+    fp = _try_eval_math_float(pred_raw)
+    fg = _try_eval_math_float(gold_answer)
+    if fp is not None and fg is not None:
+        tol = 1e-4 * max(1.0, abs(fg))
+        if abs(fp - fg) <= tol:
+            return True, pred_raw
+    return False, pred_raw
+
+
+def select_stratified_math500(ds: Any, limit: int) -> List[Dict[str, Any]]:
+    """Deterministically select `limit` problems stratified evenly across MATH Levels 1..5."""
+    if limit <= 0 or limit >= len(ds):
+        return [dict(ds[i]) for i in range(len(ds))]
+    by_level: Dict[int, List[Dict[str, Any]]] = {lv: [] for lv in (1, 2, 3, 4, 5)}
+    for i in range(len(ds)):
+        row = dict(ds[i])
+        lv = int(row.get("level", 3))
+        by_level.setdefault(lv, []).append(row)
+    selected: List[Dict[str, Any]] = []
+    idx = 0
+    while len(selected) < limit:
+        added = False
+        for lv in (1, 2, 3, 4, 5):
+            bucket = by_level.get(lv, [])
+            if idx < len(bucket) and len(selected) < limit:
+                selected.append(bucket[idx])
+                added = True
+        if not added:
+            break
+        idx += 1
+    return selected
+
+
+def exec_mbpp_sandbox(
+    completion: str, test_imports: List[str], test_list: List[str], timeout_s: float = 5.0
+) -> Tuple[bool, str]:
+    extracted = extract_python_block(completion)
+    imp_block = "\n".join(test_imports or [])
+    tests_block = "\n".join(test_list or [])
+    program = f"{imp_block}\n\n{extracted}\n\n{tests_block}\n"
+    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as tf:
+        tf.write(program)
+        tmp_path = tf.name
+    try:
+        proc = subprocess.run([sys.executable, tmp_path], capture_output=True, text=True, timeout=timeout_s)
+        if proc.returncode == 0:
+            return True, "ok"
+        err = (proc.stderr or proc.stdout).strip().splitlines()
+        return False, err[-1][:120] if err else f"rc={proc.returncode}"
+    except subprocess.TimeoutExpired:
+        return False, "timeout"
+    finally:
+        Path(tmp_path).unlink(missing_ok=True)
+
+
 def build_niah_cases(lengths: List[int]) -> List[Dict[str, Any]]:
     filler = (
         "Distributed storage benchmarks show that sequential prefetch queues saturate NVMe channels "
@@ -192,13 +320,23 @@ def run_eval(
     tasks: List[str],
     humaneval_limit: int,
     gsm8k_limit: int,
+    math500_limit: int = 100,
+    mbpp_limit: int = 100,
     max_tokens_code: int = 1536,
-    max_tokens_math: int = 1536,
+    max_tokens_math: int = 2048,
+    out_tag: str = "",
 ) -> None:
     BENCH_OUT_DIR.mkdir(parents=True, exist_ok=True)
     probe = load_hw_probe()
     he_ds = load_dataset("openai/openai_humaneval", split="test") if "humaneval" in tasks else None
+    hep_ds = load_dataset("evalplus/humanevalplus", split="test") if "humaneval_plus" in tasks else None
+    mbpp_ds = load_dataset("evalplus/mbppplus", split="test") if "mbpp_plus" in tasks else None
     gsm_ds = load_dataset("openai/gsm8k", "main", split="test") if "gsm8k" in tasks else None
+    math_rows = (
+        select_stratified_math500(load_dataset("HuggingFaceH4/MATH-500", split="test"), math500_limit)
+        if "math500" in tasks
+        else []
+    )
     niah_cases = build_niah_cases([8192, 16384, 32768, 65536]) if "niah" in tasks else []
 
     all_reports: Dict[str, Any] = {}
@@ -287,6 +425,127 @@ def run_eval(
                     "outcomes": outcomes,
                 }
 
+            if hep_ds is not None:
+                n_he = min(len(hep_ds), humaneval_limit) if humaneval_limit > 0 else len(hep_ds)
+                passed, truncated, tps_list, outcomes = 0, 0, [], []
+                for idx in range(n_he):
+                    row = hep_ds[idx]
+                    prompt = (
+                        "Complete the following Python function accurately. Output ONLY a single ```python code block "
+                        "containing the full function implementation.\n\n" + row["prompt"]
+                    )
+                    txt, _, _, fin = openai_chat(
+                        PORT, exp.model_id, [{"role": "user", "content": prompt}], max_tokens=max_tokens_code
+                    )
+                    if fin == "length":
+                        truncated += 1
+                    sm = parse_omlx_request_chunk(sess.tail_omlx_log())
+                    if sm.get("server_tps"):
+                        tps_list.append(sm["server_tps"])
+                    ok, note = exec_humaneval_sandbox(row["prompt"], txt, row["test"], row["entry_point"], timeout_s=10.0)
+                    outcomes.append(bool(ok))
+                    if ok:
+                        passed += 1
+                    if (idx + 1) % 10 == 0 or idx + 1 == n_he:
+                        print(
+                            f"  [{cid}] HumanEval+ {idx+1}/{n_he}: pass={passed}/{idx+1} ({100*passed/(idx+1):.1f}%) trunc={truncated}",
+                            flush=True,
+                        )
+                res["scores"]["humaneval_plus"] = {
+                    "passed": passed,
+                    "total": n_he,
+                    "truncated": truncated,
+                    "pass_at_1_pct": round(100.0 * passed / max(n_he, 1), 2),
+                    "ci95_wilson_pct": list(wilson_ci95(passed, n_he)),
+                    "mean_tps": round(sum(tps_list) / max(len(tps_list), 1), 2) if tps_list else None,
+                    "outcomes": outcomes,
+                }
+
+            if mbpp_ds is not None:
+                n_m = min(len(mbpp_ds), mbpp_limit) if mbpp_limit > 0 else len(mbpp_ds)
+                passed, truncated, tps_list, outcomes = 0, 0, [], []
+                for idx in range(n_m):
+                    row = mbpp_ds[idx]
+                    sample_assert = row["test_list"][0] if row.get("test_list") else ""
+                    prompt = (
+                        "Write a Python function to solve the following task. Match the exact function name and "
+                        "signature implied by the example test. Output ONLY a single ```python code block.\n\n"
+                        f"Task: {row['prompt']}\nExample test: `{sample_assert}`"
+                    )
+                    txt, _, _, fin = openai_chat(
+                        PORT, exp.model_id, [{"role": "user", "content": prompt}], max_tokens=max_tokens_code
+                    )
+                    if fin == "length":
+                        truncated += 1
+                    sm = parse_omlx_request_chunk(sess.tail_omlx_log())
+                    if sm.get("server_tps"):
+                        tps_list.append(sm["server_tps"])
+                    ok, note = exec_mbpp_sandbox(txt, row.get("test_imports") or [], row.get("test_list") or [])
+                    outcomes.append(bool(ok))
+                    if ok:
+                        passed += 1
+                    if (idx + 1) % 10 == 0 or idx + 1 == n_m:
+                        print(
+                            f"  [{cid}] MBPP+ {idx+1}/{n_m}: pass={passed}/{idx+1} ({100*passed/(idx+1):.1f}%) trunc={truncated}",
+                            flush=True,
+                        )
+                res["scores"]["mbpp_plus"] = {
+                    "passed": passed,
+                    "total": n_m,
+                    "truncated": truncated,
+                    "pass_at_1_pct": round(100.0 * passed / max(n_m, 1), 2),
+                    "ci95_wilson_pct": list(wilson_ci95(passed, n_m)),
+                    "mean_tps": round(sum(tps_list) / max(len(tps_list), 1), 2) if tps_list else None,
+                    "outcomes": outcomes,
+                }
+
+            if math_rows:
+                n_m5 = len(math_rows)
+                passed, truncated, tps_list, outcomes = 0, 0, [], []
+                by_lv: Dict[int, List[bool]] = {lv: [] for lv in (1, 2, 3, 4, 5)}
+                for idx, row in enumerate(math_rows):
+                    prompt = (
+                        row["problem"]
+                        + "\n\nSolve step by step concisely and put your final simplified answer inside `\\boxed{...}`."
+                    )
+                    txt, _, _, fin = openai_chat(
+                        PORT, exp.model_id, [{"role": "user", "content": prompt}], max_tokens=max_tokens_math
+                    )
+                    if fin == "length":
+                        truncated += 1
+                    sm = parse_omlx_request_chunk(sess.tail_omlx_log())
+                    if sm.get("server_tps"):
+                        tps_list.append(sm["server_tps"])
+                    ok, _ = grade_math500(txt, str(row["answer"]))
+                    outcomes.append(bool(ok))
+                    lv = int(row.get("level", 3))
+                    by_lv.setdefault(lv, []).append(bool(ok))
+                    if ok:
+                        passed += 1
+                    if (idx + 1) % 10 == 0 or idx + 1 == n_m5:
+                        print(
+                            f"  [{cid}] MATH-500 {idx+1}/{n_m5}: pass={passed}/{idx+1} ({100*passed/(idx+1):.1f}%) trunc={truncated}",
+                            flush=True,
+                        )
+                res["scores"]["math500"] = {
+                    "passed": passed,
+                    "total": n_m5,
+                    "truncated": truncated,
+                    "acc_pct": round(100.0 * passed / max(n_m5, 1), 2),
+                    "ci95_wilson_pct": list(wilson_ci95(passed, n_m5)),
+                    "by_level": {
+                        f"L{lv}": {
+                            "passed": sum(v),
+                            "total": len(v),
+                            "acc_pct": round(100.0 * sum(v) / max(len(v), 1), 2),
+                        }
+                        for lv, v in sorted(by_lv.items())
+                        if v
+                    },
+                    "mean_tps": round(sum(tps_list) / max(len(tps_list), 1), 2) if tps_list else None,
+                    "outcomes": outcomes,
+                }
+
             if niah_cases:
                 passed = 0
                 details = []
@@ -307,7 +566,8 @@ def run_eval(
                 res["scores"]["niah"] = {"passed": passed, "total": len(niah_cases), "cases": details}
 
         all_reports[cid] = res
-        out_file = BENCH_OUT_DIR / f"quality_{cid}.json"
+        suffix = f"_{out_tag}" if out_tag else ""
+        out_file = BENCH_OUT_DIR / f"quality_{cid}{suffix}.json"
         out_file.write_text(json.dumps(res, indent=2, ensure_ascii=False))
         print(f"[QualityBench] Saved {out_file}", flush=True)
 
@@ -317,7 +577,7 @@ def run_eval(
         base_scores = all_reports[base_id]["scores"]
         for cid in config_ids[1:]:
             paired: Dict[str, Any] = {}
-            for tname in ("humaneval", "gsm8k"):
+            for tname in ("humaneval", "humaneval_plus", "mbpp_plus", "gsm8k", "math500"):
                 if tname in base_scores and tname in all_reports[cid]["scores"]:
                     b_out = base_scores[tname].get("outcomes") or []
                     c_out = all_reports[cid]["scores"][tname].get("outcomes") or []
@@ -325,7 +585,8 @@ def run_eval(
                         paired[tname] = {"vs": base_id, "mcnemar_exact_p": mcnemar_exact_p(b_out, c_out)}
             all_reports[cid]["paired_significance"] = paired
 
-    summary_file = BENCH_OUT_DIR / f"quality_summary_{time.strftime('%Y%m%d_%H%M%S')}.json"
+    tag_s = f"_{out_tag}" if out_tag else ""
+    summary_file = BENCH_OUT_DIR / f"quality_summary{tag_s}_{time.strftime('%Y%m%d_%H%M%S')}.json"
     summary_file.write_text(json.dumps(all_reports, indent=2, ensure_ascii=False))
     print(f"[QualityBench] Summary written to {summary_file}", flush=True)
 
@@ -337,13 +598,26 @@ def main() -> None:
     ap.add_argument("--tasks", nargs="+", default=["humaneval", "gsm8k", "niah"])
     ap.add_argument("--humaneval-limit", type=int, default=164)
     ap.add_argument("--gsm8k-limit", type=int, default=200)
+    ap.add_argument("--math500-limit", type=int, default=100)
+    ap.add_argument("--mbpp-limit", type=int, default=100)
     ap.add_argument("--max-tokens-code", type=int, default=1536)
-    ap.add_argument("--max-tokens-math", type=int, default=1536)
+    ap.add_argument("--max-tokens-math", type=int, default=2048)
+    ap.add_argument("--out-tag", type=str, default="")
     args = ap.parse_args()
     if args.dry_run:
         dry_run_check()
     else:
-        run_eval(args.configs, args.tasks, args.humaneval_limit, args.gsm8k_limit, args.max_tokens_code, args.max_tokens_math)
+        run_eval(
+            args.configs,
+            args.tasks,
+            args.humaneval_limit,
+            args.gsm8k_limit,
+            args.math500_limit,
+            args.mbpp_limit,
+            args.max_tokens_code,
+            args.max_tokens_math,
+            args.out_tag,
+        )
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 410" width="980" height="410" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; background:#ffffff;">
-<text x="490" y="28" text-anchor="middle" font-size="16" font-weight="700" fill="#111827">LuckyRoute 3-Head Joint Co-Design (Head 0 Capacity + Head 1 + Head 2 v2): Zero Extra RAM, -79% SSD I/O</text>
+<text x="490" y="28" text-anchor="middle" font-size="16" font-weight="700" fill="#111827">LuckyRoute 3-Head Joint Co-Design (Head 0 Capacity + Head 1 + Head 2): Zero Extra RAM, -79% SSD I/O</text>
 <rect x="68" y="64" width="460" height="272" fill="#f9fafb" stroke="#e5e7eb" rx="6"/>
 <text x="298.0" y="54" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1f2937">(a) Pristine Live Decode Speed (tok/s, Zero Steering)</text>
 <line x1="68" y1="265.1" x2="528" y2="265.1" stroke="#e5e7eb" stroke-dasharray="3,3"/>
@@ -29,25 +29,25 @@
 <text x="451.3" y="173.0" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2563eb">44.6</text>
 <rect x="473.3" y="185.8" width="34" height="150.2" fill="#059669" rx="3"/>
 <text x="490.3" y="180.8" text-anchor="middle" font-size="9.5" font-weight="700" fill="#059669">42.4</text>
-<rect x="80" y="74" width="215" height="58" fill="#ffffff" fill-opacity="0.92" stroke="#e5e7eb" rx="4"/>
+<rect x="80" y="74" width="185" height="58" fill="#ffffff" fill-opacity="0.92" stroke="#e5e7eb" rx="4"/>
 <rect x="88" y="80" width="12" height="10" fill="#6b7280" rx="2"/>
-<text x="106" y="89" font-size="9.5" font-weight="600" fill="#374151">E8 (MoE-CORE + H1 + H2v2)</text>
+<text x="106" y="89" font-size="9.5" font-weight="600" fill="#374151">Head 1+2 (Batch-Union)</text>
 <rect x="88" y="97" width="12" height="10" fill="#2563eb" rx="2"/>
-<text x="106" y="106" font-size="9.5" font-weight="600" fill="#374151">E10 LuckyRoute-Joint Fast</text>
+<text x="106" y="106" font-size="9.5" font-weight="600" fill="#374151">LuckyRoute (Base)</text>
 <rect x="88" y="114" width="12" height="10" fill="#059669" rx="2"/>
-<text x="106" y="123" font-size="9.5" font-weight="600" fill="#374151">E11 LuckyRoute-Joint Turbo</text>
+<text x="106" y="123" font-size="9.5" font-weight="600" fill="#374151">LuckyRoute (Turbo)</text>
 <rect x="575" y="64" width="370" height="272" fill="#f9fafb" stroke="#e5e7eb" rx="6"/>
 <text x="760.0" y="54" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1f2937">(b) 10-Request Total NVMe SSD Reads (GB, lower = better)</text>
 <rect x="608.7" y="129.2" width="56" height="206.8" fill="#6b7280" rx="4"/>
 <text x="636.7" y="122.2" text-anchor="middle" font-size="11" font-weight="700" fill="#6b7280">431.7 GB</text>
-<text x="636.7" y="354" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1f2937">E8 Ref</text>
+<text x="636.7" y="354" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1f2937">Head 1+2 (BU)</text>
 <text x="636.7" y="369" text-anchor="middle" font-size="9.5" fill="#4b5563">23,513 misses | 3/5 guards</text>
 <rect x="732.0" y="286.0" width="56" height="50.0" fill="#2563eb" rx="4"/>
 <text x="760.0" y="279.0" text-anchor="middle" font-size="11" font-weight="700" fill="#2563eb">104.4 GB</text>
-<text x="760.0" y="354" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1f2937">E10 Default</text>
+<text x="760.0" y="354" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1f2937">LuckyRoute Base</text>
 <text x="760.0" y="369" text-anchor="middle" font-size="9.5" fill="#4b5563">5,685 misses | 4/5 guards</text>
 <rect x="855.3" y="292.7" width="56" height="43.3" fill="#059669" rx="4"/>
 <text x="883.3" y="285.7" text-anchor="middle" font-size="11" font-weight="700" fill="#059669">90.4 GB</text>
-<text x="883.3" y="354" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1f2937">E11 Turbo</text>
+<text x="883.3" y="354" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1f2937">LuckyRoute Turbo</text>
 <text x="883.3" y="369" text-anchor="middle" font-size="9.5" fill="#4b5563">4,922 misses | 3/5 guards</text>
 </svg>

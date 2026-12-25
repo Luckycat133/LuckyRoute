@@ -1,0 +1,10 @@
+{
+  "B1_ds_oq2h_omlx_stock089": {
+    "tokens_evaluated": 2048,
+    "chunks": 4,
+    "mean_nll": 1.149871,
+    "ppl": 3.1578,
+    "wall_s": 34.86,
+    "delta_ppl_pct_vs_fp4": 5.425
+  }
+}
