@@ -1,0 +1,580 @@
+{
+  "timestamp": "2026-12-24 01:08:34",
+  "total_sec": 2117.6,
+  "quality": {
+    "exact": {
+      "ppl": 8.530617389096586,
+      "kl_mean": 0.0,
+      "kl_p95": 0.0,
+      "top1_agree": 1.0,
+      "top5_agree": 1.0,
+      "delta_ppl_pct": 0.0,
+      "cold_miss_rate": 0.44431063122923586,
+      "miss_cut_pct": 0.0
+    },
+    "uniform_d020": {
+      "ppl": 8.31183423881217,
+      "kl_mean": 0.08140096068382263,
+      "kl_p95": 0.2610877752304077,
+      "top1_agree": 0.9169434905052185,
+      "top5_agree": 0.9966776967048645,
+      "delta_ppl_pct": -2.5646813156109194,
+      "cold_miss_rate": 0.22954042081949058,
+      "miss_cut_pct": 48.33785088949123
+    },
+    "uniform_d040": {
+      "ppl": 8.618029962172995,
+      "kl_mean": 0.17725367844104767,
+      "kl_p95": 0.4723762571811676,
+      "top1_agree": 0.8671095967292786,
+      "top5_agree": 0.9900332093238831,
+      "delta_ppl_pct": 1.0246922243651013,
+      "cold_miss_rate": 0.14864341085271318,
+      "miss_cut_pct": 66.54515998379911
+    },
+    "uniform_d070": {
+      "ppl": 9.218368613729512,
+      "kl_mean": 0.263240784406662,
+      "kl_p95": 0.8408679366111755,
+      "top1_agree": 0.8106312155723572,
+      "top5_agree": 0.9767441749572754,
+      "delta_ppl_pct": 8.062150642367055,
+      "cold_miss_rate": 0.09049003322259136,
+      "miss_cut_pct": 79.63361061781475
+    },
+    "taper_cons": {
+      "ppl": 8.517135442067385,
+      "kl_mean": 0.07324593514204025,
+      "kl_p95": 0.22773528099060059,
+      "top1_agree": 0.8936876654624939,
+      "top5_agree": 1.0,
+      "delta_ppl_pct": -0.15804186747881144,
+      "cold_miss_rate": 0.25575858250276856,
+      "miss_cut_pct": 42.436987880487266
+    },
+    "taper_cons_red": {
+      "ppl": 8.089611452759895,
+      "kl_mean": 0.06404142081737518,
+      "kl_p95": 0.1809273213148117,
+      "top1_agree": 0.9202657341957092,
+      "top5_agree": 0.9933554530143738,
+      "delta_ppl_pct": -5.1696836960518535,
+      "cold_miss_rate": 0.27349114064230345,
+      "miss_cut_pct": 38.445960681683644
+    },
+    "taper_bal": {
+      "ppl": 8.739263665075537,
+      "kl_mean": 0.10665535181760788,
+      "kl_p95": 0.27250003814697266,
+      "top1_agree": 0.9202657341957092,
+      "top5_agree": 0.9900332093238831,
+      "delta_ppl_pct": 2.445851999477001,
+      "cold_miss_rate": 0.18496677740863787,
+      "miss_cut_pct": 58.36994111599214
+    },
+    "taper_bal_red": {
+      "ppl": 8.561328876485195,
+      "kl_mean": 0.08471355587244034,
+      "kl_p95": 0.2566494047641754,
+      "top1_agree": 0.9169434905052185,
+      "top5_agree": 0.9966776967048645,
+      "delta_ppl_pct": 0.3600148264516415,
+      "cold_miss_rate": 0.20372369878183832,
+      "miss_cut_pct": 54.148362775337255
+    },
+    "taper_fast_red": {
+      "ppl": 8.292487695363729,
+      "kl_mean": 0.1420956701040268,
+      "kl_p95": 0.45906662940979004,
+      "top1_agree": 0.8704319000244141,
+      "top5_agree": 0.9933554530143738,
+      "delta_ppl_pct": -2.791470803006854,
+      "cold_miss_rate": 0.13835825027685492,
+      "miss_cut_pct": 68.86001807022464
+    },
+    "conservative": {
+      "ppl": 8.267414744027505,
+      "kl_mean": 0.11755296587944031,
+      "kl_p95": 0.35033124685287476,
+      "top1_agree": 0.8637873530387878,
+      "top5_agree": 0.9900332093238831,
+      "delta_ppl_pct": -3.085387997889733,
+      "cold_miss_rate": 0.20251937984496124,
+      "miss_cut_pct": 54.41941614481104
+    },
+    "balanced": {
+      "ppl": 8.179310037227719,
+      "kl_mean": 0.18474407494068146,
+      "kl_p95": 0.4874515235424042,
+      "top1_agree": 0.8671095967292786,
+      "top5_agree": 0.9833886623382568,
+      "delta_ppl_pct": -4.118193746655318,
+      "cold_miss_rate": 0.12205149501661129,
+      "miss_cut_pct": 72.53014300401907
+    },
+    "balanced_red": {
+      "ppl": 7.9562890264763295,
+      "kl_mean": 0.16939957439899445,
+      "kl_p95": 0.4589574337005615,
+      "top1_agree": 0.8604651093482971,
+      "top5_agree": 0.9833886623382568,
+      "delta_ppl_pct": -6.732553300940847,
+      "cold_miss_rate": 0.140171650055371,
+      "miss_cut_pct": 68.45188023802848
+    },
+    "fast": {
+      "ppl": 8.812957129349952,
+      "kl_mean": 0.27191466093063354,
+      "kl_p95": 0.7744554877281189,
+      "top1_agree": 0.8172757029533386,
+      "top5_agree": 0.9800664186477661,
+      "delta_ppl_pct": 3.309722231995063,
+      "cold_miss_rate": 0.07476467331118494,
+      "miss_cut_pct": 83.17288220082874
+    },
+    "aggressive": {
+      "ppl": 9.447211997426871,
+      "kl_mean": 0.35230448842048645,
+      "kl_p95": 1.0881413221359253,
+      "top1_agree": 0.7707641124725342,
+      "top5_agree": 0.9700996279716492,
+      "delta_ppl_pct": 10.744762852707842,
+      "cold_miss_rate": 0.04396456256921373,
+      "miss_cut_pct": 90.10499423622146
+    }
+  },
+  "generation": {
+    "exact": {
+      "passed": 4,
+      "total": 5,
+      "tasks": [
+        {
+          "id": "py_merge_intervals",
+          "passed": true,
+          "note": "all asserts passed",
+          "tokens": 160,
+          "tps": 10.11,
+          "preview": "We need answer only code block. Need implement. Consider intervals list lists ints. Merge overlapping. Usually if next start <= current end merge. Return sorted"
+        },
+        {
+          "id": "py_topo_sort",
+          "passed": false,
+          "note": "SyntaxError: invalid syntax (<string>, line 1)",
+          "tokens": 180,
+          "tps": 11.74,
+          "preview": "We need answer only code block. Need implement lexicographically smallest topo sort using min-heap Kahn. Cycle -> []. Need consider duplicate edges? If duplicat"
+        },
+        {
+          "id": "py_longest_unique",
+          "passed": true,
+          "note": "all asserts passed",
+          "tokens": 132,
+          "tps": 14.16,
+          "preview": "We need answer only code block. Need implement. Ensure no explanation. Could use sliding window dict. Need output single python code block.</think>```python\ndef"
+        },
+        {
+          "id": "json_tool_call",
+          "passed": true,
+          "note": "valid schema",
+          "tokens": 65,
+          "tps": 12.01,
+          "preview": "We need answer only raw valid JSON. Need parse: tool search_logs, args service billing-api, level ERROR, limit 25, include_stack true. Ensure strict JSON.</thin"
+        },
+        {
+          "id": "zh_tech_qa",
+          "passed": true,
+          "note": "len=325, kw_hits=8/9",
+          "tokens": 180,
+          "tps": 12.0,
+          "preview": "我们需要回答中文。需要理解问题：192GB Mac Studio，MoE专家卸载到SSD，即使前缀缓存命中率>95%，长上下文解码速度仍17-20 tok/s，解释原因，并说明缓存感知路由如何缓解。要求用3点简洁解释。需要技术准确。需要涉及：MoE专家卸载SSD，长上下文解码每token需要激活专家，专家权重从SSD读"
+        }
+      ]
+    },
+    "taper_cons_red": {
+      "passed": 4,
+      "total": 5,
+      "tasks": [
+        {
+          "id": "py_merge_intervals",
+          "passed": true,
+          "note": "all asserts passed",
+          "tokens": 156,
+          "tps": 17.86,
+          "preview": "We need answer only code block. Need implement. Consider intervals list lists ints. Merge overlapping. Usually if next start <= current end merge. Return sorted"
+        },
+        {
+          "id": "py_topo_sort",
+          "passed": false,
+          "note": "SyntaxError: invalid syntax (<string>, line 1)",
+          "tokens": 180,
+          "tps": 19.99,
+          "preview": "We need answer only code block. Need implement lexicographically smallest topo sort. Use heap Kahn. If cycle return []. Need consider n=0 returns [] indistingui"
+        },
+        {
+          "id": "py_longest_unique",
+          "passed": true,
+          "note": "all asserts passed",
+          "tokens": 132,
+          "tps": 21.35,
+          "preview": "We need answer only code block. Need implement. Ensure no explanation. Could use sliding window dict. Need output single python code block.</think>```python\ndef"
+        },
+        {
+          "id": "json_tool_call",
+          "passed": true,
+          "note": "valid schema",
+          "tokens": 64,
+          "tps": 18.63,
+          "preview": "We need answer only raw JSON. Need parse: tool search_logs, args service billing-api, level ERROR, limit 25, include_stack true. Ensure valid JSON.</think>{\"too"
+        },
+        {
+          "id": "zh_tech_qa",
+          "passed": true,
+          "note": "len=341, kw_hits=7/9",
+          "tokens": 180,
+          "tps": 17.53,
+          "preview": "我们需要回答中文。需要解释为什么在192GB Mac Studio上卸载MoE专家到SSD后，即使前缀缓存命中率>95%，长上下文解码速度仍掉到17-20 tok/s，并说明缓存感知路由如何缓解。要求用3点简洁解释。需要理解技术：MoE专家卸载到SSD，前缀缓存命中率高只减少prefill重复计算，不减少decode每"
+        }
+      ]
+    },
+    "taper_bal_red": {
+      "passed": 4,
+      "total": 5,
+      "tasks": [
+        {
+          "id": "py_merge_intervals",
+          "passed": true,
+          "note": "all asserts passed",
+          "tokens": 171,
+          "tps": 19.21,
+          "preview": "We need answer only code block. Need implement. Consider intervals list lists ints. Merge overlapping. Usually if next start <= current end merge. Sorted by sta"
+        },
+        {
+          "id": "py_topo_sort",
+          "passed": false,
+          "note": "SyntaxError: invalid syntax (<string>, line 1)",
+          "tokens": 180,
+          "tps": 20.1,
+          "preview": "We need answer only code block. Need implement lexicographically smallest topo sort using min-heap Kahn. Cycle returns []. Need consider n maybe 0. Edges list. "
+        },
+        {
+          "id": "py_longest_unique",
+          "passed": true,
+          "note": "all asserts passed",
+          "tokens": 132,
+          "tps": 22.69,
+          "preview": "We need answer only code block. Need implement. Ensure no explanation. Could use sliding window dict. Need output single python code block.</think>```python\ndef"
+        },
+        {
+          "id": "json_tool_call",
+          "passed": true,
+          "note": "valid schema",
+          "tokens": 65,
+          "tps": 21.2,
+          "preview": "We need answer only raw valid JSON. Need parse: tool search_logs, args service billing-api, level ERROR, limit 25, include_stack true. Ensure strict JSON.</thin"
+        },
+        {
+          "id": "zh_tech_qa",
+          "passed": true,
+          "note": "len=325, kw_hits=7/9",
+          "tokens": 180,
+          "tps": 18.74,
+          "preview": "我们需要回答中文。需要3点简洁解释为什么在192GB Mac Studio上卸载MoE专家到SSD后，即使前缀缓存命中率>95%，长上下文解码速度仍掉到17-20 tok/s，并说明缓存感知路由如何缓解。需要理解技术。需要三点。要解释：前缀缓存命中只省prefill，不省decode每token需要访问被路由专家权重；"
+        }
+      ]
+    },
+    "balanced_red": {
+      "passed": 4,
+      "total": 5,
+      "tasks": [
+        {
+          "id": "py_merge_intervals",
+          "passed": true,
+          "note": "all asserts passed",
+          "tokens": 158,
+          "tps": 20.03,
+          "preview": "We need answer only code block. Need implement. Consider intervals list lists ints. Merge overlapping. Usually if next start <= current end merge. Sorted. Retur"
+        },
+        {
+          "id": "py_topo_sort",
+          "passed": false,
+          "note": "SyntaxError: invalid syntax (<string>, line 1)",
+          "tokens": 180,
+          "tps": 21.56,
+          "preview": "We need answer only code block. Need implement lexicographically smallest topo sort. Use heap of zero indegree. If cycle return []. Need consider n maybe 0. Edg"
+        },
+        {
+          "id": "py_longest_unique",
+          "passed": true,
+          "note": "all asserts passed",
+          "tokens": 132,
+          "tps": 23.13,
+          "preview": "We need answer only code block. Need implement. Ensure no explanation. Could use sliding window dict. Need output single python code block.</think>```python\ndef"
+        },
+        {
+          "id": "json_tool_call",
+          "passed": true,
+          "note": "valid schema",
+          "tokens": 65,
+          "tps": 21.64,
+          "preview": "We need answer only raw valid JSON. Need parse: tool search_logs, args service billing-api, level ERROR, limit 25, include_stack true. Ensure strict JSON.</thin"
+        },
+        {
+          "id": "zh_tech_qa",
+          "passed": true,
+          "note": "len=643, kw_hits=4/9",
+          "tokens": 180,
+          "tps": 19.55,
+          "preview": "我们需要回答中文。需要3点简洁解释为什么在192GB Mac Studio上卸载MoE专家到SSD后，即使前缀缓存命中率>95%，长上下文解码速度掉到17-20 tok/s，并说明缓存感知路由如何缓解。需要理解技术。需要三点。要准确。Mac Studio 192GB unified memory, SSD swap/o"
+        }
+      ]
+    },
+    "taper_fast_red": {
+      "passed": 4,
+      "total": 5,
+      "tasks": [
+        {
+          "id": "py_merge_intervals",
+          "passed": true,
+          "note": "all asserts passed",
+          "tokens": 172,
+          "tps": 20.61,
+          "preview": "We need answer only code block. Need implement. Consider intervals list lists ints. Merge overlapping. Usually if next start <= current end merge. Sorted by sta"
+        },
+        {
+          "id": "py_topo_sort",
+          "passed": false,
+          "note": "SyntaxError: invalid syntax (<string>, line 1)",
+          "tokens": 180,
+          "tps": 22.05,
+          "preview": "We need answer only code block. Need implement lexicographically smallest topo sort. Use heap of zero indegree. If cycle return []. Need consider n maybe 0 retu"
+        },
+        {
+          "id": "py_longest_unique",
+          "passed": true,
+          "note": "all asserts passed",
+          "tokens": 132,
+          "tps": 23.69,
+          "preview": "We need answer only code block. Need implement. Ensure no explanation. Could use sliding window dict. Need output single python code block.</think>```python\ndef"
+        },
+        {
+          "id": "json_tool_call",
+          "passed": true,
+          "note": "valid schema",
+          "tokens": 64,
+          "tps": 22.64,
+          "preview": "We need answer only raw JSON. Need parse: tool search_logs, args service billing-api, level ERROR, limit 25, include_stack true. Ensure valid JSON.</think>{\"too"
+        },
+        {
+          "id": "zh_tech_qa",
+          "passed": true,
+          "note": "len=352, kw_hits=7/9",
+          "tokens": 180,
+          "tps": 21.05,
+          "preview": "我们需要回答中文。需要3点简洁解释。问题涉及192GB Mac Studio，卸载MoE专家到SSD，前缀缓存命中率>95%，长上下文解码速度仍17-20 tok/s，缓存感知路由如何缓解。需要理解技术：MoE专家卸载到SSD，长上下文解码每token需要激活专家，专家权重从SSD读取，即使前缀缓存命中高，KV cac"
+        }
+      ]
+    },
+    "fast": {
+      "passed": 4,
+      "total": 5,
+      "tasks": [
+        {
+          "id": "py_merge_intervals",
+          "passed": true,
+          "note": "all asserts passed",
+          "tokens": 162,
+          "tps": 21.3,
+          "preview": "We need answer only code block. Need implement. Consider intervals list lists ints. Merge overlapping. Usually if next start <= current end merge. Sorted. Retur"
+        },
+        {
+          "id": "py_topo_sort",
+          "passed": false,
+          "note": "SyntaxError: invalid syntax (<string>, line 1)",
+          "tokens": 180,
+          "tps": 23.1,
+          "preview": "We need answer only code block. Need implement lexicographically smallest topo sort. Use heap of zero indegree. If cycle return []. Need consider n maybe 0 retu"
+        },
+        {
+          "id": "py_longest_unique",
+          "passed": true,
+          "note": "all asserts passed",
+          "tokens": 132,
+          "tps": 24.46,
+          "preview": "We need answer only code block. Need implement. Ensure no explanation. Could use sliding window dict. Need output single python code block.</think>```python\ndef"
+        },
+        {
+          "id": "json_tool_call",
+          "passed": true,
+          "note": "valid schema",
+          "tokens": 65,
+          "tps": 23.08,
+          "preview": "We need answer only raw valid JSON. Need parse: tool search_logs, args service billing-api, level ERROR, limit 25, include_stack true. Ensure strict JSON.</thin"
+        },
+        {
+          "id": "zh_tech_qa",
+          "passed": true,
+          "note": "len=336, kw_hits=7/9",
+          "tokens": 180,
+          "tps": 22.6,
+          "preview": "我们需要回答中文。需要3点简洁解释。问题涉及192GB Mac Studio，卸载MoE专家到SSD，即使前缀缓存命中率>95%，长上下文解码速度掉到17-20 tok/s，并说明缓存感知路由如何缓解。需要理解技术：MoE专家卸载到SSD，长上下文解码每token需要激活专家，专家权重从SSD读取。前缀缓存命中率高只减"
+        }
+      ]
+    }
+  },
+  "speed_nb5_cold_switch": {
+    "exact_stock_d1": {
+      "prefetch_depth": 1,
+      "cycles": 30,
+      "cycle_ms": 1574.95,
+      "raw_nb5_tps": 3.17,
+      "eff_agent_448_tps": 2.84,
+      "moe_hit_pct": 86.46,
+      "misses_total": 3145,
+      "misses_per_cycle": 104.83,
+      "ssd_mb": 56388.9,
+      "host_stage_hits": 0,
+      "gpu_w": 7.45,
+      "system_w": 71.69
+    },
+    "head2_lossless_d2": {
+      "prefetch_depth": 2,
+      "cycles": 30,
+      "cycle_ms": 1457.09,
+      "raw_nb5_tps": 3.43,
+      "eff_agent_448_tps": 3.07,
+      "moe_hit_pct": 89.22,
+      "misses_total": 2504,
+      "misses_per_cycle": 83.47,
+      "ssd_mb": 44895.9,
+      "host_stage_hits": 0,
+      "gpu_w": 10.56,
+      "system_w": 78.74
+    },
+    "uniform_d040_h2": {
+      "prefetch_depth": 2,
+      "cycles": 30,
+      "cycle_ms": 1453.39,
+      "raw_nb5_tps": 3.44,
+      "eff_agent_448_tps": 3.08,
+      "moe_hit_pct": 89.5,
+      "misses_total": 2439,
+      "misses_per_cycle": 81.3,
+      "ssd_mb": 43730.5,
+      "host_stage_hits": 0,
+      "gpu_w": 8.32,
+      "system_w": 79.2
+    },
+    "taper_cons_red_h2": {
+      "prefetch_depth": 2,
+      "cycles": 30,
+      "cycle_ms": 1498.31,
+      "raw_nb5_tps": 3.34,
+      "eff_agent_448_tps": 2.99,
+      "moe_hit_pct": 89.68,
+      "misses_total": 2397,
+      "misses_per_cycle": 79.9,
+      "ssd_mb": 42977.5,
+      "host_stage_hits": 0,
+      "gpu_w": 11.45,
+      "system_w": 80.24
+    },
+    "taper_bal_red_h2": {
+      "prefetch_depth": 2,
+      "cycles": 30,
+      "cycle_ms": 1481.84,
+      "raw_nb5_tps": 3.37,
+      "eff_agent_448_tps": 3.02,
+      "moe_hit_pct": 89.72,
+      "misses_total": 2388,
+      "misses_per_cycle": 79.6,
+      "ssd_mb": 42816.1,
+      "host_stage_hits": 0,
+      "gpu_w": 11.04,
+      "system_w": 78.68
+    },
+    "taper_bal_bu_h2": {
+      "prefetch_depth": 2,
+      "cycles": 30,
+      "cycle_ms": 1492.27,
+      "raw_nb5_tps": 3.35,
+      "eff_agent_448_tps": 3.0,
+      "moe_hit_pct": 89.75,
+      "misses_total": 2379,
+      "misses_per_cycle": 79.3,
+      "ssd_mb": 42654.7,
+      "host_stage_hits": 0,
+      "gpu_w": 10.48,
+      "system_w": 79.06
+    },
+    "balanced_red_h2": {
+      "prefetch_depth": 2,
+      "cycles": 30,
+      "cycle_ms": 1528.34,
+      "raw_nb5_tps": 3.27,
+      "eff_agent_448_tps": 2.93,
+      "moe_hit_pct": 89.8,
+      "misses_total": 2369,
+      "misses_per_cycle": 78.97,
+      "ssd_mb": 42475.4,
+      "host_stage_hits": 0,
+      "gpu_w": 11.05,
+      "system_w": 78.7
+    },
+    "balanced_bu_h2": {
+      "prefetch_depth": 2,
+      "cycles": 30,
+      "cycle_ms": 1521.58,
+      "raw_nb5_tps": 3.29,
+      "eff_agent_448_tps": 2.94,
+      "moe_hit_pct": 89.81,
+      "misses_total": 2366,
+      "misses_per_cycle": 78.87,
+      "ssd_mb": 42421.6,
+      "host_stage_hits": 0,
+      "gpu_w": 10.76,
+      "system_w": 80.58
+    },
+    "taper_fast_bu_h2": {
+      "prefetch_depth": 2,
+      "cycles": 30,
+      "cycle_ms": 1522.25,
+      "raw_nb5_tps": 3.28,
+      "eff_agent_448_tps": 2.94,
+      "moe_hit_pct": 89.84,
+      "misses_total": 2360,
+      "misses_per_cycle": 78.67,
+      "ssd_mb": 42314.1,
+      "host_stage_hits": 0,
+      "gpu_w": 10.8,
+      "system_w": 78.2
+    },
+    "fast_bu_h2": {
+      "prefetch_depth": 2,
+      "cycles": 30,
+      "cycle_ms": 1539.67,
+      "raw_nb5_tps": 3.25,
+      "eff_agent_448_tps": 2.91,
+      "moe_hit_pct": 89.85,
+      "misses_total": 2357,
+      "misses_per_cycle": 78.57,
+      "ssd_mb": 42260.3,
+      "host_stage_hits": 0,
+      "gpu_w": 9.98,
+      "system_w": 76.54
+    },
+    "aggressive_bu_h2": {
+      "prefetch_depth": 2,
+      "cycles": 30,
+      "cycle_ms": 1527.4,
+      "raw_nb5_tps": 3.27,
+      "eff_agent_448_tps": 2.93,
+      "moe_hit_pct": 89.85,
+      "misses_total": 2356,
+      "misses_per_cycle": 78.53,
+      "ssd_mb": 42242.3,
+      "host_stage_hits": 0,
+      "gpu_w": 8.77,
+      "system_w": 76.39
+    }
+  }
+}

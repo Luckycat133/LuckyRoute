@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "luckyroute"
+version = "0.2.0"
+description = "LuckyRoute: Three-Head Capacity-Routing-Prefetch Co-Design for SSD-Offloaded MoE LLMs on Apple Silicon (MLX / oMLX)."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.11"
+dependencies = [
+    "mlx>=0.24.0",
+    "numpy>=1.26.0",
+]
+
+[project.scripts]
+luckyroute = "luckyroute.cli:main"
+moe-hotroute = "luckyroute.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["luckyroute*", "moe_hotroute*"]

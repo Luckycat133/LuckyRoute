@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 420" width="980" height="420" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; background:#ffffff;">
+<text x="490" y="28" text-anchor="middle" font-size="16" font-weight="700" fill="#111827">LuckyRoute Cross-Architecture Universality: Exponential Depth-Sensitivity Decay Across 2026 Frontier MoE Families</text>
+<rect x="72" y="60" width="460" height="290" fill="#f9fafb" stroke="#e5e7eb" rx="6"/>
+<text x="302.0" y="50" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1f2937">(a) Normalized Layer Sensitivity KL(L) / max KL (log scale)</text>
+<line x1="72" y1="325.4" x2="532" y2="325.4" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="64" y="329.4" text-anchor="end" font-size="10" fill="#6b7280">0.005</text>
+<line x1="72" y1="292.1" x2="532" y2="292.1" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="64" y="296.1" text-anchor="end" font-size="10" fill="#6b7280">0.01</text>
+<line x1="72" y1="239.3" x2="532" y2="239.3" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="64" y="243.3" text-anchor="end" font-size="10" fill="#6b7280">0.03</text>
+<line x1="72" y1="181.4" x2="532" y2="181.4" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="64" y="185.4" text-anchor="end" font-size="10" fill="#6b7280">0.1</text>
+<line x1="72" y1="128.6" x2="532" y2="128.6" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="64" y="132.6" text-anchor="end" font-size="10" fill="#6b7280">0.3</text>
+<line x1="72" y1="70.7" x2="532" y2="70.7" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="64" y="74.7" text-anchor="end" font-size="10" fill="#6b7280">1</text>
+<text x="86.0" y="366" text-anchor="middle" font-size="10" fill="#4b5563">0%</text>
+<text x="194.0" y="366" text-anchor="middle" font-size="10" fill="#4b5563">25%</text>
+<text x="302.0" y="366" text-anchor="middle" font-size="10" fill="#4b5563">50%</text>
+<text x="410.0" y="366" text-anchor="middle" font-size="10" fill="#4b5563">75%</text>
+<text x="518.0" y="366" text-anchor="middle" font-size="10" fill="#4b5563">100%</text>
+<text x="302.0" y="384" text-anchor="middle" font-size="11" fill="#374151">Normalized MoE Depth (0% = First MoE Layer, 100% = Final MoE Layer)</text>
+<polyline points="86.0,106.4 97.1,70.7 108.2,112.2 119.2,112.2 130.3,110.8 141.4,110.8 152.5,110.8 163.5,110.8 174.6,113.6 185.7,113.6 196.8,113.6 207.8,113.6 218.9,140.4 230.0,140.4 241.1,140.4 252.2,140.4 263.2,136.5 274.3,136.5 285.4,136.5 296.5,136.5 307.5,170.1 318.6,170.1 329.7,170.1 340.8,170.1 351.8,204.1 362.9,204.1 374.0,204.1 385.1,204.1 396.2,231.5 407.2,231.5 418.3,231.5 429.4,231.5 440.5,247.6 451.5,247.6 462.6,247.6 473.7,247.6 484.8,282.6 495.8,282.6 506.9,280.4 518.0,333.7" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-opacity="0.92"/>
+<polyline points="86.0,93.9 97.1,80.3 108.2,70.7 119.2,89.2 130.3,83.4 141.4,89.0 152.5,84.6 163.5,83.9 174.6,87.1 185.7,98.3 196.8,94.3 207.8,104.5 218.9,95.7 230.0,92.2 241.1,101.3 252.2,99.7 263.2,78.9 274.3,107.8 285.4,104.2 296.5,108.8 307.5,95.7 318.6,100.1 329.7,103.8 340.8,115.4 351.8,166.2 362.9,103.9 374.0,154.1 385.1,134.2 396.2,169.5 407.2,156.1 418.3,203.5 429.4,163.8 440.5,170.6 451.5,144.1 462.6,173.6 473.7,170.1 484.8,187.1 495.8,242.0 506.9,213.7 518.0,225.7" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-opacity="0.92"/>
+<polyline points="86.0,88.6 102.0,102.7 118.0,93.8 134.0,94.5 150.0,94.4 166.0,70.7 182.0,103.8 198.0,123.2 214.0,94.3 230.0,120.7 246.0,136.8 262.0,150.1 278.0,163.3 294.0,146.0 310.0,156.3 326.0,181.2 342.0,177.7 358.0,182.4 374.0,179.7 390.0,194.7 406.0,213.5 422.0,180.5 438.0,235.7 454.0,202.8 470.0,257.9 486.0,279.9 502.0,330.7 518.0,294.0" fill="none" stroke="#059669" stroke-width="2.2" stroke-opacity="0.92"/>
+<polyline points="86.0,92.6 96.5,70.7 107.1,77.1 117.6,76.7 128.1,110.8 138.7,74.7 149.2,84.9 159.8,95.8 170.3,93.1 180.8,83.0 191.4,100.1 201.9,120.8 212.4,100.6 223.0,114.4 233.5,117.8 244.0,114.6 254.6,129.2 265.1,106.9 275.7,114.0 286.2,126.6 296.7,122.0 307.3,135.3 317.8,154.1 328.3,146.2 338.9,156.6 349.4,175.2 360.0,155.2 370.5,151.5 381.0,185.0 391.6,154.9 402.1,191.2 412.6,195.3 423.2,172.4 433.7,211.7 444.2,183.7 454.8,181.5 465.3,215.1 475.9,190.3 486.4,223.2 496.9,240.7 507.5,250.8 518.0,224.9" fill="none" stroke="#7c3aed" stroke-width="2.2" stroke-opacity="0.92"/>
+<polyline points="86.0,92.6 96.5,70.7 107.1,77.1 117.6,76.7 128.1,110.8 138.7,74.7 149.2,84.9 159.8,95.8 170.3,93.1 180.8,83.0 191.4,100.1 201.9,120.8 212.4,100.6 223.0,114.4 233.5,117.8 244.0,114.6 254.6,129.2 265.1,106.9 275.7,114.0 286.2,126.6 296.7,122.0 307.3,135.3 317.8,154.1 328.3,146.2 338.9,156.6 349.4,175.2 360.0,155.2 370.5,151.5 381.0,185.0 391.6,154.9 402.1,191.2 412.6,195.3 423.2,172.4 433.7,211.7 444.2,183.7 454.8,181.5 465.3,215.1 475.9,190.3 486.4,223.2 496.9,240.7 507.5,250.8 518.0,224.9" fill="none" stroke="#7c3aed" stroke-width="2.2" stroke-opacity="0.92"/>
+<rect x="84" y="238" width="250" height="102" fill="#ffffff" fill-opacity="0.92" stroke="#e5e7eb" rx="4"/>
+<line x1="92" y1="254" x2="112" y2="254" stroke="#dc2626" stroke-width="2.5"/>
+<text x="118" y="258" font-size="10.5" font-weight="600" fill="#dc2626">DeepSeek-V4.1 (384E, 238x)</text>
+<line x1="92" y1="272" x2="112" y2="272" stroke="#2563eb" stroke-width="2.5"/>
+<text x="118" y="276" font-size="10.5" font-weight="600" fill="#2563eb">Qwen4-35B-A3B (256E, 35x)</text>
+<line x1="92" y1="290" x2="112" y2="290" stroke="#059669" stroke-width="2.5"/>
+<text x="118" y="294" font-size="10.5" font-weight="600" fill="#059669">NemoChonk-Nano oQ4e (512E, 223x)</text>
+<line x1="92" y1="308" x2="112" y2="308" stroke="#7c3aed" stroke-width="2.5"/>
+<text x="118" y="312" font-size="10.5" font-weight="600" fill="#7c3aed">GLM-5.3-Flash (288E, 42x)</text>
+<line x1="92" y1="326" x2="112" y2="326" stroke="#7c3aed" stroke-width="2.5"/>
+<text x="118" y="330" font-size="10.5" font-weight="600" fill="#7c3aed">GLM-5.3-Flash (288E, 42x)</text>
+<rect x="575" y="60" width="370" height="290" fill="#f9fafb" stroke="#e5e7eb" rx="6"/>
+<text x="760.0" y="50" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1f2937">(b) Head 1 Cold-Miss Reduction &amp; Fidelity (Zero Weight Edit)</text>
+<line x1="575" y1="287.4" x2="945" y2="287.4" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="567" y="291.4" text-anchor="end" font-size="10" fill="#6b7280">20%</text>
+<line x1="575" y1="224.8" x2="945" y2="224.8" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="567" y="228.8" text-anchor="end" font-size="10" fill="#6b7280">40%</text>
+<line x1="575" y1="162.2" x2="945" y2="162.2" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="567" y="166.2" text-anchor="end" font-size="10" fill="#6b7280">60%</text>
+<line x1="575" y1="99.6" x2="945" y2="99.6" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="567" y="103.6" text-anchor="end" font-size="10" fill="#6b7280">80%</text>
+<rect x="586.0" y="180.5" width="52" height="169.5" fill="#dc2626" rx="4"/>
+<text x="612.0" y="173.5" text-anchor="middle" font-size="11" font-weight="700" fill="#dc2626">-54.1%</text>
+<text x="612.0" y="367" text-anchor="middle" font-size="10" font-weight="600" fill="#1f2937">DeepSeek-V4.1</text>
+<text x="612.0" y="381" text-anchor="middle" font-size="9.5" fill="#4b5563">KL=0.0847 | T5=99.7%</text>
+<rect x="660.0" y="95.9" width="52" height="254.1" fill="#2563eb" rx="4"/>
+<text x="686.0" y="88.9" text-anchor="middle" font-size="11" font-weight="700" fill="#2563eb">-81.2%</text>
+<text x="686.0" y="367" text-anchor="middle" font-size="10" font-weight="600" fill="#1f2937">Qwen4-35B-A3B</text>
+<text x="686.0" y="381" text-anchor="middle" font-size="9.5" fill="#4b5563">KL=0.0804 | T5=99.3%</text>
+<rect x="734.0" y="138.5" width="52" height="211.5" fill="#059669" rx="4"/>
+<text x="760.0" y="131.5" text-anchor="middle" font-size="11" font-weight="700" fill="#059669">-67.6%</text>
+<text x="760.0" y="367" text-anchor="middle" font-size="10" font-weight="600" fill="#1f2937">NemoChonk-Nano oQ4e</text>
+<text x="760.0" y="381" text-anchor="middle" font-size="9.5" fill="#4b5563">KL=0.0126 | T5=100.0%</text>
+<rect x="808.0" y="112.5" width="52" height="237.5" fill="#7c3aed" rx="4"/>
+<text x="834.0" y="105.5" text-anchor="middle" font-size="11" font-weight="700" fill="#7c3aed">-75.9%</text>
+<text x="834.0" y="367" text-anchor="middle" font-size="10" font-weight="600" fill="#1f2937">GLM-5.3-Flash</text>
+<text x="834.0" y="381" text-anchor="middle" font-size="9.5" fill="#4b5563">KL=0.0609 | T5=99.9%</text>
+<rect x="882.0" y="112.5" width="52" height="237.5" fill="#7c3aed" rx="4"/>
+<text x="908.0" y="105.5" text-anchor="middle" font-size="11" font-weight="700" fill="#7c3aed">-75.9%</text>
+<text x="908.0" y="367" text-anchor="middle" font-size="10" font-weight="600" fill="#1f2937">GLM-5.3-Flash</text>
+<text x="908.0" y="381" text-anchor="middle" font-size="9.5" fill="#4b5563">KL=0.0609 | T5=99.9%</text>
+</svg>

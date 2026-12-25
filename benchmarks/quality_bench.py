@@ -1,0 +1,350 @@
+"""QualityBench: Standard Official Benchmark Harness for moe-hotroute (Pristine Official Weights, Zero Steering).
+
+Supports official HuggingFace datasets directly via OpenAI-compatible HTTP endpoint:
+  1. HumanEval (`openai/openai_humaneval`, 164 coding problems, sandboxed subprocess execution with timeout)
+  2. GSM8K     (`openai/gsm8k` main/test, 1,319 grade-school math word problems, exact numeric match)
+  3. NIAH      (Needle-in-a-Haystack long-context retrieval across 8k / 16k / 32k / 64k depths)
+
+Usage (dry-run to verify environment without touching GPU):
+  .venv-bench/bin/python benchmarks/quality_bench.py --dry-run
+
+Usage (formal evaluation when ready):
+  .venv-bench/bin/python benchmarks/quality_bench.py --configs E0_stock E4_hr_bal E8_hr_fast_bu_rp --tasks humaneval gsm8k niah
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+from typing import Any, Dict, List, Tuple
+
+from datasets import load_dataset
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from benchmarks.harness_common import (
+    BENCH_OUT_DIR,
+    EXPERIMENTS,
+    PristineServerSession,
+    collect_repro_manifest,
+    load_hw_probe,
+    parse_omlx_request_chunk,
+)
+
+PORT = 18010
+
+
+def wilson_ci95(passed: int, total: int) -> Tuple[float, float]:
+    """Exact 95% Wilson score confidence interval (percentage) for binary benchmark accuracy."""
+    if total <= 0:
+        return (0.0, 0.0)
+    z = 1.959963984540054
+    p = passed / total
+    denom = 1.0 + z * z / total
+    center = (p + z * z / (2.0 * total)) / denom
+    half = (z / denom) * ((p * (1.0 - p) / total + z * z / (4.0 * total * total)) ** 0.5)
+    return (round(max(0.0, (center - half) * 100.0), 2), round(min(100.0, (center + half) * 100.0), 2))
+
+
+def mcnemar_exact_p(base_outcomes: List[bool], cand_outcomes: List[bool]) -> float:
+    """Two-sided exact binomial McNemar p-value on paired item-level pass/fail outcomes."""
+    import math
+    n01 = sum(1 for b, c in zip(base_outcomes, cand_outcomes) if (not b) and c)
+    n10 = sum(1 for b, c in zip(base_outcomes, cand_outcomes) if b and (not c))
+    n = n01 + n10
+    if n == 0:
+        return 1.0
+    k = min(n01, n10)
+    p = sum(math.comb(n, i) for i in range(k + 1)) / (2.0 ** (n - 1))
+    return round(min(1.0, p), 5)
+
+
+def openai_chat(port: int, model_id: str, messages: List[Dict[str, str]], max_tokens: int = 1536) -> Tuple[str, Dict[str, Any], float, str]:
+    body = json.dumps(
+        {
+            "model": model_id,
+            "messages": messages,
+            "temperature": 0.0,
+            "max_tokens": max_tokens,
+            "stream": False,
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{port}/v1/chat/completions",
+        data=body,
+        headers={"Content-Type": "application/json"},
+    )
+    t0 = time.perf_counter()
+    with urllib.request.urlopen(req, timeout=360) as r:
+        raw = json.loads(r.read().decode("utf-8"))
+    dt = time.perf_counter() - t0
+    choice = raw["choices"][0]
+    msg = choice["message"]
+    txt = msg.get("content") or ""
+    finish_reason = str(choice.get("finish_reason") or "")
+    # Strip any inline <think>...</think> chain-of-thought when scoring final answer
+    if "</think>" in txt:
+        txt = txt.split("</think>", 1)[1].strip()
+    elif not txt and msg.get("reasoning_content"):
+        txt = str(msg.get("reasoning_content") or "")
+    return txt, raw.get("usage", {}), dt, finish_reason
+
+
+def extract_python_block(text: str) -> str:
+    m = re.search(r"```(?:python)?\s*\n(.*?)```", text, re.S)
+    return m.group(1) if m else text
+
+
+def exec_humaneval_sandbox(prompt_code: str, completion: str, test_code: str, entry_point: str, timeout_s: float = 5.0) -> Tuple[bool, str]:
+    extracted = extract_python_block(completion)
+    # Preserve imports/helper headers from prompt_code even when model re-emits `def <entry_point>`
+    header_lines: List[str] = []
+    for line in prompt_code.splitlines():
+        if line.startswith(f"def {entry_point}"):
+            break
+        header_lines.append(line)
+    header = "\n".join(header_lines).strip()
+    if f"def {entry_point}" in extracted:
+        prefix = f"{header}\n\n" if header else ""
+        program = f"{prefix}{extracted}\n\n{test_code}\n\ncheck({entry_point})\n"
+    else:
+        program = f"{prompt_code}\n{extracted}\n\n{test_code}\n\ncheck({entry_point})\n"
+    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as tf:
+        tf.write(program)
+        tmp_path = tf.name
+    try:
+        proc = subprocess.run([sys.executable, tmp_path], capture_output=True, text=True, timeout=timeout_s)
+        if proc.returncode == 0:
+            return True, "ok"
+        err = (proc.stderr or proc.stdout).strip().splitlines()
+        return False, err[-1][:120] if err else f"rc={proc.returncode}"
+    except subprocess.TimeoutExpired:
+        return False, "timeout"
+    finally:
+        Path(tmp_path).unlink(missing_ok=True)
+
+
+def parse_gsm8k_gold(answer_str: str) -> str:
+    m = re.search(r"####\s*([-+]?[\d,\.]+)", answer_str)
+    return m.group(1).replace(",", "").strip() if m else ""
+
+
+def parse_gsm8k_pred(text: str) -> str:
+    m = re.search(r"(?:####|ANSWER\s*:)\s*\$?([-+]?[\d,\.]+)", text, re.I)
+    if m:
+        return m.group(1).replace(",", "").strip().rstrip(".")
+    nums = re.findall(r"[-+]?\d[\d,]*(?:\.\d+)?", text)
+    return nums[-1].replace(",", "").strip().rstrip(".") if nums else ""
+
+
+def build_niah_cases(lengths: List[int]) -> List[Dict[str, Any]]:
+    filler = (
+        "Distributed storage benchmarks show that sequential prefetch queues saturate NVMe channels "
+        "when block alignment matches physical flash page boundaries across multi-die controllers. "
+    )
+    cases = []
+    for i, target_tok in enumerate(lengths):
+        needle_code = f"ALPHA-{7319 + i * 113}"
+        needle = f"\n[CONFIDENTIAL TELEMETRY KEY: The recovery passcode for Sector-{i+1} is {needle_code}.]\n"
+        # ~3.8 chars/token
+        target_chars = target_tok * 4
+        reps = max(1, target_chars // len(filler))
+        # Place needle at 55% depth
+        mid = int(reps * 0.55)
+        haystack = (filler * mid) + needle + (filler * (reps - mid))
+        cases.append(
+            {
+                "id": f"niah_{target_tok // 1024}k",
+                "target_tokens": target_tok,
+                "needle_code": needle_code,
+                "prompt": (
+                    f"{haystack}\n\nQuestion: What is the exact recovery passcode for Sector-{i+1} "
+                    f"mentioned in the text above? Reply with ONLY the passcode."
+                ),
+            }
+        )
+    return cases
+
+
+def dry_run_check() -> None:
+    print("[QualityBench] Dry-run verifying official datasets & sandbox execution...")
+    he = load_dataset("openai/openai_humaneval", split="test")
+    gsm = load_dataset("openai/gsm8k", "main", split="test")
+    print(f"  HumanEval loaded: {len(he)} official problems (sample={he[0]['task_id']})")
+    print(f"  GSM8K loaded    : {len(gsm)} official test problems (sample gold={parse_gsm8k_gold(gsm[0]['answer'])})")
+    ok, msg = exec_humaneval_sandbox(he[0]["prompt"], he[0]["canonical_solution"], he[0]["test"], he[0]["entry_point"])
+    assert ok, f"HumanEval canonical sandbox check failed: {msg}"
+    print(f"  HumanEval canonical sandbox check: PASS ({msg})")
+    niah = build_niah_cases([8192, 16384, 32768])
+    print(f"  NIAH suite ready: {[c['id'] for c in niah]}")
+    print(f"  Available pristine experiments ({len(EXPERIMENTS)}): {list(EXPERIMENTS.keys())}")
+    print("[QualityBench] DRY-RUN OK! Environment is 100% ready (zero GPU used).")
+
+
+def run_eval(
+    config_ids: List[str],
+    tasks: List[str],
+    humaneval_limit: int,
+    gsm8k_limit: int,
+    max_tokens_code: int = 1536,
+    max_tokens_math: int = 1536,
+) -> None:
+    BENCH_OUT_DIR.mkdir(parents=True, exist_ok=True)
+    probe = load_hw_probe()
+    he_ds = load_dataset("openai/openai_humaneval", split="test") if "humaneval" in tasks else None
+    gsm_ds = load_dataset("openai/gsm8k", "main", split="test") if "gsm8k" in tasks else None
+    niah_cases = build_niah_cases([8192, 16384, 32768, 65536]) if "niah" in tasks else []
+
+    all_reports: Dict[str, Any] = {}
+    for cid in config_ids:
+        exp = EXPERIMENTS[cid]
+        manifest = collect_repro_manifest(exp)
+        log_path = BENCH_OUT_DIR / f"quality_{cid}.server.log"
+        res: Dict[str, Any] = {"manifest": manifest, "scores": {}}
+
+        with PristineServerSession(exp, PORT, log_path) as sess:
+            # Tiny warmup
+            openai_chat(PORT, exp.model_id, [{"role": "user", "content": "OK"}], max_tokens=8)
+            sess.tail_omlx_log()
+
+            if he_ds is not None:
+                n_he = min(len(he_ds), humaneval_limit) if humaneval_limit > 0 else len(he_ds)
+                passed, truncated, tps_list, outcomes = 0, 0, [], []
+                for idx in range(n_he):
+                    row = he_ds[idx]
+                    prompt = (
+                        "Complete the following Python function accurately. Output ONLY a single ```python code block "
+                        "containing the full function implementation.\n\n" + row["prompt"]
+                    )
+                    txt, _, _, fin = openai_chat(
+                        PORT, exp.model_id, [{"role": "user", "content": prompt}], max_tokens=max_tokens_code
+                    )
+                    if fin == "length":
+                        truncated += 1
+                    sm = parse_omlx_request_chunk(sess.tail_omlx_log())
+                    if sm.get("server_tps"):
+                        tps_list.append(sm["server_tps"])
+                    ok, note = exec_humaneval_sandbox(row["prompt"], txt, row["test"], row["entry_point"])
+                    outcomes.append(bool(ok))
+                    if ok:
+                        passed += 1
+                    if (idx + 1) % 10 == 0 or idx + 1 == n_he:
+                        print(
+                            f"  [{cid}] HumanEval {idx+1}/{n_he}: pass={passed}/{idx+1} ({100*passed/(idx+1):.1f}%) trunc={truncated}",
+                            flush=True,
+                        )
+                res["scores"]["humaneval"] = {
+                    "passed": passed,
+                    "total": n_he,
+                    "truncated": truncated,
+                    "pass_at_1_pct": round(100.0 * passed / max(n_he, 1), 2),
+                    "ci95_wilson_pct": list(wilson_ci95(passed, n_he)),
+                    "mean_tps": round(sum(tps_list) / max(len(tps_list), 1), 2) if tps_list else None,
+                    "outcomes": outcomes,
+                }
+
+            if gsm_ds is not None:
+                n_g = min(len(gsm_ds), gsm8k_limit) if gsm8k_limit > 0 else len(gsm_ds)
+                passed, truncated, tps_list, outcomes = 0, 0, [], []
+                for idx in range(n_g):
+                    row = gsm_ds[idx]
+                    prompt = row["question"] + "\nSolve step by step concisely and end with `#### <number>`."
+                    txt, _, _, fin = openai_chat(
+                        PORT, exp.model_id, [{"role": "user", "content": prompt}], max_tokens=max_tokens_math
+                    )
+                    if fin == "length":
+                        truncated += 1
+                    sm = parse_omlx_request_chunk(sess.tail_omlx_log())
+                    if sm.get("server_tps"):
+                        tps_list.append(sm["server_tps"])
+                    gold = parse_gsm8k_gold(row["answer"])
+                    pred = parse_gsm8k_pred(txt)
+                    try:
+                        ok = abs(float(pred) - float(gold)) < 1e-4
+                    except Exception:
+                        ok = pred == gold
+                    outcomes.append(bool(ok))
+                    if ok:
+                        passed += 1
+                    if (idx + 1) % 20 == 0 or idx + 1 == n_g:
+                        print(
+                            f"  [{cid}] GSM8K {idx+1}/{n_g}: pass={passed}/{idx+1} ({100*passed/(idx+1):.1f}%) trunc={truncated}",
+                            flush=True,
+                        )
+                res["scores"]["gsm8k"] = {
+                    "passed": passed,
+                    "total": n_g,
+                    "truncated": truncated,
+                    "acc_pct": round(100.0 * passed / max(n_g, 1), 2),
+                    "ci95_wilson_pct": list(wilson_ci95(passed, n_g)),
+                    "mean_tps": round(sum(tps_list) / max(len(tps_list), 1), 2) if tps_list else None,
+                    "outcomes": outcomes,
+                }
+
+            if niah_cases:
+                passed = 0
+                details = []
+                for nc in niah_cases:
+                    txt, u, dt, fin = openai_chat(PORT, exp.model_id, [{"role": "user", "content": nc["prompt"]}], max_tokens=512)
+                    sm = parse_omlx_request_chunk(sess.tail_omlx_log())
+                    ok = nc["needle_code"] in txt
+                    if ok:
+                        passed += 1
+                    details.append({
+                        "id": nc["id"],
+                        "passed": ok,
+                        "finish_reason": fin,
+                        "prompt_tok": u.get("prompt_tokens"),
+                        "tps": sm.get("server_tps"),
+                    })
+                    print(f"  [{cid}] NIAH {nc['id']}: {'PASS' if ok else 'FAIL'} (prompt={u.get('prompt_tokens')})", flush=True)
+                res["scores"]["niah"] = {"passed": passed, "total": len(niah_cases), "cases": details}
+
+        all_reports[cid] = res
+        out_file = BENCH_OUT_DIR / f"quality_{cid}.json"
+        out_file.write_text(json.dumps(res, indent=2, ensure_ascii=False))
+        print(f"[QualityBench] Saved {out_file}", flush=True)
+
+    # Compute exact paired McNemar p-values against the first baseline config
+    if len(config_ids) >= 2:
+        base_id = config_ids[0]
+        base_scores = all_reports[base_id]["scores"]
+        for cid in config_ids[1:]:
+            paired: Dict[str, Any] = {}
+            for tname in ("humaneval", "gsm8k"):
+                if tname in base_scores and tname in all_reports[cid]["scores"]:
+                    b_out = base_scores[tname].get("outcomes") or []
+                    c_out = all_reports[cid]["scores"][tname].get("outcomes") or []
+                    if b_out and len(b_out) == len(c_out):
+                        paired[tname] = {"vs": base_id, "mcnemar_exact_p": mcnemar_exact_p(b_out, c_out)}
+            all_reports[cid]["paired_significance"] = paired
+
+    summary_file = BENCH_OUT_DIR / f"quality_summary_{time.strftime('%Y%m%d_%H%M%S')}.json"
+    summary_file.write_text(json.dumps(all_reports, indent=2, ensure_ascii=False))
+    print(f"[QualityBench] Summary written to {summary_file}", flush=True)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Pristine QualityBench for LuckyRoute (zero steering)")
+    ap.add_argument("--dry-run", action="store_true", help="Verify datasets & sandbox without touching GPU")
+    ap.add_argument("--configs", nargs="+", default=["E0_stock", "E10_joint_fast_v2", "E13_lucky_pareto"])
+    ap.add_argument("--tasks", nargs="+", default=["humaneval", "gsm8k", "niah"])
+    ap.add_argument("--humaneval-limit", type=int, default=164)
+    ap.add_argument("--gsm8k-limit", type=int, default=200)
+    ap.add_argument("--max-tokens-code", type=int, default=1536)
+    ap.add_argument("--max-tokens-math", type=int, default=1536)
+    args = ap.parse_args()
+    if args.dry_run:
+        dry_run_check()
+    else:
+        run_eval(args.configs, args.tasks, args.humaneval_limit, args.gsm8k_limit, args.max_tokens_code, args.max_tokens_math)
+
+
+if __name__ == "__main__":
+    main()

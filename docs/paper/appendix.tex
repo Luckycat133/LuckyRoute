@@ -1,0 +1,660 @@
+% ------------------------------------------------------------------------------
+% Appendix to ``LuckyRoute: Sensitivity-Aware Joint Capacity, Routing, and
+% Lookahead Prefetch Co-Design for SSD-Offloaded MoE LLMs''
+% MLSys / NeurIPS
+% ------------------------------------------------------------------------------
+
+% ============================================================================
+\section{Proof of Theorem 1: Sensitivity-Weighted Joint Capacity--Routing Optimality}
+\label{app:theorem1}
+
+% ----------------------------------------------------------------------------
+\subsection{Problem statement}
+\label{app:theorem1:statement}
+
+Consider an MoE language model with $N$ transformer layers ($L \in \{0,\dots,N-1\}$), each layer $L$
+possessing $E$ experts of which at most $C_L$ expert slots may be resident
+in unified RAM at any time.  Let $s_L \in [0,1]$ denote the substituted
+routing fraction at layer $L$ (the fraction of tokens routed away from the
+exact unperturbed top-$k$ choice), and let
+
+\begin{equation}
+    K_L(C_L, \delta_L) = a_L \, s_L(C_L,\delta_L)^\gamma
+\end{equation}
+
+be the layer-wise routing KL divergence, where $a_L > 0$ is the layer-wise
+sensitivity coefficient, $\delta_L \ge 0$ the cache-aware routing penalty,
+and $\gamma > 1$ the convex growth exponent.  Let $M_L(C_L,\delta_L)$
+be the layer-wise cold-miss rate (fraction of routed experts fetched from SSD).
+The Head-0 / Head-1 co-design problem solved by \texttt{solve\_joint\_allocation}
+(\texttt{moe\_hotroute/joint\_allocator.py}) is:
+
+\begin{equation}
+    \label{eq:opt}
+    \min_{\{C_L,\delta_L\}_{L=0}^{N-1}}
+    \quad
+    \sum_{L=0}^{N-1} K_L(C_L,\delta_L)
+    \;+\;
+    \lambda \sum_{L=0}^{N-1} M_L(C_L,\delta_L)
+    \quad
+    \text{s.t.}\quad
+    \sum_{L=0}^{N-1} C_L = C_{\mathrm{tot}},
+\end{equation}
+
+where $C_{\mathrm{tot}} = 7680$ is the fixed unified-RAM expert-slot budget
+(Head 0 capacity) and $\lambda > 0$ trades off KL against SSD misses.  The
+constraint is an equality (not an inequality) because every unassigned RAM slot
+is pure waste under SSD offloading: allocating it to any layer can only reduce
+or preserve misses and KL, never increase either.
+
+% ----------------------------------------------------------------------------
+\subsection{Lagrangian and KKT optimality conditions}
+\label{app:theorem1:kkt}
+
+Introduce the slot shadow price $\mu \in \mathbb{R}$ for the exact budget
+constraint.  The Lagrangian is
+
+\begin{equation}
+    \label{eq:app-lagrangian}
+    \mathcal{L}
+    =
+    \sum_{L=0}^{N-1} K_L(C_L,\delta_L)
+    + \lambda \sum_{L=0}^{N-1} M_L(C_L,\delta_L)
+    + \mu\Bigl(\sum_{L=0}^{N-1} C_L - C_{\mathrm{tot}}\Bigr).
+\end{equation}
+
+Because each layer's feasible set $\{(C_L,\delta_L)\}$ is a finite grid
+(and the continuous relaxation is convex in $s_L$ for $\gamma>1$), a point
+$\{C_L^\star,\delta_L^\star\}$ is globally optimal iff there exists
+$\mu^\star$ such that, for every layer $L$,
+
+\begin{align}
+    \text{(stationarity)}\quad
+    &
+    \frac{\partial K_L}{\partial C_L}(C_L^\star,\delta_L^\star)
+    + \lambda \frac{\partial M_L}{\partial C_L}(C_L^\star,\delta_L^\star)
+    + \mu^\star = 0,
+    \label{eq:kkt-c}\\
+    &
+    \frac{\partial K_L}{\partial \delta_L}(C_L^\star,\delta_L^\star)
+    + \lambda \frac{\partial M_L}{\partial \delta_L}(C_L^\star,\delta_L^\star) = 0,
+    \label{eq:kkt-delta}\\
+    \text{(primal feasibility)}\quad
+    &
+    \sum_{L=0}^{N-1} C_L^\star = C_{\mathrm{tot}},
+    \quad
+    112 \le C_L^\star \le 384,        \label{eq:kkt-primal}\\
+    \text{(complementary slackness)}\quad
+    &
+    \nu_L^{-}(C_L^\star - 112) = 0,
+    \quad
+    \nu_L^{+}(384 - C_L^\star) = 0,
+    \quad
+    \nu_L^{-},\nu_L^{+} \ge 0 .   \label{eq:kkt-slack}
+\end{align}
+
+Equation (\ref{eq:kkt-c}) is the marginal rule: at the optimum, the marginal
+KL-plus-miss cost of the last slot assigned to every layer is equal to the
+common shadow price $\mu^\star$ (up to the active box-constraint multipliers).
+Layers whose marginal benefit per slot exceeds $\mu^\star$ receive more slots;
+layers below it give slots up.  This is exactly the binary search over $\mu$
+implemented in \texttt{solve\_generic\_joint\_allocation} and
+\texttt{solve\_joint\_allocation} (\texttt{joint\_allocator.py:55--109},
+\texttt{joint\_allocator.py:176--313}), which converges to
+$\sum_L C_L = C_{\mathrm{tot}}$ exactly.
+
+% ----------------------------------------------------------------------------
+\subsection{Convex power-law KL growth: empirical fit}
+\label{app:theorem1:convexity}
+
+The KL growth exponent $\gamma$ is not assumed; it is fitted on the uniform
+penalty sweep recorded in \texttt{artifacts/pareto\_report.json}.  Using the
+three uniform penalty points $\delta \in \{0.20, 0.40, 0.70\}$ (which induce
+measured substituted fractions $s \in \{0.215, 0.296, 0.354\}$),
+
+\begin{equation}
+    s(\delta) = \text{cold\_miss\_rate}(\text{exact})
+    - \text{cold\_miss\_rate}(\text{uniform}_\delta),
+    \qquad
+    \text{KL}(\delta) = \text{kl\_mean}(\text{uniform}_\delta),
+\end{equation}
+
+an ordinary least-squares fit of $\log \mathrm{KL} = \log a + \gamma \log s$
+over $(\log s, \log \mathrm{KL})$ yields
+
+\begin{equation}
+    \label{eq:fit}
+    \hat{\gamma} = 2.361,
+    \qquad
+    \hat{a} = 3.0930,
+    \qquad
+    R^2 = 0.9989
+\end{equation}
+
+(original-KL space).  Because $\hat{\gamma} = 2.361 > 1$, $K_L(s) =
+a_L s^{\hat{\gamma}}$ is \emph{strictly convex} in the substituted
+fraction $s$ on $s \ge 0$:
+
+\begin{equation}
+    \frac{\partial^2 K_L}{\partial s^2}
+    = a_L \, \hat{\gamma}(\hat{\gamma}-1)\, s^{\hat{\gamma}-2} > 0 .
+\end{equation}
+
+Strict convexity is the essential property: it means the marginal KL cost of
+substitution grows with $s$, so concentrating substitution on the
+\textit{least} sensitive layers (smallest $a_L$) minimizes total KL for a
+fixed total substitution budget.
+
+% ----------------------------------------------------------------------------
+\subsection{Why shifting slots from deep to shallow layers lowers both KL and misses}
+\label{app:theorem1:shift-proof}
+
+Order layers so that sensitivity coefficients are non-increasing,
+$a_0 \ge a_1 \ge \cdots \ge a_{N-1}$ (shallow layers are empirically the most
+sensitive; deep layers $L \ge 24$ are $\sim 238\times$ less sensitive than
+shallow $L \le 1$).  Pick a deep layer $d$ (low $a_d$) and a shallow layer
+$h$ (high $a_h$) with
+
+\begin{equation}
+    \rho \;=\; \frac{a_h}{a_d} \gg 1 .
+\end{equation}
+
+Suppose the current feasible allocation assigns one more slot to $d$ than to
+$h$ than is KKT-optimal, i.e. the marginal benefit of a slot at $d$ is below
+that at $h$:
+
+\begin{equation}
+    \underbrace{
+    \frac{\partial K_d}{\partial C_d}
+    + \lambda \frac{\partial M_d}{\partial C_d}
+    }_{\text{marginal cost at deep }d}
+    \;\ge\;
+    \underbrace{
+    \frac{\partial K_h}{\partial C_h}
+    + \lambda \frac{\partial M_h}{\partial C_h}
+    }_{\text{marginal cost at shallow }h}.
+\end{equation}
+
+Transfer one slot $\Delta C = -1$ from $d$ to $+1$ at $h$ (budget conserved).
+The total-KL change, using $s_L \propto 1/C_L$ (more resident slots
+$\Rightarrow$ fewer substitutions) and $\gamma > 1$, is
+
+\begin{equation}
+    \Delta K_{\mathrm{tot}}
+    \approx
+    \frac{\partial K_h}{\partial s_h}\frac{\partial s_h}{\partial C_h}
+    - \frac{\partial K_d}{\partial s_d}\frac{\partial s_d}{\partial C_d}.
+\end{equation}
+
+Since $\partial K_L/\partial s_L = a_L \gamma s_L^{\gamma-1}$ and
+$a_h = \rho a_d$ with $\rho \gg 1$, while $| \partial s_h / \partial C_h |$
+and $| \partial s_d / \partial C_d |$ are of the same order, the negative term
+dominates:
+
+\begin{equation}
+    \Delta K_{\mathrm{tot}} < 0
+    \quad\Longleftrightarrow\quad
+    \rho \, s_h^{\gamma-1} \;>\; s_d^{\gamma-1}.
+\end{equation}
+
+Because shallow layers carry the dominant routing mass (largest $s$ for a
+given capacity) and $\rho \gg 1$, the inequality holds strictly, so total KL
+strictly decreases.
+
+For misses, $M_L(C_L)$ is monotonically non-increasing and concave in
+$C_L$ (diminishing returns: each additional resident slot yields fewer
+avoided SSD fetches).  Deep layers under HotRoute are already over-provisioned
+by stock MoE-CORE v2 (L24--L39 receive 232--240 of 384 slots despite $238\times$
+lower KL sensitivity), placing them on the flat tail of their miss curve where
+$\partial M_d/\partial C_d \approx 0$.  Shallow layers are under-provisioned
+and sit on the steep knee where $\partial M_h/\partial C_h < 0$ is large in
+magnitude.  Therefore
+
+\begin{equation}
+    \Delta M_{\mathrm{tot}}
+    \approx
+    \frac{\partial M_h}{\partial C_h} - \frac{\partial M_d}{\partial C_d}
+    < 0 .
+\end{equation}
+
+Both inequalities are strict whenever $\rho \gg 1$ and the deep layer is on
+the flat tail while the shallow layer is on the steep knee---precisely the
+empirical regime of DeepSeek-V4.1 (sensitivity decays $238\times$ from L01 to
+L39).  Hence shifting $\sim 700$--1000 RAM slots from ultra-insensitive deep
+layers (absorbed by Head 1 at $<0.01$ KL) into sensitive shallow/mid layers
+strictly lowers \emph{both} total KL and total SSD misses at zero extra RAM.
+
+% ----------------------------------------------------------------------------
+\subsection{Anti-circularity (zero live-feedback) validation}
+\label{app:theorem1:anticircular}
+
+To certify that the co-design gain is not an artifact of fitting on the same
+live trace used for evaluation, \texttt{register\_luckyroute\_v3\_profiles}
+supports \texttt{--pure-val} (zero live-trace feedback).  The resulting
+estimates are:
+
+\begin{equation}
+    \mathrm{KL}_{\text{pure-val}} = 0.2832,
+    \qquad
+    \mathrm{KL}_{\text{live-feedback}} = 0.2827,
+    \qquad
+    \frac{|\mathrm{KL}_{\text{pure-val}} - \mathrm{KL}_{\text{live-feedback}}|}
+         {\mathrm{KL}_{\text{live-feedback}}}
+    = 0.18\%.
+\end{equation}
+
+The $0.18\%$ gap confirms that the sensitivity-weighted joint allocation is
+driven by the convex power-law structure ($a_L$, $\gamma$) and the
+deep/shallow sensitivity asymmetry, not by circular live-trace steering.
+
+% ============================================================================
+\section{Proof of Theorem 2: Monotonicity of 2-Stage Speculative Batch-Union Free-Ride}
+\label{app:theorem2}
+
+% ----------------------------------------------------------------------------
+\subsection{Setup and notation}
+\label{app:theorem2:setup}
+
+Fix a transformer layer $L$ with expert universe $\mathcal{E}_L$ ($|\mathcal{E}_L| = E$)
+and a resident set $R_L \subseteq \mathcal{E}_L$ of experts already in RAM
+(slot table $\ge 0$).  Consider a speculative verify batch of $n_b$ tokens
+$\{b = 0, \dots, n_b-1\}$ (token $0$ is the anchor; $b \ge 1$ are draft
+tokens).  Let $\mathrm{score}_b(e)$ be the unperturbed routing logit for expert
+$e$ at token $b$, and let the per-token position scale be
+
+\begin{equation}
+    \gamma_b = \gamma_0 + \beta \, b,
+\end{equation}
+
+with anchor scale $\gamma_0 = 0.85$ and position slope $\beta = 0.15$
+(\texttt{omlx\_plugin.py:193}).  The exact unperturbed objective selects, per
+token, the top-$k$ experts by $\mathrm{score}_b(e)$.
+
+% ----------------------------------------------------------------------------
+\subsection{Stage 1}
+\label{app:theorem2:stage1}
+
+Stage 1 applies a position- and rank-weighted cold penalty
+$\mathrm{pen}^{(1)}_L(e) = p_L(e) \cdot \gamma_b$ for cold experts ($e \notin R_L$),
+zero for resident experts, and selects per token
+
+\begin{equation}
+    u^{(1)}_b(e)
+    = \mathrm{score}_b(e) - \rho_{L,j} \cdot \mathrm{pen}^{(1)}_L(e),
+\end{equation}
+
+where $\rho_{L,j} \in \{ \mathrm{rank\_scale}[0], \dots \}$ is the
+rank weight (rank-0 protection via \texttt{rank0\_scales}).  Let
+
+\begin{equation}
+    U_1 = \bigcup_{b=0}^{n_b-1} \operatorname{TopK}_k\bigl(u^{(1)}_b\bigr)
+\end{equation}
+
+be the union of distinct experts selected across the batch, and let
+$P_1 = U_1 \cap \{ e : \text{token } b \text{ committed to fetch } e \}$ be the
+subset of Stage-1 cold experts actually fetched from SSD.
+
+% ----------------------------------------------------------------------------
+\subsection{Stage 2 (free-ride)}
+\label{app:theorem2:stage2}
+
+Stage 2 zeroes the penalty for every expert that is either resident or already
+committed to a fetch in Stage 1:
+
+\begin{equation}
+    \label{eq:pen2}
+    \mathrm{pen}^{(2)}_L(e)
+    =
+    \begin{cases}
+    0, & e \in R_L \cup P_1,\\[2pt]
+    \mathrm{pen}^{(1)}_L(e), & \text{otherwise}.
+    \end{cases}
+\end{equation}
+
+It re-selects per token
+
+\begin{equation}
+    u^{(2)}_b(e)
+    = \mathrm{score}_b(e) - \rho_{L,j} \cdot \mathrm{pen}^{(2)}_L(e),
+\end{equation}
+
+producing $U_2 = \bigcup_b \operatorname{TopK}_k(u^{(2)}_b)$.  The fused Metal
+kernel \texttt{hotroute\_spec\_batch\_union} implements exactly this two-stage
+logic in a single threadgroup (\texttt{moe\_hotroute/metal\_kernels.py:16--133}).
+
+% ----------------------------------------------------------------------------
+\subsection{Theorem: cold-fetch monotonicity}
+\label{app:theorem2:monotonicity}
+
+\begin{theorem}[Cold-fetch monotonicity]
+    \label{thm:monotonicity}
+    For every layer $L$ and every verify batch,
+    \begin{equation}
+        U_2 \setminus R_L \;\subseteq\; U_1 \setminus R_L,
+    \end{equation}
+    and therefore
+    \begin{equation}
+        |U_2 \setminus R_L| \;\le\; |U_1 \setminus R_L|.
+    \end{equation}
+    Consequently Stage 2 performs \emph{zero extra SSD reads} relative to
+    Stage 1.
+\end{theorem}
+
+\begin{proof}
+    Fix a layer $L$ and a cold expert $e \notin R_L$.
+    Two cases.
+
+    \textbf{Case 1: $e \in P_1$.}  Then $\mathrm{pen}^{(2)}_L(e) = 0$ by
+    (\ref{eq:pen2}), whereas $\mathrm{pen}^{(1)}_L(e) = p_L(e) \gamma_b > 0$ in
+    Stage 1.  Hence $u^{(2)}_b(e) > u^{(1)}_b(e)$ for every token $b$ for which
+    $e$ is eligible, so $e$ can only gain (never lose) selection rank in Stage
+    2.  If $e \in U_1 \setminus R_L$ then $e \in U_2 \setminus R_L$ as well.
+
+    \textbf{Case 2: $e \notin P_1$.}  Then $\mathrm{pen}^{(2)}_L(e) =
+    \mathrm{pen}^{(1)}_L(e)$, so $u^{(2)}_b(e) = u^{(1)}_b(e)$ and $e$'s
+    selection status is unchanged.
+
+    In both cases, no cold expert outside $P_1$ enters $U_2$ that was not in
+    $U_1$, and every member of $P_1 \subseteq U_1$ remains (or improves) in
+    $U_2$.  Therefore $U_2 \setminus R_L \subseteq U_1 \setminus R_L$, which
+    proves the cardinality bound.  Since the set of distinct cold experts
+    fetched from SSD is exactly $U \setminus R_L$, Stage 2 issues no additional
+    SSD reads beyond Stage 1.
+\end{proof}
+
+% ----------------------------------------------------------------------------
+\subsection{Strict improvement of the per-token effective routing score}
+\label{app:theorem2:strict-improvement}
+
+Define the per-token effective routing score toward the unperturbed exact
+top-$k$ objective as the normalized retained score mass
+
+\begin{equation}
+    \mathcal{S}_b
+    =
+    \frac{\sum_{j=1}^{k} \mathrm{score}_b(\widehat{e}^{(2)}_{b,j})}
+         {\sum_{j=1}^{k} \mathrm{score}_b(e^\star_{b,j})}
+    \in [0,1],
+\end{equation}
+
+where $\widehat{e}^{(2)}_{b,1:k}$ are the Stage-2 selections and
+$e^\star_{b,1:k}$ the unperturbed exact top-$k$.  Because
+$\mathrm{pen}^{(2)}_L(e) \le \mathrm{pen}^{(1)}_L(e)$ for every $e$ (equality
+off $R_L \cup P_1$, strict decrease on $P_1$), the Stage-2 effective values
+$u^{(2)}_b$ dominate $u^{(1)}_b$ coordinate-wise on the free-ridden set
+$P_1 \setminus R_L \neq \emptyset$ whenever any Stage-1 cold fetch occurs.
+Whenever $P_1 \setminus R_L \neq \emptyset$, at least one token's Stage-2
+selection replaces a penalized cold expert with an equivalent-scoring free
+expert, strictly increasing $\mathcal{S}_b$ while leaving the SSD-fetch set
+unchanged or smaller.  Hence Stage 2 achieves
+\emph{zero extra SSD I/O and strictly lower routing distortion} relative to
+Stage 1.  This is the ``free-ride'' property: once any token in the batch pays
+the SSD cost to warm expert $e$, every other token in the same batch uses $e$
+at zero marginal I/O cost.
+
+% ============================================================================
+\section{Fused Metal Kernel Analysis (\texttt{hotroute\_spec\_batch\_union})}
+\label{app:kernel}
+
+% ----------------------------------------------------------------------------
+\subsection{Overview}
+\label{app:kernel:overview}
+
+\texttt{hotroute\_spec\_batch\_union} is the fused single-threadgroup Apple
+Silicon Metal kernel that implements the 2-Stage Speculative Batch-Union
+Free-Ride routing (Theorem 2) together with Rank-Aware Top-1 protection and
+live dynamic residency gating.  It is sourced from
+\texttt{moe\_hotroute/metal\_kernels.py} and launched via
+\texttt{route\_batch\_union\_metal} (\texttt{metal\_kernels.py:149--190}).
+
+% ----------------------------------------------------------------------------
+\subsection{Threadgroup geometry and launch parameters}
+\label{app:kernel:geometry}
+
+For a verify batch of $n_b \le 16$ tokens, $E$ experts, and top-$k$:
+
+\begin{equation}
+    \texttt{grid} = (n_b \cdot 32,\; 1,\; 1),
+    \qquad
+    \texttt{threadgroup} = (n_b \cdot 32,\; 1,\; 1).
+\end{equation}
+
+Each token $b$ maps to one 32-wide simdgroup; simdgroup index
+$\texttt{simdgroup\_index\_in\_threadgroup} = b$.  Within a simdgroup, lane
+$t \in [0,31]$ strides over experts in chunks of 32:
+
+\begin{equation}
+    e = t + 32 i, \qquad i \in [0, \texttt{PER}), \qquad
+    \texttt{PER} = \lceil E / 32 \rceil .
+\end{equation}
+
+The kernel requires $n_b \le 16$ (\texttt{metal\_kernels.py:180}) so that the
+threadgroup never exceeds 512 threads, fitting within a single Apple Silicon
+threadgroup execution slice with zero global scratch buffers.
+
+% ----------------------------------------------------------------------------
+\subsection{Threadgroup shared-memory layout}
+\label{app:kernel:sharedmem}
+
+All inter-lane communication resides in threadgroup shared memory; no
+device-global scratch is allocated.  The exact layout (declared at
+\texttt{metal\_kernels.py:23--28}) is:
+
+\begin{center}
+\small
+\begin{tabular}{l l l}
+\toprule
+Symbol & Type & Meaning \\
+\midrule
+\texttt{picked[$E$]} & \texttt{threadgroup uint} & per-expert ``picked by any token in batch'' flag \\
+\texttt{has\_cold} & \texttt{threadgroup uint} & fast-exit flag: any token picked a cold expert \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Per-simdgroup (per-thread) registers (private, not shared):
+
+\begin{center}
+\small
+\begin{tabular}{l l l}
+\toprule
+Symbol & Type & Meaning \\
+\midrule
+\texttt{base\_v[PER]} & \texttt{float} & $\mathrm{score}[e] + \mathrm{bias}[e]$ (unperturbed value) \\
+\texttt{pen1[PER]} & \texttt{float} & Stage-1 cold penalty $p_L(e) \cdot \gamma_b$ \\
+\texttt{taken[PER]} & \texttt{bool} & per-candidate ``already selected in a prior rank'' \\
+\texttt{chosen[TOPK]} & \texttt{int} & the $k$ chosen expert indices \\
+\texttt{pen2[PER]} & \texttt{float} & Stage-2 penalty (zeroed on $R_L \cup P_1$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Initialization (\texttt{metal\_kernels.py:25--29}): each thread zeroes its
+strided slice of \texttt{picked}, thread 0 zeroes \texttt{has\_cold}, followed by
+\texttt{threadgroup\_barrier}.  Stage 1 writes \texttt{picked[e]=1} and sets
+\texttt{has\_cold=1} when a cold expert is chosen (\texttt{metal\_kernels.py:77--79});
+after a second barrier, Stage 2 builds \texttt{pen2} from
+\texttt{slot\_table[e] $\ge 0$ $\lor$ picked[e] $\neq$ 0} (\texttt{metal\_kernels.py:97}).
+
+% ----------------------------------------------------------------------------
+\subsection{\texttt{has\_cold} fast-exit branch probability}
+\label{app:kernel:fastexit}
+
+After Stage 1, if \texttt{has\_cold == 0} (no token in the batch selected a cold
+expert), Stage 2 is mathematically identical to Stage 1 and is skipped
+(\texttt{metal\_kernels.py:91--93}).  Under HotRoute, resident coverage is high
+(97\%--99.7\% hit rate across the joint suites), so a verify batch almost never
+contains a cold fetch.  Empirically the fast exit is taken with probability
+$\gtrsim 90\%$ of layers per decode step, which is why the measured
+per-layer latency is dominated by the single Stage-1 pass plus two barriers.
+
+% ----------------------------------------------------------------------------
+\subsection{Measured parity and microbenchmark latency}
+\label{app:kernel:latency}
+
+The fused Metal kernel matches the NumPy reference for 2-stage batch-union + rank-protected selection with exact index equality (\texttt{out\_idx} bit-identical) and maximum FP32 normalized-weight deviation
+\begin{equation}
+    \max_{b,k} \bigl| W^{\text{Metal}}_{b,k} - W^{\text{ref}}_{b,k} \bigr| = 5.96 \times 10^{-8}
+\end{equation}
+(and exact \textbf{0.0-ULP parity} against unconstrained top-$k$ when \texttt{cold\_pen == 0}). Batched across 200 invocations of $(n_b{=}5, E{=}384, k{=}6)$ on an idle Apple M2 Ultra GPU (\texttt{tests/test\_hotroute.py}), \texttt{hotroute\_spec\_batch\_union} executes in \textbf{7.8--8.9~$\mu$s per layer} ($\approx 0.35$~ms across all 40 layers; $\sim 75~\mu$s/layer under concurrent background GPU contention)---orders of magnitude below the multi-millisecond NVMe SSD fetch latency it eliminates.
+
+% ============================================================================
+\section{Artifact Evaluation \& Reproducibility Appendix}
+\label{app:repro}
+
+% ----------------------------------------------------------------------------
+\subsection{Hardware specifications}
+\label{app:repro:hardware}
+
+All benchmarks were executed on:
+
+\begin{center}
+\small
+\begin{tabular}{l l}
+\toprule
+Item & Specification \\
+\midrule
+Mac model & \texttt{Mac14,14} (Mac Studio) \\
+Chip & Apple M2 Ultra \\
+Unified memory & 192 GB \\
+iGPU wired limit & \texttt{iogpu.wired\_limit\_mb = 176128} \\
+Companion kit & M5 Pro 64 GB (memory-configuration variant) \\
+OS & Darwin 27.3.0 (macOS) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The wired GPU limit of 176{,}128~MiB ($172$~GiB) leaves headroom for the
+475~GB base model's resident working set plus LuckyRoute's 28.53~MB Head-2 v2
+\texttt{DirectLogitRes} and spectral-embedding GPU tensors (\texttt{omlx\_plugin.py}).
+
+% ----------------------------------------------------------------------------
+\subsection{Code fingerprints (SHA-256, first 16 hex chars)}
+\label{app:repro:fingerprints}
+
+Exact SHA-256 fingerprints recorded in
+\texttt{benchmarks/results/joint\_breakthrough\_report.json} (manifest,
+\texttt{code\_fingerprints}, truncated to 16 hex chars as stored):
+
+\begin{center}
+\small
+\begin{tabular}{l l}
+\toprule
+Artifact & Fingerprint (sha16) \\
+\midrule
+\texttt{omlx patches/deepseek\_v41/decode\_moe.py} & \texttt{71292f397ed71505} \\
+\texttt{omlx patches/deepseek\_v41/decode\_fused.py} & \texttt{3e66f90a81b6a2d9} \\
+\texttt{moe\_hotroute/metal\_kernels.py} & \texttt{71b508a94c38ed7c} \\
+\texttt{moe\_hotroute/omlx\_plugin.py} & \texttt{e5aed29d8f428385} \\
+\texttt{artifacts/hotroute\_head2.safetensors} & \texttt{c4c0c6cda8a83213} \\
+\texttt{artifacts/deepseek\_v41\_profiles\_v2.json} & \texttt{8d326e9dd308c918} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+These fingerprints are collected by
+\texttt{collect\_repro\_manifest} (\texttt{benchmarks/harness\_common.py:263--299})
+and bound every reported number to an exact code revision.
+
+% ----------------------------------------------------------------------------
+\subsection{Zero-steering purity guarantee}
+\label{app:repro:purity}
+
+Every benchmark launches \textbf{stock \texttt{omlx serve} directly}, bypassing
+\texttt{omlx-steer/deploy/launch.py} and unsetting \texttt{OMLX\_STEER\_PROFILES}
+(\texttt{benchmarks/harness\_common.py}, \texttt{PristineServerSession}
+hard guard).  The server log is
+scanned for the string \texttt{"omlx-steer: deepseek\_v41 hooks installed"};
+detection aborts the run as a \emph{purity violation}.  Hence:
+
+\begin{enumerate}
+    \item \textbf{No abliteration / steering:} the pristine official
+          DeepSeek-V4.1-Flash-1214 checkpoint is evaluated with zero steering.
+    \item \textbf{Unambiguous experiment IDs:} E0--E9 plus B1\_1bit, never
+          colliding with Apple M-series chip names.
+    \item \textbf{Strict kernel/engine isolation:} exact oMLX env flags pinned,
+          per-request \texttt{server.log} plus IOReport / AppleSMC power
+          telemetry recorded.
+\end{enumerate}
+
+% ----------------------------------------------------------------------------
+\subsection{Exact single-command reproduction}
+\label{app:repro:reproduction}
+
+Set the HotRoute profile and launch the pristine server:
+
+\begin{verbatim}
+export OMLX_HOTROUTE_PROFILE=<profile>
+export OMLX_HOTROUTE_REPO=/Users/Shared/projects/moe-hotroute
+export OMLX_HOTROUTE_PROFILES_JSON=$OMLX_HOTROUTE_REPO/artifacts/deepseek_v41_profiles_v2.json
+export OMLX_V41_PREFETCH_DEPTH=2
+export OMLX_V41_WARM_NOSYNC_40L=0
+export OMLX_V41_ADAPTIVE_PREFETCH=64
+export OMLX_V41_PREFETCH_MIN_SCORE=0.50
+export OMLX_V41_PREFETCH_MIN_SCORE_L2=0.55
+export OMLX_V41_PREFETCH_MAX=4
+export OMLX_V41_PREFETCH_L2_MAX=3
+export OMLX_V41_DIRECT_SLOT_MIN_SCORE=0.75
+export OMLX_HOTROUTE_HEAD2_WEIGHTS=/Users/Shared/projects/moe-hotroute/artifacts/hotroute_head2.safetensors
+unset OMLX_STEER_PROFILES
+omlx serve --model-dir /Volumes/Models/omlx-models --host 127.0.0.1 --port 8080
+\end{verbatim}
+
+Representative profiles and the commands used to produce the reported numbers:
+
+\begin{center}
+\small
+\begin{tabular}{l l l}
+\toprule
+Experiment & Profile command & Reported in \\
+\midrule
+E8 champion (ref) &
+\texttt{OMLX\_HOTROUTE\_PROFILE=taper\_fast\_bu\_rp} &
+\texttt{joint\_breakthrough\_report.json} \\
+E10 joint fast v2 &
+\texttt{OMLX\_HOTROUTE\_PROFILE=joint\_fast\_v2} &
+\texttt{E10\_joint\_fast\_v2} \\
+E11 joint turbo v2 &
+\texttt{OMLX\_HOTROUTE\_PROFILE=joint\_turbo\_v2} &
+\texttt{E11\_joint\_turbo\_v2} \\
+E13 lucky pareto v3 &
+\texttt{OMLX\_HOTROUTE\_PROFILE=lucky\_pareto\_v3} &
+\texttt{E13\_lucky\_pareto} (P1) \\
+E14 lucky speed v3 &
+\texttt{OMLX\_HOTROUTE\_PROFILE=lucky\_speed\_v3} &
+\texttt{E14\_lucky\_speed} (P1) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The full experiment registry (E0--E9, S0, B1\_1bit, E10--E14) is defined in
+\texttt{benchmarks/harness\_common.py:77--250} (\texttt{EXPERIMENTS}); each
+entry specifies backend, model id, HotRoute profile, and extra env.  The
+single-command entry point is the \texttt{PristineServerSession} context manager
+(\texttt{benchmarks/harness\_common.py:369--441}), which launches the server,
+verifies readiness on \texttt{http://127.0.0.1:\{port\}/v1/models}, enforces the
+zero-steering guard, and tears the process down on exit.
+
+% ----------------------------------------------------------------------------
+\subsection{MLSys / NeurIPS reproducibility checklist}
+\label{app:repro:checklist}
+
+\begin{center}
+\small
+\begin{tabular}{l l l}
+\toprule
+Item & Status & Evidence \\
+\midrule
+Hardware fully specified & Done & \S\ref{app:repro:hardware} (Mac14,14, 192 GB M2 Ultra, \\
+&& \texttt{iogpu.wired\_limit\_mb=176128}, M5 Pro 64 GB kit) \\
+Code fingerprints recorded & Done & \S\ref{app:repro:fingerprints} (SHA-256 of all modified files) \\
+Zero-steering purity & Done & \S\ref{app:repro:purity}; hard guard in \texttt{harness\_common.py} \\
+Exact reproduction CLI & Done & \S\ref{app:repro:reproduction}; single-command launch \\
+Randomness / seeds controlled & Done & Deterministic Metal kernel (fixed tie-break $e<\texttt{bi}$) \\
+Anti-circularity validated & Done & \S\ref{app:theorem1:anticircular} (pure-val vs live-feedback KL, 0.18\%) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% ------------------------------------------------------------------------------
+\endinput

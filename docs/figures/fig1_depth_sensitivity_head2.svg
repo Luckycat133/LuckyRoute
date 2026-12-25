@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; background:#ffffff;">
+<text x="480" y="28" text-anchor="middle" font-size="16" font-weight="700" fill="#111827">LuckyRoute on DeepSeek-V4.1 (40L, 384E): 238x Depth-Sensitivity Decay &amp; Head 2 Co-Design Synergy</text>
+<rect x="70" y="58" width="390" height="295" fill="#f9fafb" stroke="#e5e7eb" rx="6"/>
+<text x="265.0" y="48" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1f2937">(a) Layer-Wise Routing KL Sensitivity (log scale, d=0.35)</text>
+<line x1="70" y1="334.3" x2="460" y2="334.3" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="62" y="338.3" text-anchor="end" font-size="10" fill="#6b7280">0.0003</text>
+<line x1="70" y1="278.8" x2="460" y2="278.8" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="62" y="282.8" text-anchor="end" font-size="10" fill="#6b7280">0.001</text>
+<line x1="70" y1="228.1" x2="460" y2="228.1" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="62" y="232.1" text-anchor="end" font-size="10" fill="#6b7280">0.003</text>
+<line x1="70" y1="172.6" x2="460" y2="172.6" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="62" y="176.6" text-anchor="end" font-size="10" fill="#6b7280">0.01</text>
+<line x1="70" y1="121.9" x2="460" y2="121.9" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="62" y="125.9" text-anchor="end" font-size="10" fill="#6b7280">0.03</text>
+<line x1="70" y1="66.4" x2="460" y2="66.4" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="62" y="70.4" text-anchor="end" font-size="10" fill="#6b7280">0.1</text>
+<polyline points="82.0,113.3 91.4,79.0 100.8,118.8 110.2,118.8 119.5,117.5 128.9,117.5 138.3,117.5 147.7,117.5 157.1,120.2 166.5,120.2 175.8,120.2 185.2,120.2 194.6,145.8 204.0,145.8 213.4,145.8 222.8,145.8 232.2,142.1 241.5,142.1 250.9,142.1 260.3,142.1 269.7,174.3 279.1,174.3 288.5,174.3 297.8,174.3 307.2,207.0 316.6,207.0 326.0,207.0 335.4,207.0 344.8,233.2 354.2,233.2 363.5,233.2 372.9,233.2 382.3,248.7 391.7,248.7 401.1,248.7 410.5,248.7 419.8,282.2 429.2,282.2 438.6,280.2 448.0,331.3" fill="none" stroke="#dc2626" stroke-width="2.4"/>
+<circle cx="82.0" cy="113.3" r="3.2" fill="#b91c1c"/>
+<circle cx="91.4" cy="79.0" r="3.2" fill="#b91c1c"/>
+<circle cx="100.8" cy="118.8" r="3.2" fill="#b91c1c"/>
+<circle cx="110.2" cy="118.8" r="3.2" fill="#b91c1c"/>
+<circle cx="119.5" cy="117.5" r="3.2" fill="#b91c1c"/>
+<circle cx="128.9" cy="117.5" r="3.2" fill="#b91c1c"/>
+<circle cx="138.3" cy="117.5" r="3.2" fill="#b91c1c"/>
+<circle cx="147.7" cy="117.5" r="3.2" fill="#b91c1c"/>
+<circle cx="157.1" cy="120.2" r="3.2" fill="#b91c1c"/>
+<circle cx="166.5" cy="120.2" r="3.2" fill="#b91c1c"/>
+<circle cx="175.8" cy="120.2" r="3.2" fill="#b91c1c"/>
+<circle cx="185.2" cy="120.2" r="3.2" fill="#b91c1c"/>
+<circle cx="194.6" cy="145.8" r="3.2" fill="#d97706"/>
+<circle cx="204.0" cy="145.8" r="3.2" fill="#d97706"/>
+<circle cx="213.4" cy="145.8" r="3.2" fill="#d97706"/>
+<circle cx="222.8" cy="145.8" r="3.2" fill="#d97706"/>
+<circle cx="232.2" cy="142.1" r="3.2" fill="#d97706"/>
+<circle cx="241.5" cy="142.1" r="3.2" fill="#d97706"/>
+<circle cx="250.9" cy="142.1" r="3.2" fill="#d97706"/>
+<circle cx="260.3" cy="142.1" r="3.2" fill="#d97706"/>
+<circle cx="269.7" cy="174.3" r="3.2" fill="#059669"/>
+<circle cx="279.1" cy="174.3" r="3.2" fill="#059669"/>
+<circle cx="288.5" cy="174.3" r="3.2" fill="#059669"/>
+<circle cx="297.8" cy="174.3" r="3.2" fill="#059669"/>
+<circle cx="307.2" cy="207.0" r="3.2" fill="#059669"/>
+<circle cx="316.6" cy="207.0" r="3.2" fill="#059669"/>
+<circle cx="326.0" cy="207.0" r="3.2" fill="#059669"/>
+<circle cx="335.4" cy="207.0" r="3.2" fill="#059669"/>
+<circle cx="344.8" cy="233.2" r="3.2" fill="#059669"/>
+<circle cx="354.2" cy="233.2" r="3.2" fill="#059669"/>
+<circle cx="363.5" cy="233.2" r="3.2" fill="#059669"/>
+<circle cx="372.9" cy="233.2" r="3.2" fill="#059669"/>
+<circle cx="382.3" cy="248.7" r="3.2" fill="#059669"/>
+<circle cx="391.7" cy="248.7" r="3.2" fill="#059669"/>
+<circle cx="401.1" cy="248.7" r="3.2" fill="#059669"/>
+<circle cx="410.5" cy="248.7" r="3.2" fill="#059669"/>
+<circle cx="419.8" cy="282.2" r="3.2" fill="#059669"/>
+<circle cx="429.2" cy="282.2" r="3.2" fill="#059669"/>
+<circle cx="438.6" cy="280.2" r="3.2" fill="#059669"/>
+<circle cx="448.0" cy="331.3" r="3.2" fill="#059669"/>
+<text x="99.4" y="83.0" font-size="10.5" font-weight="600" fill="#991b1b">L01: 0.0761 (protect)</text>
+<text x="440.0" y="321.3" text-anchor="end" font-size="10.5" font-weight="600" fill="#047857">L39: 0.00032 (238x lower!)</text>
+<text x="82.0" y="369" text-anchor="middle" font-size="10" fill="#4b5563">L00</text>
+<text x="157.1" y="369" text-anchor="middle" font-size="10" fill="#4b5563">L08</text>
+<text x="232.2" y="369" text-anchor="middle" font-size="10" fill="#4b5563">L16</text>
+<text x="307.2" y="369" text-anchor="middle" font-size="10" fill="#4b5563">L24</text>
+<text x="382.3" y="369" text-anchor="middle" font-size="10" fill="#4b5563">L32</text>
+<text x="448.0" y="369" text-anchor="middle" font-size="10" fill="#4b5563">L39</text>
+<text x="265.0" y="387" text-anchor="middle" font-size="11" fill="#374151">Transformer Layer Index</text>
+<rect x="525" y="58" width="400" height="295" fill="#f9fafb" stroke="#e5e7eb" rx="6"/>
+<text x="725.0" y="48" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1f2937">(b) Head 2 (m=1) Lookahead F1: All Misses vs Co-Design Filtered</text>
+<line x1="525" y1="335.6" x2="925" y2="335.6" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="517" y="339.6" text-anchor="end" font-size="10" fill="#6b7280">20%</text>
+<line x1="525" y1="266.2" x2="925" y2="266.2" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="517" y="270.2" text-anchor="end" font-size="10" fill="#6b7280">40%</text>
+<line x1="525" y1="196.8" x2="925" y2="196.8" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="517" y="200.8" text-anchor="end" font-size="10" fill="#6b7280">60%</text>
+<line x1="525" y1="127.4" x2="925" y2="127.4" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="517" y="131.4" text-anchor="end" font-size="10" fill="#6b7280">80%</text>
+<line x1="525" y1="58.0" x2="925" y2="58.0" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="517" y="62.0" text-anchor="end" font-size="10" fill="#6b7280">100%</text>
+<polyline points="537.0,306.1 546.9,266.1 556.8,263.2 566.7,219.0 576.6,208.8 586.5,222.6 596.4,206.3 606.3,188.5 616.2,202.8 626.1,192.4 635.9,184.8 645.8,185.5 655.7,180.9 665.6,206.7 675.5,320.0 685.4,231.0 695.3,161.1 705.2,152.3 715.1,191.6 725.0,221.7 734.9,127.8 744.8,152.6 754.7,142.1 764.6,146.8 774.5,155.5 784.4,146.6 794.3,146.1 804.2,190.1 814.1,117.0 823.9,124.8 833.8,114.4 843.7,135.9 853.6,121.1 863.5,143.3 873.4,140.8 883.3,153.1 893.2,127.3 903.1,131.9 913.0,128.8" fill="none" stroke="#9ca3af" stroke-width="1.6" stroke-dasharray="4,3"/>
+<polyline points="537.0,268.5 546.9,225.9 556.8,233.5 566.7,214.2 576.6,203.8 586.5,216.5 596.4,187.2 606.3,188.5 616.2,196.4 626.1,187.1 635.9,177.9 645.8,171.2 655.7,177.4 665.6,157.2 675.5,256.8 685.4,210.2 695.3,161.1 705.2,152.3 715.1,190.3 725.0,171.5 734.9,127.8 744.8,152.6 754.7,142.1 764.6,146.8 774.5,155.5 784.4,146.6 794.3,146.1 804.2,190.1 814.1,117.0 823.9,124.8 833.8,114.4 843.7,135.9 853.6,121.1 863.5,143.3 873.4,140.8 883.3,153.1 893.2,127.3 903.1,131.9 913.0,128.8" fill="none" stroke="#2563eb" stroke-width="2.0"/>
+<polyline points="537.0,199.6 546.9,169.5 556.8,156.7 566.7,158.0 576.6,168.7 586.5,195.2 596.4,132.8 606.3,153.5 616.2,157.7 626.1,154.8 635.9,163.8 645.8,139.3 655.7,151.1 665.6,155.7 675.5,250.5 685.4,195.4 695.3,157.6 705.2,140.0 715.1,167.5 725.0,143.0 734.9,121.0 744.8,139.1 754.7,130.9 764.6,131.7 774.5,153.5 784.4,130.8 794.3,126.6 804.2,168.3 814.1,104.7 823.9,112.2 833.8,109.9 843.7,121.2 853.6,111.3 863.5,126.1 873.4,123.9 883.3,139.9 893.2,113.5 903.1,110.8 913.0,114.6" fill="none" stroke="#059669" stroke-width="2.5"/>
+<rect x="539" y="68" width="225" height="60" fill="#ffffff" fill-opacity="0.9" stroke="#e5e7eb" rx="4"/>
+<line x1="547" y1="82" x2="567" y2="82" stroke="#9ca3af" stroke-width="2" stroke-dasharray="4,3"/>
+<text x="573" y="86" font-size="10" fill="#374151">Zero-Shot All (65.3% avg)</text>
+<line x1="547" y1="99" x2="567" y2="99" stroke="#2563eb" stroke-width="2"/>
+<text x="573" y="103" font-size="10" fill="#1d4ed8">Head 2 DLR All (68.0%)</text>
+<line x1="547" y1="116" x2="567" y2="116" stroke="#059669" stroke-width="2.5"/>
+<text x="573" y="120" font-size="10" font-weight="600" fill="#047857">Co-Design Filtered (74.6% avg)</text>
+<text x="537.0" y="369" text-anchor="middle" font-size="10" fill="#4b5563">L00</text>
+<text x="616.2" y="369" text-anchor="middle" font-size="10" fill="#4b5563">L08</text>
+<text x="695.3" y="369" text-anchor="middle" font-size="10" fill="#4b5563">L16</text>
+<text x="774.5" y="369" text-anchor="middle" font-size="10" fill="#4b5563">L24</text>
+<text x="853.6" y="369" text-anchor="middle" font-size="10" fill="#4b5563">L32</text>
+<text x="913.0" y="369" text-anchor="middle" font-size="10" fill="#4b5563">L38</text>
+<text x="725.0" y="387" text-anchor="middle" font-size="11" fill="#374151">Source Layer Index (L -&gt; L+1)</text>
+</svg>

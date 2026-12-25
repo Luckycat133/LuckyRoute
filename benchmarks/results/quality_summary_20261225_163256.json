@@ -1,0 +1,190 @@
+{
+  "M2_qwen4_off": {
+    "manifest": {
+      "timestamp": "2026-12-25 16:25:21",
+      "experiment": {
+        "exp_id": "M2_qwen4_off",
+        "label": "Multi-Model Controlled M2 Ultra: Qwen4-35B-A3B r=0.48 (LuckyRoute OFF)",
+        "backend": "omlx",
+        "model_id": "Qwen4-35B-A3B-oQ4e-mtp",
+        "hotroute_profile": "off",
+        "extra_env": {},
+        "gguf_path": null,
+        "resident_fraction": 0.48,
+        "profiles_json": null,
+        "mtp_enabled": true,
+        "notes": "Controlled M2 Ultra SSD offload (r=0.48, 25.8 GB resident, MTP resident)."
+      },
+      "abliteration_steer_enabled": false,
+      "versions": {
+        "omlx": "0.8.6",
+        "llama_server": "version: 0.7.0 (build 11669, commit 620d2225c)"
+      },
+      "hardware": {
+        "model": "Mac14,14",
+        "memsize_gb": 192.0,
+        "iogpu_wired_limit_mb": "176128"
+      },
+      "code_fingerprints": {
+        "decode_moe_sha16": "3ffba2228fbfc099",
+        "decode_fused_sha16": "3e66f90a81b6a2d9",
+        "metal_kernels_sha16": "47480070edbdda9d",
+        "omlx_plugin_sha16": "e550e92a606803b2",
+        "head2_weights_sha16": "c4c0c6cda8a83213",
+        "profiles_json_sha16": "a1b59969556e286e"
+      }
+    },
+    "scores": {
+      "humaneval": {
+        "passed": 38,
+        "total": 40,
+        "truncated": 2,
+        "pass_at_1_pct": 95.0,
+        "ci95_wilson_pct": [
+          83.5,
+          98.62
+        ],
+        "mean_tps": 58.15,
+        "outcomes": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true
+        ]
+      }
+    }
+  },
+  "M2_qwen4_lucky": {
+    "manifest": {
+      "timestamp": "2026-12-25 16:29:28",
+      "experiment": {
+        "exp_id": "M2_qwen4_lucky",
+        "label": "Multi-Model Controlled M2 Ultra: Qwen4-35B-A3B r=0.48 (LuckyRoute ON)",
+        "backend": "omlx",
+        "model_id": "Qwen4-35B-A3B-oQ4e-mtp",
+        "hotroute_profile": "lucky_pareto",
+        "extra_env": {},
+        "gguf_path": null,
+        "resident_fraction": 0.48,
+        "profiles_json": "/Users/Shared/projects/moe-hotroute/artifacts/bundles/Qwen4-35B-A3B-oQ4e-mtp_r48/profiles.json",
+        "mtp_enabled": true,
+        "notes": "Auto-calibrated LuckyRoute Head 0+1+2 on Qwen4-35B-A3B r=0.48."
+      },
+      "abliteration_steer_enabled": false,
+      "versions": {
+        "omlx": "0.8.6",
+        "llama_server": "version: 0.7.0 (build 11669, commit 620d2225c)"
+      },
+      "hardware": {
+        "model": "Mac14,14",
+        "memsize_gb": 192.0,
+        "iogpu_wired_limit_mb": "176128"
+      },
+      "code_fingerprints": {
+        "decode_moe_sha16": "3ffba2228fbfc099",
+        "decode_fused_sha16": "3e66f90a81b6a2d9",
+        "metal_kernels_sha16": "47480070edbdda9d",
+        "omlx_plugin_sha16": "e550e92a606803b2",
+        "head2_weights_sha16": "c4c0c6cda8a83213",
+        "profiles_json_sha16": "a1b59969556e286e"
+      }
+    },
+    "scores": {
+      "humaneval": {
+        "passed": 37,
+        "total": 40,
+        "truncated": 3,
+        "pass_at_1_pct": 92.5,
+        "ci95_wilson_pct": [
+          80.14,
+          97.42
+        ],
+        "mean_tps": 87.89,
+        "outcomes": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      }
+    },
+    "paired_significance": {
+      "humaneval": {
+        "vs": "M2_qwen4_off",
+        "mcnemar_exact_p": 1.0
+      }
+    }
+  }
+}
