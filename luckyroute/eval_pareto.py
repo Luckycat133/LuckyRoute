@@ -528,7 +528,7 @@ def main() -> None:
             layer_miss_saved.append(max(m0 - md, 1e-4))
 
         def probe_subset(layers: List[int]) -> Dict[str, float]:
-            ds = [probe_delta if l in layers else 0.0 for l in range(n_layers)]
+            ds = [probe_delta if l in layers else 0.0 for l in range(n_layers)]  # noqa: E741
             rt_s = HotRouteRuntime(HotRouteConfig(mode="calibrated", deltas=ds, use_head2=False), n_layers)
             gate_state["rt"] = rt_s
             c_tmp = lm.make_cache()
@@ -543,7 +543,7 @@ def main() -> None:
         for blk_i in range(10):
             ls = list(range(blk_i * 4, blk_i * 4 + 4))
             met = probe_subset(ls)
-            for l in ls:
+            for l in ls:  # noqa: E741
                 layer_kl_est[l] = met["kl_mean"] / len(ls)
             print(f"  Block L{ls[0]:02d}-L{ls[-1]:02d} (d={probe_delta}): KL={met['kl_mean']:.5f} top1={met['top1_agree']*100:5.1f}%", flush=True)
         for lid in (0, 1, 38, 39):

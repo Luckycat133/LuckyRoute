@@ -33,7 +33,7 @@ from __future__ import annotations
 import itertools
 import math
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import List, Tuple
 
 import numpy as np
 import pytest
@@ -250,7 +250,7 @@ def test_theorem1_submodular_slab_coverage_exceeds_one_minus_inv_e() -> None:
     def _eval_slab(slab: Tuple[Tuple[int, int], ...]) -> float:
         tot = 0.0
         for r_i in range(len(reqs)):
-            u = sum(float(omega[l]) * cold_maps[r_i][l].get(e, 0.0) for (l, e) in slab)
+            u = sum(float(omega[l]) * cold_maps[r_i][l].get(e, 0.0) for (l, e) in slab)  # noqa: E741
             tot += float(weights[r_i]) * math.log1p(alpha * u)
         return tot
 

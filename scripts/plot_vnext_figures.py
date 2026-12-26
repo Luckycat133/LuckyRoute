@@ -206,7 +206,7 @@ def plot_tiered_precision_pareto() -> Path:
                  edgecolor="#FFFFFF", linewidth=0.5, label="Exact 4-bit Offload", zorder=3)
     b2 = ax2.bar(x - 0.5 * w, uni2_vals, width=w, color=OKABE["vermillion"],
                  edgecolor="#FFFFFF", linewidth=0.5, label="Uniform 2-bit Trellis", zorder=3)
-    b3 = ax2.bar(x + 0.5 * w, t2_vals, width=w, color=OKABE["blue"],
+    b3 = ax2.bar(x + 0.5 * w, t2_vals, width=w, color=OKABE["blue"],  # noqa: F841
                  edgecolor="#FFFFFF", linewidth=0.5, label="2-Tier LuckyRoute", zorder=3)
     b4 = ax2.bar(x + 1.5 * w, t3_vals, width=w, color=OKABE["green"],
                  edgecolor="#FFFFFF", linewidth=0.5, label="3-Tier Mixed-Precision", zorder=3)
@@ -336,7 +336,7 @@ def plot_online_burst_multifamily() -> Path:
     cmap = mpl.colors.LinearSegmentedColormap.from_list(
         "okabe_teal", ["#F0FDF4", "#A7F3D0", "#34D399", "#059669", "#065F46"]
     )
-    im = ax1.imshow(sp_mat, cmap=cmap, aspect="auto", vmin=1.0, vmax=6.5)
+    im = ax1.imshow(sp_mat, cmap=cmap, aspect="auto", vmin=1.0, vmax=6.5)  # noqa: F841
 
     for i in range(len(families)):
         for j in range(len(regimes)):
@@ -398,7 +398,7 @@ def plot_online_burst_multifamily() -> Path:
         edgecolor="#FFFFFF", linewidth=0.5, hatch="///", alpha=0.90,
         label="Naive Burst (d=12, burst trace)", zorder=3
     )
-    b_stat = ax2.bar(
+    b_stat = ax2.bar(  # noqa: F841
         x - 0.5 * w, gm_stat, width=w, color=OKABE["orange"],
         edgecolor="#FFFFFF", linewidth=0.5,
         label="Static Calibrated LuckyRoute", zorder=3

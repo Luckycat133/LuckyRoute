@@ -42,7 +42,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import struct
 import sys
 import time
@@ -56,14 +55,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from luckyroute.dynamic_router import (
+from luckyroute.dynamic_router import (  # noqa: E402
     EntropyGateConfig,
     MarginGateConfig,
     route_entropy_gated_batch_union_numpy,
     route_margin_gated_batch_union_numpy,
     route_softmax_entropy_gated_batch_union_numpy,
 )
-from luckyroute.hot_router import compute_dynamic_redundancy
+from luckyroute.hot_router import compute_dynamic_redundancy  # noqa: E402
 
 DEFAULT_TRACE_DIR = Path(
     "/Users/jack/.gemini/antigravity/brain/f6f5473f-ffad-43ae-8e20-49451be1e693/scratch/moe_predictor/data"

@@ -28,14 +28,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from benchmarks.prior_art_ablation import (
+from benchmarks.prior_art_ablation import (  # noqa: E402
     route_exact,
     route_margin_bounded_cecar,
     route_sensitivity_gating_adapmoe,
     route_static_luckyroute,
     route_uniform_penalty,
 )
-from luckyroute.dynamic_router import (
+from luckyroute.dynamic_router import (  # noqa: E402
     EntropyGateConfig,
     EntropyGatedLuckyRoute,
     MarginGateConfig,

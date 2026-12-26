@@ -32,8 +32,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from luckyroute.burst_spec import (
-    FAMILY_REGIMES,
+from luckyroute.burst_spec import (  # noqa: E402
     MODEL_PROFILES,
     AdaptiveBurstController,
     BurstControllerConfig,
@@ -53,7 +52,6 @@ from luckyroute.burst_spec import (
     route_softmax_tree_batch_union_numpy,
     route_tree_batch_union_numpy,
     simulate_all_families,
-    simulate_family_regime,
 )
 
 

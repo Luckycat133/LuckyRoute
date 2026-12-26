@@ -17,12 +17,11 @@ import os
 import re
 import signal
 import subprocess
-import sys
 import tempfile
 import time
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 PYTHON_BIN = "/opt/homebrew/opt/omlx/libexec/bin/python3"
 MODEL_DIR = "/Volumes/Models/omlx-models"

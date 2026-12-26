@@ -16,10 +16,8 @@ Run with Homebrew oMLX Python 3.11 inside `./scripts/quiet_gpu_runner.sh`.
 from __future__ import annotations
 
 import argparse
-import gc
 import json
 import math
-import os
 import sys
 import time
 from pathlib import Path

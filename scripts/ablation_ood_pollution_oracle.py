@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import time
 from collections import OrderedDict
 from pathlib import Path
@@ -32,11 +33,18 @@ from luckyroute.elastic_topk import (
     route_three_action_batch_union_numpy,
 )
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TRACE_DIR = Path(
-    "/Users/jack/.gemini/antigravity/brain/f6f5473f-ffad-43ae-8e20-49451be1e693/scratch/moe_predictor/data"
+    os.environ.get(
+        "LUCKYROUTE_TRACE_DIR",
+        str(REPO_ROOT / "artifacts" / "traces" / "moe_predictor" / "data"),
+    )
 )
 DEFAULT_OUT_JSON = Path(
-    "/Users/Shared/projects/LuckyRoute/benchmarks/results/ablation_ood_pollution_oracle.json"
+    os.environ.get(
+        "LUCKYROUTE_ABLATION_OUT_JSON",
+        str(REPO_ROOT / "benchmarks" / "results" / "ablation_ood_pollution_oracle.json"),
+    )
 )
 
 

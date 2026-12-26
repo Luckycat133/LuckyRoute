@@ -10,7 +10,6 @@ import pytest
 from luckyroute.elastic_topk import (
     ACTION_DROP,
     ACTION_KEEP,
-    ACTION_SUBSTITUTE,
     ElasticTopKConfig,
     compute_layer_k_min,
     route_three_action_batch_union_numpy,

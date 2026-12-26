@@ -179,7 +179,7 @@ def main() -> None:
         )
         plm = prof_data["per_layer_misses"]
         ranked = sorted(enumerate(plm), key=lambda kv: kv[1], reverse=True)
-        print("Top 12 miss layers:", [(f"L{l:02d}", m) for l, m in ranked[:12]], flush=True)
+        print("Top 12 miss layers:", [(f"L{l:02d}", m) for l, m in ranked[:12]], flush=True)  # noqa: E741
         print("Per-layer misses [L00..L39]:", plm, flush=True)
 
     out_file = BENCH_OUT_DIR / "head2_v1_vs_v2_ab_report.json"

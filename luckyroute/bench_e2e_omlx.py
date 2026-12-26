@@ -23,7 +23,7 @@ import subprocess
 import time
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 PLIST_PATH = Path("/Users/jack/.omlx/local.omlx.serve.plist")
 ARTIFACTS_DIR = Path("/Users/Shared/projects/moe-hotroute/artifacts")

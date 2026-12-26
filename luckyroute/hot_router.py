@@ -61,11 +61,11 @@ def solve_sensitivity_allocation(
     idx = [0] * n_layers
 
     def cur_avg_miss() -> float:
-        return sum(curves[l].miss_rates[idx[l]] for l in range(n_layers)) / n_layers
+        return sum(curves[l].miss_rates[idx[l]] for l in range(n_layers)) / n_layers  # noqa: E741
 
     while cur_avg_miss() > target_avg_miss_rate:
         best_choice: Optional[Tuple[float, int, int]] = None
-        for l in range(n_layers):
+        for l in range(n_layers):  # noqa: E741
             c = curves[l]
             i = idx[l]
             if i + 1 >= len(c.deltas):
@@ -91,9 +91,9 @@ def solve_sensitivity_allocation(
         _, chosen_l, chosen_j = best_choice
         idx[chosen_l] = chosen_j
 
-    deltas_out = [float(curves[l].deltas[idx[l]]) for l in range(n_layers)]
-    miss_out = [float(curves[l].miss_rates[idx[l]]) for l in range(n_layers)]
-    kl_out = [float(curves[l].kl_divs[idx[l]]) for l in range(n_layers)]
+    deltas_out = [float(curves[l].deltas[idx[l]]) for l in range(n_layers)]  # noqa: E741
+    miss_out = [float(curves[l].miss_rates[idx[l]]) for l in range(n_layers)]  # noqa: E741
+    kl_out = [float(curves[l].kl_divs[idx[l]]) for l in range(n_layers)]  # noqa: E741
     return {
         "target_avg_miss_rate": float(target_avg_miss_rate),
         "achieved_avg_miss_rate": float(np.mean(miss_out)),

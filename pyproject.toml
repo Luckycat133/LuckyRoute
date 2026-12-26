@@ -21,3 +21,7 @@ moe-hotroute = "luckyroute.cli:main"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["luckyroute*", "moe_hotroute*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

@@ -83,7 +83,7 @@ def build_optimal_profiles(
         lo, hi = map(int, key.split("-"))
         ls = list(range(lo, hi + 1))
         per_l_avg = blk_kl / len(ls)
-        for l in ls:
+        for l in ls:  # noqa: E741
             if l >= n_layers:
                 continue
             if l in MEASURED_EXACT_KL_D035:
@@ -134,10 +134,10 @@ def build_optimal_profiles(
     # Smooth depth-tapered profiles (never drop extreme margin > 0.65 specialists!)
     # Guard n_layers == 1 denominator cleanly.
     denom = max(n_layers - 1, 1)
-    taper_cons = [round(0.06 + 0.28 * ((l / denom) ** 1.3), 3) for l in range(n_layers)]
-    taper_bal = [round(0.10 + 0.48 * ((l / denom) ** 1.25), 3) for l in range(n_layers)]
-    taper_fast = [round(0.18 + 0.72 * ((l / denom) ** 1.15), 3) for l in range(n_layers)]
-    taper_turbo = [round(0.24 + 0.86 * ((l / denom) ** 1.10), 3) for l in range(n_layers)]
+    taper_cons = [round(0.06 + 0.28 * ((l / denom) ** 1.3), 3) for l in range(n_layers)]  # noqa: E741
+    taper_bal = [round(0.10 + 0.48 * ((l / denom) ** 1.25), 3) for l in range(n_layers)]  # noqa: E741
+    taper_fast = [round(0.18 + 0.72 * ((l / denom) ** 1.15), 3) for l in range(n_layers)]  # noqa: E741
+    taper_turbo = [round(0.24 + 0.86 * ((l / denom) ** 1.10), 3) for l in range(n_layers)]  # noqa: E741
 
     doc = {
         "model": "DeepSeek-V4.1-Flash-1214",

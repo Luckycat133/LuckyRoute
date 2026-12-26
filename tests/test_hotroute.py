@@ -766,7 +766,7 @@ def test_solve_model_joint_profiles_all_architectures() -> None:
         assert ls["batch_union"] is True and ls["head2_enabled"] is True
 
         # Verify shallow rank0 protection bands on lucky_pareto
-        for l in range(n_layers):
+        for l in range(n_layers):  # noqa: E741
             exp_r0 = 0.45 if l < 0.3 * n_layers else (0.75 if l < 0.6 * n_layers else 1.0)
             assert lp["rank0_scales"][l] == exp_r0, f"{mtype}: rank0_scales[{l}]={lp['rank0_scales'][l]} != {exp_r0}"
 
@@ -874,8 +874,8 @@ def test_softmax_metal_batch_union_parity_and_speed() -> None:
     lg_q = mx.array(rng.standard_normal((4 * 256,)).astype(np.float32))
     cp_q = mx.array(rng.uniform(0.2, 2.0, size=(256,)).astype(np.float32))
     st_q = mx.array(np.where(np.arange(256) < 123, np.arange(256), -1).astype(np.int32))
-    ps_q = mx.array([0.85, 0.93, 1.01, 1.09], dtype=np.float32)
-    rs_q = mx.array([0.45] + [1.0] * 7, dtype=np.float32)
+    ps_q = mx.array(np.array([0.85, 0.93, 1.01, 1.09], dtype=np.float32))
+    rs_q = mx.array(np.array([0.45] + [1.0] * 7, dtype=np.float32))
     mx.eval(lg_q, cp_q, st_q, ps_q, rs_q)
     for _ in range(5):
         oi, ow = route_softmax_batch_union_metal(lg_q, cp_q, st_q, ps_q, rs_q, 4, 256, 8)
