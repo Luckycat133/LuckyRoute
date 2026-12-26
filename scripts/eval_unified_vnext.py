@@ -47,7 +47,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from luckyroute.burst_spec import (
+from luckyroute.burst_spec import (  # noqa: E402
     MODEL_PROFILES,
     AdaptiveBurstController,
     BurstControllerConfig,
@@ -58,7 +58,7 @@ from luckyroute.burst_spec import (
     fuse_sam_and_mtp_alphas,
     predict_cycle_metrics,
 )
-from luckyroute.online_luckyroute import (
+from luckyroute.online_luckyroute import (  # noqa: E402
     ZeroShotSensitivityConfig,
     ZeroShotSensitivityProxy,
     paired_bootstrap_ci,
@@ -66,7 +66,7 @@ from luckyroute.online_luckyroute import (
     run_synthetic_markov_clique_ablation,
     spearman_corr,
 )
-from luckyroute.unified_engine import (
+from luckyroute.unified_engine import (  # noqa: E402
     UnifiedEngineConfig,
     UnifiedLuckyRouteEngine,
     route_exact_identity_scores_numpy,
@@ -662,7 +662,7 @@ def run_live_engine_verification(seed: int = 2026) -> Dict[str, Any]:
         reg_offset = 0 if step < 18 else 20
         step_sc = []
         step_b = []
-        for l in range(n_layers):
+        for l in range(n_layers):  # noqa: E741
             nb = 16
             sc = np.abs(rng.normal(0.25, 0.10, size=(nb, n_experts))).astype(np.float32) + 0.02
             # Planted active highway experts
@@ -687,7 +687,7 @@ def run_live_engine_verification(seed: int = 2026) -> Dict[str, Any]:
     eng_off = UnifiedLuckyRouteEngine(cfg_off)
     res_off = eng_off.route_verify_batch([s[:5] for s in stream_scores[0]], layer_biases=stream_biases[0])
     max_ulp_diff = 0.0
-    for l in range(n_layers):
+    for l in range(n_layers):  # noqa: E741
         ref_idx, ref_w = route_exact_identity_scores_numpy(stream_scores[0][l][:5], stream_biases[0][l], topk=topk)
         assert np.array_equal(res_off.layer_indices[l], ref_idx)
         max_ulp_diff = max(max_ulp_diff, float(np.max(np.abs(res_off.layer_weights[l] - ref_w))))

@@ -19,15 +19,32 @@ import math
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
-import mlx.core as mx
-import mlx.nn as nn
-import mlx.optimizers as optim
 import numpy as np
 
+from ._safety import atomic_write_text, read_text_bounded, require_positive_int, safe_topk_indices
 
-def score_activation(raw: mx.array, score_func: str) -> mx.array:
+try:
+    import mlx.core as mx
+    import mlx.nn as nn
+    import mlx.optimizers as optim
+
+    _HAS_MLX = True
+except ImportError:  # pragma: no cover - CPU/Linux environments without MLX
+    mx = None  # type: ignore[assignment]
+    nn = None  # type: ignore[assignment]
+    optim = None  # type: ignore[assignment]
+    _HAS_MLX = False
+
+
+def _require_mlx() -> None:
+    if not _HAS_MLX:
+        raise RuntimeError("MLX is required for GPU/MLX predictor modules and Head 2 training")
+
+
+def score_activation(raw: Any, score_func: str) -> Any:
+    _require_mlx()
     if score_func == "sqrtsoftplus":
         return mx.sqrt(mx.logaddexp(raw, 0.0))
     if score_func == "sigmoid":
@@ -38,7 +55,7 @@ def score_activation(raw: mx.array, score_func: str) -> mx.array:
 
 
 def score_activation_np(raw: np.ndarray, score_func: str) -> np.ndarray:
-    raw32 = raw.astype(np.float32, copy=False)
+    raw32 = np.asarray(raw, dtype=np.float32)
     if score_func == "sqrtsoftplus":
         return np.sqrt(np.logaddexp(raw32, 0.0))
     if score_func == "sigmoid":
@@ -46,31 +63,36 @@ def score_activation_np(raw: np.ndarray, score_func: str) -> np.ndarray:
     if score_func == "softmax":
         m = raw32.max(axis=-1, keepdims=True)
         e = np.exp(raw32 - m)
-        return e / np.sum(e, axis=-1, keepdims=True)
+        return e / np.maximum(np.sum(e, axis=-1, keepdims=True), 1e-20)
     raise ValueError(f"Unsupported score_func: {score_func}")
 
 
-class LowRankResidualPredictor(nn.Module):
+_BaseModule = nn.Module if _HAS_MLX else object
+
+
+class LowRankResidualPredictor(_BaseModule):  # type: ignore[misc]
     """Legacy v1 hidden-space predictor kept for unit-test & backwards compatibility."""
 
     def __init__(self, dim: int, rank: int = 32, dropout: float = 0.25):
+        _require_mlx()
         super().__init__()
         self.a = nn.Linear(dim, rank, bias=False)
         self.b = nn.Linear(rank, dim, bias=False)
         self.drop = nn.Dropout(p=dropout)
         self.b.weight = mx.zeros_like(self.b.weight)
 
-    def __call__(self, x: mx.array, training: bool = False) -> mx.array:
+    def __call__(self, x: Any, training: bool = False) -> Any:
         h = nn.silu(self.a(x))
         if training:
             h = self.drop(h)
         return x + self.b(h)
 
 
-class DirectLogitResidualPredictor(nn.Module):
+class DirectLogitResidualPredictor(_BaseModule):  # type: ignore[misc]
     """v2 Direct-Logit Residual Predictor: eff_hat = eff_zeroshot + W2(Dropout(SiLU(W1(x))))."""
 
     def __init__(self, dim: int, n_experts: int, hidden: int = 64, dropout: float = 0.30):
+        _require_mlx()
         super().__init__()
         self.w1 = nn.Linear(dim, hidden, bias=True)
         self.w2 = nn.Linear(hidden, n_experts, bias=True)
@@ -78,7 +100,7 @@ class DirectLogitResidualPredictor(nn.Module):
         self.w2.weight = mx.zeros_like(self.w2.weight)
         self.w2.bias = mx.zeros_like(self.w2.bias)
 
-    def __call__(self, x: mx.array, zs_eff: mx.array, training: bool = False) -> mx.array:
+    def __call__(self, x: Any, zs_eff: Any, training: bool = False) -> Any:
         h = nn.silu(self.w1(x))
         if training:
             h = self.drop(h)
@@ -93,17 +115,31 @@ def cold_miss_metrics(
     pred_k: int = 6,
     margin_delta: float = 0.0,
 ) -> Dict[str, float]:
-    n = true_eff.shape[0]
-    hot = hot_mask.astype(bool)
+    true_arr = np.asarray(true_eff, dtype=np.float32)
+    pred_arr = np.asarray(pred_eff, dtype=np.float32)
+    if true_arr.ndim != 2 or pred_arr.shape != true_arr.shape:
+        raise ValueError(f"pred_eff {pred_arr.shape} and true_eff {true_arr.shape} must be equal 2D arrays")
+    n = int(true_arr.shape[0])
+    if n == 0:
+        return {
+            "recall": 0.0,
+            "precision": 0.0,
+            "f1": 0.0,
+            "true_cold": 0,
+            "pred_cold": 0,
+            "tp": 0,
+            "miss_rate": 0.0,
+        }
+    hot = np.asarray(hot_mask, dtype=bool)
     if margin_delta > 0.0:
-        adj_true = true_eff - np.where(hot[None, :], 0.0, margin_delta)
-        adj_pred = pred_eff - np.where(hot[None, :], 0.0, margin_delta)
+        adj_true = true_arr - np.where(hot[None, :], 0.0, margin_delta)
+        adj_pred = pred_arr - np.where(hot[None, :], 0.0, margin_delta)
     else:
-        adj_true = true_eff
-        adj_pred = pred_eff
+        adj_true = true_arr
+        adj_pred = pred_arr
 
-    true_top = np.argpartition(-adj_true, topk, axis=-1)[:, :topk]
-    pred_top = np.argpartition(-adj_pred, pred_k, axis=-1)[:, :pred_k]
+    true_top = safe_topk_indices(adj_true, topk, axis=-1)
+    pred_top = safe_topk_indices(adj_pred, pred_k, axis=-1)
 
     tp = total_true_cold = total_pred_cold = 0
     for i in range(n):
@@ -170,6 +206,7 @@ def train_single_pair_dlr(
     seed: int = 42,
 ) -> Tuple[Optional[Dict[str, np.ndarray]], Dict[str, float]]:
     """Train DirectLogitResidualPredictor from x_L -> delta_scores_{L+m}."""
+    _require_mlx()
     t0 = time.perf_counter()
     mx.random.seed(seed)
     rng = np.random.default_rng(seed)
@@ -260,9 +297,14 @@ def train_single_pair_dlr(
 
 
 def compute_expert_embeddings(data_dir: Path, n_layers: int, n_experts: int, emb_dim: int = 32) -> np.ndarray:
+    n_l = require_positive_int(n_layers, "n_layers")
+    n_e = require_positive_int(n_experts, "n_experts")
+    d_emb = require_positive_int(emb_dim, "emb_dim")
+    data_dir = Path(data_dir)
     gate_w = np.load(data_dir / "gate_weights_fp16.npy").astype(np.float32)
-    embs = np.zeros((n_layers, n_experts, emb_dim), dtype=np.float16)
-    for lid in range(n_layers):
+    embs = np.zeros((n_l, n_e, d_emb), dtype=np.float16)
+    k_eig = min(d_emb, n_e)
+    for lid in range(n_l):
         w = gate_w[lid]
         w_norm = w / np.maximum(np.linalg.norm(w, axis=-1, keepdims=True), 1e-8)
         sim_w = w_norm @ w_norm.T
@@ -271,10 +313,10 @@ def compute_expert_embeddings(data_dir: Path, n_layers: int, n_experts: int, emb
         sc_norm = sc_t / np.maximum(np.linalg.norm(sc_t, axis=-1, keepdims=True), 1e-8)
         sim = 0.5 * sim_w + 0.5 * (sc_norm @ sc_norm.T)
         eigvals, eigvecs = np.linalg.eigh(sim)
-        idx = np.argsort(eigvals)[::-1][:emb_dim]
+        idx = np.argsort(eigvals)[::-1][:k_eig]
         u = eigvecs[:, idx] * np.sqrt(np.maximum(eigvals[idx], 1e-6))[None, :]
         u = u / np.maximum(np.linalg.norm(u, axis=-1, keepdims=True), 1e-8)
-        embs[lid] = u.astype(np.float16)
+        embs[lid, :, :k_eig] = u.astype(np.float16)
     return embs
 
 
@@ -286,15 +328,21 @@ def train_head2_suite(
     epochs: int = 20,
     min_gain: float = 0.008,
 ) -> Dict:
+    _require_mlx()
+    data_dir = Path(data_dir)
+    out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    meta = json.loads((data_dir / "meta.json").read_text())
-    n_layers, dim, n_experts, topk = int(meta["n_layers"]), int(meta["dim"]), int(meta["n_experts"]), int(meta["topk"])
+    meta = json.loads(read_text_bounded(data_dir / "meta.json"))
+    n_layers = require_positive_int(meta["n_layers"], "n_layers")
+    dim = require_positive_int(meta["dim"], "dim")
+    n_experts = require_positive_int(meta["n_experts"], "n_experts")
+    topk = require_positive_int(meta["topk"], "topk")
     score_func, gate_temp = str(meta["score_func"]), float(meta["gate_temp"])
     gate_w = np.load(data_dir / "gate_weights_fp16.npy")
     gate_b = np.load(data_dir / "gate_biases_fp32.npy")
     hot_mask = np.load(data_dir / "hot_mask_048.npy")
 
-    tensors: Dict[str, mx.array] = {}
+    tensors: Dict[str, Any] = {}
     results: List[LayerHead2Result] = []
     t_all = time.perf_counter()
 
@@ -360,6 +408,6 @@ def train_head2_suite(
         "total_train_sec": round(time.perf_counter() - t_all, 1),
         "layers": [asdict(r) for r in results],
     }
-    (out_dir / "head2_manifest.json").write_text(json.dumps(manifest, indent=2))
+    atomic_write_text(out_dir / "head2_manifest.json", json.dumps(manifest, indent=2))
     print(f"\n[Head2 v2] Saved {weights_path} ({size_mb:.2f} MB) in {manifest['total_train_sec']}s", flush=True)
     return manifest

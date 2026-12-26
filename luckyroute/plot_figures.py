@@ -48,21 +48,21 @@ def plot_depth_sensitivity_and_head2() -> Path:
 
     pts = []
     for row in sens:
-        l = row["layer"]
+        l = row["layer"]  # noqa: E741
         kl = max(row["measured_kl_d035"], 0.00025)
         xx = lx + 12 + (l / 39.0) * (lw - 24)
         yy = ly + lh - (math.log10(kl) - log_min) / (log_max - log_min) * lh
         pts.append((xx, yy, l, kl))
     poly = " ".join(f"{x:.1f},{y:.1f}" for x, y, _, _ in pts)
     parts.append(f'<polyline points="{poly}" fill="none" stroke="#dc2626" stroke-width="2.4"/>')
-    for x, y, l, kl in pts:
+    for x, y, l, kl in pts:  # noqa: E741
         color = "#b91c1c" if l < 12 else ("#d97706" if l < 20 else "#059669")
         parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3.2" fill="{color}"/>')
 
     # Annotations
     parts.append(f'<text x="{pts[1][0]+8:.1f}" y="{pts[1][1]+4:.1f}" font-size="10.5" font-weight="600" fill="#991b1b">L01: 0.0761 (protect)</text>')
     parts.append(f'<text x="{pts[39][0]-8:.1f}" y="{pts[39][1]-10:.1f}" text-anchor="end" font-size="10.5" font-weight="600" fill="#047857">L39: 0.00032 (238× lower)</text>')
-    for l in [0, 8, 16, 24, 32, 39]:
+    for l in [0, 8, 16, 24, 32, 39]:  # noqa: E741
         xx = lx + 12 + (l / 39.0) * (lw - 24)
         parts.append(f'<text x="{xx:.1f}" y="{ly + lh + 16}" text-anchor="middle" font-size="10" fill="#4b5563">L{l:02d}</text>')
     parts.append(f'<text x="{lx + lw/2}" y="{ly + lh + 34}" text-anchor="middle" font-size="11" fill="#374151">Transformer Layer Index</text>')
@@ -104,7 +104,7 @@ def plot_depth_sensitivity_and_head2() -> Path:
     parts.append(f'<line x1="{rx+22}" y1="{ry+58}" x2="{rx+42}" y2="{ry+58}" stroke="#059669" stroke-width="2.5"/>')
     parts.append(f'<text x="{rx+48}" y="{ry+62}" font-size="10" font-weight="600" fill="#047857">Co-Design Filtered ({cod_avg:.1f}% avg)</text>')
 
-    for l in [0, 8, 16, 24, 32, 38]:
+    for l in [0, 8, 16, 24, 32, 38]:  # noqa: E741
         xx = rx + 12 + (l / 38.0) * (rw - 24)
         parts.append(f'<text x="{xx:.1f}" y="{ry + rh + 16}" text-anchor="middle" font-size="10" fill="#4b5563">L{l:02d}</text>')
     parts.append(f'<text x="{rx + rw/2}" y="{ry + rh + 34}" text-anchor="middle" font-size="11" fill="#374151">Source Layer Index (L → L+1)</text>')

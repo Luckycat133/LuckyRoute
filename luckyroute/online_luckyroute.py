@@ -43,9 +43,9 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -355,7 +355,7 @@ class ZeroShotSensitivityProxy:
         gw = np.asarray(gate_weights, dtype=np.float32)
         if gw.ndim != 3 or gw.shape[0] != self.n_layers:
             raise ValueError(f"Expected gate_weights [n_layers, E, D], got {gw.shape}")
-        for l in range(self.n_layers):
+        for l in range(self.n_layers):  # noqa: E741
             w = gw[l]
             norms = np.linalg.norm(w, axis=-1)
             self.gate_row_norm[l] = float(np.mean(norms))
@@ -374,7 +374,7 @@ class ZeroShotSensitivityProxy:
         mean_dh_rel: Optional[float] = None,
     ) -> None:
         """Ingest O(1) per-batch router and optional residual-stream telemetry."""
-        l = int(layer_idx)
+        l = int(layer_idx)  # noqa: E741
         h_val = float(np.clip(mean_entropy, self.cfg.entropy_eps, 1.0))
         m_val = float(max(mean_margin, 1e-6))
         alpha = self.cfg.ema_alpha if self._has_router_obs[l] else 1.0
@@ -555,7 +555,7 @@ class OnlineSelfCalibratingLuckyRoute:
         )
         self.gate_cfg = cfg.gate_cfg or default_gate
         self._routers: List[EntropyGatedLuckyRoute] = []
-        for l in range(self.n_layers):
+        for l in range(self.n_layers):  # noqa: E741
             u_l = float(self.sensitivity_proxy.depth_frac[l])
             if u_l < 0.40:
                 r0 = cfg.rank0_shallow_scale
@@ -583,7 +583,7 @@ class OnlineSelfCalibratingLuckyRoute:
 
     def get_hot_mask(self, layer_idx: int) -> np.ndarray:
         """Return current top-C_L hot resident mask [E] bool from online usage counts."""
-        l = int(layer_idx)
+        l = int(layer_idx)  # noqa: E741
         cap = int(self.caps[l])
         mask = np.zeros(self.n_experts, dtype=bool)
         if cap <= 0:
@@ -609,7 +609,7 @@ class OnlineSelfCalibratingLuckyRoute:
         Guarantees exact 0.0-ULP parity when `deltas[layer_idx] == 0.0` and Stage-2
         Batch-Union Free-Ride Monotonicity.
         """
-        l = int(layer_idx)
+        l = int(layer_idx)  # noqa: E741
         cold_pen = self.get_cold_penalty_vector(l)
         router = self._routers[l]
         if self.cfg.router_space == "softmax":
@@ -691,7 +691,7 @@ class OnlineSelfCalibratingLuckyRoute:
         p_frontier = np.zeros(self.n_layers, dtype=np.float64)
 
         # 1. Observe router stats, route batch, and update online expert frequency counts
-        for l in range(self.n_layers):
+        for l in range(self.n_layers):  # noqa: E741
             arr = np.asarray(layer_scores_or_logits[l], dtype=np.float32)
             if arr.ndim == 1:
                 arr = arr[None, :]
@@ -753,7 +753,7 @@ class OnlineSelfCalibratingLuckyRoute:
         # 3. Exact Envelope-Theorem gradient for Head 0 slot capacities C_L:
         #    -dL/dc_L = p_frontier_L * [ rho_miss_L * lam + (1 - rho_miss_L) * min(dKL/ds_L, lam) ]
         grad_c = np.zeros(self.n_layers, dtype=np.float64)
-        for l in range(self.n_layers):
+        for l in range(self.n_layers):  # noqa: E741
             bmr = step_base_miss[l]
             rho_miss = (step_miss[l] / bmr) if bmr > 1e-4 else 0.0
             dkl_ds = (
@@ -1123,7 +1123,7 @@ class OnlineCoActivationTracker:
         w_sum = float(np.sum(upstream_activity[nz]))
         if w_sum <= 1e-8:
             return sup
-        decay = self.edge_decay
+        decay = self.edge_decay  # noqa: F841
         kappa = self.kappa
         b_cap = self.top_b
         for u_raw in nz:
@@ -1262,7 +1262,7 @@ class CoActivationCliqueCache:
         high-frequency experts from an abandoned topic cannot starve newly active experts),
         amplified by upstream active-clique support and intra-step prefetch pinning.
         """
-        l = int(layer_idx)
+        l = int(layer_idx)  # noqa: E741
         res_idx = np.flatnonzero(self.resident[l])
         if res_idx.size == 0:
             return res_idx, np.empty(0, dtype=np.float32)
@@ -1290,7 +1290,7 @@ class CoActivationCliqueCache:
 
     def _evict_one(self, layer_idx: int, step: int) -> int:
         """Evict the lowest-retention resident expert at `layer_idx` and return its ID."""
-        l = int(layer_idx)
+        l = int(layer_idx)  # noqa: E741
         res_idx, scores = self._eviction_scores(l, step)
         if res_idx.size == 0:
             return -1
@@ -1302,7 +1302,7 @@ class CoActivationCliqueCache:
         return vic
 
     def _admit(self, layer_idx: int, expert_id: int, step: int, is_prefetch: bool = False) -> None:
-        l = int(layer_idx)
+        l = int(layer_idx)  # noqa: E741
         e = int(expert_id)
         if self.resident[l, e]:
             return
@@ -1329,7 +1329,7 @@ class CoActivationCliqueCache:
         if len(new_capacities) != self.n_layers:
             raise ValueError(f"Expected {self.n_layers} capacities, got {len(new_capacities)}")
         evicted = 0
-        for l in range(self.n_layers):
+        for l in range(self.n_layers):  # noqa: E741
             nc = max(0, min(int(new_capacities[l]), self.n_experts))
             self.capacities[l] = nc
             while self.res_count[l] > nc:
@@ -1422,7 +1422,7 @@ class CoActivationCliqueCache:
         prev1: Optional[np.ndarray] = None
         prev2: Optional[np.ndarray] = None
 
-        for l in range(self.n_layers):
+        for l in range(self.n_layers):  # noqa: E741
             raw = np.asarray(layer_experts[l], dtype=np.int64).ravel()
             # Deduplicate within the layer (a speculative batch shares loaded experts)
             uniq_ex = np.unique(raw)
@@ -1579,7 +1579,7 @@ def run_synthetic_markov_clique_ablation(
         base = 12 + r * block_size
         # Each regime has 2 sub-highways per layer with strong L -> L+1 transitions
         reg_layers = []
-        for l in range(n_layers):
+        for l in range(n_layers):  # noqa: E741
             perm = rng.permutation(np.arange(base, base + block_size, dtype=np.int64))
             reg_layers.append(perm)
         cliques.append(reg_layers)
@@ -1593,7 +1593,7 @@ def run_synthetic_markov_clique_ablation(
             t = seg_i * tokens_per_regime + dt
             # Pick a sub-highway id h in {0..3} that stays correlated across L=0..n_layers-1!
             hw = int(rng.integers(0, 4))
-            for l in range(n_layers):
+            for l in range(n_layers):  # noqa: E741
                 pool = cliques[reg][l]
                 sub_start = (hw * 6) % max(len(pool) - 6, 1)
                 highway_ex = pool[sub_start : sub_start + 5]
@@ -1620,7 +1620,7 @@ def run_synthetic_markov_clique_ablation(
         misses = refs = ps_m = ps_r = 0
         for t in range(total_tok):
             is_ps = (t >= tokens_per_regime) and ((t % tokens_per_regime) < 24)
-            for l in range(n_layers):
+            for l in range(n_layers):  # noqa: E741
                 ex = np.unique(trace[l, t])
                 refs += ex.size
                 if is_ps:
@@ -1662,7 +1662,7 @@ def run_synthetic_markov_clique_ablation(
         ps_m = ps_r = 0
         for t in range(total_tok):
             is_ps = (t >= tokens_per_regime) and ((t % tokens_per_regime) < 24)
-            m_t, r_t, _ = cache.step_token([trace[l, t] for l in range(n_layers)])
+            m_t, r_t, _ = cache.step_token([trace[l, t] for l in range(n_layers)])  # noqa: E741
             if is_ps:
                 ps_m += m_t
                 ps_r += r_t

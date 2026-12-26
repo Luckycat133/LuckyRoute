@@ -8,12 +8,15 @@ from typing import Dict, List
 
 import numpy as np
 
+from ._safety import atomic_write_text, env_path, read_text_bounded, require_positive_int, safe_topk_indices
 from .hot_router import LayerSensitivityCurve, solve_sensitivity_allocation
 
-DATA_DIR = Path(
-    "/Users/jack/.gemini/antigravity/brain/f6f5473f-ffad-43ae-8e20-49451be1e693/scratch/moe_predictor/data"
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = env_path(
+    "LUCKYROUTE_DATA_DIR",
+    Path("artifacts/traces/moe_predictor/data"),
 )
-ARTIFACTS_DIR = Path("/Users/Shared/projects/moe-hotroute/artifacts")
+ARTIFACTS_DIR = env_path("LUCKYROUTE_ARTIFACTS_DIR", _REPO_ROOT / "artifacts")
 HEAD2_WEIGHTS = ARTIFACTS_DIR / "hotroute_head2.safetensors"
 
 # Exact measured live full-vocab KL(p_teacher || p_student) at probe delta=0.35 on DeepSeek-V4.1-Flash-1214
@@ -42,9 +45,11 @@ def build_optimal_profiles(
     data_dir: Path = DATA_DIR,
     out_path: Path = ARTIFACTS_DIR / "deepseek_v41_profiles_v2.json",
 ) -> Dict:
-    meta = json.loads((data_dir / "meta.json").read_text())
-    n_layers = int(meta["n_layers"])
-    topk = int(meta["topk"])
+    data_dir = Path(data_dir)
+    out_path = Path(out_path)
+    meta = json.loads(read_text_bounded(data_dir / "meta.json"))
+    n_layers = require_positive_int(meta["n_layers"], "n_layers")
+    topk = require_positive_int(meta["topk"], "topk")
     gate_b = np.load(data_dir / "gate_biases_fp32.npy")  # [40, 384]
     hot_mask = np.load(data_dir / "hot_mask_048.npy")  # [40, 384]
 
@@ -62,23 +67,25 @@ def build_optimal_profiles(
         row = []
         for d in delta_grid:
             eff = eff0 - np.where(ram[None, :], 0.0, d) if d > 0 else eff0
-            top = np.argpartition(-eff, topk, axis=-1)[..., :topk]
+            top = safe_topk_indices(eff, topk, axis=-1)
             row.append(float(np.mean(~ram[top])))
         miss_grid.append(row)
 
         eff_p = eff0 - np.where(ram[None, :], 0.0, probe_delta)
         m0 = row[0]
-        mp = float(np.mean(~ram[np.argpartition(-eff_p, topk, axis=-1)[..., :topk]]))
+        mp = float(np.mean(~ram[safe_topk_indices(eff_p, topk, axis=-1)]))
         miss_saved_probe.append(max(m0 - mp, 1e-4))
 
-    # Map measured block & exact boundary KL accurately onto all 40 layers
+    # Map measured block & exact boundary KL accurately onto all layers
     # (Use block_kl / 4 for non-boundary layers to avoid sub-additive subtraction bias!)
     layer_kl_d035 = [0.0] * n_layers
     for key, blk_kl in MEASURED_BLOCK_KL_D035.items():
         lo, hi = map(int, key.split("-"))
         ls = list(range(lo, hi + 1))
         per_l_avg = blk_kl / len(ls)
-        for l in ls:
+        for l in ls:  # noqa: E741
+            if l >= n_layers:
+                continue
             if l in MEASURED_EXACT_KL_D035:
                 layer_kl_d035[l] = MEASURED_EXACT_KL_D035[l]
             else:
@@ -125,11 +132,12 @@ def build_optimal_profiles(
         )
 
     # Smooth depth-tapered profiles (never drop extreme margin > 0.65 specialists!)
-    # Protects sensitive shallow layers L00-07, smoothly scales up across L08-L39
-    taper_cons = [round(0.06 + 0.28 * ((l / (n_layers - 1)) ** 1.3), 3) for l in range(n_layers)]
-    taper_bal = [round(0.10 + 0.48 * ((l / (n_layers - 1)) ** 1.25), 3) for l in range(n_layers)]
-    taper_fast = [round(0.18 + 0.72 * ((l / (n_layers - 1)) ** 1.15), 3) for l in range(n_layers)]
-    taper_turbo = [round(0.24 + 0.86 * ((l / (n_layers - 1)) ** 1.10), 3) for l in range(n_layers)]
+    # Guard n_layers == 1 denominator cleanly.
+    denom = max(n_layers - 1, 1)
+    taper_cons = [round(0.06 + 0.28 * ((l / denom) ** 1.3), 3) for l in range(n_layers)]  # noqa: E741
+    taper_bal = [round(0.10 + 0.48 * ((l / denom) ** 1.25), 3) for l in range(n_layers)]  # noqa: E741
+    taper_fast = [round(0.18 + 0.72 * ((l / denom) ** 1.15), 3) for l in range(n_layers)]  # noqa: E741
+    taper_turbo = [round(0.24 + 0.86 * ((l / denom) ** 1.10), 3) for l in range(n_layers)]  # noqa: E741
 
     doc = {
         "model": "DeepSeek-V4.1-Flash-1214",
@@ -171,8 +179,7 @@ def build_optimal_profiles(
             "aggressive_bu": {"mode": "calibrated", "deltas": alloc_aggr["deltas"], "redundancy_alpha": 0.0, "use_head2": True, "batch_union": True, "spec_anchor_scale": 0.85, "spec_pos_slope": 0.15},
         },
     }
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(doc, indent=2))
+    atomic_write_text(out_path, json.dumps(doc, indent=2))
     print(f"[Solve] Wrote optimal profiles to {out_path}")
     return doc
 

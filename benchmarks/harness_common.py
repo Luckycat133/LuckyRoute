@@ -27,8 +27,8 @@ from typing import Any, Dict, List, Optional, Tuple
 REPO_ROOT = Path("/Users/Shared/projects/LuckyRoute")
 ARTIFACTS_DIR = REPO_ROOT / "artifacts"
 BENCH_OUT_DIR = REPO_ROOT / "benchmarks" / "results"
-PLIST_PATH = Path("/Users/jack/.omlx/local.omlx.serve.plist")
-SERVER_LOG = Path("/Users/jack/.omlx/logs/server.log")
+PLIST_PATH = Path(os.environ.get("OMLX_PLIST_PATH", str(Path.home() / ".omlx/local.omlx.serve.plist")))
+SERVER_LOG = Path(os.environ.get("OMLX_SERVER_LOG", str(Path.home() / ".omlx/logs/server.log")))
 TELEMETRY_PY = Path("/Users/Shared/projects/crouter/lib/omlx-telemetry.py")
 PROFILES_JSON = ARTIFACTS_DIR / "deepseek_v41_profiles_v2.json"
 OMLX_BIN = Path("/opt/homebrew/bin/omlx")
@@ -591,7 +591,7 @@ def build_pristine_omlx_cmd_and_env(
     if "omlx-steer" in env.get("PYTHONPATH", "").lower():
         env.pop("PYTHONPATH", None)
     if exp.clean_stock_omlx:
-        env["PYTHONPATH"] = "/Users/jack/.gemini/antigravity/scratch/omlx"
+        env["PYTHONPATH"] = os.environ.get("OMLX_STOCK_REPO", "artifacts/omlx")
         env.pop("OMLX_HOTROUTE_PROFILE", None)
         env.pop("OMLX_HOTROUTE_REPO", None)
         env.pop("OMLX_HOTROUTE_PROFILES_JSON", None)

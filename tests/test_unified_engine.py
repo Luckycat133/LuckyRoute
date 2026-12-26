@@ -84,7 +84,7 @@ def test_strict_zero_ulp_identity_when_disabled(router_space: str, nb: int) -> N
         slot_tables=slot_tables,
     )
     assert res.exact_identity is True
-    for l in range(n_layers):
+    for l in range(n_layers):  # noqa: E741
         if router_space == "softmax":
             ref_idx, ref_w = route_exact_identity_softmax_numpy(scores_list[l], topk=topk, norm_topk_prob=True)
         else:
@@ -117,7 +117,7 @@ def test_empty_slot_exact_warmup_guard() -> None:
     # Cache starts completely empty (0 resident < 32 capacity) -> must route identically to exact
     res = engine.route_verify_batch(scores_list, layer_biases=biases_list, update_cache=False)
     assert res.warmup_exact_layers == n_layers
-    for l in range(n_layers):
+    for l in range(n_layers):  # noqa: E741
         ref_idx, ref_w = route_exact_identity_scores_numpy(scores_list[l], biases_list[l], topk=topk)
         assert np.array_equal(res.layer_indices[l], ref_idx)
         assert float(np.max(np.abs(res.layer_weights[l] - ref_w))) == 0.0

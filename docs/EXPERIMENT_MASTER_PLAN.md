@@ -185,7 +185,7 @@ jq '.results | to_entries[] | {key, summary: .value.summary, steer: .value.manif
   /Users/Shared/projects/moe-hotroute/benchmarks/results/joint_breakthrough_report.json
 
 # Watch live MTP / MoE hit-rate / SSD-read telemetry
-tail -f /Users/jack/.omlx/logs/server.log | grep -E "MTP\[|MoE offload:|Chat completion:"
+tail -f ~/.omlx/logs/server.log | grep -E "MTP\[|MoE offload:|Chat completion:"
 
 # Confirm darkbloom & RAM stay clean after every run
 darkbloom status && memory_pressure | tail -n 3

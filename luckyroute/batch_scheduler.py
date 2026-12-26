@@ -84,7 +84,6 @@ from luckyroute.dynamic_router import (
 from luckyroute.online_luckyroute import (
     ZeroShotSensitivityConfig,
     ZeroShotSensitivityProxy,
-    paired_bootstrap_ci,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -193,8 +192,8 @@ class RequestExpertProfile:
         if cfg.tracked_layers is None:
             self.tracked_layers: Tuple[int, ...] = tuple(range(cfg.n_layers))
         else:
-            self.tracked_layers = tuple(int(l) for l in cfg.tracked_layers)
-        self._layer_to_slot: Dict[int, int] = {l: i for i, l in enumerate(self.tracked_layers)}
+            self.tracked_layers = tuple(int(l) for l in cfg.tracked_layers)  # noqa: E741
+        self._layer_to_slot: Dict[int, int] = {l: i for i, l in enumerate(self.tracked_layers)}  # noqa: E741
         self.n_tracked = len(self.tracked_layers)
         self.n_words = (cfg.n_experts + 63) // 64
 

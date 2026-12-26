@@ -4,31 +4,43 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import os
 from pathlib import Path
+from typing import Optional, Sequence
 
-from .calibrate import run_calibrate_pipeline
-from .collect import collect_deepseek_v41_trajectories, discover_corpus_files
-from .hot_router import offline_miss_curve_summary
-from .plot_figures import main as plot_main
-from .prefetch_head import train_head2_suite
-from .solve_profiles import build_optimal_profiles
+from ._safety import atomic_write_text, env_path, read_text_bounded
 
 
-DEFAULT_MODEL_DIR = "/Volumes/Models/omlx-models/DeepSeek-V4.1-Flash-1214"
-DEFAULT_HOT_FILE = Path("/Users/jack/.omlx/v41_hot_experts.json")
-DEFAULT_DATA_DIR = Path(
-    "/Users/jack/.gemini/antigravity/brain/f6f5473f-ffad-43ae-8e20-49451be1e693/scratch/moe_predictor/data"
+REPO_ROOT = env_path("LUCKYROUTE_REPO_ROOT", Path(__file__).resolve().parent.parent)
+DEFAULT_MODEL_DIR = os.environ.get(
+    "LUCKYROUTE_MODEL_DIR",
+    "/Volumes/Models/omlx-models/DeepSeek-V4.1-Flash-1214",
 )
-DEFAULT_ARTIFACTS_DIR = Path("/Users/Shared/projects/moe-hotroute/artifacts")
-REPO_ROOT = Path("/Users/Shared/projects/moe-hotroute")
+DEFAULT_HOT_FILE = env_path("LUCKYROUTE_HOT_FILE", Path.home() / ".omlx" / "v41_hot_experts.json")
+DEFAULT_DATA_DIR = env_path(
+    "LUCKYROUTE_DATA_DIR",
+    Path("artifacts/traces/moe_predictor/data"),
+)
+DEFAULT_ARTIFACTS_DIR = env_path("LUCKYROUTE_ARTIFACTS_DIR", REPO_ROOT / "artifacts")
+
+
+def _validate_resident_fraction(resident_fraction: float) -> float:
+    rf = float(resident_fraction)
+    if not math.isfinite(rf) or rf <= 0.0 or rf > 1.0:
+        raise ValueError(f"resident_fraction must be finite and in (0.0, 1.0], got {resident_fraction!r}")
+    return rf
 
 
 def _detect_model_type(model_dir: Path) -> str:
-    cfg_path = model_dir / "config.json"
-    if not cfg_path.exists():
+    cfg_path = Path(model_dir) / "config.json"
+    if not cfg_path.exists() and not cfg_path.is_symlink():
         raise FileNotFoundError(f"config.json not found under {model_dir}")
-    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
-    raw = cfg.get("model_type") or (cfg.get("text_config") or {}).get("model_type") or ""
+    cfg = json.loads(read_text_bounded(cfg_path))
+    if not isinstance(cfg, dict):
+        raise ValueError(f"Expected JSON object in {cfg_path}")
+    text_cfg = cfg.get("text_config")
+    raw = cfg.get("model_type") or (text_cfg.get("model_type") if isinstance(text_cfg, dict) else None) or ""
     return str(raw).lower()
 
 
@@ -38,17 +50,19 @@ def _prepare_isolated_omlx_base(
     resident_fraction: float,
     is_deepseek_v41: bool = False,
 ) -> Path:
+    rf = _validate_resident_fraction(resident_fraction)
+    base_dir = Path(base_dir)
     base_dir.mkdir(parents=True, exist_ok=True)
     model_entry = {
         "moe_expert_offload_enabled": True,
-        "moe_expert_offload_resident_fraction": float(resident_fraction),
+        "moe_expert_offload_resident_fraction": rf,
         "mtp_enabled": True,
         "is_pinned": True,
     }
     if is_deepseek_v41:
         model_entry["deepseek_v41_engram_ssd_offload"] = True
     ms = {"version": 4, "models": {model_id: model_entry}}
-    (base_dir / "model_settings.json").write_text(json.dumps(ms, indent=2), encoding="utf-8")
+    atomic_write_text(base_dir / "model_settings.json", json.dumps(ms, indent=2), encoding="utf-8")
     return base_dir
 
 
@@ -59,6 +73,8 @@ def _print_omlx_launch_snippet(
     profile_name: str,
     port: int,
 ) -> None:
+    if not (1 <= int(port) <= 65535):
+        raise ValueError(f"port must be in [1, 65535], got {port}")
     cmd = (
         f"OMLX_HOTROUTE_REPO={REPO_ROOT} "
         f"OMLX_HOTROUTE_PROFILES_JSON={profiles_path.resolve()} "
@@ -72,7 +88,7 @@ def _print_omlx_launch_snippet(
     )
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="moe-hotroute")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -118,7 +134,7 @@ def main() -> None:
 
     p_cal = sub.add_parser("calibrate", help="One-click end-to-end calibration (collect -> train-head2 -> solve-profiles)")
     p_cal.add_argument("--model-dir", type=str, default=DEFAULT_MODEL_DIR)
-    p_cal.add_argument("--corpus-root", type=Path, nargs="+", default=[Path("/Users/Shared/projects/moe-hotroute")])
+    p_cal.add_argument("--corpus-root", type=Path, nargs="+", default=[REPO_ROOT])
     p_cal.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
     p_cal.add_argument("--out-dir", type=Path, default=DEFAULT_ARTIFACTS_DIR)
     p_cal.add_argument("--hot-file", type=Path, default=DEFAULT_HOT_FILE)
@@ -142,12 +158,19 @@ def main() -> None:
     sub.add_parser("eval-pareto", help="Run live DeepSeek-V4.1 Quality-vs-Speed Pareto benchmark")
     sub.add_parser("bench-standard", help="Run 20-task standard + 15k-context live oMLX MTP benchmark")
     sub.add_parser("plot", help="Generate SVG figures from benchmark artifacts")
+    return ap
 
-    args = ap.parse_args()
+
+def main(argv: Optional[Sequence[str]] = None) -> None:
+    ap = build_parser()
+    args = ap.parse_args(argv)
     if args.cmd == "auto":
+        rf = _validate_resident_fraction(args.resident_fraction)
+        if not (1 <= int(args.port) <= 65535):
+            raise ValueError(f"--port must be in [1, 65535], got {args.port}")
         model_dir = args.model_dir.resolve()
         mtype = _detect_model_type(model_dir)
-        pct = int(round(float(args.resident_fraction) * 100))
+        pct = int(round(rf * 100))
         out_dir = (
             args.out_dir.resolve()
             if args.out_dir is not None
@@ -155,23 +178,25 @@ def main() -> None:
         )
         print(
             f"[Auto-LuckyRoute] model={model_dir.name} model_type={mtype} "
-            f"resident_fraction={args.resident_fraction:.2f} out_dir={out_dir}",
+            f"resident_fraction={rf:.2f} out_dir={out_dir}",
             flush=True,
         )
         if mtype in ("deepseek_v41", "deepseek_v4"):
+            from .calibrate import run_calibrate_pipeline
+
             profiles_path = run_calibrate_pipeline(
                 model_dir=str(model_dir),
                 corpus_roots=[REPO_ROOT],
                 data_dir=DEFAULT_DATA_DIR,
                 out_dir=out_dir,
                 hot_file=DEFAULT_HOT_FILE,
-                resident_fraction=float(args.resident_fraction),
+                resident_fraction=rf,
                 recollect=bool(args.recollect),
             )
             base_dir = _prepare_isolated_omlx_base(
                 out_dir / "omlx_base",
                 model_id=model_dir.name,
-                resident_fraction=float(args.resident_fraction),
+                resident_fraction=rf,
                 is_deepseek_v41=True,
             )
             prof_name = args.profile if args.profile != "lucky_pareto" else "taper_bal_red"
@@ -182,7 +207,7 @@ def main() -> None:
             low_mem_stream = mtype in ("mistral_large5", "nemochonk", "glm5_next", "glm5_next_text")
             run_generalization_study(
                 model_dir=model_dir,
-                resident_fraction=float(args.resident_fraction),
+                resident_fraction=rf,
                 n_calib_tokens=int(args.n_calib_tokens),
                 n_eval_tokens=int(args.n_eval_tokens),
                 low_mem_stream=low_mem_stream,
@@ -192,7 +217,7 @@ def main() -> None:
             base_dir = _prepare_isolated_omlx_base(
                 out_dir / "omlx_base",
                 model_id=model_dir.name,
-                resident_fraction=float(args.resident_fraction),
+                resident_fraction=rf,
                 is_deepseek_v41=False,
             )
             _print_omlx_launch_snippet(model_dir, profiles_path, base_dir, args.profile, args.port)
@@ -202,6 +227,9 @@ def main() -> None:
                 "Supported: deepseek_v41, qwen4_moe, qwen4_exp, mistral_large5, nemochonk, glm5_next."
             )
     elif args.cmd == "collect":
+        from .collect import collect_deepseek_v41_trajectories, discover_corpus_files
+
+        rf = _validate_resident_fraction(args.resident_fraction)
         files = discover_corpus_files(args.corpus_root, max_files=40)
         split = max(1, int(len(files) * 0.8))
         collect_deepseek_v41_trajectories(
@@ -211,10 +239,12 @@ def main() -> None:
             val_files=files[split:],
             n_train_tokens=args.n_train,
             n_val_tokens=args.n_val,
-            resident_fraction=args.resident_fraction,
+            resident_fraction=rf,
             hot_experts_file=args.hot_file,
         )
     elif args.cmd == "train-head2":
+        from .prefetch_head import train_head2_suite
+
         train_head2_suite(
             data_dir=args.data_dir,
             out_dir=args.out_dir,
@@ -224,6 +254,8 @@ def main() -> None:
             min_gain=args.min_gain,
         )
     elif args.cmd == "calibrate":
+        from .calibrate import run_calibrate_pipeline
+
         run_calibrate_pipeline(
             model_dir=args.model_dir,
             corpus_roots=args.corpus_root,
@@ -235,17 +267,25 @@ def main() -> None:
             recollect=args.recollect,
         )
     elif args.cmd == "solve-profiles":
+        from .solve_profiles import build_optimal_profiles
+
         build_optimal_profiles(data_dir=args.data_dir, out_path=args.out)
     elif args.cmd == "offline-curve":
+        from .hot_router import offline_miss_curve_summary
+
         res = offline_miss_curve_summary(args.data_dir, args.deltas)
         print(json.dumps(res["summary"], indent=2))
     elif args.cmd == "eval-pareto":
         from .eval_pareto import main as eval_main
+
         eval_main()
     elif args.cmd == "bench-standard":
         from .bench_standard import main as std_main
+
         std_main()
     elif args.cmd == "plot":
+        from .plot_figures import main as plot_main
+
         plot_main()
 
 

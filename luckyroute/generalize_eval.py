@@ -22,7 +22,6 @@ import argparse
 import fcntl
 import gc
 import json
-import math
 import os
 import re
 import struct
@@ -34,7 +33,7 @@ import mlx.core as mx
 import mlx.nn as nn
 import numpy as np
 
-from .hot_router import compute_dynamic_redundancy, solve_sensitivity_allocation, LayerSensitivityCurve
+from .hot_router import compute_dynamic_redundancy
 from .joint_allocator import fit_empirical_kl_exponent, solve_model_joint_profiles
 from .prefetch_head import train_single_pair_dlr
 
@@ -356,14 +355,14 @@ class _Mistral5TensorStore:
         layer = MistralLarge5DecoderLayer(self.text_cfg, self.specs[block_idx])
         layer_prefix = f"language_model.model.layers.{block_idx}."
 
-        def pred(path: str, _mod: nn.Module) -> Any:
-            if f"{path}.scales" not in weights:
+        def pred(path: str, _mod: nn.Module, _weights: Dict[str, Any] = weights) -> Any:
+            if f"{path}.scales" not in _weights:
                 return False
             return self._resolve_quant_spec(
                 layer_prefix + path,
-                tuple(weights[f"{path}.weight"].shape),
-                tuple(weights[f"{path}.scales"].shape),
-                has_biases=(f"{path}.biases" in weights),
+                tuple(_weights[f"{path}.weight"].shape),
+                tuple(_weights[f"{path}.scales"].shape),
+                has_biases=(f"{path}.biases" in _weights),
             )
 
         nn.quantize(layer, class_predicate=pred)
@@ -1428,8 +1427,8 @@ class _Glm5NextTensorStore:
                 val = val.astype(mx.float32)
             weights[rel] = val
 
-        def pred(path: str, _mod: nn.Module) -> Any:
-            return self._quant_spec(f"language_model.model.layers.{block_idx}.{path}", weights, path)
+        def pred(path: str, _mod: nn.Module, _weights: Dict[str, mx.array] = weights) -> Any:
+            return self._quant_spec(f"language_model.model.layers.{block_idx}.{path}", _weights, path)
 
         nn.quantize(layer, class_predicate=pred)
         layer.load_weights(list(weights.items()), strict=True)

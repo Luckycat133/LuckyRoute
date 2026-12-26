@@ -12,6 +12,7 @@ Evaluates:
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -38,7 +39,7 @@ from benchmarks.speed_bench import build_repo_context
 import urllib.request
 
 PORT = 18013
-PROF_PATH = Path("/Users/jack/.gemini/antigravity/brain/f6f5473f-ffad-43ae-8e20-49451be1e693/scratch/v41_profile.json")
+PROF_PATH = Path(os.environ.get("LUCKYROUTE_PROFILE_JSON", str(Path(__file__).resolve().parents[1] / "artifacts/v41_profile.json")))
 H2_V2 = str(ARTIFACTS_DIR / "hotroute_head2.safetensors")
 
 

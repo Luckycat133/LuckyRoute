@@ -10,8 +10,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from types import SimpleNamespace
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 import pytest
@@ -20,12 +19,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from luckyroute.dynamic_router import (
+from luckyroute.dynamic_router import (  # noqa: E402
     EntropyGateConfig,
     route_entropy_gated_batch_union_numpy,
     route_softmax_entropy_gated_batch_union_numpy,
 )
-from luckyroute.omlx_plugin import (
+from luckyroute.omlx_plugin import (  # noqa: E402
     ENV_CLIQUE_PREFETCH,
     ENV_ENTROPY_GATE,
     ENV_ZERO_SHOT_ONLINE,
@@ -34,7 +33,7 @@ from luckyroute.omlx_plugin import (
     build_zero_shot_online_runtime,
     load_profile_runtime,
 )
-from luckyroute.unified_engine import (
+from luckyroute.unified_engine import (  # noqa: E402
     route_exact_identity_scores_numpy,
     route_exact_identity_softmax_numpy,
 )
@@ -439,7 +438,7 @@ def test_zero_shot_online_cold_start_warmup_and_slot_conservation(
     assert all(ocfg.cap_lo <= c <= ocfg.cap_hi for c in caps_after)
 
     # Verify apply_online_capacities safely resizes compatible SlotCache mocks and ignores incompatible ones
-    caches = [MockDeepSeekSlotCache(n_experts, list(range(caps0[l])), capacity=caps0[l]) for l in range(n_layers)]
+    caches = [MockDeepSeekSlotCache(n_experts, list(range(caps0[l])), capacity=caps0[l]) for l in range(n_layers)]  # noqa: E741
     applied, n_resized = rt.apply_online_capacities(caches)
     assert applied == caps_after and n_resized == n_layers
     assert [c.capacity for c in caches] == caps_after

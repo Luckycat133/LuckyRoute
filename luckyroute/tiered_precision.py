@@ -63,7 +63,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -855,7 +855,7 @@ class TieredPrecisionAllocator:
         #      (c) Upgrade 1 Tier-1 2-bit expert to Tier-0 4-bit (cost b4 - b2)
         u_arr = list(u_sol)
         v_arr = list(v_sol)
-        used_bytes = sum(b4 * u_arr[l] + b2 * (v_arr[l] - u_arr[l]) for l in range(cfg.n_layers))
+        used_bytes = sum(b4 * u_arr[l] + b2 * (v_arr[l] - u_arr[l]) for l in range(cfg.n_layers))  # noqa: E741
 
         # Safety trim in case of extreme edge-case bracket
         while used_bytes > budget:
@@ -2765,7 +2765,7 @@ def evaluate_real_deepseek_trace(
             _expected_batch_unique_cold_experts(
                 n_experts, topk, float(cap_4[l] + cap_2[l]), p2, nb, spec.batch_correlation, spec.cold_zipf_pool_frac
             )
-            for l in range(n_layers)
+            for l in range(n_layers)  # noqa: E741
         )
         raw_ssd_ms = ssd_exps * ssd_ms
         ssd_stall = max(raw_ssd_ms - gpu_base_ms * spec.prefetch_overlap_frac, raw_ssd_ms * (1.0 - spec.prefetch_overlap_frac))

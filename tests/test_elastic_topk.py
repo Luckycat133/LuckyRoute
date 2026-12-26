@@ -10,7 +10,6 @@ import pytest
 from luckyroute.elastic_topk import (
     ACTION_DROP,
     ACTION_KEEP,
-    ACTION_SUBSTITUTE,
     ElasticTopKConfig,
     compute_layer_k_min,
     route_three_action_batch_union_numpy,
@@ -19,7 +18,7 @@ from luckyroute.elastic_topk import (
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 REAL_DEEPSEEK_TRACE_DIR = Path(
-    "/Users/jack/.gemini/antigravity/brain/f6f5473f-ffad-43ae-8e20-49451be1e693/scratch/moe_predictor/data"
+    "artifacts/traces/moe_predictor/data"
 )
 
 

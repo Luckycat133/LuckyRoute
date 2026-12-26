@@ -30,8 +30,6 @@ import numpy as np
 
 from .dynamic_router import (
     EntropyGateConfig,
-    compute_entropy_concentration_gate,
-    compute_softmax_entropy_gate,
     route_entropy_gated_batch_union_numpy,
     route_softmax_entropy_gated_batch_union_numpy,
 )

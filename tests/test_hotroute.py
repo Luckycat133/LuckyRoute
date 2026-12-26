@@ -7,7 +7,17 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
-import mlx.core as mx
+try:
+    import mlx.core as mx
+except ImportError:  # pragma: no cover - non-Apple-Silicon / CPU CI without MLX
+    try:
+        import pytest
+
+        pytest.skip("mlx.core is not installed in this environment", allow_module_level=True)
+    except ImportError:
+        import unittest
+
+        raise unittest.SkipTest("mlx.core is not installed in this environment") from None
 import numpy as np
 
 from moe_hotroute.hot_router import (
@@ -756,7 +766,7 @@ def test_solve_model_joint_profiles_all_architectures() -> None:
         assert ls["batch_union"] is True and ls["head2_enabled"] is True
 
         # Verify shallow rank0 protection bands on lucky_pareto
-        for l in range(n_layers):
+        for l in range(n_layers):  # noqa: E741
             exp_r0 = 0.45 if l < 0.3 * n_layers else (0.75 if l < 0.6 * n_layers else 1.0)
             assert lp["rank0_scales"][l] == exp_r0, f"{mtype}: rank0_scales[{l}]={lp['rank0_scales'][l]} != {exp_r0}"
 
@@ -790,12 +800,19 @@ def test_softmax_metal_batch_union_parity_and_speed() -> None:
         in_ram = slot_table >= 0
         pen1 = np.where(in_ram[None, :], 0.0, pos_scale[:, None] * cold_pen[None, :])
 
-        def _sel(pen_2d: np.ndarray) -> np.ndarray:
-            out = np.empty((nb, topk), dtype=np.uint32)
-            for b in range(nb):
-                taken = np.zeros(ne, dtype=bool)
-                for k in range(topk):
-                    val = np.where(taken, -np.inf, logits[b] - rank_scale[k] * pen_2d[b])
+        def _sel(
+            pen_2d: np.ndarray,
+            _nb=nb,
+            _topk=topk,
+            _ne=ne,
+            _logits=logits,
+            _rs=rank_scale,
+        ) -> np.ndarray:
+            out = np.empty((_nb, _topk), dtype=np.uint32)
+            for b in range(_nb):
+                taken = np.zeros(_ne, dtype=bool)
+                for k in range(_topk):
+                    val = np.where(taken, -np.inf, _logits[b] - _rs[k] * pen_2d[b])
                     bi = int(np.argmax(val))
                     out[b, k] = bi
                     taken[bi] = True
@@ -857,8 +874,8 @@ def test_softmax_metal_batch_union_parity_and_speed() -> None:
     lg_q = mx.array(rng.standard_normal((4 * 256,)).astype(np.float32))
     cp_q = mx.array(rng.uniform(0.2, 2.0, size=(256,)).astype(np.float32))
     st_q = mx.array(np.where(np.arange(256) < 123, np.arange(256), -1).astype(np.int32))
-    ps_q = mx.array([0.85, 0.93, 1.01, 1.09], dtype=mx.float32)
-    rs_q = mx.array([0.45] + [1.0] * 7, dtype=mx.float32)
+    ps_q = mx.array(np.array([0.85, 0.93, 1.01, 1.09], dtype=np.float32))
+    rs_q = mx.array(np.array([0.45] + [1.0] * 7, dtype=np.float32))
     mx.eval(lg_q, cp_q, st_q, ps_q, rs_q)
     for _ in range(5):
         oi, ow = route_softmax_batch_union_metal(lg_q, cp_q, st_q, ps_q, rs_q, 4, 256, 8)

@@ -42,8 +42,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from luckyroute.dynamic_router import EntropyGateConfig
-from luckyroute.online_luckyroute import (
+from luckyroute.online_luckyroute import (  # noqa: E402
     CoActivationCliqueCache,
     CoActivationCliqueConfig,
     OnlineCoActivationTracker,
@@ -81,7 +80,7 @@ def test_zero_shot_proxy_cold_start_and_scale_invariance() -> None:
     rng = np.random.default_rng(123)
     ent = np.linspace(0.90, 0.25, n_layers) + rng.uniform(-0.02, 0.02, n_layers)
     marg = np.linspace(0.10, 0.70, n_layers) + rng.uniform(0.0, 0.02, n_layers)
-    for l in range(n_layers):
+    for l in range(n_layers):  # noqa: E741
         proxy_score.observe_router(l, float(ent[l]), float(marg[l]))
         proxy_logit.observe_router(l, float(ent[l]), float(10.0 * marg[l]))
 
@@ -100,7 +99,7 @@ def test_zero_shot_proxy_residual_dilution_and_non_monotonic_peak() -> None:
     margins = [0.30, 0.08, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70]
     ents = [0.80, 0.96, 0.85, 0.70, 0.55, 0.40, 0.30, 0.20]
     norms = [8.5, 8.6, 11.0, 15.0, 20.0, 26.0, 32.0, 38.0]
-    for l in range(8):
+    for l in range(8):  # noqa: E741
         proxy.observe_router(l, ents[l], margins[l], mean_h_norm=norms[l])
     a_hat = proxy.estimate_sensitivity(normalize=True)
     assert a_hat[1] > a_hat[0], "Online susceptibility should lift sharper-bottleneck L01 above L00"
@@ -233,7 +232,7 @@ def test_online_luckyroute_batch_union_monotonicity() -> None:
     slot_table[:30] = np.arange(30, dtype=np.int32)
     in_ram = slot_table >= 0
 
-    for l in range(n_layers):
+    for l in range(n_layers):  # noqa: E741
         scores = rng.uniform(0.1, 2.0, size=(5, n_experts)).astype(np.float32)
         bias = rng.normal(0.0, 0.25, size=(n_experts,)).astype(np.float32)
         idx_bu, _ = ctrl_bu.route_layer(l, scores, slot_table, bias=bias)
@@ -263,14 +262,14 @@ def test_online_luckyroute_primal_dual_convergence_and_hysteresis() -> None:
 
     # Zipf-like expert base scores per layer (heavier tail in shallow & deep)
     base_pop = np.zeros((n_layers, n_experts), dtype=np.float32)
-    for l in range(n_layers):
+    for l in range(n_layers):  # noqa: E741
         ranks = np.arange(1, n_experts + 1, dtype=np.float32)
         base_pop[l] = 1.8 * np.power(ranks, -0.35)
 
     for step in range(40):
         batch = [
             np.clip(base_pop[l][None, :] + rng.normal(0.0, 0.35, size=(24, n_experts)), 0.05, 5.0).astype(np.float32)
-            for l in range(n_layers)
+            for l in range(n_layers)  # noqa: E741
         ]
         tel = ctrl.step_update(batch, use_entropy_gate=False)
         # Exact slot conservation at EVERY step
@@ -320,7 +319,7 @@ def test_online_luckyroute_dual_ascent_tracks_target_miss_budget() -> None:
     for _ in range(25):
         batch = [
             np.clip(base_pop[l][None, :] + rng.normal(0.0, 0.4, size=(20, n_experts)), 0.05, 5.0).astype(np.float32)
-            for l in range(n_layers)
+            for l in range(n_layers)  # noqa: E741
         ]
         ctrl_tight.step_update(batch, use_entropy_gate=False)
         ctrl_loose.step_update(batch, use_entropy_gate=False)
@@ -378,7 +377,7 @@ def test_clique_cache_capacity_invariants_prefetch_pin_and_dynamic_resize() -> N
     # Train a strong highway: L0={0,1} -> L1={10,11}
     for _ in range(15):
         cache.step_token([[0, 1], [10, 11], [20, 21], [25, 26]])
-        for l in range(4):
+        for l in range(4):  # noqa: E741
             assert int(cache.res_count[l]) <= cache.capacities[l]
             assert int(np.sum(cache.resident[l])) == int(cache.res_count[l])
 
@@ -399,7 +398,7 @@ def test_clique_cache_capacity_invariants_prefetch_pin_and_dynamic_resize() -> N
 
     # Dynamic resizing (e.g. from OnlineSelfCalibratingLuckyRoute) enforces exact new bounds
     cache.resize_capacities([8, 4, 4, 8])
-    for l in range(4):
+    for l in range(4):  # noqa: E741
         assert int(cache.res_count[l]) <= cache.capacities[l]
         assert int(np.sum(cache.resident[l])) == int(cache.res_count[l])
 
@@ -445,12 +444,12 @@ def test_joint_online_controller_and_clique_cache_speculative_batches() -> None:
         # Speculative verify batch of nb=5 tokens
         batch_scores = [
             np.clip(pop[l][None, :] + rng.normal(0.0, 0.3, size=(5, n_experts)), 0.05, 5.0).astype(np.float32)
-            for l in range(n_layers)
+            for l in range(n_layers)  # noqa: E741
         ]
         # Route each layer against live CoActivationCliqueCache slot tables
         routed_layers = []
         live_masks = []
-        for l in range(n_layers):
+        for l in range(n_layers):  # noqa: E741
             st = cache.get_slot_table(l)
             live_masks.append(cache.get_resident_mask(l).copy())
             idx, _ = ctrl.route_layer(l, batch_scores[l], st, bias=bias)
@@ -465,7 +464,7 @@ def test_joint_online_controller_and_clique_cache_speculative_batches() -> None:
 
         assert int(np.sum(ctrl.caps)) == total_slots
         assert int(np.sum(cache.capacities)) == total_slots
-        for l in range(n_layers):
+        for l in range(n_layers):  # noqa: E741
             assert int(cache.res_count[l]) <= int(cache.capacities[l])
 
     assert cache.stats.total_refs > 0

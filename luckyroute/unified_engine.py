@@ -46,7 +46,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -689,7 +689,7 @@ class UnifiedLuckyRouteEngine:
         # 2. Per-layer Entropy-Gated Routers & Rank-0 Depth Protection
         self._entropy_routers: List[EntropyGatedLuckyRoute] = []
         self._rank_scales: List[np.ndarray] = []
-        for l in range(self.n_layers):
+        for l in range(self.n_layers):  # noqa: E741
             u_l = float(self.sensitivity_proxy.depth_frac[l])
             if u_l < 0.40:
                 r0 = cfg.rank0_shallow_scale
@@ -786,7 +786,7 @@ class UnifiedLuckyRouteEngine:
         """Return per-expert base cold penalty vector ``[E] float32`` for ``layer_idx``."""
         if not self.enabled:
             return np.zeros(self.n_experts, dtype=np.float32)
-        l = int(layer_idx)
+        l = int(layer_idx)  # noqa: E741
         # Empty-Slot Exact Warmup Guard: while cache has unoccupied slots, enforce 0.0 penalty
         if self.cfg.empty_slot_exact_warmup:
             if slot_table is not None:
@@ -803,7 +803,7 @@ class UnifiedLuckyRouteEngine:
         """Pre-populate resident cache slots from initial expert counts (optional warmup)."""
         if len(expert_counts) != self.n_layers:
             raise ValueError(f"Expected {self.n_layers} layers, got {len(expert_counts)}")
-        for l in range(self.n_layers):
+        for l in range(self.n_layers):  # noqa: E741
             cnt = np.asarray(expert_counts[l], dtype=np.float64).ravel()
             cap = int(self._capacities[l])
             self.clique_cache.resident[l, :] = False
@@ -948,9 +948,9 @@ class UnifiedLuckyRouteEngine:
         if self.cfg.use_tree_pruning and candidate_nodes is not None and len(candidate_nodes) > 0:
             nodes_to_prune = list(candidate_nodes)
             if head2_pred_scores is not None:
-                slot_mat = np.stack([self.clique_cache.get_slot_table(l) for l in range(self.n_layers)], axis=0)
+                slot_mat = np.stack([self.clique_cache.get_slot_table(l) for l in range(self.n_layers)], axis=0)  # noqa: E741
                 cold_pen_mat = np.stack(
-                    [self.get_cold_penalty_vector(l, slot_mat[l]) for l in range(self.n_layers)], axis=0
+                    [self.get_cold_penalty_vector(l, slot_mat[l]) for l in range(self.n_layers)], axis=0  # noqa: E741
                 )
                 cold_lists = predict_node_cold_experts_from_head2(
                     pred_scores=head2_pred_scores,
@@ -1089,7 +1089,7 @@ class UnifiedLuckyRouteEngine:
         route_scale: Optional[float] = None,
     ) -> Tuple[np.ndarray, np.ndarray]:
         """Route one layer's token/tree verify batch with strict invariants."""
-        l = int(layer_idx)
+        l = int(layer_idx)  # noqa: E741
         r_scale = self.cfg.route_scale if route_scale is None else float(route_scale)
         st = self.clique_cache.get_slot_table(l) if slot_table is None else np.asarray(slot_table)
 
@@ -1174,7 +1174,7 @@ class UnifiedLuckyRouteEngine:
         used_slot_tables: List[np.ndarray] = []
         warmup_exact_layers = 0
 
-        for l in range(self.n_layers):
+        for l in range(self.n_layers):  # noqa: E741
             arr = np.asarray(layer_scores_or_logits[l], dtype=np.float32)
             if arr.ndim == 1:
                 arr = arr[None, :]
@@ -1325,7 +1325,7 @@ class UnifiedLuckyRouteEngine:
             )
             biases_src = layer_biases if layer_biases is not None else self._last_biases
             if scores_src is not None:
-                res_masks = [self.clique_cache.get_resident_mask(l) for l in range(self.n_layers)]
+                res_masks = [self.clique_cache.get_resident_mask(l) for l in range(self.n_layers)]  # noqa: E741
                 self.online_controller.step_update(
                     layer_scores_or_logits=scores_src,
                     layer_biases=biases_src,

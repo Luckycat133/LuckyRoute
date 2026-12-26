@@ -23,9 +23,13 @@ import tempfile
 import time
 import urllib.request
 from pathlib import Path
+import importlib.util
 from typing import Any, Dict, List, Tuple
 
-from datasets import load_dataset
+if importlib.util.find_spec("datasets") is not None:
+    from datasets import load_dataset
+else:  # pragma: no cover - optional dependency for stats-only imports
+    load_dataset = None  # type: ignore[assignment]
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from benchmarks.harness_common import (
@@ -327,7 +331,7 @@ def run_eval(
     out_tag: str = "",
 ) -> None:
     BENCH_OUT_DIR.mkdir(parents=True, exist_ok=True)
-    probe = load_hw_probe()
+    probe = load_hw_probe()  # noqa: F841
     he_ds = load_dataset("openai/openai_humaneval", split="test") if "humaneval" in tasks else None
     hep_ds = load_dataset("evalplus/humanevalplus", split="test") if "humaneval_plus" in tasks else None
     mbpp_ds = load_dataset("evalplus/mbppplus", split="test") if "mbpp_plus" in tasks else None

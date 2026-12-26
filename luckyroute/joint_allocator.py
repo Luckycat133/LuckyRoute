@@ -24,11 +24,16 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-DATA_DIR = Path(
-    "/Users/jack/.gemini/antigravity/brain/f6f5473f-ffad-43ae-8e20-49451be1e693/scratch/moe_predictor/data"
+from ._safety import atomic_write_text, env_path, read_text_bounded
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+_ARTIFACTS_DIR = env_path("LUCKYROUTE_ARTIFACTS_DIR", _REPO_ROOT / "artifacts")
+DATA_DIR = env_path(
+    "LUCKYROUTE_DATA_DIR",
+    Path("artifacts/traces/moe_predictor/data"),
 )
-PROFILES_PATH = Path("/Users/Shared/projects/moe-hotroute/artifacts/deepseek_v41_profiles_v2.json")
-OUT_PATH = Path("/Users/Shared/projects/moe-hotroute/artifacts/deepseek_v41_joint_alloc.json")
+PROFILES_PATH = _ARTIFACTS_DIR / "deepseek_v41_profiles_v2.json"
+OUT_PATH = _ARTIFACTS_DIR / "deepseek_v41_joint_alloc.json"
 
 # Stock MoE-CORE v2 capacities @ 0.50 (sum=7680)
 MOE_CORE_V2_CAPS = [
@@ -74,23 +79,23 @@ def solve_generic_joint_allocation(
     for _ in range(24):
         cur_hi = [
             min(layer_tables[l], key=lambda r: r[3] + lam_miss * w[l] * r[2] + hi_mu * r[0])
-            for l in range(n_layers)
+            for l in range(n_layers)  # noqa: E741
         ]
         if sum(r[0] for r in cur_hi) <= total_slots:
             break
         hi_mu *= 2.0
-    best_chosen = [layer_tables[l][0] for l in range(n_layers)]
+    best_chosen = [layer_tables[l][0] for l in range(n_layers)]  # noqa: E741
     best_gap = abs(sum(r[0] for r in best_chosen) - total_slots)
     best_obj = float("inf")
     for _ in range(52):
         mu = 0.5 * (lo_mu + hi_mu)
         cur = [
             min(layer_tables[l], key=lambda r: r[3] + lam_miss * w[l] * r[2] + mu * r[0])
-            for l in range(n_layers)
+            for l in range(n_layers)  # noqa: E741
         ]
         s_cap = sum(r[0] for r in cur)
         gap = abs(s_cap - total_slots)
-        obj = sum(r[3] + lam_miss * w[l] * r[2] for l, r in enumerate(cur))
+        obj = sum(r[3] + lam_miss * w[l] * r[2] for l, r in enumerate(cur))  # noqa: E741
         if gap < best_gap or (gap == best_gap and obj < best_obj):
             best_chosen, best_gap, best_obj = cur, gap, obj
         if s_cap == total_slots:
@@ -103,7 +108,7 @@ def solve_generic_joint_allocation(
     caps = [int(r[0]) for r in best_chosen]
     deltas = [float(r[1]) for r in best_chosen]
     diff = int(total_slots) - sum(caps)
-    order = sorted(range(n_layers), key=lambda l: layer_priorities[l], reverse=(diff > 0))
+    order = sorted(range(n_layers), key=lambda l: layer_priorities[l], reverse=(diff > 0))  # noqa: E741
     for lid in order:
         if diff == 0:
             break
@@ -121,7 +126,7 @@ def solve_generic_joint_allocation(
 
 def load_layer_data() -> Tuple[np.ndarray, List[np.ndarray], List[np.ndarray], List[np.ndarray], np.ndarray]:
     gate_b = np.load(DATA_DIR / "gate_biases_fp32.npy")
-    prof = json.loads(PROFILES_PATH.read_text())
+    prof = json.loads(read_text_bounded(PROFILES_PATH))
     sens = prof["layer_sensitivity"]
     kl_d035 = np.array([r["measured_kl_d035"] for r in sens], dtype=np.float64)
     val_saved_d035 = np.array([r["val_miss_saved_d035"] for r in sens], dtype=np.float64)
@@ -274,7 +279,7 @@ def solve_joint_allocation(
     # Note: Real full-vocab KL is strictly CONVEX in substitution fraction (~sub^1.65),
     # calibrated exactly to each layer's measured KL at delta=0.35!
     # Rank-0 protection = 0.55 on sensitive L00..L15, 0.75 on L16..L23, 1.0 on insensitive L24..L39!
-    rank0_by_layer = [0.55 if l < 16 else (0.75 if l < 24 else 1.0) for l in range(40)]
+    rank0_by_layer = [0.55 if l < 16 else (0.75 if l < 24 else 1.0) for l in range(40)]  # noqa: E741
     table: List[List[Tuple[int, float, float, float]]] = []  # per layer: list of (cap, delta, miss, kl)
     # Reference substitution at (cap=192, delta=0.35) for convex calibration
     ref_sub_035 = []
@@ -310,7 +315,7 @@ def solve_joint_allocation(
         }
 
     # Evaluate baselines on identical val set
-    prof = json.loads(PROFILES_PATH.read_text())
+    prof = json.loads(read_text_bounded(PROFILES_PATH))
     e8_deltas = prof["profiles"]["taper_fast_bu_rp"]["deltas"]
     e8_r0 = [0.65] * 40
     # Note: E8 has redundancy_alpha=0.45 (~0.77 avg scale); approximate effective delta
@@ -355,10 +360,10 @@ def solve_joint_allocation(
         deltas = [r[1] for r in best_choice]
         # Exact budget conservation to total_slots (adjust insensitive/least-cost layers by +/-1)
         diff = total_slots - sum(caps)
-        order = sorted(range(40), key=lambda l: kl_per_sub[l], reverse=(diff > 0))
+        order = sorted(range(40), key=lambda l: kl_per_sub[l], reverse=(diff > 0))  # noqa: E741
         i = 0
         while diff != 0 and i < 4000:
-            l = order[i % 40]
+            l = order[i % 40]  # noqa: E741
             if diff > 0 and caps[l] < 384:
                 caps[l] += 1
                 diff -= 1
@@ -393,13 +398,13 @@ def solve_joint_allocation(
         },
         "joint_profiles": joint_profiles,
     }
-    OUT_PATH.write_text(json.dumps(out, indent=2))
+    atomic_write_text(OUT_PATH, json.dumps(out, indent=2))
     print(f"\n[JointAlloc] Saved exact joint solutions to {OUT_PATH}", flush=True)
     return out
 
 
 def fit_empirical_kl_exponent(
-    pareto_path: Path = Path("/Users/Shared/projects/moe-hotroute/artifacts/pareto_report.json"),
+    pareto_path: Path = _ARTIFACTS_DIR / "pareto_report.json",
     subs: Optional[Sequence[float]] = None,
     kls: Optional[Sequence[float]] = None,
     clamp: Optional[Tuple[float, float]] = None,
@@ -427,7 +432,7 @@ def fit_empirical_kl_exponent(
             gamma = float(np.clip(gamma, clamp[0], clamp[1]))
         return {"a": round(float(np.exp(log_a)), 4), "gamma": round(float(gamma), 4), "r2": round(r2, 6)}
 
-    pq = json.loads(pareto_path.read_text())["quality"]
+    pq = json.loads(read_text_bounded(pareto_path))["quality"]
     base_mr = float(pq["exact"]["cold_miss_rate"])
     subs_arr = np.array([base_mr - float(pq[k]["cold_miss_rate"]) for k in ("uniform_d020", "uniform_d040", "uniform_d070")], dtype=np.float64)
     kls_arr = np.array([float(pq[k]["kl_mean"]) for k in ("uniform_d020", "uniform_d040", "uniform_d070")], dtype=np.float64)
@@ -487,10 +492,10 @@ def solve_model_joint_profiles(
     cap_grid = sorted(set(list(range(cap_lo, cap_hi + 1, step)) + [cap_lo, base_cap, cap_hi]))
 
     # Estimate scale-invariant routing margin distribution from validation effective keys
-    base_pairs = [_top_hot_cold_pair(effs_f32[l], ranks_i32[l], base_cap, topk) for l in range(n_layers)]
+    base_pairs = [_top_hot_cold_pair(effs_f32[l], ranks_i32[l], base_cap, topk) for l in range(n_layers)]  # noqa: E741
     margins_chunks: List[np.ndarray] = []
     base_mrs: List[float] = []
-    for l in range(n_layers):
+    for l in range(n_layers):  # noqa: E741
         th, tc = base_pairs[l]
         bmr, _ = _eval_from_top_pair(th, tc, 0.0, 1.0)
         base_mrs.append(bmr)
@@ -518,14 +523,14 @@ def solve_model_joint_profiles(
 
     # Reference substitution at (base_cap, ref_delta, rank0_scale=1.0) for convex KL anchoring
     ref_subs: List[float] = []
-    for l in range(n_layers):
+    for l in range(n_layers):  # noqa: E741
         th, tc = base_pairs[l]
         _, s_ref = _eval_from_top_pair(th, tc, ref_delta, 1.0, base_mr=base_mrs[l])
         ref_subs.append(max(s_ref, 1e-4))
 
     # Precompute top-k hot/cold pairs for every (layer, cap) in cap_grid ONCE
     pair_cache: List[Dict[int, Tuple[np.ndarray, np.ndarray, float]]] = []
-    for l in range(n_layers):
+    for l in range(n_layers):  # noqa: E741
         l_map: Dict[int, Tuple[np.ndarray, np.ndarray, float]] = {}
         for cap in cap_grid:
             th, tc = _top_hot_cold_pair(effs_f32[l], ranks_i32[l], cap, topk)
@@ -533,14 +538,14 @@ def solve_model_joint_profiles(
             l_map[cap] = (th, tc, bmr_c)
         pair_cache.append(l_map)
 
-    priorities = [float(kls[l]) for l in range(n_layers)]
+    priorities = [float(kls[l]) for l in range(n_layers)]  # noqa: E741
     mean_kl = max(float(np.mean(kls)), 1e-7)
-    sens_weights = [float(np.clip((kls[l] / mean_kl) ** 0.5, 0.25, 4.0)) for l in range(n_layers)]
+    sens_weights = [float(np.clip((kls[l] / mean_kl) ** 0.5, 0.25, 4.0)) for l in range(n_layers)]  # noqa: E741
 
     def _eval_exact_profile(caps: List[int], deltas: List[float], r0s: List[float]) -> Tuple[float, float]:
         tot_m = 0.0
         tot_kl = 0.0
-        for l in range(n_layers):
+        for l in range(n_layers):  # noqa: E741
             cached = pair_cache[l].get(caps[l])
             if cached is not None:
                 th, tc, bmr_c = cached
@@ -564,7 +569,7 @@ def solve_model_joint_profiles(
     # 1. Head 0 only (sensitivity-aware caps, all deltas = 0.0, head2_enabled = False)
     head0_tables: List[List[Tuple[int, float, float, float]]] = [
         [(cap, 0.0, pair_cache[l][cap][2], 0.0) for cap in cap_grid]
-        for l in range(n_layers)
+        for l in range(n_layers)  # noqa: E741
     ]
     head0_caps, head0_deltas = solve_generic_joint_allocation(
         layer_tables=head0_tables,
@@ -618,11 +623,11 @@ def solve_model_joint_profiles(
     for pname, target_cut, r0_sh, r0_mid, max_d_sh_mult, red_alpha, h2_max_src in joint_specs:
         r0s = [
             float(r0_sh) if l < shallow_cut else (float(r0_mid) if l < mid_cut else 1.0)
-            for l in range(n_layers)
+            for l in range(n_layers)  # noqa: E741
         ]
         max_d_sh = max_d_sh_mult * ref_delta
         tables: List[List[Tuple[int, float, float, float]]] = []
-        for l in range(n_layers):
+        for l in range(n_layers):  # noqa: E741
             if l < shallow_cut:
                 d_cap = max_d_sh
             else:
@@ -643,15 +648,15 @@ def solve_model_joint_profiles(
         lo_lam = 1e-4 * kl_scale
         hi_lam = 2e3 * kl_scale
 
-        def _solve_lam(lm: float) -> Tuple[List[int], List[float], float, float, float]:
+        def _solve_lam(lm: float, _tables=tables, _r0s=r0s) -> Tuple[List[int], List[float], float, float, float]:
             c_l, d_l = solve_generic_joint_allocation(
-                layer_tables=tables,
+                layer_tables=_tables,
                 total_slots=total_slots,
                 lam_miss=lm,
                 layer_priorities=priorities,
                 cap_bounds=(cap_lo, cap_hi),
             )
-            mr_l, kl_l = _eval_exact_profile(c_l, d_l, r0s)
+            mr_l, kl_l = _eval_exact_profile(c_l, d_l, _r0s)
             return c_l, d_l, mr_l, kl_l, lm
 
         # Expand hi_lam if needed so upper bracket achieves target_mr (when feasible)
@@ -754,7 +759,7 @@ def register_luckyroute_v3_profiles(
     ]
     e11_live = np.array(LIVE_E11_MISSES, dtype=np.float64)
     e11_pressure = e11_live / float(np.mean(e11_live))
-    live_w = [1.0 + 0.35 * max(0.0, float(e11_pressure[l]) - 1.0) for l in range(40)] if use_live_feedback else [1.0] * 40
+    live_w = [1.0 + 0.35 * max(0.0, float(e11_pressure[l]) - 1.0) for l in range(40)] if use_live_feedback else [1.0] * 40  # noqa: E741
 
     cap_grid = tuple(range(112, 385, 8))
     delta_grid = (0.0, 0.05, 0.10, 0.14, 0.18, 0.22, 0.28, 0.35, 0.45, 0.55, 0.70, 0.85, 1.00, 1.20, 1.40, 1.65, 1.90, 2.15, 2.40, 2.70)
@@ -763,10 +768,10 @@ def register_luckyroute_v3_profiles(
         ("lucky_pareto_v3", 0.75, 0.50, 0.75, 0.26, 2.60, 0.30),
         ("lucky_speed_v3", 1.25, 0.55, 0.80, 0.32, 2.70, 0.25),
     ]
-    prof_doc = json.loads(profiles_path.read_text())
+    prof_doc = json.loads(read_text_bounded(profiles_path))
     summary: Dict[str, Any] = {}
     for pname, lm, r0_sh, r0_mid, max_d_sh, max_d_dp, red_alpha in specs:
-        r0s = [r0_sh if l < 12 else (r0_mid if l < 24 else 1.0) for l in range(40)]
+        r0s = [r0_sh if l < 12 else (r0_mid if l < 24 else 1.0) for l in range(40)]  # noqa: E741
         tables: List[List[Tuple[int, float, float, float]]] = []
         for lid in range(40):
             d_cap = max_d_sh if lid < 12 else (max_d_sh + (max_d_dp - max_d_sh) * ((lid - 11) / 28.0))
@@ -780,7 +785,7 @@ def register_luckyroute_v3_profiles(
                     rows.append((cap, d, mr, est_kl))
             tables.append(rows)
 
-        priorities = [float(kl_d035[l] * e11_pressure[l]) for l in range(40)]
+        priorities = [float(kl_d035[l] * e11_pressure[l]) for l in range(40)]  # noqa: E741
         caps, deltas = solve_generic_joint_allocation(
             layer_tables=tables,
             total_slots=total_slots,
@@ -824,7 +829,7 @@ def register_luckyroute_v3_profiles(
         }
         print(f"[LuckyRoute-v3] Registered {pname}: {summary[pname]}", flush=True)
 
-    profiles_path.write_text(json.dumps(prof_doc, indent=2))
+    atomic_write_text(profiles_path, json.dumps(prof_doc, indent=2))
     return summary
 
 

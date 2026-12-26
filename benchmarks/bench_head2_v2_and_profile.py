@@ -7,6 +7,7 @@ ZERO omlx-steer abliteration. Runs via PristineServerSession.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 import time
@@ -27,7 +28,7 @@ from benchmarks.harness_common import (
 from benchmarks.speed_bench import build_repo_context, send_chat
 
 PORT = 18012
-PROF_PATH = Path("/Users/jack/.gemini/antigravity/brain/f6f5473f-ffad-43ae-8e20-49451be1e693/scratch/v41_profile.json")
+PROF_PATH = Path(os.environ.get("LUCKYROUTE_PROFILE_JSON", str(Path(__file__).resolve().parents[1] / "artifacts/v41_profile.json")))
 H2_V1 = str(ARTIFACTS_DIR / "hotroute_head2_v1.safetensors")
 H2_V2 = str(ARTIFACTS_DIR / "hotroute_head2.safetensors")
 
@@ -179,7 +180,7 @@ def main() -> None:
         )
         plm = prof_data["per_layer_misses"]
         ranked = sorted(enumerate(plm), key=lambda kv: kv[1], reverse=True)
-        print("Top 12 miss layers:", [(f"L{l:02d}", m) for l, m in ranked[:12]], flush=True)
+        print("Top 12 miss layers:", [(f"L{l:02d}", m) for l, m in ranked[:12]], flush=True)  # noqa: E741
         print("Per-layer misses [L00..L39]:", plm, flush=True)
 
     out_file = BENCH_OUT_DIR / "head2_v1_vs_v2_ab_report.json"

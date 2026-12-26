@@ -34,7 +34,7 @@ import json
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 
@@ -416,7 +416,7 @@ def evaluate_real_deepseek_elastic_topk(
         # Calibrated DeepSeek-V4.1 238x exponential decay
         sens = np.exp(-np.linspace(0.0, math.log(238.0), n_layers))
 
-    cfg = ElasticTopKConfig(
+    cfg = ElasticTopKConfig(  # noqa: F841
         n_layers=n_layers,
         topk=topk,
         shallow_protected_layers=shallow_protected_layers,

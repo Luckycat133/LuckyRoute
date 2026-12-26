@@ -24,7 +24,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from luckyroute.dynamic_router import EntropyGateConfig
 from luckyroute.tiered_precision import (
     REPO_ROOT,
     TIER_COLD_SSD,
@@ -46,7 +45,7 @@ from luckyroute.tiered_precision import (
 )
 
 REAL_DEEPSEEK_TRACE_DIR = Path(
-    "/Users/jack/.gemini/antigravity/brain/f6f5473f-ffad-43ae-8e20-49451be1e693/scratch/moe_predictor/data"
+    "artifacts/traces/moe_predictor/data"
 )
 
 
@@ -159,7 +158,7 @@ def test_kkt_optimality_and_shallow_protection() -> None:
     v = [c4 + c2 for c4, c2 in zip(plan_3tier.cap_4bit, plan_3tier.cap_2bit)]
 
     def _total_obj(u_vec: list[int], v_vec: list[int]) -> float:
-        return sum(alloc._layer_objective_from_uv(cdfs[l], q[l], u_vec[l], v_vec[l])[0] for l in range(n_layers))
+        return sum(alloc._layer_objective_from_uv(cdfs[l], q[l], u_vec[l], v_vec[l])[0] for l in range(n_layers))  # noqa: E741
 
     base_obj = _total_obj(u, v)
     # Test all byte-neutral 1-slot transfers of Tier-1 slots between pairs of layers
