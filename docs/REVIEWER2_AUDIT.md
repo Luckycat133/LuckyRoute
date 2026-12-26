@@ -63,7 +63,7 @@
 - `build_repo_context` (line 49) reads repo files including the paper drafts — fine for a cache test, but document that ctx tiers are synthetic repo-context, not a standard benchmark.
 
 ### `benchmarks/harness_common.py`
-- Paths hardcoded to `/opt/homebrew/opt/omlx/libexec/lib/python3.11/site-packages/...` (lines 215-216) and `/Users/jack/...` (lines 30-34): non-portable, breaks on any other machine. Resolve via `importlib`/`sysconfig` or env var; record exact oMLX version in manifest.
+- Paths hardcoded to `/opt/homebrew/opt/omlx/libexec/lib/python3.11/site-packages/...` (lines 215-216) and `~/.omlx/...` (lines 30-34): non-portable, breaks on any other machine. Resolve via `importlib`/`sysconfig` or env var; record exact oMLX version in manifest.
 - Manifest lacks random seeds (numpy/mlx/python) — add seed capture for reproducibility; record `OMLX_*` env flags actually active (currently `extra_env` is recorded but not asserted applied).
 - Add warmup-discard and a strict `server_tps`-only contract used by both bench scripts.
 

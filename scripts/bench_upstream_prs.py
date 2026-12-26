@@ -25,9 +25,9 @@ from typing import Any, Dict, List, Optional
 
 PYTHON_BIN = "/opt/homebrew/opt/omlx/libexec/bin/python3"
 MODEL_DIR = "/Volumes/Models/omlx-models"
-STOCK_REPO = os.environ.get("OMLX_STOCK_REPO", "/Users/jack/.gemini/antigravity/scratch/omlx")
-DS_PR_REPO = os.environ.get("OMLX_DS_PR_REPO", "/Users/jack/.gemini/antigravity/scratch/omlx-wt-v41-r16")
-GMQ_PR_REPO = os.environ.get("OMLX_GMQ_PR_REPO", "/Users/jack/.gemini/antigravity/scratch/omlx-wt-gmq-r6")
+STOCK_REPO = os.environ.get("OMLX_STOCK_REPO", "artifacts/omlx")
+DS_PR_REPO = os.environ.get("OMLX_DS_PR_REPO", "artifacts/omlx-wt-v41-r16")
+GMQ_PR_REPO = os.environ.get("OMLX_GMQ_PR_REPO", "artifacts/omlx-wt-gmq-r6")
 OUT_JSON = Path(
     os.environ.get(
         "OMLX_PR_BENCH_OUT",

@@ -25,7 +25,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict
 
-PLIST_PATH = Path("/Users/jack/.omlx/local.omlx.serve.plist")
+PLIST_PATH = Path(os.environ.get("OMLX_PLIST_PATH", str(Path.home() / ".omlx/local.omlx.serve.plist")))
 ARTIFACTS_DIR = Path("/Users/Shared/projects/moe-hotroute/artifacts")
 TELEMETRY_PY = Path("/Users/Shared/projects/crouter/lib/omlx-telemetry.py")
 PORT = 18001

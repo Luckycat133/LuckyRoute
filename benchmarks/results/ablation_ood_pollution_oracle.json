@@ -1,6 +1,6 @@
 {
   "meta": {
-    "trace_dir": "/Users/jack/.gemini/antigravity/brain/f6f5473f-ffad-43ae-8e20-49451be1e693/scratch/moe_predictor/data",
+    "trace_dir": "artifacts/traces/moe_predictor/data",
     "n_layers": 40,
     "n_experts": 384,
     "topk": 6,

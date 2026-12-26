@@ -31,8 +31,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
-PLIST_PATH = Path("/Users/jack/.omlx/local.omlx.serve.plist")
-SERVER_LOG = Path("/Users/jack/.omlx/logs/server.log")
+PLIST_PATH = Path(os.environ.get("OMLX_PLIST_PATH", str(Path.home() / ".omlx/local.omlx.serve.plist")))
+SERVER_LOG = Path(os.environ.get("OMLX_SERVER_LOG", str(Path.home() / ".omlx/logs/server.log")))
 ARTIFACTS_DIR = Path("/Users/Shared/projects/moe-hotroute/artifacts")
 TELEMETRY_PY = Path("/Users/Shared/projects/crouter/lib/omlx-telemetry.py")
 PORT = 18002

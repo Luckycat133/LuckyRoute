@@ -55,7 +55,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PYTHON_BIN = "/opt/homebrew/opt/omlx/libexec/bin/python3"
 DEFAULT_MODEL_DIR = "/Volumes/Models/omlx-models"
 DEFAULT_STOCK_REPO = os.environ.get(
-    "OMLX_STOCK_REPO", "/Users/jack/.gemini/antigravity/scratch/omlx"
+    "OMLX_STOCK_REPO", "artifacts/omlx"
 )
 DEFAULT_OUT_DIR = REPO_ROOT / "benchmarks" / "results"
 DEFAULT_PORT = 18011

@@ -7,7 +7,7 @@ Modes:
   1. `--mode fp4`  : Loads native 475 GB DeepSeek-V4.1-Flash-1214 (r=0.48) once and evaluates:
                      Exact (0.0 ULP), uniform_d040 (prior-art), lucky_pareto_v3, lucky_pareto_v4.
   2. `--mode oq2h` : Loads official 2-bit Trellis DeepSeek-V4.1-Flash-1214-oQ2h-mtp on PURE STOCK
-                     oMLX 0.8.9 (`PYTHONPATH=/Users/jack/.gemini/antigravity/scratch/omlx`) and
+                     oMLX 0.8.9 (`PYTHONPATH=artifacts/omlx`) and
                      evaluates exact WikiText-2 PPL on the identical token sequence.
 
 Run with Homebrew oMLX Python 3.11 inside `./scripts/quiet_gpu_runner.sh`.
@@ -16,6 +16,7 @@ Run with Homebrew oMLX Python 3.11 inside `./scripts/quiet_gpu_runner.sh`.
 from __future__ import annotations
 
 import argparse
+import os
 import json
 import math
 import sys
@@ -32,7 +33,7 @@ ARTIFACTS_DIR = REPO_ROOT / "artifacts"
 OUT_DIR = REPO_ROOT / "benchmarks" / "results"
 PROFILES_V2 = ARTIFACTS_DIR / "deepseek_v41_profiles_v2.json"
 HEAD2_WEIGHTS = ARTIFACTS_DIR / "hotroute_head2.safetensors"
-HOT_FILE = Path("/Users/jack/.omlx/v41_hot_experts.json")
+HOT_FILE = Path(os.environ.get("OMLX_HOT_FILE", str(Path.home() / ".omlx/v41_hot_experts.json")))
 
 FP4_MODEL_DIR = "/Volumes/Models/omlx-models/DeepSeek-V4.1-Flash-1214"
 OQ2H_MODEL_DIR = "/Volumes/Models/omlx-models/DeepSeek-V4.1-Flash-1214-oQ2h-mtp"

@@ -14,7 +14,7 @@ from .hot_router import LayerSensitivityCurve, solve_sensitivity_allocation
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = env_path(
     "LUCKYROUTE_DATA_DIR",
-    Path("/Users/jack/.gemini/antigravity/brain/f6f5473f-ffad-43ae-8e20-49451be1e693/scratch/moe_predictor/data"),
+    Path("artifacts/traces/moe_predictor/data"),
 )
 ARTIFACTS_DIR = env_path("LUCKYROUTE_ARTIFACTS_DIR", _REPO_ROOT / "artifacts")
 HEAD2_WEIGHTS = ARTIFACTS_DIR / "hotroute_head2.safetensors"

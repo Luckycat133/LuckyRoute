@@ -30,7 +30,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 _ARTIFACTS_DIR = env_path("LUCKYROUTE_ARTIFACTS_DIR", _REPO_ROOT / "artifacts")
 DATA_DIR = env_path(
     "LUCKYROUTE_DATA_DIR",
-    Path("/Users/jack/.gemini/antigravity/brain/f6f5473f-ffad-43ae-8e20-49451be1e693/scratch/moe_predictor/data"),
+    Path("artifacts/traces/moe_predictor/data"),
 )
 PROFILES_PATH = _ARTIFACTS_DIR / "deepseek_v41_profiles_v2.json"
 OUT_PATH = _ARTIFACTS_DIR / "deepseek_v41_joint_alloc.json"

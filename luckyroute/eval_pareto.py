@@ -34,8 +34,8 @@ from .hot_router import LayerSensitivityCurve, solve_sensitivity_allocation
 from .omlx_plugin import HotRouteConfig, HotRouteRuntime
 
 MODEL_DIR = "/Volumes/Models/omlx-models/DeepSeek-V4.1-Flash-1214"
-HOT_FILE = Path("/Users/jack/.omlx/v41_hot_experts.json")
-PLIST_PATH = Path("/Users/jack/.omlx/local.omlx.serve.plist")
+HOT_FILE = Path(os.environ.get("OMLX_HOT_FILE", str(Path.home() / ".omlx/v41_hot_experts.json")))
+PLIST_PATH = Path(os.environ.get("OMLX_PLIST_PATH", str(Path.home() / ".omlx/local.omlx.serve.plist")))
 ARTIFACTS_DIR = Path("/Users/Shared/projects/moe-hotroute/artifacts")
 HEAD2_WEIGHTS = ARTIFACTS_DIR / "hotroute_head2.safetensors"
 TELEMETRY_PY = Path("/Users/Shared/projects/crouter/lib/omlx-telemetry.py")

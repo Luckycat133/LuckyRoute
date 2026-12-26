@@ -65,7 +65,7 @@ from luckyroute.dynamic_router import (  # noqa: E402
 from luckyroute.hot_router import compute_dynamic_redundancy  # noqa: E402
 
 DEFAULT_TRACE_DIR = Path(
-    "/Users/jack/.gemini/antigravity/brain/f6f5473f-ffad-43ae-8e20-49451be1e693/scratch/moe_predictor/data"
+    "artifacts/traces/moe_predictor/data"
 )
 DEFAULT_PROFILES_JSON = REPO_ROOT / "artifacts" / "deepseek_v41_profiles_v2.json"
 DEFAULT_JOINT_ALLOC_JSON = REPO_ROOT / "artifacts" / "deepseek_v41_joint_alloc.json"

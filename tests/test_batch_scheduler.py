@@ -61,7 +61,7 @@ from luckyroute.batch_scheduler import (
 )
 
 REAL_DEEPSEEK_TRACE_DIR = Path(
-    "/Users/jack/.gemini/antigravity/brain/f6f5473f-ffad-43ae-8e20-49451be1e693/scratch/moe_predictor/data"
+    "artifacts/traces/moe_predictor/data"
 )
 
 
