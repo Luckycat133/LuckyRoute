@@ -27,8 +27,8 @@ from typing import Any, Dict, List, Optional, Tuple
 PYTHON_BIN = "/opt/homebrew/opt/omlx/libexec/bin/python3"
 MODEL_DIR = "/Volumes/Models/omlx-models"
 STOCK_REPO = "/Users/jack/.gemini/antigravity/scratch/omlx"
-DS_PR_REPO = "/Users/jack/.gemini/antigravity/scratch/omlx-wt-v41-r14"
-GMQ_PR_REPO = "/Users/jack/.gemini/antigravity/scratch/omlx-wt-glm-mistral-r4"
+DS_PR_REPO = "/Users/jack/.gemini/antigravity/scratch/omlx-wt-v41-r15"
+GMQ_PR_REPO = "/Users/jack/.gemini/antigravity/scratch/omlx-wt-glm-mistral-r5"
 OUT_JSON = Path("/Users/Shared/projects/LuckyRoute/benchmarks/results/upstream_pr_ab_bench.json")
 PORT = 18011
 
@@ -122,7 +122,7 @@ MODELS = [
     {
         "name": "Qwen4-35B-A3B-oQ4e-mtp",
         "pr_repo": GMQ_PR_REPO,
-        "pr_label": "perf/glm-mistral-qwen4-r4-grouped",
+        "pr_label": "perf/glm-mistral-qwen4-r5-speed",
         "offload": False,
         "resident_fraction": 1.0,
         "engram_ssd": False,
@@ -130,7 +130,7 @@ MODELS = [
     {
         "name": "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
         "pr_repo": GMQ_PR_REPO,
-        "pr_label": "perf/glm-mistral-qwen4-r4-grouped",
+        "pr_label": "perf/glm-mistral-qwen4-r5-speed",
         "offload": False,
         "resident_fraction": 1.0,
         "engram_ssd": False,
@@ -138,7 +138,7 @@ MODELS = [
     {
         "name": "Jundot-GLM-5.3-Flash-oQ4e-mtp",
         "pr_repo": GMQ_PR_REPO,
-        "pr_label": "perf/glm-mistral-qwen4-r4-grouped",
+        "pr_label": "perf/glm-mistral-qwen4-r5-speed",
         "offload": True,
         "resident_fraction": 0.72,
         "engram_ssd": False,
@@ -146,7 +146,7 @@ MODELS = [
     {
         "name": "DeepSeek-V4.1-Flash-1214",
         "pr_repo": DS_PR_REPO,
-        "pr_label": "perf/dsv41-r14-prefill-io",
+        "pr_label": "perf/dsv41-r15-speed-push",
         "offload": True,
         "resident_fraction": 0.48,
         "engram_ssd": True,

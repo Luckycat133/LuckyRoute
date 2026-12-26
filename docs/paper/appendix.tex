@@ -5,7 +5,7 @@
 % ------------------------------------------------------------------------------
 
 % ============================================================================
-\section{Proof of Theorem 1: Sensitivity-Weighted Joint Capacity--Routing Optimality}
+\section{Sensitivity-Weighted Joint Capacity--Routing Optimality (Head 0 / Head 1)}
 \label{app:theorem1}
 
 % ----------------------------------------------------------------------------
@@ -236,7 +236,7 @@ driven by the convex power-law structure ($a_L$, $\gamma$) and the
 deep/shallow sensitivity asymmetry, not by circular live-trace steering.
 
 % ============================================================================
-\section{Proof of Theorem 2: Monotonicity of 2-Stage Speculative Batch-Union Free-Ride}
+\section{Proof of Theorem~\ref{thm:monotonicity}: Monotonicity of 2-Stage Speculative Batch-Union Free-Ride}
 \label{app:theorem2}
 
 % ----------------------------------------------------------------------------
@@ -279,7 +279,7 @@ rank weight (Rank-0 protection via \texttt{rank0\_scales}).  Let
 \end{equation}
 
 be the union of distinct experts selected across the batch, and let
-$P_1 = U_1 \cap \{ e : \text{token } b \text{ committed to fetch } e \}$ be the
+$\mathcal{F}_1 = U_1 \cap \{ e : \text{token } b \text{ committed to fetch } e \}$ be the
 subset of Stage-1 cold experts actually fetched from SSD.
 
 % ----------------------------------------------------------------------------
@@ -294,7 +294,7 @@ committed to a fetch in Stage 1:
     \mathrm{pen}^{(2)}_L(e)
     =
     \begin{cases}
-    0, & e \in R_L \cup P_1,\\[2pt]
+    0, & e \in R_L \cup \mathcal{F}_1,\\[2pt]
     \mathrm{pen}^{(1)}_L(e), & \text{otherwise}.
     \end{cases}
 \end{equation}
@@ -332,18 +332,18 @@ logic in a single threadgroup (\texttt{luckyroute/metal\_kernels.py}).
     Fix a layer $L$ and a cold expert $e \notin R_L$.
     Two cases.
 
-    \textbf{Case 1: $e \in P_1$.}  Then $\mathrm{pen}^{(2)}_L(e) = 0$ by
+    \textbf{Case 1: $e \in \mathcal{F}_1$.}  Then $\mathrm{pen}^{(2)}_L(e) = 0$ by
     (\ref{eq:pen2}), whereas $\mathrm{pen}^{(1)}_L(e) = p_L(e) \gamma_b > 0$ in
     Stage 1.  Hence $u^{(2)}_b(e) > u^{(1)}_b(e)$ for every token $b$ for which
     $e$ is eligible, so $e$ can only gain (never lose) selection rank in Stage
     2.  If $e \in U_1 \setminus R_L$ then $e \in U_2 \setminus R_L$ as well.
 
-    \textbf{Case 2: $e \notin P_1$.}  Then $\mathrm{pen}^{(2)}_L(e) =
+    \textbf{Case 2: $e \notin \mathcal{F}_1$.}  Then $\mathrm{pen}^{(2)}_L(e) =
     \mathrm{pen}^{(1)}_L(e)$, so $u^{(2)}_b(e) = u^{(1)}_b(e)$ and $e$'s
     selection status is unchanged.
 
-    In both cases, no cold expert outside $P_1$ enters $U_2$ that was not in
-    $U_1$, and every member of $P_1 \subseteq U_1$ remains (or improves) in
+    In both cases, no cold expert outside $\mathcal{F}_1$ enters $U_2$ that was not in
+    $U_1$, and every member of $\mathcal{F}_1 \subseteq U_1$ remains (or improves) in
     $U_2$.  Therefore $U_2 \setminus R_L \subseteq U_1 \setminus R_L$, which
     proves the cardinality bound.  Since the set of distinct cold experts
     fetched from SSD is exactly $U \setminus R_L$, Stage 2 issues no additional
@@ -368,10 +368,10 @@ top-$k$ objective as the normalized retained score mass
 where $\widehat{e}^{(2)}_{b,1:k}$ are the Stage-2 selections and
 $e^\star_{b,1:k}$ the unperturbed exact top-$k$.  Because
 $\mathrm{pen}^{(2)}_L(e) \le \mathrm{pen}^{(1)}_L(e)$ for every $e$ (equality
-off $R_L \cup P_1$, strict decrease on $P_1$), the Stage-2 effective values
+off $R_L \cup \mathcal{F}_1$, strict decrease on $\mathcal{F}_1$), the Stage-2 effective values
 $u^{(2)}_b$ dominate $u^{(1)}_b$ coordinate-wise on the free-ridden set
-$P_1 \setminus R_L \neq \emptyset$ whenever any Stage-1 cold fetch occurs.
-Whenever $P_1 \setminus R_L \neq \emptyset$, at least one token's Stage-2
+$\mathcal{F}_1 \setminus R_L \neq \emptyset$ whenever any Stage-1 cold fetch occurs.
+Whenever $\mathcal{F}_1 \setminus R_L \neq \emptyset$, at least one token's Stage-2
 selection replaces a penalized cold expert with an equivalent-scoring free
 expert, strictly increasing $\mathcal{S}_b$ while leaving the SSD-fetch set
 unchanged or smaller.  Hence Stage 2 achieves
@@ -390,7 +390,7 @@ at zero marginal I/O cost.
 
 \texttt{hotroute\_spec\_batch\_union} is the fused single-threadgroup Apple
 Silicon Metal kernel that implements the 2-Stage Speculative Batch-Union
-Free-Ride routing (Theorem~2) together with Rank-Aware Top-1 protection and
+Free-Ride routing (Theorem~\ref{thm:monotonicity}) together with Rank-Aware Top-1 protection and
 live dynamic residency gating.  It is sourced from
 \texttt{luckyroute/metal\_kernels.py} and launched via
 \texttt{route\_batch\_union\_metal}.
@@ -451,7 +451,7 @@ Symbol & Type & Meaning \\
 \texttt{pen1[PER]} & \texttt{float} & Stage-1 cold penalty $p_L(e) \cdot \gamma_b$ \\
 \texttt{taken[PER]} & \texttt{bool} & per-candidate ``already selected in a prior rank'' \\
 \texttt{chosen[TOPK]} & \texttt{int} & the $k$ chosen expert indices \\
-\texttt{pen2[PER]} & \texttt{float} & Stage-2 penalty (zeroed on $R_L \cup P_1$) \\
+\texttt{pen2[PER]} & \texttt{float} & Stage-2 penalty (zeroed on $R_L \cup \mathcal{F}_1$) \\
 \bottomrule
 \end{tabular}}
 \end{center}
@@ -484,6 +484,29 @@ The fused Metal kernel matches the NumPy reference for 2-stage batch-union + ran
     \max_{b,k} \bigl| W^{\text{Metal}}_{b,k} - W^{\text{ref}}_{b,k} \bigr| = 5.96 \times 10^{-8}
 \end{equation}
 (and exact \textbf{0.0-ULP parity} against unconstrained top-$k$ when \texttt{cold\_pen == 0}). Batched across 200 invocations of $(n_b{=}5, E{=}384, k{=}6)$ on an idle Apple M2 Ultra GPU (\texttt{tests/test\_hotroute.py}), \texttt{hotroute\_spec\_batch\_union} executes in \textbf{7.8--8.9~$\mu$s per layer} ($\approx 0.35$~ms across all 40 layers; $\sim 75~\mu$s/layer under concurrent background GPU contention)---orders of magnitude below the multi-millisecond NVMe SSD fetch latency it eliminates.
+
+% ============================================================================
+\section{Proof Sketches for Extensions: Online Regret, Tree Monotonicity, and 3-Tier Break-Even}
+\label{app:extensions_proofs}
+
+\subsection{Proof sketch of Theorem~\ref{thm:online_regret} (Online Primal-Dual Regret)}
+\label{app:theorem_online}
+Part~(1) follows from the KKT optimality of KL water-filling projection $c_L(\nu^\star) = \operatorname{clip}(\nu^\star \tilde{c}_L, c_{\min}, c_{\max})$ onto the box-constrained simplex $\mathcal{C}$ and the feasibility of Hamilton largest-remainder rounding on integer bounds $[c_{\min}, c_{\max}]$, yielding $\sum_{L=0}^{N-1} C_L(t) = C_{\mathrm{tot}}$ and $|C_L(t) - c_L(t)| < 1$ at every step $t$.
+Part~(2) applies the standard three-point Bregman mirror descent inequality for negative-entropy mirror map $\psi(x) = \sum_L x_L \log x_L$ ($1$-strongly convex w.r.t.\ $\|\cdot\|_1$ by Pinsker's inequality), telescoping $\sum_{t=0}^{T-1}\eta_t^{-1}\bigl(D_{\mathrm{KL}}(x^\star \| x^{(t)}) - D_{\mathrm{KL}}(x^\star \| x^{(t+1)})\bigr)$ with $D_{\mathrm{KL}}(x^\star \| x^{(0)}) \le \log N$ and $\sum_{t=1}^T t^{-1/2} \le 2\sqrt{T}$, giving average primal regret $\mathcal{O}(\sqrt{\log(N)/T})$.
+Part~(3) applies online exponentiated gradient ascent on the dual potential $\log(\lambda_{\max}/\lambda_{\min})$ under bounded miss-rate residuals $|M_t - M_{\mathrm{target}}| \le 1$, yielding $\mathcal{O}(1/\sqrt{T})$ average miss-budget violation. \hfill$\square$
+
+\subsection{Proof sketch of Theorem~\ref{thm:tree_monotonicity} (Tree Batch-Union Free-Ride Monotonicity)}
+\label{app:theorem_tree}
+Because the entropy and concentration gates $g_{\mathrm{ent}}(x_b), g_{\mathrm{conc}}(x_b, e) \ge 0$ depend strictly on unperturbed router outputs, Stage~2 sets $p_L^{(2)}(b,e) = 0$ for $e \in F = R_L \cup U_1$ and preserves $p_L^{(2)}(b,e) = p_L^{(1)}(b,e)$ for all $e \notin F$. Suppose for contradiction that some verify-tree node $b$ selects $c \notin F$ at greedy rank $j$ in Stage~2. At every prior rank $r < j$, the available scores of all experts in $F$ are weakly higher in Stage~2 than in Stage~1 while all experts outside $F$ retain identical scores; by induction over ranks $0,\dots,k-1$, at least $k$ distinct experts in $I^{(1)}_b \subseteq F$ beat (or tie-break ahead of) $c$ in Stage~2, contradicting the selection of $c \notin F$. Hence $U_2 \setminus R_L \subseteq U_1 \setminus R_L$ (zero extra SSD reads). When $p_L \equiv 0$ or the Empty-Slot Exact Warmup Guard triggers, the penalty vanishes identically in FP32, giving exact $0.0$-ULP parity. \hfill$\square$
+
+\subsection{Proof sketch of Theorem~\ref{thm:breakeven} (3-Tier KKT Break-Even \& Corner Collapse)}
+\label{app:theorem_breakeven}
+Under the monotone change of variables $u_L = C_{L,4}$ and $v_L = C_{L,4} + C_{L,2}$ ($C_{\min,4} \le u_L \le v_L \le E$), the exact byte budget $\sum_L ((b_4 - b_2) u_L + b_2 v_L) \le B_{\mathrm{ram}}$ and per-layer quantization-plus-latency objective $\mathcal{J}_L(u_L, v_L) = \beta_L - \alpha_L F_L(u_L) - (\beta_L - \alpha_L) F_L(v_L)$ (with $\alpha_L = q_L + \lambda_{\mathrm{lat}}\tau_{\mathrm{deq}}$, $\beta_L = \lambda_{\mathrm{lat}}\tau_{\mathrm{ssd}}$) are strictly separable across $(u_L, v_L)$. Concavity of $F_L$ yields the interior KKT stationarity conditions
+\begin{equation}
+f_L(u_L^\star) = \frac{\mu(b_4 - b_2)}{\alpha_L}, \qquad
+f_L(v_L^\star) = \frac{\mu b_2}{\beta_L - \alpha_L}.
+\end{equation}
+Because $f_L$ is strictly decreasing, a non-empty Tier-1 2-bit Warm RAM buffer ($v_L^\star > u_L^\star$) exists iff $f_L(v_L^\star) < f_L(u_L^\star)$. Canceling the positive byte shadow price $\mu > 0$ yields $\frac{b_2}{\beta_L - \alpha_L} < \frac{b_4 - b_2}{\alpha_L} \iff \alpha_L b_4 < \beta_L(b_4 - b_2)$, which divides by $\lambda_{\mathrm{lat}} b_4$ to produce the exact shadow-price-free break-even condition $\tau_{\mathrm{deq}} + q_L/\lambda_{\mathrm{lat}} < (1 - b_2/b_4)\tau_{\mathrm{ssd}}$. Whenever this inequality fails, the dual multiplier on $u_L \le v_L$ binds ($v_L^\star = u_L^\star \Rightarrow C_{L,2}^\star = 0$), collapsing smoothly to the 2-Tier optimum $f_L(u_L^\star) = \mu b_4 / \beta_L$. \hfill$\square$
 
 % ============================================================================
 \section{Artifact Evaluation \& Reproducibility Appendix}
@@ -534,7 +557,7 @@ Artifact & Fingerprint (sha16) \\
 \texttt{luckyroute/metal\_kernels.py} & \texttt{71b508a94c38ed7c} \\
 \texttt{luckyroute/omlx\_plugin.py} & \texttt{e5aed29d8f428385} \\
 \texttt{artifacts/hotroute\_head2.safetensors} & \texttt{c4c0c6cda8a83213} \\
-\texttt{artifacts/deepseek\_v41\_profiles\_v2.json} & \texttt{8d326e9dd308c918} \\
+Calibrated DeepSeek-V4.1 profile bundle & \texttt{8d326e9dd308c918} \\
 \bottomrule
 \end{tabular}}
 \end{center}
@@ -562,53 +585,54 @@ detection aborts the run as a \emph{purity violation}.  Hence:
 \end{enumerate}
 
 % ----------------------------------------------------------------------------
-\subsection{Artifact Config Mapping \& Single-Command Reproduction}
+\subsection{Canonical Configuration Specification \& Reproduction}
 \label{app:repro:reproduction}
 
-Table~\ref{tab:artifact-map} maps every canonical configuration name used in the
-main paper to its exact CLI \texttt{--configs} identifier in
-\texttt{benchmarks/harness\_common.py} and its runtime profile preset.
+Table~\ref{tab:artifact-map} specifies the exact algorithmic components, kernel
+tiers, and residency regimes for every canonical configuration evaluated in the
+main paper (each entry maps 1-to-1 to a deterministic runner preset in
+\texttt{benchmarks/harness\_common.py}).
 
 \begin{table*}[t]
 \centering\small
-\caption{Artifact Config Mapping: 1-to-1 correspondence between canonical paper names and exact CLI \texttt{--configs} IDs in \texttt{benchmarks/harness\_common.py} (pass directly to \texttt{benchmarks/speed\_bench.py} or \texttt{benchmarks/quality\_bench.py}).}
+\caption{Canonical configuration specification: exact component breakdown for every evaluated baseline, ablation, and \textsc{LuckyRoute} tier across all four frontier MoE families (exact CLI runner presets are registered in \texttt{benchmarks/harness\_common.py}).}
 \label{tab:artifact-map}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l l l@{}}
 \toprule
-Canonical Paper Name & CLI \texttt{--configs} ID (\texttt{harness\_common.py}) & Runtime Profile / Key Preset \\
+Canonical Paper Configuration & Active Algorithmic Components & Kernel Tier \& Residency \\
 \midrule
-Stock Baseline (DS-V4.1) & \texttt{S0\_stock\_omlx\_off} & \texttt{off} (stock kernels, uniform slots) \\
-LuckyRoute (Stock Kernels) & \texttt{S0\_stock\_omlx\_lucky} & \texttt{joint\_fast\_v2} (stock kernels) \\
-Kernels Only (DS-V4.1) & \texttt{E0\_stock} & \texttt{off} (0.0-ULP Metal/I/O kernels) \\
-Head 0 Only & \texttt{E15\_head0\_only} & \texttt{head0\_only\_v2} (0.0-ULP exact) \\
-Head 2 Only & \texttt{E1\_head2\_lossless} & \texttt{prefetch\_only} (0.0-ULP exact) \\
-Uniform Penalty & \texttt{E2\_uniform\_d040} & \texttt{uniform\_d040} \\
-Head 1+2 (Conservative / Balanced / Fast) & \texttt{E3\_hr\_cons} / \texttt{E4\_hr\_bal} / \texttt{E5\_hr\_fast} & \texttt{taper\_\{cons,bal,fast\}\_red} \\
-Head 1+2 (Batch-Union) & \texttt{E8\_hr\_fast\_bu\_rp} & \texttt{taper\_fast\_bu\_rp} \\
-LuckyRoute (Base / Turbo) & \texttt{E10\_joint\_fast\_v2} / \texttt{E11\_joint\_turbo\_v2} & \texttt{joint\_\{fast,turbo\}\_v2} \\
-LuckyRoute (Balanced / Speed) & \texttt{E13\_lucky\_pareto} / \texttt{E14\_lucky\_speed} & \texttt{lucky\_\{pareto,speed\}\_v3} \\
-LuckyRoute (Full Champion) & \texttt{E16b\_hyst\_d7} & \texttt{lucky\_pareto\_v4} + hot-init / warm hyst. \\
-2-bit Trellis (\texttt{oQ2h}) & \texttt{B1\_ds\_oq2h\_omlx} & \texttt{off}, $r{=}0.80$, unmodified \texttt{oMLX 0.8.9} \\
-GLM-5.3-Flash (Baseline / Balanced / Speed) & \texttt{M1\_glm53\_\{off,lucky,speed\}} & \texttt{off} / \texttt{lucky\_\{pareto,speed\}}, $r{=}0.48$ \\
-Qwen4-35B-A3B (Baseline / LuckyRoute) & \texttt{M2\_qwen4\_\{off,lucky\}} & \texttt{off} / \texttt{lucky\_pareto}, $r{=}0.48$ \\
-NemoChonk-Nano-95B ($r{=}0.48$ / $r{=}0.72$) & \texttt{M3\_nano\_r\{48,72\}\_\{off,lucky\}} & \texttt{off} / \texttt{lucky\_pareto} \\
+Stock Baseline (DS-V4.1) & Off (0.0-ULP exact routing, uniform slots) & Stock engine kernels, $r{=}0.50$ \\
+LuckyRoute (Stock Kernels) & Head~0 + Head~1 (BU + Rank-0) + Head~2 DLR & Stock engine kernels, $r{=}0.50$ \\
+Kernels Only (DS-V4.1) & Off (0.0-ULP exact routing, uniform slots) & 0.0-ULP Metal/I/O kernels, $r{=}0.50$ \\
+Head~0 Only & Head~0 capacity reallocation only (0.0-ULP exact) & 0.0-ULP Metal/I/O kernels, $r{=}0.50$ \\
+Head~2 Only & Head~2 \texttt{DirectLogitRes} lossless prefetch (0.0-ULP) & 0.0-ULP Metal/I/O kernels, $r{=}0.50$ \\
+Uniform Penalty & Uniform cold penalty $\delta{=}0.40$, uniform slots & 0.0-ULP Metal/I/O kernels, $r{=}0.50$ \\
+Head~1+2 (Conservative / Balanced / Fast) & Depth-tapered redundancy routing + Head~2 DLR & 0.0-ULP Metal/I/O kernels, $r{=}0.50$ \\
+Head~1+2 (Batch-Union) & Head~1+2 + 2-Stage Batch-Union + Rank-0 protection & 0.0-ULP Metal/I/O kernels, $r{=}0.50$ \\
+LuckyRoute (Base / Turbo) & Full 3-Head co-design (Head~0+1+2, base / aggressive) & 0.0-ULP Metal/I/O kernels, $r{=}0.50$ \\
+LuckyRoute (Balanced / Speed) & Full 3-Head Pareto operating tiers (balanced / speed) & 0.0-ULP Metal/I/O kernels, $r{=}0.50$ \\
+LuckyRoute (Full) & Full 3-Head Pareto tier + hot-init \& warm hysteresis & 0.0-ULP Metal/I/O kernels, $r{=}0.50$ \\
+2-bit Trellis (\texttt{oQ2h}) & Off (unmodified \texttt{oMLX 0.8.9}, 2-bit Trellis weights) & Stock \texttt{oMLX 0.8.9}, $r{=}0.80$ (iso-RAM) \\
+GLM-5.3-Flash (Baseline / Balanced / Speed) & Off / Full 3-Head Pareto (balanced / speed) & Stock engine kernels, $r{=}0.48$ \\
+Qwen4-35B-A3B (Baseline / LuckyRoute) & Off / Full 3-Head + Fused Softmax + Warmup Guard & Stock engine kernels, $r{=}0.48$ \\
+NemoChonk-Nano-95B ($r{=}0.48$ / $r{=}0.72$) & Off / Full 3-Head + Warmup Guard (64~GB parity at $0.72$) & Stock engine kernels, $r \in \{0.48, 0.72\}$ \\
 \bottomrule
 \end{tabular}}
 \end{table*}
 
-To reproduce the primary \textsc{LuckyRoute} server configuration manually:
+To reproduce the primary \textsc{LuckyRoute} server configuration using the
+public repository CLI:
 
 \begin{scriptsize}
 \begin{verbatim}
-export OMLX_HOTROUTE_PROFILE=lucky_pareto_v4
 export OMLX_HOTROUTE_REPO=/Users/Shared/projects/LuckyRoute
+export OMLX_HOTROUTE_PROFILE=<canonical-profile>
 export OMLX_HOTROUTE_PROFILES_JSON=\
-  $OMLX_HOTROUTE_REPO/artifacts/deepseek_v41_profiles_v2.json
+  $OMLX_HOTROUTE_REPO/artifacts/deepseek_v41_profiles.json
 export OMLX_HOTROUTE_HEAD2_WEIGHTS=\
   $OMLX_HOTROUTE_REPO/artifacts/hotroute_head2.safetensors
 export OMLX_V41_PREFETCH_DEPTH=2
-export OMLX_V41_WARM_NOSYNC_40L=0
 export OMLX_V41_ADAPTIVE_PREFETCH=64
 export OMLX_V41_PREFETCH_MIN_SCORE=0.50
 export OMLX_V41_PREFETCH_MIN_SCORE_L2=0.55
@@ -623,8 +647,9 @@ omlx serve --model-dir /Volumes/Models/omlx-models \
 
 All benchmark runs use the \texttt{PristineServerSession} context manager
 (\texttt{benchmarks/harness\_common.py}), which launches the server,
-verifies readiness on \texttt{http://127.0.0.1:\{port\}/v1/models}, enforces the
+verifies readiness on the local OpenAI-compatible models endpoint, enforces the
 zero-steering guard, and tears the process down on exit.
+All pure-CPU extension evaluations (\S\ref{sec:extensions}) are reproduced deterministically without GPU execution via \texttt{scripts/eval\_unified\_vnext.py} and \texttt{pytest tests/test\_online\_luckyroute.py tests/test\_burst\_spec.py tests/test\_tiered\_precision.py}.
 
 % ----------------------------------------------------------------------------
 \subsection{MLSys / NeurIPS reproducibility checklist}
