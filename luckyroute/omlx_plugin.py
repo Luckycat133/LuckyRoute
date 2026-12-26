@@ -56,6 +56,8 @@ _TRUTHY_ENV = frozenset({"1", "true", "yes", "on"})
 _FALSY_ENV = frozenset({"0", "false", "no", "off"})
 _OFF_PROFILES = frozenset({"", "off", "none", "0", "exact"})
 
+PREFILL_BATCH_THRESHOLD = 16
+
 _MLX_CACHE: Dict[str, Any] = {}
 
 
@@ -213,6 +215,8 @@ class HotRouteRuntime:
         self._rank_scale_cache: Dict[Tuple[int, int, int], Any] = {}
         self._rscale_cache: Dict[Tuple[int, float], Any] = {}
         self._gate_params_mx_cache: Dict[Tuple[int, bool], Any] = {}
+        self._elastic_kmin_cache: Dict[Tuple[int, int, int], Any] = {}
+        self._elastic_ep_cache: Dict[Tuple[int, int, int], Any] = {}
         self._ones_pos_1: Optional[Any] = None
         self._miss_ewma: Dict[int, float] = {i: 0.0 for i in range(n_layers)}
 
@@ -869,6 +873,46 @@ class HotRouteRuntime:
                     resized += 1
         return caps, resized
 
+    def _route_count_exceeds_prefill(self, arr: Any, n_routes: Optional[int] = None) -> bool:
+        """Return True if batch/route count exceeds PREFILL_BATCH_THRESHOLD without GPU sync."""
+        topk_mult = max(1, self.topk if self.topk > 0 else 1)
+        if n_routes is not None and int(n_routes) > PREFILL_BATCH_THRESHOLD * topk_mult:
+            return True
+        shape = getattr(arr, "shape", None)
+        if shape is not None and len(shape) > 0:
+            # If 1D flat expert ids, total > threshold * topk; if 2D/3D (nb, ne) or (b, nb, ne), check leading dims
+            if len(shape) == 1:
+                if int(shape[0]) > PREFILL_BATCH_THRESHOLD * topk_mult:
+                    return True
+            elif len(shape) == 2:
+                if int(shape[0]) > PREFILL_BATCH_THRESHOLD:
+                    return True
+            elif len(shape) >= 3:
+                if int(shape[0]) * int(shape[1]) > PREFILL_BATCH_THRESHOLD:
+                    return True
+        return False
+
+    def _score_batch_exceeds_prefill(self, scores: Any, hidden: Any = None) -> bool:
+        """Return True if score/hidden batch exceeds PREFILL_BATCH_THRESHOLD without GPU sync."""
+        hidden_shape = getattr(hidden, "shape", None)
+        if hidden_shape is not None and len(hidden_shape) >= 2:
+            n_tok = int(hidden_shape[0]) if len(hidden_shape) == 2 else int(hidden_shape[0]) * int(hidden_shape[1])
+            return n_tok > PREFILL_BATCH_THRESHOLD
+        shape = getattr(scores, "shape", None)
+        if shape is None or len(shape) == 0:
+            return False
+        if len(shape) == 2:
+            return int(shape[0]) > PREFILL_BATCH_THRESHOLD
+        if len(shape) >= 3:
+            return (int(shape[0]) * int(shape[1])) > PREFILL_BATCH_THRESHOLD
+        if len(shape) == 1:
+            tracker = getattr(self, "clique_tracker", None)
+            n_experts = int(getattr(self, "n_experts", 0) or getattr(tracker, "n_experts", 0) or 0)
+            if n_experts <= 1:
+                return False
+            return (int(shape[0]) // n_experts) > PREFILL_BATCH_THRESHOLD
+        return False
+
     def record_layer_experts(
         self,
         lid: int,
@@ -879,8 +923,12 @@ class HotRouteRuntime:
         """O(k*B) causal CPU observation hook for OnlineCoActivationTracker + clique hit tracking."""
         if not self.clique_prefetch_enabled or lid < 0 or lid >= self.n_layers:
             return
+        if self._route_count_exceeds_prefill(selected_experts, n_routes):
+            return
+        if _is_mx_array(selected_experts) and self._route_count_exceeds_prefill(selected_experts, n_routes):
+            return
         raw = np.asarray(selected_experts, dtype=np.int64).ravel()
-        if raw.size == 0:
+        if raw.size == 0 or raw.size > PREFILL_BATCH_THRESHOLD * max(1, self.topk if self.topk > 0 else 1):
             return
         uniq = np.unique(raw)
         max_id = int(np.max(uniq))
@@ -1127,24 +1175,27 @@ class HotRouteRuntime:
         h_norm: Optional[float] = None,
     ) -> None:
         """Update per-layer EWMA miss rate (alpha=0.15) and optional vNext online/clique trackers (O(1) CPU)."""
-        if n_routes > 0:
-            rate = max(0.0, min(1.0, float(n_miss) / float(n_routes)))
-            prev = self._miss_ewma.get(lid, 0.0)
-            self._miss_ewma[lid] = 0.85 * prev + 0.15 * rate
-            if self.zero_shot_online_enabled and 0 <= lid < self.n_layers:
-                ema_a = 0.25 if self._online_seen_layer[lid] else 1.0
-                self._online_miss_ema[lid] = (1.0 - ema_a) * self._online_miss_ema[lid] + ema_a * rate
-                self._online_seen_layer[lid] = True
-                if (
-                    self.sensitivity_proxy is not None
-                    and router_entropy is not None
-                    and router_margin is not None
-                ):
-                    self.sensitivity_proxy.observe_router(
-                        lid, router_entropy, router_margin, mean_h_norm=h_norm
-                    )
-                if lid == self.n_layers - 1:
-                    self._online_step_from_telemetry()
+        if n_routes <= 0 or n_routes > PREFILL_BATCH_THRESHOLD * max(1, self.topk if self.topk > 0 else 1):
+            return
+        if selected_experts is not None and self._route_count_exceeds_prefill(selected_experts, n_routes):
+            return
+        rate = max(0.0, min(1.0, float(n_miss) / float(n_routes)))
+        prev = self._miss_ewma.get(lid, 0.0)
+        self._miss_ewma[lid] = 0.85 * prev + 0.15 * rate
+        if self.zero_shot_online_enabled and 0 <= lid < self.n_layers:
+            ema_a = 0.25 if self._online_seen_layer[lid] else 1.0
+            self._online_miss_ema[lid] = (1.0 - ema_a) * self._online_miss_ema[lid] + ema_a * rate
+            self._online_seen_layer[lid] = True
+            if (
+                self.sensitivity_proxy is not None
+                and router_entropy is not None
+                and router_margin is not None
+            ):
+                self.sensitivity_proxy.observe_router(
+                    lid, router_entropy, router_margin, mean_h_norm=h_norm
+                )
+            if lid == self.n_layers - 1:
+                self._online_step_from_telemetry()
         if self.clique_prefetch_enabled and selected_experts is not None:
             self.record_layer_experts(lid, selected_experts, n_miss=n_miss, n_routes=n_routes)
 
@@ -1608,6 +1659,7 @@ class HotRouteRuntime:
             if self.elastic_k_enabled:
                 from .elastic_topk import compute_layer_k_min
 
+                tid = threading.get_ident()
                 k_min_val = compute_layer_k_min(
                     lid,
                     self.n_layers,
@@ -1615,21 +1667,29 @@ class HotRouteRuntime:
                     self.cfg.elastic_shallow_protected_layers,
                     self.cfg.elastic_k_min_deep,
                 )
-                kmin_arr = mx.full((nb,), k_min_val, dtype=mx.int32)
-                # Exponential sensitivity decay proxy (shallow=1.0 -> deep=1/238)
-                sens_l = math.exp(-math.log(238.0) * (float(lid) / max(1.0, float(self.n_layers - 1))))
-                ep = mx.array(
-                    [
-                        float(self.cfg.elastic_lam_ssd),
-                        float(self.cfg.elastic_lam_ram),
-                        1.0,
-                        float(self.cfg.elastic_max_drop_weight),
-                        float(sens_l),
-                        1.65,
-                        1.0,
-                    ],
-                    dtype=mx.float32,
-                )
+                kmin_key = (tid, lid, nb)
+                kmin_arr = self._elastic_kmin_cache.get(kmin_key)
+                if kmin_arr is None:
+                    kmin_arr = mx.full((nb,), k_min_val, dtype=mx.int32)
+                    self._elastic_kmin_cache[kmin_key] = kmin_arr
+                ep_key = (tid, lid, self.n_layers)
+                ep = self._elastic_ep_cache.get(ep_key)
+                if ep is None:
+                    # Exponential sensitivity decay proxy (shallow=1.0 -> deep=1/238)
+                    sens_l = math.exp(-math.log(238.0) * (float(lid) / max(1.0, float(self.n_layers - 1))))
+                    ep = mx.array(
+                        [
+                            float(self.cfg.elastic_lam_ssd),
+                            float(self.cfg.elastic_lam_ram),
+                            1.0,
+                            float(self.cfg.elastic_max_drop_weight),
+                            float(sens_l),
+                            1.65,
+                            1.0,
+                        ],
+                        dtype=mx.float32,
+                    )
+                    self._elastic_ep_cache[ep_key] = ep
                 idx_e, w_e, _ = route_elastic_bu(
                     scores.reshape(-1),
                     base_bias,
@@ -1720,6 +1780,8 @@ class HotRouteRuntime:
         """Apply v2 DirectLogitResidual delta and/or zero-param Markov clique lookahead (<0.04 ms)."""
         if self.cfg.mode == "off":
             return zs_scores
+        if self._score_batch_exceeds_prefill(zs_scores, hidden=x):
+            return zs_scores
         out = zs_scores
 
         # 1. Optional Head 2 DirectLogitResidual MLP
@@ -1758,28 +1820,29 @@ class HotRouteRuntime:
                     )
                 else:
                     probs = {}
-                if probs:
-                    ne = self.clique_tracker.n_experts
-                    bonus = np.zeros((ne,), dtype=np.float32)
-                    mw = float(self.cfg.clique_markov_weight)
-                    for e_id, p_val in probs.items():
-                        if 0 <= e_id < ne:
-                            bonus[e_id] = np.float32(mw * p_val)
-                    if _is_mx_array(out):
-                        mx = _get_mx()
-                        b_mx = mx.array(bonus, dtype=mx.float32)
-                        if out.ndim == 1 and int(out.shape[0]) != ne and int(out.shape[0]) % ne == 0:
-                            nb_flat = int(out.shape[0]) // ne
-                            out = out + mx.broadcast_to(b_mx[None, :], (nb_flat, ne)).reshape(-1)
-                        else:
-                            out = out + b_mx
+                if not probs:
+                    return out
+                ne = self.clique_tracker.n_experts
+                bonus = np.zeros((ne,), dtype=np.float32)
+                mw = float(self.cfg.clique_markov_weight)
+                for e_id, p_val in probs.items():
+                    if 0 <= e_id < ne:
+                        bonus[e_id] = np.float32(mw * p_val)
+                if _is_mx_array(out):
+                    mx = _get_mx()
+                    b_mx = mx.array(bonus, dtype=mx.float32)
+                    if out.ndim == 1 and int(out.shape[0]) != ne and int(out.shape[0]) % ne == 0:
+                        nb_flat = int(out.shape[0]) // ne
+                        out = out + mx.broadcast_to(b_mx[None, :], (nb_flat, ne)).reshape(-1)
                     else:
-                        out_np = np.asarray(out, dtype=np.float32)
-                        if out_np.ndim == 1 and out_np.shape[0] != ne and out_np.shape[0] % ne == 0:
-                            nb_flat = out_np.shape[0] // ne
-                            out = out_np + np.broadcast_to(bonus[None, :], (nb_flat, ne)).reshape(-1)
-                        else:
-                            out = out_np + bonus
+                        out = out + b_mx
+                else:
+                    out_np = np.asarray(out, dtype=np.float32)
+                    if out_np.ndim == 1 and out_np.shape[0] != ne and out_np.shape[0] % ne == 0:
+                        nb_flat = out_np.shape[0] // ne
+                        out = out_np + np.broadcast_to(bonus[None, :], (nb_flat, ne)).reshape(-1)
+                    else:
+                        out = out_np + bonus
         return out
 
 

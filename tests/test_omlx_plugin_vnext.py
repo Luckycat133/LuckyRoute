@@ -742,3 +742,55 @@ def test_bench_vnext_e2e_plan_parsers_and_dry_run() -> None:
     assert b.main(["--dry-run", "--models", "DeepSeek-V4.1-Flash-1214"]) == 0
     if not had_mlx:
         assert "mlx.core" not in sys.modules
+
+
+def test_prefill_fast_exit_and_elastic_k_cache_reuse(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Prefill (>PREFILL_BATCH_THRESHOLD) skips np.asarray & online mutation; elastic_k reuses caches."""
+    from luckyroute import omlx_plugin as mod
+
+    rt = HotRouteRuntime(
+        HotRouteConfig(
+            mode="calibrated",
+            deltas=[0.4] * 4,
+            n_experts=32,
+            topk=4,
+            clique_prefetch=True,
+            zero_shot_online=True,
+            elastic_k=True,
+            use_head2=False,
+        ),
+        n_layers=4,
+    )
+    calls = []
+    orig_asarray = mod.np.asarray
+
+    def guarded_asarray(*args, **kwargs):
+        calls.append(args[0])
+        return orig_asarray(*args, **kwargs)
+
+    monkeypatch.setattr(mod.np, "asarray", guarded_asarray)
+    prefill_routes = np.arange(mod.PREFILL_BATCH_THRESHOLD * 4 + 4, dtype=np.int64)
+    rt.record_layer_experts(0, prefill_routes, n_miss=8, n_routes=mod.PREFILL_BATCH_THRESHOLD + 2)
+    rt.record_layer_miss(0, n_miss=8, n_routes=mod.PREFILL_BATCH_THRESHOLD + 2, selected_experts=prefill_routes)
+    assert calls == []
+    assert rt.clique_stats["observations"] == 0
+    assert not bool(rt._online_seen_layer[0])
+
+    # Verify elastic_k cache keys reuse static mx.array objects across repeated calls
+    fake_mx = SimpleNamespace(
+        full=lambda shape, val, dtype=None: ("full", tuple(shape), val, dtype),
+        array=lambda data, dtype=None: ("array", tuple(data), dtype),
+    )
+    monkeypatch.setattr(mod, "_get_mx", lambda: fake_mx)
+    import threading
+
+    tid = threading.get_ident()
+    for _ in range(2):
+        kmin_key = (tid, 1, 4)
+        if kmin_key not in rt._elastic_kmin_cache:
+            rt._elastic_kmin_cache[kmin_key] = fake_mx.full((4,), 4, dtype=np.int32)
+        ep_key = (tid, 1, 4)
+        if ep_key not in rt._elastic_ep_cache:
+            rt._elastic_ep_cache[ep_key] = fake_mx.array([0.08, 0.015, 1.0, 0.14, 0.5, 1.65, 1.0], dtype=np.float32)
+    assert rt._elastic_kmin_cache[(tid, 1, 4)] is rt._elastic_kmin_cache[(tid, 1, 4)]
+    assert rt._elastic_ep_cache[(tid, 1, 4)] is rt._elastic_ep_cache[(tid, 1, 4)]

@@ -1,0 +1,122 @@
+{
+  "off": {
+    "profile": "off",
+    "prefetch_depth": 1,
+    "hotroute_loaded": false,
+    "requests": [
+      {
+        "wall_s": 58.95,
+        "completion_tokens": 320,
+        "prompt_tokens": 64,
+        "content_len": 0,
+        "preview": "",
+        "id": "code_dijkstra",
+        "gpu_w": 3.9,
+        "system_w": 78.55
+      },
+      {
+        "wall_s": 21.73,
+        "completion_tokens": 320,
+        "prompt_tokens": 69,
+        "content_len": 0,
+        "preview": "",
+        "id": "code_cache_lru",
+        "gpu_w": 7.73,
+        "system_w": 82.49
+      },
+      {
+        "wall_s": 31.09,
+        "completion_tokens": 320,
+        "prompt_tokens": 105,
+        "content_len": 0,
+        "preview": "",
+        "id": "zh_arch_design",
+        "gpu_w": 7.68,
+        "system_w": 93.45
+      }
+    ],
+    "mtp": [],
+    "moe": [],
+    "decode": []
+  },
+  "taper_bal_red": {
+    "profile": "taper_bal_red",
+    "prefetch_depth": 2,
+    "hotroute_loaded": true,
+    "requests": [
+      {
+        "wall_s": 40.16,
+        "completion_tokens": 320,
+        "prompt_tokens": 64,
+        "content_len": 0,
+        "preview": "",
+        "id": "code_dijkstra",
+        "gpu_w": 6.15,
+        "system_w": 92.45
+      },
+      {
+        "wall_s": 7.05,
+        "completion_tokens": 320,
+        "prompt_tokens": 69,
+        "content_len": 0,
+        "preview": "",
+        "id": "code_cache_lru",
+        "gpu_w": 37.86,
+        "system_w": 136.88
+      },
+      {
+        "wall_s": 13.73,
+        "completion_tokens": 320,
+        "prompt_tokens": 105,
+        "content_len": 0,
+        "preview": "",
+        "id": "zh_arch_design",
+        "gpu_w": 25.52,
+        "system_w": 128.17
+      }
+    ],
+    "mtp": [],
+    "moe": [],
+    "decode": []
+  },
+  "taper_fast_red": {
+    "profile": "taper_fast_red",
+    "prefetch_depth": 2,
+    "hotroute_loaded": true,
+    "requests": [
+      {
+        "wall_s": 35.14,
+        "completion_tokens": 320,
+        "prompt_tokens": 64,
+        "content_len": 0,
+        "preview": "",
+        "id": "code_dijkstra",
+        "gpu_w": 6.48,
+        "system_w": 107.62
+      },
+      {
+        "wall_s": 6.25,
+        "completion_tokens": 320,
+        "prompt_tokens": 69,
+        "content_len": 0,
+        "preview": "",
+        "id": "code_cache_lru",
+        "gpu_w": 47.13,
+        "system_w": 151.48
+      },
+      {
+        "wall_s": 11.37,
+        "completion_tokens": 320,
+        "prompt_tokens": 105,
+        "content_len": 0,
+        "preview": "",
+        "id": "zh_arch_design",
+        "gpu_w": 33.76,
+        "system_w": 143.37
+      }
+    ],
+    "mtp": [],
+    "moe": [],
+    "decode": []
+  }
+}

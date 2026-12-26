@@ -359,6 +359,41 @@ def build_reproducibility_manifest(
     }
 
 
+def safe_hot_init_k(resident_fraction: float, num_experts: int = 384, cap: int = 288, margin: int = 8) -> int:
+    return min(int(cap), max(0, int(num_experts * float(resident_fraction)) - int(margin)))
+
+
+def parse_macos_swap_usage(raw: str) -> Dict[str, Any]:
+    text = (raw or "").strip()
+    out: Dict[str, Any] = {"total_mb": None, "used_mb": None, "free_mb": None, "raw": text}
+    for key, field in (("total", "total_mb"), ("used", "used_mb"), ("free", "free_mb")):
+        m = re.search(rf"\b{key}\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*([MG])?", text, re.IGNORECASE)
+        if m:
+            val = float(m.group(1))
+            unit = (m.group(2) or "M").upper()
+            out[field] = val * 1024.0 if unit == "G" else val
+    return out
+
+
+def read_macos_swap_usage() -> Dict[str, Any]:
+    empty = {"total_mb": None, "used_mb": None, "free_mb": None, "raw": ""}
+    if sys.platform != "darwin":
+        return empty
+    try:
+        proc = subprocess.run(
+            ["sysctl", "-n", "vm.swapusage"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+        if proc.returncode != 0:
+            return empty
+        return parse_macos_swap_usage(proc.stdout)
+    except Exception:
+        return empty
+
+
 FULL_STACK_V41_ENV: Dict[str, str] = {
     "OMLX_V41_PREFETCH_DEPTH": "2",
     "OMLX_V41_WARM_NOSYNC_40L": "0",
@@ -371,7 +406,7 @@ FULL_STACK_V41_ENV: Dict[str, str] = {
     "OMLX_V41_DIRECT_SLOT_MIN_SCORE": "0.75",
     "OMLX_V41_HOT_INIT_K": "288",
     "OMLX_V41_HOT_INIT_SYNC_K": "160",
-    "OMLX_V41_HOT_INIT_ASYNC": "1",
+    "OMLX_V41_HOT_INIT_ASYNC": "0",
     "OMLX_V41_WARM_HYSTERESIS": "1",
     "OMLX_V41_DSPARK_MAX_WIDTH": "7",
     "OMLX_V41_WARM_D7_DEPTH": "7",
@@ -402,6 +437,10 @@ def build_mode_plan(
         if (full_stack and model_spec.family == "deepseek_v41")
         else {}
     )
+    if extra_fs:
+        k_cap = safe_hot_init_k(model_spec.resident_fraction)
+        extra_fs["OMLX_V41_HOT_INIT_K"] = str(k_cap)
+        extra_fs["OMLX_V41_HOT_INIT_SYNC_K"] = str(min(160, k_cap))
     base_off_env = {
         "OMLX_HOTROUTE_PROFILE": "off",
         "OMLX_HOTROUTE_ENTROPY_GATE": "0",
@@ -814,6 +853,7 @@ def run_mode_live(
             json.dumps(model_settings, indent=2), encoding="utf-8"
         )
         env = sanitize_subprocess_env(plan)
+        swap_before = read_macos_swap_usage()
         cmd = [
             python_bin,
             "-m",
@@ -867,12 +907,24 @@ def run_mode_live(
                 proc.wait(timeout=5)
             log_f.close()
             time.sleep(2.0)
+            swap_after = read_macos_swap_usage()
+
+    used_before = swap_before.get("used_mb")
+    used_after = swap_after.get("used_mb")
+    swap_delta_mb = (
+        round(float(used_after) - float(used_before), 2)
+        if (used_before is not None and used_after is not None)
+        else None
+    )
 
     return {
         "mode": plan.mode,
         "description": plan.description,
         "omlx_repo": plan.omlx_repo,
         "env_overrides": dict(plan.env_overrides),
+        "swap_before": swap_before,
+        "swap_after": swap_after,
+        "swap_delta_mb": swap_delta_mb,
         "prompts": prompt_results,
         "summary": aggregate_mode_metrics(prompt_results),
     }

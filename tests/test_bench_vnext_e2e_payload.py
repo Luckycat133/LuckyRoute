@@ -88,4 +88,40 @@ def test_build_mode_plan_full_stack_env_values_are_strings():
         assert isinstance(k, str)
         assert isinstance(v, str), f"{k} has non-str value {v!r}"
     for k, expected in bench_vnext_e2e.FULL_STACK_V41_ENV.items():
+        if k in {"OMLX_V41_HOT_INIT_K", "OMLX_V41_HOT_INIT_SYNC_K"}:
+            continue
         assert plan.env_overrides[k] == expected
+
+
+def test_safe_hot_init_k_and_build_mode_plan_caps():
+    assert bench_vnext_e2e.safe_hot_init_k(0.48) == 176
+    assert bench_vnext_e2e.safe_hot_init_k(1.0) == 288
+    spec = bench_vnext_e2e.ModelBenchSpec(
+        name="DeepSeek-V4.1-Flash-1214",
+        family="deepseek_v41",
+        offload_enabled=True,
+        resident_fraction=0.48,
+        engram_ssd_offload=True,
+        calibrated_profile="lucky_pareto_v4",
+    )
+    plan = bench_vnext_e2e.build_mode_plan(
+        mode="lossless_kernels_only",
+        model_spec=spec,
+        stock_repo=None,
+        kernels_repo="/tmp/omlx",
+        luckyroute_repo=Path("/Users/Shared/projects/LuckyRoute"),
+        full_stack=True,
+    )
+    assert plan.env_overrides["OMLX_V41_HOT_INIT_K"] == "176"
+    assert plan.env_overrides["OMLX_V41_HOT_INIT_SYNC_K"] == "160"
+    assert plan.env_overrides["OMLX_V41_HOT_INIT_ASYNC"] == "0"
+
+
+def test_parse_macos_swap_usage():
+    raw = "total = 3072.00M  used = 2105.38M  free = 966.62M  (encrypted)"
+    parsed = bench_vnext_e2e.parse_macos_swap_usage(raw)
+    assert parsed["total_mb"] == 3072.0
+    assert parsed["used_mb"] == 2105.38
+    assert parsed["free_mb"] == 966.62
+    assert parsed["raw"] == raw.strip()
+
