@@ -58,10 +58,13 @@ constraint.  The Lagrangian is
     &\quad + \mu\Bigl(\sum_{L=0}^{N-1} C_L - C_{\mathrm{tot}}\Bigr).
 \end{align}
 
-Because each layer's feasible set $\{(C_L,\delta_L)\}$ is a finite grid
-(and the continuous relaxation is convex in $s_L$ for $\gamma>1$), a point
-$\{C_L^\star,\delta_L^\star\}$ is globally optimal iff there exists
-$\mu^\star$ such that, for every layer $L$,
+Theorem~1 establishes KKT necessary and sufficient optimality on the
+\emph{continuous relaxation} of the capacity-allocation problem (with
+discrete integer slot rounding verified empirically via bisection and
+post-rounding parity checks).  Because the continuous relaxation is
+convex in $s_L$ for $\gamma>1$, a continuous optimum
+$\{C_L^\star,\delta_L^\star\}$ satisfies the KKT conditions with a common
+shadow price $\mu^\star$ for every layer $L$:
 
 \begin{align}
     &
@@ -98,10 +101,11 @@ $\sum_L C_L = C_{\mathrm{tot}}$ exactly.
 \subsection{Convex power-law KL growth: empirical fit}
 \label{app:theorem1:convexity}
 
-The KL growth exponent $\gamma$ is not assumed; it is fitted on the uniform
-penalty sweep recorded in \texttt{artifacts/pareto\_report.json}.  Using the
-three uniform penalty points $\delta \in \{0.20, 0.40, 0.70\}$ (which induce
-measured substituted fractions $s \in \{0.215, 0.296, 0.354\}$),
+The KL growth exponent $\gamma$ is an empirical 3-point fit recorded in
+\texttt{artifacts/pareto\_report.json} over $\delta \in \{0.20, 0.40, 0.70\}$
+(inducing measured substituted fractions $s \in \{0.215, 0.296, 0.354\}$),
+valid strictly within this operating regime and \emph{not} extrapolated
+to $s \to 1$:
 
 \begin{align}
     s(\delta) &= \mathrm{miss}(\text{exact}) - \mathrm{miss}(\text{uniform}_\delta), \\
