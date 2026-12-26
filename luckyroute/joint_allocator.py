@@ -24,11 +24,16 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-DATA_DIR = Path(
-    "/Users/jack/.gemini/antigravity/brain/f6f5473f-ffad-43ae-8e20-49451be1e693/scratch/moe_predictor/data"
+from ._safety import atomic_write_text, env_path, read_text_bounded
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+_ARTIFACTS_DIR = env_path("LUCKYROUTE_ARTIFACTS_DIR", _REPO_ROOT / "artifacts")
+DATA_DIR = env_path(
+    "LUCKYROUTE_DATA_DIR",
+    Path("/Users/jack/.gemini/antigravity/brain/f6f5473f-ffad-43ae-8e20-49451be1e693/scratch/moe_predictor/data"),
 )
-PROFILES_PATH = Path("/Users/Shared/projects/moe-hotroute/artifacts/deepseek_v41_profiles_v2.json")
-OUT_PATH = Path("/Users/Shared/projects/moe-hotroute/artifacts/deepseek_v41_joint_alloc.json")
+PROFILES_PATH = _ARTIFACTS_DIR / "deepseek_v41_profiles_v2.json"
+OUT_PATH = _ARTIFACTS_DIR / "deepseek_v41_joint_alloc.json"
 
 # Stock MoE-CORE v2 capacities @ 0.50 (sum=7680)
 MOE_CORE_V2_CAPS = [
@@ -121,7 +126,7 @@ def solve_generic_joint_allocation(
 
 def load_layer_data() -> Tuple[np.ndarray, List[np.ndarray], List[np.ndarray], List[np.ndarray], np.ndarray]:
     gate_b = np.load(DATA_DIR / "gate_biases_fp32.npy")
-    prof = json.loads(PROFILES_PATH.read_text())
+    prof = json.loads(read_text_bounded(PROFILES_PATH))
     sens = prof["layer_sensitivity"]
     kl_d035 = np.array([r["measured_kl_d035"] for r in sens], dtype=np.float64)
     val_saved_d035 = np.array([r["val_miss_saved_d035"] for r in sens], dtype=np.float64)
@@ -310,7 +315,7 @@ def solve_joint_allocation(
         }
 
     # Evaluate baselines on identical val set
-    prof = json.loads(PROFILES_PATH.read_text())
+    prof = json.loads(read_text_bounded(PROFILES_PATH))
     e8_deltas = prof["profiles"]["taper_fast_bu_rp"]["deltas"]
     e8_r0 = [0.65] * 40
     # Note: E8 has redundancy_alpha=0.45 (~0.77 avg scale); approximate effective delta
@@ -393,13 +398,13 @@ def solve_joint_allocation(
         },
         "joint_profiles": joint_profiles,
     }
-    OUT_PATH.write_text(json.dumps(out, indent=2))
+    atomic_write_text(OUT_PATH, json.dumps(out, indent=2))
     print(f"\n[JointAlloc] Saved exact joint solutions to {OUT_PATH}", flush=True)
     return out
 
 
 def fit_empirical_kl_exponent(
-    pareto_path: Path = Path("/Users/Shared/projects/moe-hotroute/artifacts/pareto_report.json"),
+    pareto_path: Path = _ARTIFACTS_DIR / "pareto_report.json",
     subs: Optional[Sequence[float]] = None,
     kls: Optional[Sequence[float]] = None,
     clamp: Optional[Tuple[float, float]] = None,
@@ -427,7 +432,7 @@ def fit_empirical_kl_exponent(
             gamma = float(np.clip(gamma, clamp[0], clamp[1]))
         return {"a": round(float(np.exp(log_a)), 4), "gamma": round(float(gamma), 4), "r2": round(r2, 6)}
 
-    pq = json.loads(pareto_path.read_text())["quality"]
+    pq = json.loads(read_text_bounded(pareto_path))["quality"]
     base_mr = float(pq["exact"]["cold_miss_rate"])
     subs_arr = np.array([base_mr - float(pq[k]["cold_miss_rate"]) for k in ("uniform_d020", "uniform_d040", "uniform_d070")], dtype=np.float64)
     kls_arr = np.array([float(pq[k]["kl_mean"]) for k in ("uniform_d020", "uniform_d040", "uniform_d070")], dtype=np.float64)
@@ -643,15 +648,15 @@ def solve_model_joint_profiles(
         lo_lam = 1e-4 * kl_scale
         hi_lam = 2e3 * kl_scale
 
-        def _solve_lam(lm: float) -> Tuple[List[int], List[float], float, float, float]:
+        def _solve_lam(lm: float, _tables=tables, _r0s=r0s) -> Tuple[List[int], List[float], float, float, float]:
             c_l, d_l = solve_generic_joint_allocation(
-                layer_tables=tables,
+                layer_tables=_tables,
                 total_slots=total_slots,
                 lam_miss=lm,
                 layer_priorities=priorities,
                 cap_bounds=(cap_lo, cap_hi),
             )
-            mr_l, kl_l = _eval_exact_profile(c_l, d_l, r0s)
+            mr_l, kl_l = _eval_exact_profile(c_l, d_l, _r0s)
             return c_l, d_l, mr_l, kl_l, lm
 
         # Expand hi_lam if needed so upper bracket achieves target_mr (when feasible)
@@ -763,7 +768,7 @@ def register_luckyroute_v3_profiles(
         ("lucky_pareto_v3", 0.75, 0.50, 0.75, 0.26, 2.60, 0.30),
         ("lucky_speed_v3", 1.25, 0.55, 0.80, 0.32, 2.70, 0.25),
     ]
-    prof_doc = json.loads(profiles_path.read_text())
+    prof_doc = json.loads(read_text_bounded(profiles_path))
     summary: Dict[str, Any] = {}
     for pname, lm, r0_sh, r0_mid, max_d_sh, max_d_dp, red_alpha in specs:
         r0s = [r0_sh if l < 12 else (r0_mid if l < 24 else 1.0) for l in range(40)]
@@ -824,7 +829,7 @@ def register_luckyroute_v3_profiles(
         }
         print(f"[LuckyRoute-v3] Registered {pname}: {summary[pname]}", flush=True)
 
-    profiles_path.write_text(json.dumps(prof_doc, indent=2))
+    atomic_write_text(profiles_path, json.dumps(prof_doc, indent=2))
     return summary
 
 

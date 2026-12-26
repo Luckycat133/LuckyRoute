@@ -9,7 +9,7 @@ used for top-k weight normalization):
 where:
   - Uniform mode (ablation): cold_penalty_L[e] = delta
   - Sensitivity-allocated mode: cold_penalty_L[e] = delta_L^* (solved via
-    convex/greedy marginal-KL knapsack across all 40 layers)
+    convex/greedy marginal-KL knapsack across all layers)
   - Redundancy-modulated mode: cold_penalty_L[e] = delta_L^* * (1 - alpha + alpha * red(e, R_L))
     where red(e, R_L) = max_{r in R_L} <u_e, u_r> is computed live from the
     compact 32-dim expert embeddings so cold experts with a near-twin in RAM
@@ -19,11 +19,14 @@ where:
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+
+from ._safety import read_text_bounded, require_positive_int, safe_topk_indices
 
 
 @dataclass
@@ -46,13 +49,19 @@ def solve_sensitivity_allocation(
     until the average miss rate across all layers <= target_avg_miss_rate.
     """
     n_layers = len(curves)
+    if n_layers == 0:
+        raise ValueError("curves must contain at least one layer")
+    if not math.isfinite(target_avg_miss_rate):
+        raise ValueError(f"target_avg_miss_rate must be finite, got {target_avg_miss_rate}")
+    for c in curves:
+        n_pts = len(c.deltas)
+        if n_pts == 0 or len(c.miss_rates) != n_pts or len(c.kl_divs) != n_pts:
+            raise ValueError(f"Layer {c.layer} sensitivity curve arrays must be non-empty and equal length")
+
     idx = [0] * n_layers
 
     def cur_avg_miss() -> float:
         return sum(curves[l].miss_rates[idx[l]] for l in range(n_layers)) / n_layers
-
-    def cur_sum_kl() -> float:
-        return sum(curves[l].kl_divs[idx[l]] for l in range(n_layers))
 
     while cur_avg_miss() > target_avg_miss_rate:
         best_choice: Optional[Tuple[float, int, int]] = None
@@ -61,15 +70,16 @@ def solve_sensitivity_allocation(
             i = idx[l]
             if i + 1 >= len(c.deltas):
                 continue
-            # Look ahead to all higher delta points to skip local non-convexities
             best_ratio_l = float("inf")
             best_j_l = -1
             for j in range(i + 1, len(c.deltas)):
                 saved = c.miss_rates[i] - c.miss_rates[j]
-                if saved <= 1e-7:
+                if not math.isfinite(saved) or saved <= 1e-7:
                     continue
-                dkl = max(c.kl_divs[j] - c.kl_divs[i], 0.0)
-                ratio = dkl / saved
+                dkl = c.kl_divs[j] - c.kl_divs[i]
+                if not math.isfinite(dkl):
+                    continue
+                ratio = max(dkl, 0.0) / saved
                 if ratio < best_ratio_l:
                     best_ratio_l = ratio
                     best_j_l = j
@@ -99,20 +109,27 @@ def compute_dynamic_redundancy(
     in_ram_mask: np.ndarray,
 ) -> np.ndarray:
     """For each expert e in [0..E-1], compute max_{r in R_L} <u_e, u_r> in [0, 1]."""
-    u = expert_embs_layer.astype(np.float32)  # [E, 32]
-    ram_idx = np.where(in_ram_mask)[0]
+    u = np.asarray(expert_embs_layer, dtype=np.float32)  # [E, D]
+    mask = np.asarray(in_ram_mask, dtype=bool)
+    if u.ndim != 2 or mask.ndim != 1 or mask.shape[0] != u.shape[0]:
+        raise ValueError("expert_embs_layer must be [E, D] and in_ram_mask must be [E]")
+    if u.shape[0] == 0:
+        return np.zeros(0, dtype=np.float32)
+    ram_idx = np.where(mask)[0]
     if ram_idx.size == 0:
         return np.zeros(u.shape[0], dtype=np.float32)
     sims = u @ u[ram_idx].T  # [E, |R_L|]
+    sims = np.where(np.isfinite(sims), sims, 0.0)
     max_sim = np.max(sims, axis=-1)
     return np.clip(max_sim, 0.0, 1.0)
 
 
 def offline_miss_curve_summary(data_dir: Path, deltas: Sequence[float]) -> Dict[str, object]:
     """Quickly compute exact offline cold-miss reduction curve on val_prefill across deltas."""
-    meta = json.loads((data_dir / "meta.json").read_text())
-    n_layers = int(meta["n_layers"])
-    topk = int(meta["topk"])
+    data_dir = Path(data_dir)
+    meta = json.loads(read_text_bounded(data_dir / "meta.json"))
+    n_layers = require_positive_int(meta["n_layers"], "n_layers")
+    topk = require_positive_int(meta["topk"], "topk")
     gate_b = np.load(data_dir / "gate_biases_fp32.npy")
     hot_mask = np.load(data_dir / "hot_mask_048.npy")
 
@@ -123,10 +140,12 @@ def offline_miss_curve_summary(data_dir: Path, deltas: Sequence[float]) -> Dict[
         sc = np.load(data_dir / "val_prefill" / f"scores_L{lid:02d}.npy").astype(np.float32)
         eff0 = sc + gate_b[lid][None, :]
         hot = hot_mask[lid].astype(bool)
-        n = eff0.shape[0]
+        n = int(eff0.shape[0])
+        if n == 0:
+            raise ValueError(f"Empty validation scores at layer {lid}")
         for d in deltas:
-            eff = eff0 - np.where(hot[None, :], 0.0, d) if d > 0 else eff0
-            top = np.argpartition(-eff, topk, axis=-1)[:, :topk]
+            eff = eff0 - np.where(hot[None, :], 0.0, float(d)) if d > 0 else eff0
+            top = safe_topk_indices(eff, topk, axis=-1)
             cold = int(np.sum(~hot[top]))
             per_layer_miss[f"{d:.3f}"].append(cold / (n * topk))
 
