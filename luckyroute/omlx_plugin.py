@@ -18,19 +18,104 @@ Design goals:
 from __future__ import annotations
 
 import json
+import math
+import os
 import re
 import threading
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-import mlx.core as mx
-import mlx.nn as nn
+import numpy as np
 
-
-from .metal_kernels import route_batch_union_metal, route_softmax_batch_union_metal
+from .dynamic_router import (
+    EntropyGateConfig,
+    compute_entropy_concentration_gate,
+    compute_softmax_entropy_gate,
+    route_entropy_gated_batch_union_numpy,
+    route_softmax_entropy_gated_batch_union_numpy,
+)
+from .online_luckyroute import (
+    CoActivationCliqueConfig,
+    OnlineCoActivationTracker,
+    OnlineLuckyRouteConfig,
+    OnlineSelfCalibratingLuckyRoute,
+    ZeroShotSensitivityConfig,
+    ZeroShotSensitivityProxy,
+    hamilton_round_capacities,
+    project_box_simplex_kl,
+)
 
 _DLR_PAIR_W1_RE = re.compile(r"^dlr_L(\d+)_to_L(\d+)_w1$")
+
+# Opt-in LuckyRoute vNext environment flags (all default "0" for 100% backwards compatibility)
+ENV_ENTROPY_GATE = "OMLX_HOTROUTE_ENTROPY_GATE"
+ENV_ZERO_SHOT_ONLINE = "OMLX_HOTROUTE_ZERO_SHOT_ONLINE"
+ENV_CLIQUE_PREFETCH = "OMLX_HOTROUTE_CLIQUE_PREFETCH"
+
+_TRUTHY_ENV = frozenset({"1", "true", "yes", "on"})
+_FALSY_ENV = frozenset({"0", "false", "no", "off"})
+_OFF_PROFILES = frozenset({"", "off", "none", "0", "exact"})
+
+_MLX_CACHE: Dict[str, Any] = {}
+
+
+def _env_flag(name: str, default: bool = False) -> bool:
+    raw = os.environ.get(name)
+    if raw is None or raw.strip() == "":
+        return default
+    val = raw.strip().lower()
+    if val in _TRUTHY_ENV:
+        return True
+    if val in _FALSY_ENV:
+        return False
+    return default
+
+
+def _is_mx_array(obj: Any) -> bool:
+    return obj is not None and type(obj).__module__.startswith("mlx")
+
+
+def _get_mx() -> Any:
+    mod = _MLX_CACHE.get("mx")
+    if mod is None:
+        import mlx.core as mx
+
+        _MLX_CACHE["mx"] = mx
+        mod = mx
+    return mod
+
+
+def _get_nn() -> Any:
+    mod = _MLX_CACHE.get("nn")
+    if mod is None:
+        import mlx.nn as nn
+
+        _MLX_CACHE["nn"] = nn
+        mod = nn
+    return mod
+
+
+def _get_metal_kernels() -> Tuple[Any, Any, Any, Any]:
+    fns = _MLX_CACHE.get("metal_kernels")
+    if fns is None:
+        from .dynamic_router import (
+            route_entropy_gated_batch_union_metal,
+            route_softmax_entropy_gated_batch_union_metal,
+        )
+        from .metal_kernels import (
+            route_batch_union_metal,
+            route_softmax_batch_union_metal,
+        )
+
+        fns = (
+            route_batch_union_metal,
+            route_softmax_batch_union_metal,
+            route_entropy_gated_batch_union_metal,
+            route_softmax_entropy_gated_batch_union_metal,
+        )
+        _MLX_CACHE["metal_kernels"] = fns
+    return fns
 
 
 @dataclass
@@ -66,16 +151,31 @@ class HotRouteConfig:
     layer_aware_spec_slope: bool = False
     # Opt-in online shift-aware deep-layer penalty boost (strictly deep layers only; never perturbs shallow)
     adaptive_shift_boost: bool = False
+    # Opt-in LuckyRoute vNext modes (None -> reads corresponding env flag, which defaults to "0"/False)
+    entropy_gate: Optional[bool] = None
+    entropy_gate_cfg: Optional[EntropyGateConfig] = None
+    zero_shot_online: Optional[bool] = None
+    online_target_miss_rate: Optional[float] = None
+    online_lam_miss_init: float = 0.15
+    online_rebalance_interval: int = 4
+    online_empty_slot_exact_warmup: bool = True
+    clique_prefetch: Optional[bool] = None
+    clique_prefetch_k: int = 2
+    clique_prefetch_threshold: float = 0.50
+    clique_markov_weight: float = 0.45
+    clique_track_horizon2: bool = True
+    clique_evict_weight: float = 0.85
+    clique_switch_boost_mult: float = 2.0
 
 
 class HotRouteRuntime:
-    """Holds compact (<20 MB) Head 1 + Head 2 GPU tensors for live oMLX inference."""
+    """Holds compact (<20 MB) Head 1 + Head 2 GPU tensors and optional vNext controllers for live oMLX inference."""
 
     def __init__(
         self,
         cfg: HotRouteConfig,
         n_layers: int = 40,
-        shared_head2: Optional[Tuple[Dict[int, Tuple[mx.array, mx.array]], Dict[int, Tuple[mx.array, mx.array]], Optional[mx.array]]] = None,
+        shared_head2: Optional[Tuple[Dict[int, Tuple[Any, Any]], Dict[int, Tuple[Any, Any]], Optional[Any]]] = None,
     ):
         self.cfg = cfg
         self.n_layers = n_layers
@@ -90,28 +190,91 @@ class HotRouteRuntime:
         self.caps_resident_fraction: Optional[float] = cfg.caps_resident_fraction
         self.deltas: List[float] = list(cfg.deltas) if cfg.deltas else [0.0] * n_layers
         self.redundancy_alpha = float(cfg.redundancy_alpha)
-        self.head2_m1: Dict[int, Tuple[mx.array, mx.array]] = {}
-        self.head2_m2: Dict[int, Tuple[mx.array, mx.array]] = {}
-        self.head2_dlr_m1: Dict[int, Tuple[mx.array, mx.array, mx.array, mx.array]] = {}
-        self.head2_dlr_m2: Dict[int, Tuple[mx.array, mx.array, mx.array, mx.array]] = {}
-        self.expert_embs: Optional[mx.array] = None  # [L, E, 32] float32
-        self.expert_sims: Optional[mx.array] = None  # [L, E, E] float16 precomputed u @ u.T
-        self._red_cache: Dict[int, Tuple[int, int, int, mx.array, Any]] = {}
+        self.head2_m1: Dict[int, Tuple[Any, Any]] = {}
+        self.head2_m2: Dict[int, Tuple[Any, Any]] = {}
+        self.head2_dlr_m1: Dict[int, Tuple[Any, Any, Any, Any]] = {}
+        self.head2_dlr_m2: Dict[int, Tuple[Any, Any, Any, Any]] = {}
+        self.expert_embs: Optional[Any] = None  # [L, E, 32] float32
+        self.expert_sims: Optional[Any] = None  # [L, E, E] float16 precomputed u @ u.T
+        self._red_cache: Dict[int, Tuple[int, int, int, int, Any, Any]] = {}
         self._eff_bias_cache: Dict[
-            int, Tuple[Tuple[int, int, float, int, Tuple[int, ...], int], mx.array, mx.array, mx.array]
+            int, Tuple[Tuple[int, int, float, int, Tuple[int, ...], int, int], Any, Any, Any]
         ] = {}
-        self._pos_scale_cache: Dict[Tuple[int, int, int], mx.array] = {}
-        self._rank_scale_cache: Dict[Tuple[int, int, int], mx.array] = {}
-        self._rscale_cache: Dict[Tuple[int, float], mx.array] = {}
-        self._ones_pos_1 = mx.ones((1,), dtype=mx.float32)
-        mx.eval(self._ones_pos_1)
+        self._pos_scale_cache: Dict[Tuple[int, int, int], Any] = {}
+        self._rank_scale_cache: Dict[Tuple[int, int, int], Any] = {}
+        self._rscale_cache: Dict[Tuple[int, float], Any] = {}
+        self._gate_params_mx_cache: Dict[Tuple[int, bool], Any] = {}
+        self._ones_pos_1: Optional[Any] = None
         self._miss_ewma: Dict[int, float] = {i: 0.0 for i in range(n_layers)}
+
+        # Resolve opt-in LuckyRoute vNext modes (strictly inactive when cfg.mode == "off")
+        routing_active = cfg.mode not in ("off", "prefetch")
+        self.entropy_gate_enabled: bool = routing_active and (
+            bool(cfg.entropy_gate) if cfg.entropy_gate is not None else _env_flag(ENV_ENTROPY_GATE, False)
+        )
+        self.zero_shot_online_enabled: bool = routing_active and (
+            bool(cfg.zero_shot_online) if cfg.zero_shot_online is not None else _env_flag(ENV_ZERO_SHOT_ONLINE, False)
+        )
+        self.clique_prefetch_enabled: bool = (cfg.mode != "off") and (
+            bool(cfg.clique_prefetch) if cfg.clique_prefetch is not None else _env_flag(ENV_CLIQUE_PREFETCH, False)
+        )
+
+        # Entropy-gate configs (zero extra parameters; separate canonical defaults for score vs softmax)
+        self._score_gate_cfg: EntropyGateConfig = cfg.entropy_gate_cfg or EntropyGateConfig()
+        self._softmax_gate_cfg: EntropyGateConfig = cfg.entropy_gate_cfg or EntropyGateConfig.for_softmax_router()
+
+        # Zero-Shot Online Self-Calibration state (O(1) per layer, zero GPU sync)
+        self.sensitivity_proxy: Optional[ZeroShotSensitivityProxy] = None
+        self.online_controller: Optional[OnlineSelfCalibratingLuckyRoute] = None
+        self._online_delta_version: int = 0
+        self._online_pass_count: int = 0
+        self._online_lam_miss: float = float(cfg.online_lam_miss_init)
+        self._online_miss_ema: np.ndarray = np.zeros(self.n_layers, dtype=np.float64)
+        self._online_seen_layer: np.ndarray = np.zeros(self.n_layers, dtype=bool)
+        if self.zero_shot_online_enabled:
+            self.sensitivity_proxy = ZeroShotSensitivityProxy(
+                n_layers=self.n_layers,
+                cfg=ZeroShotSensitivityConfig(),
+            )
+            # Cold-start exact routing (0.0-ULP until online self-calibration warms up)
+            self.deltas = [0.0] * self.n_layers
+            if self.n_experts > 0:
+                self._init_online_controller(
+                    n_experts=self.n_experts,
+                    topk=self.topk if self.topk > 0 else 6,
+                    resident_fraction=self.caps_resident_fraction if self.caps_resident_fraction is not None else 0.50,
+                )
+
+        # Online Cross-Layer Co-Activation Clique Prefetch + Eviction Protection state (O(k*B) CPU)
+        self.clique_tracker: Optional[OnlineCoActivationTracker] = None
+        self._clique_step: int = 0
+        self._clique_last_lid: int = -1
+        self._clique_last_experts: Dict[int, np.ndarray] = {}
+        self._clique_act_fast: Optional[np.ndarray] = None
+        self._clique_miss_short: np.ndarray = np.full(self.n_layers, 0.15, dtype=np.float64)
+        self._clique_miss_long: np.ndarray = np.full(self.n_layers, 0.15, dtype=np.float64)
+        self._clique_in_switch: np.ndarray = np.zeros(self.n_layers, dtype=bool)
+        self._clique_pf_pin_step: Dict[int, Dict[int, int]] = {i: {} for i in range(self.n_layers)}
+        self._clique_pf_pending: Dict[int, Dict[int, int]] = {i: {} for i in range(self.n_layers)}
+        self.clique_stats: Dict[str, int] = {
+            "prefetches_issued": 0,
+            "prefetch_immediate_hits": 0,
+            "prefetch_window_hits": 0,
+            "switch_events": 0,
+            "observations": 0,
+        }
+        if self.clique_prefetch_enabled and self.n_experts > 0:
+            self._init_clique_tracker(
+                n_experts=self.n_experts,
+                topk=self.topk if self.topk > 0 else 6,
+            )
 
         if shared_head2 is not None:
             self.head2_m1, self.head2_m2, self.expert_embs = shared_head2[:3]
             if len(shared_head2) >= 5:
                 self.head2_dlr_m1, self.head2_dlr_m2 = shared_head2[3], shared_head2[4]
         elif cfg.head2_weights_path is not None and Path(cfg.head2_weights_path).exists():
+            mx = _get_mx()
             raw = mx.load(str(cfg.head2_weights_path))
             if "expert_embeddings" in raw:
                 self.expert_embs = raw["expert_embeddings"].astype(mx.float32)
@@ -172,21 +335,184 @@ class HotRouteRuntime:
             if self.expert_embs is not None:
                 mx.eval(self.expert_embs)
         if self.expert_embs is not None and self.redundancy_alpha > 0.0:
-            # Precompute [L, E, E] fp16 cosine similarity once (11.8 MB) -> 0 matmuls at runtime!
-            self.expert_sims = (self.expert_embs @ mx.transpose(self.expert_embs, (0, 2, 1))).astype(mx.float16)
-            mx.eval(self.expert_sims)
+            if _is_mx_array(self.expert_embs):
+                mx = _get_mx()
+                # Precompute [L, E, E] fp16 cosine similarity once (11.8 MB) -> 0 matmuls at runtime!
+                self.expert_sims = (self.expert_embs @ mx.transpose(self.expert_embs, (0, 2, 1))).astype(mx.float16)
+                mx.eval(self.expert_sims)
+            else:
+                embs_np = np.asarray(self.expert_embs, dtype=np.float32)
+                self.expert_sims = np.matmul(embs_np, np.transpose(embs_np, (0, 2, 1))).astype(np.float16)
+
+    def _get_ones_pos_1(self) -> Any:
+        if self._ones_pos_1 is None:
+            mx = _get_mx()
+            self._ones_pos_1 = mx.ones((1,), dtype=mx.float32)
+            mx.eval(self._ones_pos_1)
+        return self._ones_pos_1
+
+    def _get_gate_params_mx(self, is_softmax: bool) -> Any:
+        key = (threading.get_ident(), bool(is_softmax))
+        arr = self._gate_params_mx_cache.get(key)
+        if arr is None:
+            mx = _get_mx()
+            gcfg = self._softmax_gate_cfg if is_softmax else self._score_gate_cfg
+            arr = mx.array(gcfg.as_array(), dtype=mx.float32)
+            mx.eval(arr)
+            self._gate_params_mx_cache[key] = arr
+        return arr
+
+    def _init_online_controller(
+        self,
+        n_experts: int,
+        topk: int,
+        resident_fraction: float = 0.50,
+    ) -> None:
+        """Initialize Zero-Shot Sensitivity Proxy + OnlineSelfCalibratingLuckyRoute with zero offline calibration."""
+        ne = max(2, int(n_experts))
+        tk = max(1, min(int(topk), ne - 1))
+        rf = float(np.clip(resident_fraction, 0.10, 0.99))
+        base_cap = min(ne, max(tk * 2, int(round(ne * rf))))
+        total_slots = base_cap * self.n_layers
+        cap_lo = max(tk * 2, int(round(ne * max(0.15, rf * 0.55))))
+        cap_hi = min(ne, max(cap_lo + 1, int(round(ne * min(1.0, rf * 1.65)))))
+        if cap_lo > base_cap:
+            cap_lo = base_cap
+        if cap_hi < base_cap:
+            cap_hi = base_cap
+        total_slots = int(np.clip(total_slots, self.n_layers * cap_lo, self.n_layers * cap_hi))
+        router_space = "softmax" if self.penalty_space == "logit" or self.score_func == "softmax" else "score"
+
+        online_cfg = OnlineLuckyRouteConfig(
+            n_layers=self.n_layers,
+            n_experts=ne,
+            topk=tk,
+            total_slots=total_slots,
+            cap_lo=cap_lo,
+            cap_hi=cap_hi,
+            router_space=router_space,
+            lam_miss_init=float(self.cfg.online_lam_miss_init),
+            target_miss_rate=self.cfg.online_target_miss_rate,
+            rebalance_interval=max(1, int(self.cfg.online_rebalance_interval)),
+            batch_union=bool(self.cfg.batch_union or True),
+            gate_cfg=self._softmax_gate_cfg if router_space == "softmax" else self._score_gate_cfg,
+        )
+        ctrl = OnlineSelfCalibratingLuckyRoute(online_cfg)
+        # Initialize Head 0 capacities from ZeroShotSensitivityProxy analytic prior (t = 0)
+        # while strictly conserving sum(caps) == total_slots and cap_lo <= C_L <= cap_hi!
+        a_hat = ctrl.sensitivity_proxy.estimate_sensitivity(normalize=True)
+        c_prior = project_box_simplex_kl(
+            np.power(np.maximum(a_hat, 1e-6), 0.30),
+            total_slots=total_slots,
+            cap_lo=cap_lo,
+            cap_hi=cap_hi,
+        )
+        caps_init = hamilton_round_capacities(c_prior, total_slots, cap_lo, cap_hi)
+        ctrl.c_cont = c_prior
+        ctrl.caps = caps_init
+        ctrl.deltas[:] = 0.0
+
+        self.n_experts = ne
+        self.topk = tk
+        self.online_controller = ctrl
+        self.sensitivity_proxy = ctrl.sensitivity_proxy
+        self.caps = [int(c) for c in caps_init]
+        self.caps_resident_fraction = rf
+        self.deltas = [0.0] * self.n_layers
+        self._online_lam_miss = float(ctrl.lam_miss)
+
+    def _ensure_online_controller(self, n_experts: int, topk: int = 6) -> Optional[OnlineSelfCalibratingLuckyRoute]:
+        if not self.zero_shot_online_enabled:
+            return None
+        if self.online_controller is None and n_experts > 0:
+            rf = self.caps_resident_fraction if self.caps_resident_fraction is not None else 0.50
+            self._init_online_controller(n_experts=n_experts, topk=topk, resident_fraction=rf)
+        return self.online_controller
+
+    def _init_clique_tracker(self, n_experts: int, topk: int = 6) -> None:
+        ne = max(2, int(n_experts))
+        tk = max(1, min(int(topk), ne))
+        ccfg = CoActivationCliqueConfig(
+            n_layers=self.n_layers,
+            n_experts=ne,
+            topk=tk,
+            track_horizon2=bool(self.cfg.clique_track_horizon2),
+            prefetch_k=max(0, int(self.cfg.clique_prefetch_k)),
+            prefetch_threshold=float(self.cfg.clique_prefetch_threshold),
+            clique_evict_weight=float(self.cfg.clique_evict_weight),
+            switch_boost_mult=float(self.cfg.clique_switch_boost_mult),
+        )
+        self.n_experts = ne
+        if self.topk <= 0:
+            self.topk = tk
+        self.clique_tracker = OnlineCoActivationTracker(ccfg)
+        self._clique_act_fast = np.zeros((self.n_layers, ne), dtype=np.float32)
+
+    def _ensure_clique_tracker(self, n_experts: int, topk: int = 6) -> Optional[OnlineCoActivationTracker]:
+        if not self.clique_prefetch_enabled:
+            return None
+        if self.clique_tracker is None and n_experts > 0:
+            self._init_clique_tracker(n_experts=n_experts, topk=topk)
+        return self.clique_tracker
+
+    def get_layer_capacities(self) -> Optional[List[int]]:
+        """Return active per-layer Head 0 slot capacities (calibrated or zero-shot online)."""
+        if self.online_controller is not None:
+            return [int(c) for c in self.online_controller.caps]
+        return list(self.caps) if self.caps is not None else None
+
+    def vnext_status(self) -> Dict[str, Any]:
+        """Return a lightweight JSON-serializable summary of active vNext modes and counters."""
+        caps_cur = self.get_layer_capacities()
+        return {
+            "mode": self.cfg.mode,
+            "n_layers": self.n_layers,
+            "n_experts": self.n_experts,
+            "topk": self.topk,
+            "entropy_gate_enabled": self.entropy_gate_enabled,
+            "zero_shot_online_enabled": self.zero_shot_online_enabled,
+            "clique_prefetch_enabled": self.clique_prefetch_enabled,
+            "online_pass_count": self._online_pass_count,
+            "online_lam_miss": round(float(self._online_lam_miss), 6),
+            "total_slots": int(sum(caps_cur)) if caps_cur else 0,
+            "shallow_mean_delta": float(np.mean(self.deltas[: max(1, self.n_layers // 3)])),
+            "deep_mean_delta": float(np.mean(self.deltas[-max(1, self.n_layers // 3) :])),
+            "clique_stats": dict(self.clique_stats),
+            "clique_memory_bytes": int(self.clique_tracker.memory_bytes) if self.clique_tracker is not None else 0,
+        }
 
     @staticmethod
-    def _get_slot_table(slots_obj: Any) -> Optional[mx.array]:
-        """Extract live [E] slot table from DeepSeek-V4.1 `_slot_table_mx`, universal `cache.map`, or mx.array."""
+    def _get_slot_table(slots_obj: Any) -> Optional[Any]:
+        """Extract live [E] slot table from DeepSeek-V4.1 `_slot_table_mx`, universal `cache.map`, mx.array, or np.ndarray."""
         if slots_obj is None:
             return None
-        if isinstance(slots_obj, mx.array):
+        if _is_mx_array(slots_obj) or isinstance(slots_obj, np.ndarray):
             return slots_obj
         st_mx = getattr(slots_obj, "_slot_table_mx", None)
         if st_mx is None:
             st_mx = getattr(slots_obj, "map", None)
         return st_mx
+
+    def _is_cache_filling(self, cache_obj: Any, lid: int) -> bool:
+        """O(1) zero-GPU-sync Empty-Slot Exact Warmup Guard for live SlotCache / OffloadedExpert."""
+        if cache_obj is None:
+            return False
+        # Generic oMLX OffloadedExpert exposes a CPU list `free` of unoccupied slots
+        free = getattr(cache_obj, "free", None)
+        if free is not None and bool(free):
+            return True
+        if not (self.zero_shot_online_enabled and self.cfg.online_empty_slot_exact_warmup):
+            return False
+        alloc = getattr(cache_obj, "allocated", None)
+        cap = getattr(cache_obj, "capacity", None)
+        if isinstance(alloc, int) and isinstance(cap, int) and cap > 0 and alloc < cap:
+            return True
+        # Pure-CPU NumPy array check (zero GPU interaction!)
+        if isinstance(cache_obj, np.ndarray) and self.caps is not None and lid < len(self.caps):
+            n_res = int(np.sum(cache_obj)) if cache_obj.dtype == np.bool_ else int(np.sum(cache_obj >= 0))
+            if n_res < int(self.caps[lid]):
+                return True
+        return False
 
     def _rank0_scale(self, lid: int) -> float:
         if self.cfg.rank0_scales and lid < len(self.cfg.rank0_scales):
@@ -195,14 +521,36 @@ class HotRouteRuntime:
             return float(self.cfg.rank_scales[0])
         return 1.0
 
+    def _rank_scale_np(self, lid: int, topk: int) -> np.ndarray:
+        if self.cfg.rank0_scales and lid < len(self.cfg.rank0_scales):
+            return np.array([float(self.cfg.rank0_scales[lid])] + [1.0] * (topk - 1), dtype=np.float32)
+        if self.cfg.rank_scales and len(self.cfg.rank_scales) == topk:
+            return np.array(self.cfg.rank_scales, dtype=np.float32)
+        if self.cfg.rank_scales and len(self.cfg.rank_scales) >= 1:
+            return np.array([float(self.cfg.rank_scales[0])] + [1.0] * (topk - 1), dtype=np.float32)
+        return np.ones((topk,), dtype=np.float32)
+
+    def _pos_scale_np(self, lid: int, nb: int) -> np.ndarray:
+        if nb <= 1:
+            return np.ones((1,), dtype=np.float32)
+        if not self.cfg.layer_aware_spec_slope:
+            return (self.cfg.spec_anchor_scale + self.cfg.spec_pos_slope * np.arange(nb, dtype=np.float32)).astype(
+                np.float32
+            )
+        if lid < self._shallow_cutoff:
+            return np.ones((nb,), dtype=np.float32)
+        raw = self.cfg.spec_anchor_scale + 0.08 * np.arange(nb, dtype=np.float32)
+        return np.minimum(np.float32(1.35), raw).astype(np.float32)
+
     @staticmethod
     def _select_topk_with_rank0(
-        logits_2d: mx.array,
-        pen_2d: mx.array,
+        logits_2d: Any,
+        pen_2d: Any,
         topk: int,
         r0_scale: float,
-    ) -> mx.array:
+    ) -> Any:
         """Select top-k expert indices in logit space with optional rank-0 penalty scaling."""
+        mx = _get_mx()
         ne = int(logits_2d.shape[-1])
         if topk >= ne:
             nb = int(logits_2d.shape[0])
@@ -218,25 +566,48 @@ class HotRouteRuntime:
         rest = mx.argpartition(sel_rest, kth=-(topk - 1), axis=-1)[:, -(topk - 1) :]
         return mx.concatenate([r0, rest], axis=-1)
 
+    @staticmethod
+    def _select_topk_with_rank0_np(
+        logits_2d: np.ndarray,
+        pen_2d: np.ndarray,
+        topk: int,
+        r0_scale: float,
+    ) -> np.ndarray:
+        """Pure-CPU NumPy rank-0-protected top-k selection matching `_select_topk_with_rank0`."""
+        nb, ne = logits_2d.shape
+        if topk >= ne:
+            return np.broadcast_to(np.arange(ne, dtype=np.uint32)[None, :], (nb, ne)).copy()
+        if r0_scale >= 0.9999 or topk <= 1:
+            eff = logits_2d - (r0_scale * pen_2d if topk == 1 else pen_2d)
+            return np.argpartition(eff, kth=-topk, axis=-1)[:, -topk:].astype(np.uint32)
+        sel0 = logits_2d - np.float32(r0_scale) * pen_2d
+        r0 = np.argmax(sel0, axis=-1, keepdims=True)
+        sel_rest = (logits_2d - pen_2d).copy()
+        sel_rest[np.arange(nb)[:, None], r0] = np.float32(-np.inf)
+        rest = np.argpartition(sel_rest, kth=-(topk - 1), axis=-1)[:, -(topk - 1) :]
+        return np.concatenate([r0, rest], axis=-1).astype(np.uint32)
+
     def cold_penalty_vec(
         self,
         lid: int,
         cache_obj: Any,
         cache_ver: Optional[int] = None,
         apply_shift: bool = True,
-    ) -> Optional[mx.array]:
+    ) -> Optional[Any]:
         """Return [E] fp32 cold-expert penalty vector (0 for resident experts), or None if disabled.
 
         Accepts either a live cache/slots object exposing `_slot_table_mx` or `map` (with optional
-        `misses` counter), or a direct `mx.array` boolean mask / int32 slot table.
+        `misses` counter), or a direct `mx.array` / `np.ndarray` boolean mask or int32 slot table.
         """
         if self.cfg.mode in ("off", "prefetch"):
+            return None
+        if self._is_cache_filling(cache_obj, lid):
             return None
         delta = self.deltas[lid] if lid < len(self.deltas) else 0.0
         if delta <= 0.0:
             return None
 
-        if isinstance(cache_obj, mx.array):
+        if _is_mx_array(cache_obj) or isinstance(cache_obj, np.ndarray):
             st_ref = cache_obj
             ver = int(cache_ver) if cache_ver is not None else -1
         else:
@@ -251,46 +622,503 @@ class HotRouteRuntime:
 
         # Fast-path cache hit BEFORE launching any GPU `st_ref >= 0` or redundancy ops!
         tid = threading.get_ident()
+        dver = self._online_delta_version
         base_pen = None
         if ver >= 0:
             cached = self._red_cache.get(lid)
-            if cached is not None and cached[0] == tid and cached[1] == ver and cached[2] == id(st_ref):
-                base_pen = cached[3]
+            if (
+                cached is not None
+                and cached[0] == tid
+                and cached[1] == ver
+                and cached[2] == id(st_ref)
+                and cached[3] == dver
+            ):
+                base_pen = cached[4]
 
         if base_pen is None:
-            in_ram = st_ref if st_ref.dtype == mx.bool_ else (st_ref >= 0)
-            if (
-                self.redundancy_alpha > 0.0
-                and self.expert_embs is not None
-                and lid < int(self.expert_embs.shape[0])
-            ):
-                if self.expert_sims is not None:
-                    sims = self.expert_sims[lid].astype(mx.float32)
+            if _is_mx_array(st_ref):
+                mx = _get_mx()
+                in_ram = st_ref if st_ref.dtype == mx.bool_ else (st_ref >= 0)
+                if (
+                    self.redundancy_alpha > 0.0
+                    and self.expert_embs is not None
+                    and lid < int(self.expert_embs.shape[0])
+                ):
+                    if self.expert_sims is not None:
+                        sims = self.expert_sims[lid].astype(mx.float32)
+                    else:
+                        u = self.expert_embs[lid]
+                        sims = u @ u.T
+                    sims_ram = mx.where(in_ram[None, :], sims, -1.0)
+                    red = mx.clip(mx.max(sims_ram, axis=-1), 0.0, 1.0)
+                    scale = (1.0 - self.redundancy_alpha) + self.redundancy_alpha * red
+                    base_pen = mx.where(in_ram, 0.0, delta * scale)
                 else:
-                    u = self.expert_embs[lid]
-                    sims = u @ u.T
-                sims_ram = mx.where(in_ram[None, :], sims, -1.0)
-                red = mx.clip(mx.max(sims_ram, axis=-1), 0.0, 1.0)
-                scale = (1.0 - self.redundancy_alpha) + self.redundancy_alpha * red
-                base_pen = mx.where(in_ram, 0.0, delta * scale)
+                    base_pen = mx.where(in_ram, 0.0, delta)
             else:
-                base_pen = mx.where(in_ram, 0.0, delta)
+                st_np = np.asarray(st_ref)
+                in_ram_np = st_np if st_np.dtype == np.bool_ else (st_np >= 0)
+                if (
+                    self.redundancy_alpha > 0.0
+                    and self.expert_embs is not None
+                    and lid < int(self.expert_embs.shape[0])
+                ):
+                    if self.expert_sims is not None:
+                        sims_np = np.asarray(self.expert_sims[lid], dtype=np.float32)
+                    else:
+                        u_np = np.asarray(self.expert_embs[lid], dtype=np.float32)
+                        sims_np = u_np @ u_np.T
+                    sims_ram_np = np.where(in_ram_np[None, :], sims_np, np.float32(-1.0))
+                    red_np = np.clip(np.max(sims_ram_np, axis=-1), np.float32(0.0), np.float32(1.0))
+                    scale_np = (1.0 - self.redundancy_alpha) + self.redundancy_alpha * red_np
+                    base_pen = np.where(in_ram_np, np.float32(0.0), np.float32(delta) * scale_np).astype(np.float32)
+                else:
+                    base_pen = np.where(in_ram_np, np.float32(0.0), np.float32(delta)).astype(np.float32)
             if ver >= 0:
-                self._red_cache[lid] = (tid, ver, id(st_ref), base_pen, st_ref)
+                self._red_cache[lid] = (tid, ver, id(st_ref), dver, base_pen, st_ref)
 
         if apply_shift:
             shift_scale = self._shift_scale(lid)
             if shift_scale != 1.0:
-                return base_pen * shift_scale
+                return base_pen * (np.float32(shift_scale) if isinstance(base_pen, np.ndarray) else shift_scale)
         return base_pen
 
-    def record_layer_miss(self, lid: int, n_miss: int, n_routes: int) -> None:
-        """Update per-layer EWMA miss rate (alpha=0.15) for online topic-shift detection."""
-        if n_routes <= 0:
+    def _invalidate_penalty_caches(self) -> None:
+        self._online_delta_version += 1
+        self._red_cache.clear()
+        self._eff_bias_cache.clear()
+
+    def _online_step_from_telemetry(self) -> None:
+        """O(n_layers) zero-GPU-sync online Primal-Dual KKT update for zero-shot self-calibration."""
+        if not self.zero_shot_online_enabled or self.sensitivity_proxy is None:
             return
-        rate = max(0.0, min(1.0, float(n_miss) / float(n_routes)))
-        prev = self._miss_ewma.get(lid, 0.0)
-        self._miss_ewma[lid] = 0.85 * prev + 0.15 * rate
+        step = self._online_pass_count
+        p_conv = 1.65
+        s_scale = 0.05
+        sens_scale = 0.015
+        min_sub = 0.001
+        max_sub = 0.30
+        max_mult = 2.5
+
+        if self.online_controller is not None:
+            ocfg = self.online_controller.cfg
+            p_conv = float(ocfg.kl_power)
+            s_scale = float(ocfg.sub_scale)
+            sens_scale = float(ocfg.sensitivity_scale)
+            min_sub = float(ocfg.min_sub_target)
+            max_sub = float(ocfg.max_sub_target)
+            max_mult = float(ocfg.max_delta_margin_mult)
+
+        a_hat = self.sensitivity_proxy.estimate_sensitivity(normalize=True)
+        a_eff = sens_scale * a_hat
+        lam = float(self._online_lam_miss)
+
+        # KKT optimality: p * a_eff_L * s^(p-1) / s_scale^p == lam_miss
+        s_target = s_scale * np.power(
+            (lam * s_scale) / np.maximum(p_conv * a_eff, 1e-10),
+            1.0 / (p_conv - 1.0),
+        )
+        s_target = np.clip(s_target, 0.0, max_sub)
+        s_target = np.where(s_target < min_sub, 0.0, s_target)
+
+        # Scale-invariant margin units (score-space default ~0.25, logit/softmax-space ~1.0)
+        default_margin = 1.0 if (self.penalty_space == "logit" or self.score_func == "softmax") else 0.25
+        if bool(np.any(self.sensitivity_proxy._has_router_obs)):
+            margin_scale = np.where(
+                self.sensitivity_proxy._has_router_obs,
+                np.maximum(self.sensitivity_proxy.ema_margin, 1e-4),
+                default_margin,
+            )
+        else:
+            margin_scale = np.full(self.n_layers, default_margin, dtype=np.float64)
+
+        obs_miss = self._online_miss_ema
+        desired_sub = np.minimum(s_target, np.maximum(obs_miss, 0.0))
+        target_deltas = np.where(
+            s_target <= 0.0,
+            0.0,
+            np.clip(
+                margin_scale * (desired_sub / max(s_scale, 1e-4)),
+                0.0,
+                max_mult * margin_scale,
+            ),
+        )
+        cur_deltas = np.asarray(self.deltas, dtype=np.float64)
+        alpha_d = min(0.50, max(0.15, 0.45 / math.sqrt(float(step + 1))))
+        new_deltas = np.where(
+            s_target <= 0.0,
+            0.0,
+            (1.0 - alpha_d) * cur_deltas + alpha_d * target_deltas,
+        )
+
+        # Optional Dual Ascent on lam_miss when a target miss rate budget is configured
+        if self.cfg.online_target_miss_rate is not None:
+            mean_obs = float(np.mean(obs_miss))
+            eta_l = 0.25 / math.sqrt(float(step + 1))
+            err = mean_obs - float(self.cfg.online_target_miss_rate)
+            self._online_lam_miss = float(
+                np.clip(
+                    lam * math.exp(float(np.clip(eta_l * err * 20.0, -0.5, 0.5))),
+                    0.01,
+                    5.0,
+                )
+            )
+            if self.online_controller is not None:
+                self.online_controller.lam_miss = self._online_lam_miss
+
+        # Online Primal Entropic Mirror Descent on Head 0 capacities (exact sum == total_slots)
+        if self.online_controller is not None:
+            ctrl = self.online_controller
+            grad_c = -(obs_miss * lam + a_eff * np.power(np.maximum(desired_sub, 1e-4), p_conv - 1.0))
+            g_std = float(np.std(grad_c))
+            if g_std > 1e-12:
+                g_norm = (grad_c - float(np.mean(grad_c))) / g_std
+                eta_c = float(ctrl.cfg.eta_cap) / math.sqrt(float(step + 1))
+                ctrl.c_cont = project_box_simplex_kl(
+                    ctrl.c_cont * np.exp(-eta_c * g_norm),
+                    total_slots=ctrl.cfg.total_slots,
+                    cap_lo=ctrl.cfg.cap_lo,
+                    cap_hi=ctrl.cfg.cap_hi,
+                )
+                if (step + 1) % max(1, int(ctrl.cfg.rebalance_interval)) == 0:
+                    ctrl.caps = hamilton_round_capacities(
+                        ctrl.c_cont,
+                        ctrl.cfg.total_slots,
+                        ctrl.cfg.cap_lo,
+                        ctrl.cfg.cap_hi,
+                    )
+                    self.caps = [int(c) for c in ctrl.caps]
+            ctrl.deltas = new_deltas.copy()
+
+        self._online_pass_count += 1
+        if float(np.max(np.abs(new_deltas - cur_deltas))) > 1e-6:
+            self.deltas = [float(d) for d in new_deltas]
+            self._invalidate_penalty_caches()
+
+    def online_step_update(
+        self,
+        layer_scores_or_logits: Sequence[np.ndarray],
+        layer_biases: Optional[Sequence[Optional[np.ndarray]]] = None,
+        layer_resident_masks: Optional[Sequence[np.ndarray]] = None,
+        layer_h_norms: Optional[Sequence[Optional[float]]] = None,
+        use_entropy_gate: Optional[bool] = None,
+    ) -> Optional[Any]:
+        """Full Primal-Dual Mirror Descent step using CPU router tensors (zero GPU sync)."""
+        if not self.zero_shot_online_enabled or len(layer_scores_or_logits) == 0:
+            return None
+        first = np.asarray(layer_scores_or_logits[0])
+        ne = int(first.shape[-1])
+        ctrl = self._ensure_online_controller(ne, topk=self.topk if self.topk > 0 else 6)
+        if ctrl is None:
+            return None
+        tel = ctrl.step_update(
+            layer_scores_or_logits=layer_scores_or_logits,
+            layer_biases=layer_biases,
+            layer_resident_masks=layer_resident_masks,
+            layer_h_norms=layer_h_norms,
+            use_entropy_gate=self.entropy_gate_enabled if use_entropy_gate is None else bool(use_entropy_gate),
+        )
+        self.deltas = [float(d) for d in ctrl.deltas]
+        self.caps = [int(c) for c in ctrl.caps]
+        self._online_lam_miss = float(ctrl.lam_miss)
+        self._online_pass_count = int(ctrl.step_count)
+        self._invalidate_penalty_caches()
+        return tel
+
+    def apply_online_capacities(self, slot_caches: Optional[Sequence[Any]] = None) -> Tuple[List[int], int]:
+        """Return current budget-conserving capacities and optionally resize compatible SlotCache objects."""
+        caps = self.get_layer_capacities()
+        if caps is None:
+            return [], 0
+        resized = 0
+        if slot_caches is not None and len(slot_caches) == len(caps):
+            for cache_obj, new_cap in zip(slot_caches, caps):
+                if cache_obj is None:
+                    continue
+                fn = getattr(cache_obj, "resize_capacity", None) or getattr(cache_obj, "set_capacity", None)
+                if callable(fn):
+                    fn(int(new_cap))
+                    resized += 1
+        return caps, resized
+
+    def record_layer_experts(
+        self,
+        lid: int,
+        selected_experts: Sequence[int] | np.ndarray,
+        n_miss: Optional[int] = None,
+        n_routes: Optional[int] = None,
+    ) -> None:
+        """O(k*B) causal CPU observation hook for OnlineCoActivationTracker + clique hit tracking."""
+        if not self.clique_prefetch_enabled or lid < 0 or lid >= self.n_layers:
+            return
+        raw = np.asarray(selected_experts, dtype=np.int64).ravel()
+        if raw.size == 0:
+            return
+        uniq = np.unique(raw)
+        max_id = int(np.max(uniq))
+        tracker = self._ensure_clique_tracker(
+            n_experts=max(self.n_experts, max_id + 1),
+            topk=self.topk if self.topk > 0 else max(1, int(uniq.size)),
+        )
+        if tracker is None:
+            return
+
+        # Advance step counter whenever a new forward pass wraps around to an earlier layer
+        if self._clique_last_lid >= 0 and lid <= self._clique_last_lid:
+            self._clique_step += 1
+            if self._clique_act_fast is not None:
+                self._clique_act_fast *= np.float32(tracker.cfg.clique_fast_gamma)
+        t = self._clique_step
+        self._clique_last_lid = lid
+        self.clique_stats["observations"] += 1
+
+        # Score prefetch immediate & window hits before recording new activity
+        pin_map = self._clique_pf_pin_step[lid]
+        pend_map = self._clique_pf_pending[lid]
+        for e_raw in uniq:
+            e = int(e_raw)
+            if pin_map.get(e) == t:
+                self.clique_stats["prefetch_immediate_hits"] += 1
+            p_ts = pend_map.get(e)
+            if p_ts is not None:
+                if (t - p_ts) <= 16:
+                    self.clique_stats["prefetch_window_hits"] += 1
+                pend_map.pop(e, None)
+            if self._clique_act_fast is not None and e < self._clique_act_fast.shape[1]:
+                self._clique_act_fast[lid, e] += np.float32(1.0)
+
+        # Causal co-activation update (L-1 -> L and L-2 -> L)
+        prev1 = self._clique_last_experts.get(lid - 1)
+        if prev1 is not None and lid >= 1:
+            tracker.update(lid - 1, prev1, uniq, step=t, horizon=1)
+        prev2 = self._clique_last_experts.get(lid - 2)
+        if prev2 is not None and lid >= 2 and tracker.track_h2:
+            tracker.update(lid - 2, prev2, uniq, step=t, horizon=2)
+        self._clique_last_experts[lid] = uniq
+
+        # Per-layer topic-switch detector (short vs long miss EMA)
+        if n_miss is not None and n_routes is not None and n_routes > 0:
+            l_mr = max(0.0, min(1.0, float(n_miss) / float(n_routes)))
+            prev_short = self._clique_miss_short[lid]
+            self._clique_miss_short[lid] = 0.80 * prev_short + 0.20 * l_mr
+            self._clique_miss_long[lid] = 0.985 * self._clique_miss_long[lid] + 0.015 * l_mr
+            thresh = tracker.cfg.switch_miss_ratio * max(self._clique_miss_long[lid], 0.02)
+            was_sw = prev_short > thresh
+            now_sw = self._clique_miss_short[lid] > thresh
+            self._clique_in_switch[lid] = now_sw
+            if (not was_sw) and now_sw:
+                self.clique_stats["switch_events"] += 1
+
+    def _is_expert_resident_cpu(self, next_cache: Any, expert_id: int) -> bool:
+        """O(1) CPU-only residency check (never calls mx.eval or triggers GPU-CPU sync!)."""
+        if next_cache is None:
+            return False
+        if isinstance(next_cache, np.ndarray):
+            if expert_id < 0 or expert_id >= next_cache.shape[0]:
+                return False
+            return bool(next_cache[expert_id]) if next_cache.dtype == np.bool_ else bool(next_cache[expert_id] >= 0)
+        slot_of = getattr(next_cache, "slot_of", None)
+        if isinstance(slot_of, dict):
+            return expert_id in slot_of
+        slot_of_priv = getattr(next_cache, "_slot_of", None)
+        if isinstance(slot_of_priv, dict):
+            return expert_id in slot_of_priv
+        res_set = getattr(next_cache, "resident_set", None)
+        if isinstance(res_set, (set, frozenset)):
+            return expert_id in res_set
+        st_np = getattr(next_cache, "_slot_table_np", None)
+        if isinstance(st_np, np.ndarray) and 0 <= expert_id < st_np.shape[0]:
+            return bool(st_np[expert_id] >= 0)
+        return False
+
+    def predict_clique_prefetch(
+        self,
+        src_lid: int,
+        src_experts: Optional[Sequence[int] | np.ndarray] = None,
+        next_cache: Any = None,
+        horizon: int = 1,
+        max_prefetch: Optional[int] = None,
+        zeroshot_scores: Optional[np.ndarray] = None,
+    ) -> List[int]:
+        """Predict cold downstream experts at `src_lid + horizon` via O(k*B) Empirical-Bayes Noisy-OR."""
+        if not self.clique_prefetch_enabled or self.clique_tracker is None:
+            return []
+        dst_lid = int(src_lid) + int(horizon)
+        if dst_lid <= 0 or dst_lid >= self.n_layers:
+            return []
+        pf_k = int(self.cfg.clique_prefetch_k if max_prefetch is None else max_prefetch)
+        if pf_k <= 0:
+            return []
+
+        prev1 = (
+            np.asarray(src_experts, dtype=np.int64).ravel()
+            if src_experts is not None
+            else self._clique_last_experts.get(src_lid)
+        )
+        if prev1 is None or prev1.size == 0:
+            return []
+        prev2 = self._clique_last_experts.get(src_lid - 1) if horizon == 1 else None
+        t = self._clique_step
+
+        if zeroshot_scores is not None:
+            scores_vec = self.clique_tracker.hybrid_prefetch_scores(
+                dst_layer=dst_lid,
+                prev1_experts=prev1,
+                step=t,
+                zeroshot_gate_scores=np.asarray(zeroshot_scores, dtype=np.float32),
+                markov_weight=float(self.cfg.clique_markov_weight),
+                prev2_experts=prev2,
+            )
+            cands = [
+                (float(scores_vec[e]), e)
+                for e in range(scores_vec.size)
+                if float(scores_vec[e]) >= self.cfg.clique_prefetch_threshold
+                and not self._is_expert_resident_cpu(next_cache, e)
+            ]
+        else:
+            if horizon == 1:
+                probs = self.clique_tracker.predict_downstream_probs(
+                    dst_layer=dst_lid,
+                    prev1_experts=prev1,
+                    step=t,
+                    prev2_experts=prev2,
+                )
+            elif horizon == 2 and self.clique_tracker.track_h2:
+                probs = self.clique_tracker._noisy_or_from_table(
+                    self.clique_tracker.h2_ids,
+                    self.clique_tracker.h2_w,
+                    self.clique_tracker.h2_row_w,
+                    self.clique_tracker.h2_row_ts,
+                    src_lid,
+                    prev1,
+                    t,
+                )
+            else:
+                return []
+            cands = [
+                (p, e)
+                for e, p in probs.items()
+                if p >= self.cfg.clique_prefetch_threshold
+                and not self._is_expert_resident_cpu(next_cache, e)
+            ]
+
+        if not cands:
+            return []
+        cands.sort(reverse=True)
+        chosen = [int(e) for _, e in cands[:pf_k]]
+        pin_map = self._clique_pf_pin_step[dst_lid]
+        pend_map = self._clique_pf_pending[dst_lid]
+        for e in chosen:
+            pin_map[e] = t
+            pend_map[e] = t
+        self.clique_stats["prefetches_issued"] += len(chosen)
+        return chosen
+
+    def issue_clique_prefetch(
+        self,
+        src_lid: int,
+        next_cache: Any,
+        src_experts: Optional[Sequence[int] | np.ndarray] = None,
+        horizon: int = 1,
+        max_prefetch: Optional[int] = None,
+        zeroshot_scores: Optional[np.ndarray] = None,
+    ) -> int:
+        """Predict and issue async `next_cache.read_ahead(cold_ids)` with zero GPU sync."""
+        if next_cache is None or not hasattr(next_cache, "read_ahead"):
+            return 0
+        if getattr(next_cache, "warm", False):
+            return 0
+        cold_ids = self.predict_clique_prefetch(
+            src_lid=src_lid,
+            src_experts=src_experts,
+            next_cache=next_cache,
+            horizon=horizon,
+            max_prefetch=max_prefetch,
+            zeroshot_scores=zeroshot_scores,
+        )
+        if not cold_ids:
+            return 0
+        return int(next_cache.read_ahead(cold_ids))
+
+    def clique_eviction_scores(
+        self,
+        lid: int,
+        resident_ids: Sequence[int] | np.ndarray,
+        base_scores: Optional[Sequence[float] | np.ndarray] = None,
+    ) -> np.ndarray:
+        """Compute clique-protected retention scores for resident experts (lower -> evict first)."""
+        res = np.asarray(resident_ids, dtype=np.int64).ravel()
+        if res.size == 0:
+            return np.empty(0, dtype=np.float32)
+        base = (
+            np.ones(res.size, dtype=np.float32)
+            if base_scores is None
+            else np.asarray(base_scores, dtype=np.float32).ravel()
+        )
+        if not self.clique_prefetch_enabled or self.clique_tracker is None or lid < 0 or lid >= self.n_layers:
+            return base.copy()
+
+        in_switch = bool(self._clique_in_switch[lid])
+        lam_c = float(self.cfg.clique_evict_weight) * (float(self.cfg.clique_switch_boost_mult) if in_switch else 1.0)
+        c_sup = np.zeros(res.size, dtype=np.float32)
+        if lid > 0 and lam_c > 0.0 and self._clique_act_fast is not None:
+            sup_full = self.clique_tracker.upstream_clique_support_vector(
+                lid, self._clique_act_fast[lid - 1], self._clique_step
+            )
+            valid = (res >= 0) & (res < sup_full.size)
+            c_sup[valid] = sup_full[res[valid]]
+
+        b_scale = float(np.median(base)) + 0.5
+        t = self._clique_step
+        pin_map = self._clique_pf_pin_step[lid]
+        pin_bonus = np.array([1e5 if pin_map.get(int(e)) == t else 0.0 for e in res], dtype=np.float32)
+        return (base + np.float32(lam_c * b_scale) * c_sup + pin_bonus).astype(np.float32)
+
+    def select_clique_eviction_victim(
+        self,
+        lid: int,
+        resident_ids: Sequence[int] | np.ndarray,
+        base_scores: Optional[Sequence[float] | np.ndarray] = None,
+    ) -> int:
+        """Return resident expert ID with lowest clique-protected retention score."""
+        res = np.asarray(resident_ids, dtype=np.int64).ravel()
+        if res.size == 0:
+            return -1
+        scores = self.clique_eviction_scores(lid, res, base_scores=base_scores)
+        return int(res[int(np.argmin(scores))])
+
+    def record_layer_miss(
+        self,
+        lid: int,
+        n_miss: int,
+        n_routes: int,
+        *,
+        selected_experts: Optional[Sequence[int] | np.ndarray] = None,
+        router_entropy: Optional[float] = None,
+        router_margin: Optional[float] = None,
+        h_norm: Optional[float] = None,
+    ) -> None:
+        """Update per-layer EWMA miss rate (alpha=0.15) and optional vNext online/clique trackers (O(1) CPU)."""
+        if n_routes > 0:
+            rate = max(0.0, min(1.0, float(n_miss) / float(n_routes)))
+            prev = self._miss_ewma.get(lid, 0.0)
+            self._miss_ewma[lid] = 0.85 * prev + 0.15 * rate
+            if self.zero_shot_online_enabled and 0 <= lid < self.n_layers:
+                ema_a = 0.25 if self._online_seen_layer[lid] else 1.0
+                self._online_miss_ema[lid] = (1.0 - ema_a) * self._online_miss_ema[lid] + ema_a * rate
+                self._online_seen_layer[lid] = True
+                if (
+                    self.sensitivity_proxy is not None
+                    and router_entropy is not None
+                    and router_margin is not None
+                ):
+                    self.sensitivity_proxy.observe_router(
+                        lid, router_entropy, router_margin, mean_h_norm=h_norm
+                    )
+                if lid == self.n_layers - 1:
+                    self._online_step_from_telemetry()
+        if self.clique_prefetch_enabled and selected_experts is not None:
+            self.record_layer_experts(lid, selected_experts, n_miss=n_miss, n_routes=n_routes)
 
     def _shift_scale(self, lid: int) -> float:
         """Return online shift-aware penalty multiplier (strictly 1.0 on shallow layers)."""
@@ -301,8 +1129,9 @@ class HotRouteRuntime:
             return 1.0
         return min(1.30, 1.0 + 6.0 * (ewma - 0.025))
 
-    def _pos_scale_vec(self, lid: int, nb: int) -> mx.array:
-        """Return [nb] fp32 per-draft-position penalty multipliers."""
+    def _pos_scale_vec(self, lid: int, nb: int) -> Any:
+        """Return [nb] fp32 per-draft-position penalty multipliers (MLX array)."""
+        mx = _get_mx()
         tid = threading.get_ident()
         if not self.cfg.layer_aware_spec_slope:
             key = (tid, -1, nb)
@@ -323,9 +1152,11 @@ class HotRouteRuntime:
             self._pos_scale_cache[key] = ps
         return ps
 
-    def effective_bias(self, lid: int, base_bias: mx.array, slots_obj: Any) -> mx.array:
-        """Compute 1D [E] residency-calibrated routing bias on GPU using live slot table / cache.map."""
+    def effective_bias(self, lid: int, base_bias: Any, slots_obj: Any) -> Any:
+        """Compute 1D [E] residency-calibrated routing bias using live slot table / cache.map."""
         if self.cfg.mode in ("off", "prefetch"):
+            return base_bias
+        if self._is_cache_filling(slots_obj, lid):
             return base_bias
         delta = self.deltas[lid] if lid < len(self.deltas) else 0.0
         if delta <= 0.0:
@@ -338,7 +1169,15 @@ class HotRouteRuntime:
         shift_scale = self._shift_scale(lid)
         cache_key = None
         if cache_ver is not None and cache_ver >= 0:
-            cache_key = (threading.get_ident(), cache_ver, round(shift_scale, 3), id(base_bias), base_bias.shape, id(st_mx))
+            cache_key = (
+                threading.get_ident(),
+                cache_ver,
+                round(shift_scale, 3),
+                id(base_bias),
+                base_bias.shape,
+                id(st_mx),
+                self._online_delta_version,
+            )
             cached = self._eff_bias_cache.get(lid)
             if cached is not None and cached[0] == cache_key:
                 return cached[1]
@@ -351,13 +1190,14 @@ class HotRouteRuntime:
         if pen is None:
             return base_bias
         if shift_scale != 1.0:
-            pen = pen * shift_scale
+            pen = pen * (np.float32(shift_scale) if isinstance(pen, np.ndarray) else shift_scale)
         eff = base_bias - pen
         if cache_key is not None:
             self._eff_bias_cache[lid] = (cache_key, eff, base_bias, st_mx)
         return eff
 
-    def _rank_scale_vec(self, lid: int, topk: int) -> mx.array:
+    def _rank_scale_vec(self, lid: int, topk: int) -> Any:
+        mx = _get_mx()
         rs_key = (threading.get_ident(), lid if self.cfg.rank0_scales else -1, topk)
         rs = self._rank_scale_cache.get(rs_key)
         if rs is None:
@@ -374,22 +1214,163 @@ class HotRouteRuntime:
             self._rank_scale_cache[rs_key] = rs
         return rs
 
-    def route_softmax(
+    @staticmethod
+    def _mlx_entropy_gate(
+        values_2d: Any,
+        weight_src_2d: Any,
+        gcfg: EntropyGateConfig,
+    ) -> Any:
+        """Pure-MLX vectorized entropy + concentration gate fallback (zero host sync)."""
+        mx = _get_mx()
+        ne = int(values_2d.shape[-1])
+        max_z = mx.max(values_2d, axis=-1, keepdims=True)
+        scaled = (values_2d - max_z) * float(gcfg.inv_temp)
+        active = scaled > -80.0
+        a_safe = mx.where(active, scaled, -80.0)
+        w = mx.where(active, mx.exp(a_safe), 0.0)
+        z_sum = mx.sum(w, axis=-1, keepdims=True) + 1e-20
+        s_sum = mx.sum(w * a_safe, axis=-1, keepdims=True)
+        inv_log_ne = (1.0 / math.log(float(ne))) if ne > 1 else 0.0
+        h_norm = mx.clip((mx.log(z_sum) - (s_sum / z_sum)) * inv_log_ne, 0.0, 1.0)
+        if gcfg.eta == 0.0:
+            g_ent = mx.ones_like(h_norm)
+        else:
+            g_ent = float(gcfg.g_min) + float(1.0 - gcfg.g_min) * mx.power(mx.maximum(h_norm, 1e-12), float(gcfg.eta))
+        if gcfg.beta == 0.0:
+            return mx.broadcast_to(g_ent, values_2d.shape)
+        probs = w / z_sum
+        sc_ref = mx.sum(probs * weight_src_2d, axis=-1, keepdims=True)
+        ratio = mx.clip(sc_ref / mx.maximum(weight_src_2d, 1e-6), float(gcfg.c_min), float(gcfg.c_max))
+        g_conc = mx.power(ratio, float(gcfg.beta))
+        return g_ent * g_conc
+
+    def _route_softmax_numpy(
         self,
         lid: int,
-        logits: mx.array,
+        logits: np.ndarray,
         cache_obj: Any,
         topk: int,
         norm_topk_prob: bool = True,
         cache_ver: Optional[int] = None,
-    ) -> Tuple[mx.array, mx.array]:
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        """Pure-CPU NumPy path for `route_softmax` (zero MLX/GPU touches)."""
+        orig_prefix = logits.shape[:-1]
+        ne = int(logits.shape[-1])
+        logits_2d = np.asarray(logits, dtype=np.float32).reshape(-1, ne)
+        nb = int(logits_2d.shape[0])
+
+        delta = self.deltas[lid] if lid < len(self.deltas) else 0.0
+        st_ref = self._get_slot_table(cache_obj)
+        if (
+            self.cfg.mode in ("off", "prefetch")
+            or delta <= 0.0
+            or st_ref is None
+            or self._is_cache_filling(cache_obj, lid)
+        ):
+            shifted = logits_2d - np.max(logits_2d, axis=-1, keepdims=True)
+            ex = np.exp(np.maximum(shifted, np.float32(-80.0))).astype(np.float32)
+            probs_2d = (ex / (np.sum(ex, axis=-1, keepdims=True) + np.float32(1e-20))).astype(np.float32)
+            inds = np.argsort(-logits_2d, axis=-1, kind="stable")[:, :topk].astype(np.uint32)
+            w_raw = np.take_along_axis(probs_2d, inds.astype(np.int64), axis=-1)
+            if norm_topk_prob:
+                w = np.empty_like(w_raw, dtype=np.float32)
+                eps = np.float32(1e-20)
+                for b in range(nb):
+                    wsum = np.float32(0.0)
+                    for j in range(topk):
+                        wsum = np.float32(wsum + w_raw[b, j])
+                    inv = np.float32(np.float32(1.0) / np.float32(wsum + eps))
+                    for j in range(topk):
+                        w[b, j] = np.float32(w_raw[b, j] * inv)
+            else:
+                w = w_raw.astype(np.float32)
+            return inds.reshape(*orig_prefix, topk).astype(np.uint32), w.reshape(*orig_prefix, topk).astype(np.float32)
+
+        pen = self.cold_penalty_vec(lid, cache_obj, cache_ver=cache_ver, apply_shift=True)
+        if pen is None:
+            shifted = logits_2d - np.max(logits_2d, axis=-1, keepdims=True)
+            ex = np.exp(np.maximum(shifted, np.float32(-80.0))).astype(np.float32)
+            probs_2d = (ex / (np.sum(ex, axis=-1, keepdims=True) + np.float32(1e-20))).astype(np.float32)
+            inds = np.argsort(-logits_2d, axis=-1, kind="stable")[:, :topk].astype(np.uint32)
+            w_raw = np.take_along_axis(probs_2d, inds.astype(np.int64), axis=-1)
+            if norm_topk_prob:
+                w = np.empty_like(w_raw, dtype=np.float32)
+                eps = np.float32(1e-20)
+                for b in range(nb):
+                    wsum = np.float32(0.0)
+                    for j in range(topk):
+                        wsum = np.float32(wsum + w_raw[b, j])
+                    inv = np.float32(np.float32(1.0) / np.float32(wsum + eps))
+                    for j in range(topk):
+                        w[b, j] = np.float32(w_raw[b, j] * inv)
+            else:
+                w = w_raw.astype(np.float32)
+            return inds.reshape(*orig_prefix, topk).astype(np.uint32), w.reshape(*orig_prefix, topk).astype(np.float32)
+
+        pen_np = np.asarray(pen, dtype=np.float32)
+        st_np = np.asarray(st_ref)
+        ps_np = self._pos_scale_np(lid, nb)
+        rs_np = self._rank_scale_np(lid, topk)
+
+        if self.entropy_gate_enabled:
+            inds, w = route_softmax_entropy_gated_batch_union_numpy(
+                logits=logits_2d,
+                cold_pen=pen_np,
+                slot_table=st_np,
+                topk=topk,
+                pos_scale=ps_np,
+                rank_scale=rs_np,
+                gate_cfg=self._softmax_gate_cfg,
+                batch_union=bool(self.cfg.batch_union),
+                norm_topk_prob=bool(norm_topk_prob),
+            )
+            return inds.reshape(*orig_prefix, topk).astype(np.uint32), w.reshape(*orig_prefix, topk).astype(np.float32)
+
+        shifted = logits_2d - np.max(logits_2d, axis=-1, keepdims=True)
+        ex = np.exp(np.maximum(shifted, np.float32(-80.0))).astype(np.float32)
+        probs_2d = (ex / (np.sum(ex, axis=-1, keepdims=True) + np.float32(1e-20))).astype(np.float32)
+        in_ram = st_np if st_np.dtype == np.bool_ else (st_np >= 0)
+        r0_scale = self._rank0_scale(lid)
+        pen1_2d = ps_np[:, None] * pen_np[None, :]
+        inds = self._select_topk_with_rank0_np(logits_2d, pen1_2d, topk, r0_scale)
+        if self.cfg.batch_union and nb > 1:
+            picked = np.zeros((ne,), dtype=bool)
+            picked[inds.reshape(-1)] = True
+            pen2 = np.where(in_ram | picked, np.float32(0.0), pen_np)
+            inds = self._select_topk_with_rank0_np(logits_2d, ps_np[:, None] * pen2[None, :], topk, r0_scale)
+        w = np.take_along_axis(probs_2d, inds.astype(np.int64), axis=-1)
+        if norm_topk_prob:
+            w = w / (np.sum(w, axis=-1, keepdims=True) + np.float32(1e-20))
+        return inds.reshape(*orig_prefix, topk).astype(np.uint32), w.reshape(*orig_prefix, topk).astype(np.float32)
+
+    def route_softmax(
+        self,
+        lid: int,
+        logits: Any,
+        cache_obj: Any,
+        topk: int,
+        norm_topk_prob: bool = True,
+        cache_ver: Optional[int] = None,
+    ) -> Tuple[Any, Any]:
         """Softmax logit-space residency-aware routing (e.g. `qwen4_moe`).
 
-        Uses the fused single-threadgroup Metal kernel (`route_softmax_batch_union_metal`,
-        <8 us/layer) on Apple Silicon GPU when `nb <= 16` and an int32 slot table is present;
-        falls back to pure MLX on CPU or `nb > 16`. Output routing weights always use exact
-        unperturbed softmax probabilities.
+        Uses the fused single-threadgroup Metal kernel (`route_softmax_batch_union_metal`
+        or `route_softmax_entropy_gated_batch_union_metal`, <10 us/layer) on Apple Silicon
+        GPU when `nb <= 16` and an int32 slot table is present; falls back cleanly to pure
+        MLX on CPU/`nb > 16` or pure NumPy when passed `np.ndarray`. Output routing weights
+        always use exact unperturbed softmax probabilities.
         """
+        if not _is_mx_array(logits):
+            return self._route_softmax_numpy(
+                lid=lid,
+                logits=np.asarray(logits, dtype=np.float32),
+                cache_obj=cache_obj,
+                topk=topk,
+                norm_topk_prob=norm_topk_prob,
+                cache_ver=cache_ver,
+            )
+
+        mx = _get_mx()
         orig_prefix = logits.shape[:-1]
         ne = int(logits.shape[-1])
         logits_2d = logits.astype(mx.float32).reshape(-1, ne)
@@ -397,7 +1378,12 @@ class HotRouteRuntime:
 
         delta = self.deltas[lid] if lid < len(self.deltas) else 0.0
         st_mx = self._get_slot_table(cache_obj)
-        if self.cfg.mode in ("off", "prefetch") or delta <= 0.0 or st_mx is None:
+        if (
+            self.cfg.mode in ("off", "prefetch")
+            or delta <= 0.0
+            or st_mx is None
+            or self._is_cache_filling(cache_obj, lid)
+        ):
             probs_2d = mx.softmax(logits_2d, axis=-1, precise=True)
             inds = mx.argpartition(logits_2d, kth=-topk, axis=-1)[:, -topk:]
             w = mx.take_along_axis(probs_2d, inds, axis=-1)
@@ -412,20 +1398,37 @@ class HotRouteRuntime:
             and mx.default_device() == mx.gpu
             and st_mx.dtype == mx.int32
         ):
-            ps = self._pos_scale_vec(lid, nb) if nb > 1 else self._ones_pos_1
+            _, route_sm_bu, _, route_sm_ent = _get_metal_kernels()
+            ps = self._pos_scale_vec(lid, nb) if nb > 1 else self._get_ones_pos_1()
             rs = self._rank_scale_vec(lid, topk)
-            inds_2d, w_2d = route_softmax_batch_union_metal(
-                logits_2d.reshape(-1),
-                pen,
-                st_mx,
-                ps,
-                rs,
-                nb=nb,
-                ne=ne,
-                topk=topk,
-                batch_union=bool(self.cfg.batch_union),
-                norm_topk_prob=bool(norm_topk_prob),
-            )
+            if self.entropy_gate_enabled:
+                gp = self._get_gate_params_mx(is_softmax=True)
+                inds_2d, w_2d = route_sm_ent(
+                    logits_2d.reshape(-1),
+                    pen,
+                    st_mx,
+                    ps,
+                    rs,
+                    gp,
+                    nb=nb,
+                    ne=ne,
+                    topk=topk,
+                    batch_union=bool(self.cfg.batch_union),
+                    norm_topk_prob=bool(norm_topk_prob),
+                )
+            else:
+                inds_2d, w_2d = route_sm_bu(
+                    logits_2d.reshape(-1),
+                    pen,
+                    st_mx,
+                    ps,
+                    rs,
+                    nb=nb,
+                    ne=ne,
+                    topk=topk,
+                    batch_union=bool(self.cfg.batch_union),
+                    norm_topk_prob=bool(norm_topk_prob),
+                )
             return inds_2d.reshape(*orig_prefix, topk), w_2d.reshape(*orig_prefix, topk)
 
         probs_2d = mx.softmax(logits_2d, axis=-1, precise=True)
@@ -433,16 +1436,21 @@ class HotRouteRuntime:
             inds = mx.argpartition(logits_2d, kth=-topk, axis=-1)[:, -topk:]
         else:
             in_ram = st_mx if st_mx.dtype == mx.bool_ else (st_mx >= 0)
-            pos_scale = self._pos_scale_vec(lid, nb) if nb > 1 else self._ones_pos_1
+            pos_scale = self._pos_scale_vec(lid, nb) if nb > 1 else self._get_ones_pos_1()
             r0_scale = self._rank0_scale(lid)
-            pen1_2d = pos_scale[:, None] * pen[None, :]
+            if self.entropy_gate_enabled:
+                gate = self._mlx_entropy_gate(logits_2d, probs_2d, self._softmax_gate_cfg)
+                pen1_2d = pos_scale[:, None] * pen[None, :] * gate
+            else:
+                gate = None
+                pen1_2d = pos_scale[:, None] * pen[None, :]
             inds = self._select_topk_with_rank0(logits_2d, pen1_2d, topk, r0_scale)
             if self.cfg.batch_union and nb > 1:
                 flat1 = inds.reshape(-1)
                 picked = mx.zeros((ne,), dtype=mx.bool_).at[flat1].add(True)
                 free_mask = in_ram | picked
                 pen2 = mx.where(free_mask, 0.0, pen)
-                pen2_2d = pos_scale[:, None] * pen2[None, :]
+                pen2_2d = pos_scale[:, None] * pen2[None, :] * (gate if gate is not None else 1.0)
                 inds = self._select_topk_with_rank0(logits_2d, pen2_2d, topk, r0_scale)
 
         w = mx.take_along_axis(probs_2d, inds, axis=-1)
@@ -450,22 +1458,103 @@ class HotRouteRuntime:
             w = w / (mx.sum(w, axis=-1, keepdims=True) + 1e-20)
         return inds.reshape(*orig_prefix, topk).astype(mx.uint32), w.reshape(*orig_prefix, topk).astype(mx.float32)
 
-    def route_speculative_batch_union(
+    def _route_speculative_batch_union_numpy(
         self,
         lid: int,
-        scores: mx.array,
-        base_bias: mx.array,
-        in_ram: Optional[mx.array],
+        scores: np.ndarray,
+        base_bias: np.ndarray,
+        in_ram: Optional[np.ndarray],
         topk: int,
         route_scale: float,
         cache_ver: int = -1,
-        slot_table: Optional[mx.array] = None,
-    ) -> Tuple[mx.array, mx.array]:
+        slot_table: Optional[Any] = None,
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        """Pure-CPU NumPy path for `route_speculative_batch_union` (zero MLX/GPU touches)."""
+        bias_np = np.asarray(base_bias, dtype=np.float32)
+        ne = int(bias_np.shape[0])
+        scores_2d = np.asarray(scores, dtype=np.float32).reshape(-1, ne)
+        nb = int(scores_2d.shape[0])
+        cache_arg = slot_table if slot_table is not None else in_ram
+        pen = self.cold_penalty_vec(lid, cache_arg, cache_ver=cache_ver, apply_shift=True)
+
+        if pen is None:
+            eff = (scores_2d + bias_np[None, :]).astype(np.float32)
+            idx = np.argsort(-eff, axis=-1, kind="stable")[:, :topk].astype(np.uint32)
+            w_raw = np.take_along_axis(scores_2d, idx.astype(np.int64), axis=-1)
+            w = np.empty_like(w_raw, dtype=np.float32)
+            rscale = np.float32(route_scale)
+            eps = np.float32(1e-20)
+            for b in range(nb):
+                wsum = np.float32(0.0)
+                for j in range(topk):
+                    wsum = np.float32(wsum + w_raw[b, j])
+                inv = np.float32(rscale / np.float32(wsum + eps))
+                for j in range(topk):
+                    w[b, j] = np.float32(w_raw[b, j] * inv)
+            return idx, w
+
+        st_ref = self._get_slot_table(cache_arg)
+        st_np = np.asarray(st_ref) if st_ref is not None else np.asarray(in_ram)
+        pen_np = np.asarray(pen, dtype=np.float32)
+        ps_np = self._pos_scale_np(lid, nb)
+        rs_np = self._rank_scale_np(lid, topk)
+
+        if self.entropy_gate_enabled:
+            return route_entropy_gated_batch_union_numpy(
+                scores=scores_2d,
+                bias=bias_np,
+                cold_pen=pen_np,
+                slot_table=st_np,
+                topk=topk,
+                pos_scale=ps_np,
+                rank_scale=rs_np,
+                route_scale=route_scale,
+                gate_cfg=self._score_gate_cfg,
+                batch_union=True,
+            )
+
+        ram_mask = st_np if st_np.dtype == np.bool_ else (st_np >= 0)
+        eff1 = scores_2d + bias_np[None, :] - ps_np[:, None] * pen_np[None, :]
+        idx1 = np.argsort(-eff1, axis=-1, kind="stable")[:, :topk].astype(np.uint32)
+        picked = np.zeros((ne,), dtype=bool)
+        picked[idx1.reshape(-1)] = True
+        pen2 = np.where(ram_mask | picked, np.float32(0.0), pen_np)
+        eff2 = scores_2d + bias_np[None, :] - ps_np[:, None] * pen2[None, :]
+        idx = np.argsort(-eff2, axis=-1, kind="stable")[:, :topk].astype(np.uint32)
+        w = np.take_along_axis(scores_2d, idx.astype(np.int64), axis=-1)
+        w = (w / (np.sum(w, axis=-1, keepdims=True) + np.float32(1e-20)) * np.float32(route_scale)).astype(np.float32)
+        return idx, w
+
+    def route_speculative_batch_union(
+        self,
+        lid: int,
+        scores: Any,
+        base_bias: Any,
+        in_ram: Optional[Any],
+        topk: int,
+        route_scale: float,
+        cache_ver: int = -1,
+        slot_table: Optional[Any] = None,
+    ) -> Tuple[Any, Any]:
         """2-Stage MoE-Spec Batch-Union + Rank-Protected Routing for nb > 1 verify.
 
-        Uses the fused single-threadgroup Metal kernel (<10 us/layer) on GPU when
-        nb <= 16 and slot_table is provided; falls back to pure MLX on CPU or nb > 16.
+        Uses the fused single-threadgroup Metal kernel (`route_batch_union_metal` or
+        `route_entropy_gated_batch_union_metal`, <10 us/layer) on GPU when `nb <= 16`
+        and `slot_table` is provided; falls back cleanly to pure MLX or pure NumPy.
         """
+        if not _is_mx_array(scores):
+            return self._route_speculative_batch_union_numpy(
+                lid=lid,
+                scores=np.asarray(scores, dtype=np.float32),
+                base_bias=np.asarray(base_bias, dtype=np.float32),
+                in_ram=None if in_ram is None else np.asarray(in_ram),
+                topk=topk,
+                route_scale=route_scale,
+                cache_ver=cache_ver,
+                slot_table=slot_table,
+            )
+
+        mx = _get_mx()
         ne = int(base_bias.shape[0])
         scores_2d = scores.reshape(-1, ne)
         nb = int(scores_2d.shape[0])
@@ -479,6 +1568,8 @@ class HotRouteRuntime:
             and mx.default_device() == mx.gpu
             and slot_table is not None
         ):
+            route_bu, _, route_ent_bu, _ = _get_metal_kernels()
+            st_gpu = self._get_slot_table(slot_table)
             ps = self._pos_scale_vec(lid, nb)
             rs = self._rank_scale_vec(lid, topk)
             rsc_key = (threading.get_ident(), route_scale)
@@ -486,11 +1577,27 @@ class HotRouteRuntime:
             if rsc is None:
                 rsc = mx.array([route_scale], dtype=mx.float32)
                 self._rscale_cache[rsc_key] = rsc
-            return route_batch_union_metal(
+            if self.entropy_gate_enabled:
+                gp = self._get_gate_params_mx(is_softmax=False)
+                return route_ent_bu(
+                    scores.reshape(-1),
+                    base_bias,
+                    pen,
+                    st_gpu,
+                    ps,
+                    rs,
+                    rsc,
+                    gp,
+                    nb=nb,
+                    ne=ne,
+                    topk=topk,
+                    batch_union=nb > 1,
+                )
+            return route_bu(
                 scores.reshape(-1),
                 base_bias,
                 pen,
-                slot_table,
+                st_gpu,
                 ps,
                 rs,
                 rsc,
@@ -504,22 +1611,30 @@ class HotRouteRuntime:
             eff = scores_2d + base_bias[None, :]
             idx = mx.argpartition(-eff, topk, axis=-1)[:, :topk]
         else:
-            ram_mask = in_ram if in_ram is not None else (slot_table >= 0)
+            st_resolved = self._get_slot_table(slot_table) if slot_table is not None else None
+            ram_mask = in_ram if in_ram is not None else (st_resolved >= 0)
             pos_scale = self._pos_scale_vec(lid, nb)
-            eff1 = scores_2d + base_bias[None, :] - pos_scale[:, None] * pen[None, :]
+            if self.entropy_gate_enabled:
+                gate = self._mlx_entropy_gate(scores_2d + base_bias[None, :], scores_2d, self._score_gate_cfg)
+                pen1_2d = pos_scale[:, None] * pen[None, :] * gate
+            else:
+                gate = None
+                pen1_2d = pos_scale[:, None] * pen[None, :]
+            eff1 = scores_2d + base_bias[None, :] - pen1_2d
             idx1 = mx.argpartition(-eff1, topk, axis=-1)[:, :topk]
             flat1 = idx1.reshape(-1)
             picked = mx.zeros((ne,), dtype=mx.bool_).at[flat1].add(True)
             free_mask = ram_mask | picked
             pen2 = mx.where(free_mask, 0.0, pen)
-            eff2 = scores_2d + base_bias[None, :] - pos_scale[:, None] * pen2[None, :]
+            pen2_2d = pos_scale[:, None] * pen2[None, :] * (gate if gate is not None else 1.0)
+            eff2 = scores_2d + base_bias[None, :] - pen2_2d
             idx = mx.argpartition(-eff2, topk, axis=-1)[:, :topk]
 
         w = mx.take_along_axis(scores_2d, idx, axis=-1)
         w = w / (mx.sum(w, axis=-1, keepdims=True) + 1e-20) * route_scale
         return idx.astype(mx.uint32), w.astype(mx.float32)
 
-    def predict_next_x(self, lid: int, x: mx.array, horizon: int = 1) -> mx.array:
+    def predict_next_x(self, lid: int, x: Any, horizon: int = 1) -> Any:
         """Apply v1 hidden-space residual lookahead if present, else zero-shot x."""
         if not self.cfg.use_head2 or self.cfg.mode == "off":
             return x
@@ -527,87 +1642,229 @@ class HotRouteRuntime:
         pair = table.get(lid)
         if pair is None:
             return x
+        nn = _get_nn()
         wa, wb = pair
         h = nn.silu(x @ wa.T)
         return x + (h @ wb.T)
 
-    def adjust_next_scores(self, lid: int, x: mx.array, zs_scores: mx.array, horizon: int = 1) -> mx.array:
-        """Apply v2 DirectLogitResidual delta directly onto zero-shot lookahead scores (<0.04 ms)."""
-        if not self.cfg.use_head2 or self.cfg.mode == "off":
+    def adjust_next_scores(self, lid: int, x: Any, zs_scores: Any, horizon: int = 1) -> Any:
+        """Apply v2 DirectLogitResidual delta and/or zero-param Markov clique lookahead (<0.04 ms)."""
+        if self.cfg.mode == "off":
             return zs_scores
-        if self.cfg.head2_max_src_layer is not None and lid > self.cfg.head2_max_src_layer:
-            return zs_scores
-        table = self.head2_dlr_m1 if horizon == 1 else self.head2_dlr_m2
-        quad = table.get(lid)
-        if quad is None:
-            return zs_scores
-        w1, b1, w2, b2 = quad
-        h = nn.silu(x.astype(w1.dtype) @ w1.T + b1)
-        delta = (h @ w2.T + b2).astype(mx.float32)
-        return zs_scores + delta.reshape(zs_scores.shape)
+        out = zs_scores
+
+        # 1. Optional Head 2 DirectLogitResidual MLP
+        if self.cfg.use_head2 and (self.cfg.head2_max_src_layer is None or lid <= self.cfg.head2_max_src_layer):
+            table = self.head2_dlr_m1 if horizon == 1 else self.head2_dlr_m2
+            quad = table.get(lid)
+            if quad is not None:
+                mx = _get_mx()
+                nn = _get_nn()
+                w1, b1, w2, b2 = quad
+                h = nn.silu(x.astype(w1.dtype) @ w1.T + b1)
+                delta = (h @ w2.T + b2).astype(mx.float32)
+                out = out + delta.reshape(out.shape)
+
+        # 2. Optional OnlineCoActivationTracker zero-parameter Markov clique bonus (O(k*B) CPU, zero GPU sync!)
+        if self.clique_prefetch_enabled and self.clique_tracker is not None:
+            dst_lid = lid + horizon
+            prev1 = self._clique_last_experts.get(lid)
+            if prev1 is not None and prev1.size > 0 and 0 < dst_lid < self.n_layers:
+                if horizon == 1:
+                    probs = self.clique_tracker.predict_downstream_probs(
+                        dst_layer=dst_lid,
+                        prev1_experts=prev1,
+                        step=self._clique_step,
+                        prev2_experts=self._clique_last_experts.get(lid - 1),
+                    )
+                elif horizon == 2 and self.clique_tracker.track_h2:
+                    probs = self.clique_tracker._noisy_or_from_table(
+                        self.clique_tracker.h2_ids,
+                        self.clique_tracker.h2_w,
+                        self.clique_tracker.h2_row_w,
+                        self.clique_tracker.h2_row_ts,
+                        lid,
+                        prev1,
+                        self._clique_step,
+                    )
+                else:
+                    probs = {}
+                if probs:
+                    ne = self.clique_tracker.n_experts
+                    bonus = np.zeros((ne,), dtype=np.float32)
+                    mw = float(self.cfg.clique_markov_weight)
+                    for e_id, p_val in probs.items():
+                        if 0 <= e_id < ne:
+                            bonus[e_id] = np.float32(mw * p_val)
+                    if _is_mx_array(out):
+                        mx = _get_mx()
+                        b_mx = mx.array(bonus, dtype=mx.float32)
+                        if out.ndim == 1 and int(out.shape[0]) != ne and int(out.shape[0]) % ne == 0:
+                            nb_flat = int(out.shape[0]) // ne
+                            out = out + mx.broadcast_to(b_mx[None, :], (nb_flat, ne)).reshape(-1)
+                        else:
+                            out = out + b_mx
+                    else:
+                        out_np = np.asarray(out, dtype=np.float32)
+                        if out_np.ndim == 1 and out_np.shape[0] != ne and out_np.shape[0] % ne == 0:
+                            nb_flat = out_np.shape[0] // ne
+                            out = out_np + np.broadcast_to(bonus[None, :], (nb_flat, ne)).reshape(-1)
+                        else:
+                            out = out_np + bonus
+        return out
+
+
+def build_zero_shot_online_runtime(
+    n_layers: int,
+    n_experts: int,
+    topk: int,
+    resident_fraction: float = 0.50,
+    model_type: str = "generic_moe",
+    model_name: str = "",
+    score_func: str = "sqrtsoftplus",
+    penalty_space: str = "score",
+    entropy_gate: bool = True,
+    clique_prefetch: bool = False,
+    target_miss_rate: Optional[float] = None,
+    lam_miss_init: float = 0.15,
+    rebalance_interval: int = 4,
+    batch_union: bool = True,
+) -> HotRouteRuntime:
+    """Create a Zero-Calibration Online Self-Calibrating HotRouteRuntime with ZERO offline artifacts."""
+    cfg = HotRouteConfig(
+        mode="zero_shot_online",
+        deltas=[0.0] * int(n_layers),
+        use_head2=False,
+        batch_union=bool(batch_union),
+        caps_resident_fraction=float(resident_fraction),
+        model_type=str(model_type),
+        model_name=str(model_name),
+        n_experts=int(n_experts),
+        topk=int(topk),
+        score_func=str(score_func),
+        penalty_space=str(penalty_space),
+        layer_aware_spec_slope=True,
+        adaptive_shift_boost=False,
+        entropy_gate=bool(entropy_gate),
+        zero_shot_online=True,
+        online_target_miss_rate=target_miss_rate,
+        online_lam_miss_init=float(lam_miss_init),
+        online_rebalance_interval=int(rebalance_interval),
+        clique_prefetch=bool(clique_prefetch),
+    )
+    return HotRouteRuntime(cfg, n_layers=int(n_layers))
 
 
 def load_profile_runtime(
-    profile_path: Path,
+    profile_path: Optional[Path],
     profile_name: str,
     head2_weights_path: Optional[Path] = None,
+    *,
+    n_layers: Optional[int] = None,
+    n_experts: Optional[int] = None,
+    topk: Optional[int] = None,
+    resident_fraction: Optional[float] = None,
+    model_type: Optional[str] = None,
+    penalty_space: Optional[str] = None,
+    score_func: Optional[str] = None,
 ) -> HotRouteRuntime:
-    profile_path = Path(profile_path)
-    data = json.loads(profile_path.read_text())
-    prof = data["profiles"][profile_name]
+    """Load a calibrated profile runtime or zero-shot online runtime (respecting opt-in vNext env flags)."""
+    env_online = _env_flag(ENV_ZERO_SHOT_ONLINE, False)
+    prof_norm = str(profile_name or "").strip().lower()
+    want_zero_shot = (prof_norm not in _OFF_PROFILES) and (
+        env_online or prof_norm == "zero_shot_online"
+    )
+
+    data: Dict[str, Any] = {}
+    resolved_path: Optional[Path] = Path(profile_path) if profile_path is not None else None
+    if resolved_path is not None and resolved_path.exists():
+        data = json.loads(resolved_path.read_text())
+    elif not want_zero_shot:
+        if resolved_path is None:
+            raise FileNotFoundError("profile_path is required unless zero-shot online mode is enabled")
+        data = json.loads(resolved_path.read_text())
+
+    profiles_map = data.get("profiles") or {}
+    if profile_name in profiles_map:
+        prof = profiles_map[profile_name]
+    elif want_zero_shot:
+        prof = {"mode": "zero_shot_online", "head2_enabled": False, "batch_union": True}
+    else:
+        prof = data["profiles"][profile_name]
 
     resolved_h2 = head2_weights_path
-    if resolved_h2 is None and data.get("head2_weights"):
+    if resolved_h2 is None and data.get("head2_weights") and resolved_path is not None:
         raw_h2 = Path(str(data["head2_weights"]))
-        resolved_h2 = raw_h2 if raw_h2.is_absolute() else (profile_path.parent / raw_h2)
+        resolved_h2 = raw_h2 if raw_h2.is_absolute() else (resolved_path.parent / raw_h2)
 
     caps_generic = prof.get("caps")
     caps_legacy = prof.get("caps_050")
     caps = caps_generic if caps_generic is not None else caps_legacy
-    caps_rf = prof.get(
-        "caps_resident_fraction",
-        data.get("resident_fraction", 0.50 if caps_legacy is not None else None),
+    caps_rf = (
+        resident_fraction
+        if resident_fraction is not None
+        else prof.get(
+            "caps_resident_fraction",
+            data.get("resident_fraction", 0.50 if (caps_legacy is not None or want_zero_shot) else None),
+        )
     )
 
-    n_layers = int(
-        data.get("n_layers")
+    eff_n_layers = int(
+        n_layers
+        or data.get("n_layers")
         or (len(prof["deltas"]) if prof.get("deltas") else (len(caps) if caps else 40))
     )
-    model_type = str(data.get("model_type") or "deepseek_v41")
-    model_name = str(data.get("model_name") or data.get("model") or "")
-    n_experts = int(data.get("n_experts", 384 if model_type == "deepseek_v41" else 0))
-    topk = int(data.get("topk", 6 if model_type == "deepseek_v41" else 0))
-    score_func = str(data.get("score_func", "sqrtsoftplus"))
-    penalty_space = str(data.get("penalty_space", "score"))
+    eff_model_type = str(model_type or data.get("model_type") or "deepseek_v41")
+    eff_model_name = str(data.get("model_name") or data.get("model") or "")
+    eff_n_experts = int(
+        n_experts if n_experts is not None else data.get("n_experts", 384 if eff_model_type == "deepseek_v41" else 0)
+    )
+    eff_topk = int(
+        topk if topk is not None else data.get("topk", 6 if eff_model_type == "deepseek_v41" else 0)
+    )
+    eff_score_func = str(score_func or data.get("score_func", "sqrtsoftplus"))
+    eff_penalty_space = str(penalty_space or data.get("penalty_space", "score"))
 
     deltas = prof.get("deltas")
     mode = prof.get("mode")
-    if mode is None:
+    if prof_norm in _OFF_PROFILES:
+        mode = "off"
+    elif want_zero_shot:
+        mode = "zero_shot_online"
+    elif mode is None:
         mode = "off" if (not deltas or all(float(d) <= 0.0 for d in deltas)) else "calibrated"
-    use_head2 = bool(prof.get("head2_enabled", prof.get("use_head2", True)))
+    use_head2 = bool(prof.get("head2_enabled", prof.get("use_head2", not want_zero_shot)))
+
+    # Opt-in vNext modes: profile fields take effect if set, otherwise resolved from env vars (default "0")
+    cfg_entropy_gate = prof.get("entropy_gate")
+    cfg_zero_shot = True if want_zero_shot else prof.get("zero_shot_online")
+    cfg_clique = prof.get("clique_prefetch")
 
     cfg = HotRouteConfig(
         mode=str(mode),
-        deltas=deltas,
-        redundancy_alpha=float(prof.get("redundancy_alpha", 0.0)),
+        deltas=None if want_zero_shot else deltas,
+        redundancy_alpha=0.0 if want_zero_shot else float(prof.get("redundancy_alpha", 0.0)),
         use_head2=use_head2,
-        head2_weights_path=resolved_h2,
-        batch_union=bool(prof.get("batch_union", False)),
+        head2_weights_path=None if want_zero_shot else resolved_h2,
+        batch_union=bool(prof.get("batch_union", want_zero_shot)),
         spec_anchor_scale=float(prof.get("spec_anchor_scale", 0.85)),
         spec_pos_slope=float(prof.get("spec_pos_slope", 0.15)),
         rank_scales=prof.get("rank_scales"),
         rank0_scales=prof.get("rank0_scales"),
         head2_max_src_layer=prof.get("head2_max_src_layer"),
-        caps_050=caps_legacy if caps_legacy is not None else caps_generic,
-        caps=caps,
+        caps_050=None if want_zero_shot else (caps_legacy if caps_legacy is not None else caps_generic),
+        caps=None if want_zero_shot else caps,
         caps_resident_fraction=float(caps_rf) if caps_rf is not None else None,
-        model_type=model_type,
-        model_name=model_name,
-        n_experts=n_experts,
-        topk=topk,
-        score_func=score_func,
-        penalty_space=penalty_space,
-        layer_aware_spec_slope=bool(prof.get("layer_aware_spec_slope", False)),
+        model_type=eff_model_type,
+        model_name=eff_model_name,
+        n_experts=eff_n_experts,
+        topk=eff_topk,
+        score_func=eff_score_func,
+        penalty_space=eff_penalty_space,
+        layer_aware_spec_slope=bool(prof.get("layer_aware_spec_slope", want_zero_shot)),
         adaptive_shift_boost=bool(prof.get("adaptive_shift_boost", False)),
+        entropy_gate=cfg_entropy_gate,
+        zero_shot_online=cfg_zero_shot,
+        clique_prefetch=cfg_clique,
     )
-    return HotRouteRuntime(cfg, n_layers=n_layers)
+    return HotRouteRuntime(cfg, n_layers=eff_n_layers)
