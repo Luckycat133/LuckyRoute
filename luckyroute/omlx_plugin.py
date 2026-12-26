@@ -52,6 +52,7 @@ _DLR_PAIR_W1_RE = re.compile(r"^dlr_L(\d+)_to_L(\d+)_w1$")
 ENV_ENTROPY_GATE = "OMLX_HOTROUTE_ENTROPY_GATE"
 ENV_ZERO_SHOT_ONLINE = "OMLX_HOTROUTE_ZERO_SHOT_ONLINE"
 ENV_CLIQUE_PREFETCH = "OMLX_HOTROUTE_CLIQUE_PREFETCH"
+ENV_ELASTIC_K = "OMLX_HOTROUTE_ELASTIC_K"
 
 _TRUTHY_ENV = frozenset({"1", "true", "yes", "on"})
 _FALSY_ENV = frozenset({"0", "false", "no", "off"})
@@ -105,6 +106,7 @@ def _get_metal_kernels() -> Tuple[Any, Any, Any, Any]:
         )
         from .metal_kernels import (
             route_batch_union_metal,
+            route_elastic_batch_union_metal,
             route_softmax_batch_union_metal,
         )
 
@@ -113,6 +115,7 @@ def _get_metal_kernels() -> Tuple[Any, Any, Any, Any]:
             route_softmax_batch_union_metal,
             route_entropy_gated_batch_union_metal,
             route_softmax_entropy_gated_batch_union_metal,
+            route_elastic_batch_union_metal,
         )
         _MLX_CACHE["metal_kernels"] = fns
     return fns
@@ -166,6 +169,13 @@ class HotRouteConfig:
     clique_track_horizon2: bool = True
     clique_evict_weight: float = 0.85
     clique_switch_boost_mult: float = 2.0
+    # Opt-in 3-Action Elastic-K (Fetch / Substitute / Drop) routing (default False / "0")
+    elastic_k: Optional[bool] = None
+    elastic_k_min_deep: int = 4
+    elastic_shallow_protected_layers: int = 10
+    elastic_lam_ssd: float = 0.08
+    elastic_lam_ram: float = 0.015
+    elastic_max_drop_weight: float = 0.14
 
 
 class HotRouteRuntime:
@@ -217,6 +227,9 @@ class HotRouteRuntime:
         )
         self.clique_prefetch_enabled: bool = (cfg.mode != "off") and (
             bool(cfg.clique_prefetch) if cfg.clique_prefetch is not None else _env_flag(ENV_CLIQUE_PREFETCH, False)
+        )
+        self.elastic_k_enabled: bool = routing_active and (
+            bool(cfg.elastic_k) if cfg.elastic_k is not None else _env_flag(ENV_ELASTIC_K, False)
         )
 
         # Entropy-gate configs (zero extra parameters; separate canonical defaults for score vs softmax)
@@ -1414,7 +1427,7 @@ class HotRouteRuntime:
             and mx.default_device() == mx.gpu
             and st_mx.dtype == mx.int32
         ):
-            _, route_sm_bu, _, route_sm_ent = _get_metal_kernels()
+            _, route_sm_bu, _, route_sm_ent, _ = _get_metal_kernels()
             ps = self._pos_scale_vec(lid, nb) if nb > 1 else self._get_ones_pos_1()
             rs = self._rank_scale_vec(lid, topk)
             if self.entropy_gate_enabled:
@@ -1584,7 +1597,7 @@ class HotRouteRuntime:
             and mx.default_device() == mx.gpu
             and slot_table is not None
         ):
-            route_bu, _, route_ent_bu, _ = _get_metal_kernels()
+            route_bu, _, route_ent_bu, _, route_elastic_bu = _get_metal_kernels()
             st_gpu = self._get_slot_table(slot_table)
             ps = self._pos_scale_vec(lid, nb)
             rs = self._rank_scale_vec(lid, topk)
@@ -1593,6 +1606,47 @@ class HotRouteRuntime:
             if rsc is None:
                 rsc = mx.array([route_scale], dtype=mx.float32)
                 self._rscale_cache[rsc_key] = rsc
+            if self.elastic_k_enabled:
+                from .elastic_topk import compute_layer_k_min
+
+                k_min_val = compute_layer_k_min(
+                    lid,
+                    self.n_layers,
+                    topk,
+                    self.cfg.elastic_shallow_protected_layers,
+                    self.cfg.elastic_k_min_deep,
+                )
+                kmin_arr = mx.full((nb,), k_min_val, dtype=mx.int32)
+                # Exponential sensitivity decay proxy (shallow=1.0 -> deep=1/238)
+                sens_l = math.exp(-math.log(238.0) * (float(lid) / max(1.0, float(self.n_layers - 1))))
+                ep = mx.array(
+                    [
+                        float(self.cfg.elastic_lam_ssd),
+                        float(self.cfg.elastic_lam_ram),
+                        1.0,
+                        float(self.cfg.elastic_max_drop_weight),
+                        float(sens_l),
+                        1.65,
+                        1.0,
+                    ],
+                    dtype=mx.float32,
+                )
+                idx_e, w_e, _ = route_elastic_bu(
+                    scores.reshape(-1),
+                    base_bias,
+                    pen,
+                    st_gpu,
+                    ps,
+                    rs,
+                    rsc,
+                    kmin_arr,
+                    ep,
+                    nb=nb,
+                    ne=ne,
+                    topk=topk,
+                    batch_union=nb > 1,
+                )
+                return idx_e, w_e
             if self.entropy_gate_enabled:
                 gp = self._get_gate_params_mx(is_softmax=False)
                 return route_ent_bu(

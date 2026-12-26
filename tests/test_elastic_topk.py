@@ -142,3 +142,18 @@ def test_real_deepseek_40_layer_elastic_topk() -> None:
     r3 = resident["modes"]["three_action_elastic"]
     assert r3["ram_unique_cut_pct"] > 5.0
     assert r3["cold_ssd_misses"] == 0
+
+
+def test_omlx_plugin_elastic_k_env_default_off_and_opt_in(monkeypatch) -> None:
+    """OMLX_HOTROUTE_ELASTIC_K defaults to off and activates cleanly when set to 1."""
+    from luckyroute.omlx_plugin import load_profile_runtime
+
+    pjson = REPO_ROOT / "artifacts" / "deepseek_v41_profiles_v2.json"
+    monkeypatch.delenv("OMLX_HOTROUTE_ELASTIC_K", raising=False)
+    rt_off = load_profile_runtime(pjson, "lucky_pareto_v4")
+    assert rt_off.elastic_k_enabled is False
+
+    monkeypatch.setenv("OMLX_HOTROUTE_ELASTIC_K", "1")
+    rt_on = load_profile_runtime(pjson, "lucky_pareto_v4")
+    assert rt_on.elastic_k_enabled is True
+
