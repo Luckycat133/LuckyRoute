@@ -1,0 +1,84 @@
+{
+  "snapshot_date": "2026-12-26",
+  "source_table": "tab:econ",
+  "source_file": "docs/paper/luckyroute_paper.tex",
+  "fx_usd_to_cny": 7.2,
+  "units": "per 1M tokens",
+  "hardware_assumptions": {
+    "local_m2_ultra": {
+      "label": "Local M2 Ultra + LuckyRoute",
+      "amortization_note": "sunk HW / 24/7 100% util / 20% desk util",
+      "electricity_and_amortization_modeled": true
+    },
+    "m5_pro": {
+      "label": "M5 Pro",
+      "amortization_note": "reference hardware profile for parity checks",
+      "electricity_and_amortization_modeled": true
+    }
+  },
+  "deployments": [
+    {
+      "name": "Local M2 Ultra + LuckyRoute, marginal (sunk HW)",
+      "currency": "CNY",
+      "input_uncached": {"min": 0.09, "max": 0.14, "approx": false},
+      "input_cache_read": {"value": 0.0, "approx": true},
+      "output": {"min": 0.5, "max": 0.68, "approx": false}
+    },
+    {
+      "name": "Local M2 Ultra + LuckyRoute, 24/7 100% util",
+      "currency": "CNY",
+      "input_uncached": {"min": 1.22, "max": 1.66, "approx": false},
+      "input_cache_read": {"value": 0.0, "approx": true},
+      "output": {"min": 6.44, "max": 8.89, "approx": false}
+    },
+    {
+      "name": "Local M2 Ultra + LuckyRoute, 20% desk util",
+      "currency": "CNY",
+      "input_uncached": {"min": 5.74, "max": 7.73, "approx": false},
+      "input_cache_read": {"value": 0.0, "approx": true},
+      "output": {"min": 30.1, "max": 41.8, "approx": false}
+    },
+    {
+      "name": "OpenRouter glm-5.3:free",
+      "currency": "USD",
+      "input_uncached": {"value": 0.0},
+      "input_cache_read": null,
+      "output": {"value": 0.0}
+    },
+    {
+      "name": "OpenRouter DeepSeek-V4.1-Flash PrimaLabs",
+      "currency": "USD",
+      "cny_equiv": {"input_uncached": 0.14, "input_cache_read": 0.13, "output": 0.72},
+      "input_uncached": {"value": 0.02},
+      "input_cache_read": {"value": 0.018},
+      "output": {"value": 0.1}
+    },
+    {
+      "name": "OpenRouter DeepSeek-V4.1-Flash ModelRun/Fireworks",
+      "currency": "USD",
+      "input_uncached": {"min": 0.035, "max": 0.0375},
+      "input_cache_read": {"alt_values": [0.001, 0.0]},
+      "output": {"min": 0.22, "max": 0.3}
+    },
+    {
+      "name": "OpenRouter DeepSeek-V4.1-Flash :tee",
+      "currency": "USD",
+      "cny_equiv": {"input_uncached": 1.51, "input_cache_read": 0.015, "output": 7.92},
+      "input_uncached": {"value": 0.21},
+      "input_cache_read": {"value": 0.0021},
+      "output": {"value": 1.1}
+    },
+    {
+      "name": "GLM-5.3-Flash Official / OpenRouter",
+      "cny": {"input_uncached": 0.8, "input_cache_read": 0.23, "output": 2.8},
+      "usd": {"input_uncached": 0.075, "input_cache_read": 0.015, "output": 0.25}
+    },
+    {
+      "name": "GLM-5.4 Official (754B flagship)",
+      "currency": "CNY",
+      "input_uncached": {"value": 8.0},
+      "input_cache_read": {"value": 2.0},
+      "output": {"value": 28.0}
+    }
+  ]
+}

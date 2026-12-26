@@ -799,6 +799,7 @@ def run_mode_live(
         log_path = Path(tmp) / "server.log"
         model_settings = {
             "version": 4,
+            "memory_guard_tier": "aggressive",
             "models": {
                 model_spec.name: {
                     "moe_expert_offload_enabled": bool(model_spec.offload_enabled),
@@ -916,7 +917,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     ap.add_argument(
         "--full-stack",
         action="store_true",
-        help="Enable full-stack DS-V4.1 d=7 MTP, hot-init, and adaptive prefetch env flags (r=0.50)",
+        help="Enable full-stack DS-V4.1 d=7 MTP, hot-init, and adaptive prefetch env flags (r=0.48)",
     )
     ap.add_argument(
         "--dry-run",
@@ -933,7 +934,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             name=m.name,
             family=m.family,
             offload_enabled=m.offload_enabled,
-            resident_fraction=0.50 if (args.full_stack and m.family == "deepseek_v41") else m.resident_fraction,
+            resident_fraction=m.resident_fraction,
             engram_ssd_offload=m.engram_ssd_offload,
             calibrated_profile=m.calibrated_profile,
             profiles_json_rel=m.profiles_json_rel,
@@ -978,7 +979,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "models": {},
     }
     for m in selected_models:
-        mode_results: Dict[str, Any] = {}
+        mode_results: Dict[str, Any] = report["models"].get(m.name, {}).get("modes", {})
         for mode in args.modes:
             plan = build_mode_plan(
                 mode=mode,
@@ -996,15 +997,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 model_dir=args.model_dir,
                 port=args.port,
             )
-        report["models"][m.name] = {
-            "spec": asdict(m),
-            "modes": mode_results,
-        }
-
-        args.out_json.parent.mkdir(parents=True, exist_ok=True)
-        args.out_json.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-        args.out_md.parent.mkdir(parents=True, exist_ok=True)
-        args.out_md.write_text(format_markdown_table(report), encoding="utf-8")
+            report["models"][m.name] = {
+                "spec": asdict(m),
+                "modes": mode_results,
+            }
+            args.out_json.parent.mkdir(parents=True, exist_ok=True)
+            args.out_json.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+            args.out_md.parent.mkdir(parents=True, exist_ok=True)
+            args.out_md.write_text(format_markdown_table(report), encoding="utf-8")
 
     print("\n" + format_markdown_table(report), flush=True)
     print(f"[bench_vnext_e2e] Wrote JSON -> {args.out_json}", flush=True)
