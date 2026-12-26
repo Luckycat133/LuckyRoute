@@ -397,7 +397,11 @@ def build_mode_plan(
         if model_spec.profiles_json_rel
         else ""
     )
-    extra_fs = dict(FULL_STACK_V41_ENV) if (full_stack and model_spec.family == "deepseek_v41") else {}
+    extra_fs = (
+        {str(k): str(v) for k, v in FULL_STACK_V41_ENV.items()}
+        if (full_stack and model_spec.family == "deepseek_v41")
+        else {}
+    )
     base_off_env = {
         "OMLX_HOTROUTE_PROFILE": "off",
         "OMLX_HOTROUTE_ENTROPY_GATE": "0",
@@ -662,6 +666,32 @@ def wait_server_ready(port: int, proc: subprocess.Popen, timeout_s: float = 180.
     raise TimeoutError(f"omlx serve on port {port} did not become ready within {timeout_s}s")
 
 
+def build_chat_completion_payload(
+    model_name: str,
+    prompt: str,
+    max_tokens: int,
+) -> Dict[str, Any]:
+    """Build and validate an OpenAI-compatible chat completion payload."""
+    if not isinstance(model_name, str):
+        raise TypeError("model_name must be a string")
+    if not model_name.strip():
+        raise ValueError("model_name must be a non-empty string")
+    if not isinstance(prompt, str):
+        raise TypeError("prompt must be a string")
+    tokens = int(max_tokens)
+    if tokens <= 0:
+        raise ValueError(f"max_tokens must be positive, got {max_tokens!r}")
+    return {
+        "model": model_name,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.0,
+        "seed": 42,
+        "max_tokens": tokens,
+        "stream": True,
+        "stream_options": {"include_usage": True},
+    }
+
+
 def stream_chat_completion(
     port: int,
     model_name: str,
@@ -669,19 +699,11 @@ def stream_chat_completion(
     max_tokens: int,
     timeout_s: float = 300.0,
 ) -> Dict[str, Any]:
-    body = json.dumps(
-        {
-            "model": model_name,
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.0,
-            "seed": 42,
-            "max_tokens": int(max_tokens),
-            "stream": True,
-            "stream_options": {"include_usage": True},
-        }
-    ).encode("utf-8")
+    payload_dict = build_chat_completion_payload(model_name, prompt, max_tokens)
+    body = json.dumps(payload_dict).encode("utf-8")
+    url = f"http://127.0.0.1:{port}/v1/chat/completions"
     req = urllib.request.Request(
-        f"http://127.0.0.1:{port}/v1/chat/completions",
+        url,
         data=body,
         headers={"Content-Type": "application/json"},
     )
@@ -689,7 +711,29 @@ def stream_chat_completion(
     t_first: Optional[float] = None
     chunks: List[str] = []
     usage: Dict[str, Any] = {}
-    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+    try:
+        resp_cm = urllib.request.urlopen(req, timeout=timeout_s)
+    except urllib.error.HTTPError as exc:
+        raw_body = b""
+        try:
+            raw_body = exc.read(4096)
+        except Exception:
+            pass
+        body_text = raw_body.decode("utf-8", errors="replace").strip()
+        if len(body_text) > 512:
+            body_text = body_text[:512] + "...(truncated)"
+        meta = (
+            f"model={payload_dict['model']!r} "
+            f"prompt_chars={len(prompt)} "
+            f"max_tokens={payload_dict['max_tokens']}"
+        )
+        msg = (
+            f"Chat completion HTTPError {exc.code} on {url}: "
+            f"body={body_text!r} ({meta})"
+        )
+        print(f"ERROR: {msg}", flush=True)
+        raise RuntimeError(msg) from exc
+    with resp_cm as resp:
         for raw in resp:
             line = raw.decode("utf-8", errors="ignore").strip()
             if not line.startswith("data:"):

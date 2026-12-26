@@ -344,7 +344,18 @@ logic in a single threadgroup (\texttt{luckyroute/metal\_kernels.py}).
 
     \textbf{Case 2: $e \notin \mathcal{F}_1$.}  Then $\mathrm{pen}^{(2)}_L(e) =
     \mathrm{pen}^{(1)}_L(e)$, so $u^{(2)}_b(e) = u^{(1)}_b(e)$ and $e$'s
-    selection status is unchanged.
+    selection status is unchanged.  Moreover, suppose for contradiction that
+    some token $b$ selects $e \in (U_2 \setminus R_L) \setminus (U_1 \setminus R_L)$
+    at greedy rank $j$.  Because the per-token penalty satisfies
+    $\mathrm{pen}^{(2)}_L \le \mathrm{pen}^{(1)}_L$ pointwise over $\mathcal{E}_L$
+    (zeroed on $R_L \cup \mathcal{F}_1$ and unchanged elsewhere), every expert in
+    $R_L \cup \mathcal{F}_1$ has a weakly higher effective score in Stage~2 than
+    in Stage~1, while $e$ retains its exact Stage-1 score.  By induction over
+    ranks $r = 0, \dots, k-1$, the set of experts in $R_L \cup \mathcal{F}_1$
+    that displaced or ranked ahead of $e$ in Stage~1 continues to dominate or
+    tie-break ahead of $e$ in Stage~2, contradicting that $e$ enters
+    $\operatorname{TopK}_k(u^{(2)}_b)$ while absent from
+    $\operatorname{TopK}_k(u^{(1)}_b)$.
 
     In both cases, no cold expert outside $\mathcal{F}_1$ enters $U_2$ that was not in
     $U_1$, and every member of $\mathcal{F}_1 \subseteq U_1$ remains (or improves) in

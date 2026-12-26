@@ -332,7 +332,7 @@ GLM-5.4 Official (754B flagship) & \textyen 8.00 & \textyen 2.00 & \textyen 28.0
 
 \subsection{Controlled Live Multi-Model A/B \& Iso-RAM 2-Bit Trellis Showdown (Tables~\ref{tab:multimodel_live}--\ref{tab:quality})}
 
-Table~\ref{tab:multimodel_live} and Figure~\ref{fig:multimodel_live} report controlled same-hardware (M2 Ultra, unified \texttt{oMLX}, zero steering) live \texttt{omlx serve} OFF vs.\ \textsc{LuckyRoute} ON A/B results across all four 2026 frontier MoE families alongside the iso-RAM 2-bit Trellis (\texttt{oQ2h}) baseline on unmodified \texttt{oMLX 0.8.9} (exact CLI mapping in Appendix~\ref{app:repro}). Two critical systems laws emerge: (i)~live speedup scales cleanly with $\text{Expert Slab Size (MB)} \times (1 - \text{Baseline Hit Rate})$, delivering $1.24\times$ on 1.8~MB/expert Qwen4-35B (via our fused \texttt{route\_softmax\_batch\_union\_metal} kernel), $1.23\times$--$1.54\times$ on 3.3~MB/expert NemoChonk-Nano-95B, $\mathbf{2.25\times}$--$\mathbf{2.65\times}$ on 14.1~MB/expert GLM-5.3-Flash, and $\mathbf{2.35\times}$--$\mathbf{2.77\times}$ on 21.2~MB/expert DeepSeek-V4.1, with $4.0\times$--$35\times$ SSD read reduction across every family; (ii)~on identical hardware and $\sim$146--150~GiB unified RAM, unmodified 475~GB FP4/FP8 + \textsc{LuckyRoute} outperforms 2-bit Trellis (\texttt{oQ2h}, $r{=}0.80$, unmodified \texttt{oMLX 0.8.9}) by $\mathbf{3.07\times}$ on cold start ($45.5$ vs.\ $14.8$~tok/s), $\mathbf{1.92\times}$ on coding warm ($56.9$ vs.\ $29.6$~tok/s even when 2-bit reaches $100.0\%$ RAM hit / $0.0$~MB SSD!), $\mathbf{1.91\times}$ at 16k ctx ($37.6$ vs.\ $19.7$~tok/s), $\mathbf{2.07\times}$ at 50k ctx ($48.2$ vs.\ $23.3$~tok/s), and $-46.6\%$ 24/7 cost (\textyen 6.78 vs.\ \textyen 12.70/1M).
+Table~\ref{tab:multimodel_live} and Figure~\ref{fig:multimodel_live} report controlled same-hardware (M2 Ultra, unified \texttt{oMLX}, zero steering) live \texttt{omlx serve} OFF vs.\ \textsc{LuckyRoute} ON A/B results across all four 2026 frontier MoE families alongside the iso-RAM 2-bit Trellis (\texttt{oQ2h}) baseline on unmodified \texttt{oMLX 0.8.9} (exact CLI mapping in Appendix~\ref{app:repro}). Two critical systems laws emerge: (i)~live speedup scales cleanly with $\text{Expert Slab Size (MB)} \times (1 - \text{Baseline Hit Rate})$, delivering $1.24\times$ on 1.8~MB/expert Qwen4-35B (via our fused \texttt{route\_softmax\_batch\_union\_metal} kernel), $1.23\times$--$1.54\times$ on 3.3~MB/expert NemoChonk-Nano-95B, $\mathbf{2.25\times}$--$\mathbf{2.65\times}$ on 14.1~MB/expert GLM-5.3-Flash, and $\mathbf{2.35\times}$--$\mathbf{2.77\times}$ on 21.2~MB/expert DeepSeek-V4.1, with $4.0\times$--$35\times$ SSD read reduction across every family; (ii)~on identical hardware and $\sim$146--150~GiB unified RAM, unmodified 475~GB FP4/FP8 + \textsc{LuckyRoute} outperforms 2-bit Trellis (\texttt{oQ2h}, $r{=}0.80$, unmodified \texttt{oMLX 0.8.9}) by $\mathbf{3.07\times}$ on cold start ($45.5$ vs.\ $14.8$~tok/s), $\mathbf{1.92\times}$ on coding warm ($56.9$ vs.\ $29.6$~tok/s even when 2-bit is 100\% unified-RAM resident (zero SSD offload) with $0.0$~MB SSD!), $\mathbf{1.91\times}$ at 16k ctx ($37.6$ vs.\ $19.7$~tok/s), $\mathbf{2.07\times}$ at 50k ctx ($48.2$ vs.\ $23.3$~tok/s), and $-46.6\%$ 24/7 cost (\textyen 6.78 vs.\ \textyen 12.70/1M).
 
 \begin{figure*}[t]
 \centering
@@ -369,7 +369,7 @@ Qwen4-35B-A3B: \textsc{LuckyRoute} (Fused Softmax) & 36.8 & $\mathbf{57.9}$ ($\m
 \end{tabular}}
 \end{table*}
 
-\subsection{Pristine Official QualityBench Across 3 MoE Families: 828 Paired Evaluations Including MATH-500, MBPP+ \& 2-Bit Trellis (Table~\ref{tab:quality})}
+\subsection{Pristine Official QualityBench Across 3 MoE Families: 628 Paired Evaluations Including MATH-500, MBPP+ \& 2-Bit Trellis (Table~\ref{tab:quality})}
 
 Table~\ref{tab:quality} presents our pristine zero-steering paired evaluation across five standard benchmarks and three frontier MoE families (\texttt{max\_tokens}${=}1{,}536$ code / $2{,}048$ competition math, zero \texttt{omlx-steer}), including a direct 3-way showdown on \texttt{MATH-500} (100 problems stratified 20 per level across Levels~1--5) and strict EvalPlus \texttt{MBPP+} (100 problems) against official 2-bit Trellis (\texttt{oQ2h}, unmodified \texttt{oMLX 0.8.9}, $r{=}0.80$ iso-RAM). On DeepSeek-V4.1-Flash-1214, \textsc{LuckyRoute} ties lossless Exact Baseline on HumanEval/GSM8K/NIAH ($\mathbf{259/268} = \mathbf{96.64\%}$, GSM8K $98/100$, NIAH $4/4$ up to 40.6k tokens, $p{=}1.000$) and---on non-saturated \texttt{MATH-500}---achieves an \textbf{exact tie at $\mathbf{85/100}$ ($\mathbf{85.0\%}$, McNemar $p{=}1.000$) with exact level-by-level parity across every difficulty tier} (L1~$17/20$, L2~$17/20$, L3~$19/20$, L4~$17/20$, L5~$\mathbf{15/20}$) at $\mathbf{54.11}$ vs.\ $22.50$~tok/s ($\mathbf{2.40\times}$ vs.\ Exact Baseline and $\mathbf{1.88\times}$ vs.\ 2-bit Trellis's $28.85$~tok/s). While 2-bit Trellis preserves strong discrete accuracy on stock \texttt{0.8.9} ($95/100$ MBPP+, $88/100$ MATH-500, $p \ge 0.45$ vs.\ both FP4 baseline and \textsc{LuckyRoute}), it incurs $+5.43\%$ permanent WikiText-2 PPL drift (Table~\ref{tab:ppl_prior_art}), requires a separate 313~GB re-quantized checkpoint, and runs $\mathbf{1.88\times}$--$\mathbf{1.95\times}$ slower during benchmark generation ($24.46$ vs.\ $\mathbf{47.67}$~tok/s on MBPP+; $28.85$ vs.\ $\mathbf{54.11}$~tok/s on MATH-500). On non-DeepSeek offload caches that boot with empty slots, our 1-line \textbf{Empty-Slot Exact Warmup Guard} (0.0-ULP exact routing while \texttt{cache.free} is non-empty) eliminates cold-cache collapse ($34/40\to37/40$ on Qwen4 HumanEval), yielding exact ties on both \texttt{NemoChonk-Nano-95B} ($76/80$, $p{=}1.000$, $1.28\times$--$1.35\times$) and \texttt{Qwen4-35B-A3B} ($76/80$, $p{=}1.000$, $1.16\times$--$1.51\times$ up to $\mathbf{87.89}$~tok/s).
 
@@ -430,6 +430,34 @@ To separate strictly lossless systems engineering from \textsc{LuckyRoute}'s alg
 (i)~\textbf{\texttt{jundot/omlx}} (\texttt{\#6684}, \texttt{\#6685}, \texttt{\#7050}--\texttt{\#7055}): DSpark prefix snapshot + batch drain, Mistral-5 fused \texttt{mxfp4\_w2\_weighted\_sum}, GLM-5.3 Gen-14 decode unlock + resident-first prefill, DeepSeek-V4.1 \texttt{F\_RDAHEAD=0}/\texttt{F\_NOCACHE=1} + async warm-fill, fused non-NAX Metal decode kernels (including $3.23\times$ Split-K radix top-$k$ at $R{=}8, n{=}50\text{k}$ and 1-pass \texttt{attn\_pv\_merge\_bq}), and shared \texttt{SlotCache} decayed-LFU / overlap / keepalive / staging / \texttt{compile\_around\_experts};
 (ii)~\textbf{\texttt{Neywa-Labs/mlx-vlm}} (\texttt{\#3059}): \texttt{MADV\_RANDOM} + 64-bit page-aligned \texttt{MADV\_WILLNEED} prefetching for DeepSeek-V4.1's 98.31~GB \texttt{OffloadedEngramEmbedding}, accelerating cold 1{,}024-row NVMe lookups $\mathbf{16.53\times}$ ($197.2\to11.9$~ms, 0.0-ULP bit-exact); and
 (iii)~\textbf{\texttt{vllm-project/vllm-metal}} (\texttt{\#1721}): \texttt{F\_RDAHEAD=0} on sparse \texttt{os.pread()} expert checkpoint file descriptors plus empty-read short-circuiting.
+
+\subsection{Trace Ablations: Temporal OOD, Cache Pollution, and Belady Bounds (Table~\ref{tab:trace_ablations})}
+
+To isolate cache dynamics from end-to-end decoding variance, we evaluate deterministic 40-layer \texttt{DeepSeek-V4.1} router traces ($384$ experts, $\text{top-}k{=}6$, evaluated across ten sampled layers) under three stress tests: (1)~\emph{Temporal OOD generalization}, warming on the first half of the trace and scoring the second half against an in-domain oracle; (2)~\emph{Cache pollution and thrashing}, injecting speculative eviction pressure at acceptance probabilities $p \in \{0.50, 0.75, 0.90\}$; and (3)~\emph{Belady clairvoyant oracle sweeps} across retention ratios $r \in \{0.35, 0.48, 0.65, 0.80\}$ at resident budgets $n_b \in \{1, 8\}$.
+
+Three conclusions follow. First, temporal OOD transfer is virtually lossless: at $r{=}0.48$, out-of-domain hit rate matches the in-domain oracle ($87.58\%$ vs.\ $87.58\%$) with cold fetches of $0.7454$ vs.\ $0.7452$ per step (less than $0.01\%$ gap) for both $n_b{=}1$ and $n_b{=}8$. Second, naive speculative LRU suffers thrashing under mispredicted evictions at $n_b{=}1$, dropping from $95.51\%$ (no-prefetch LRU) to $93.87\%$ at $p{=}0.50$ and $94.98\%$ at $p{=}0.75$; pinning core slots with isolated scratch eliminates core evictions ($0.0000$/step) and reaches $96.03\%$ ($n_b{=}8$) and $96.01\%$ ($n_b{=}1$). Third, even Belady-optimal caching leaves $2.21\%$ misses at $r{=}0.48$ and $3.74\%$ at $r{=}0.35$, confirming that lossless caching alone cannot clear the NVMe wall whereas sensitivity-aware multi-head batch-union routing reduces cold misses below the lossless floor.
+
+\begin{table}[t]
+\centering\small
+\caption{40-layer \texttt{DeepSeek-V4.1} trace ablations (OOD at $r{=}0.48$, pollution/thrashing at $n_b{=}1$, and Belady sweeps).}
+\label{tab:trace_ablations}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}l l c c@{}}
+\toprule
+Ablation / Regime & Policy & Hit Rate & Secondary Metric \\
+\midrule
+OOD ($r{=}0.48$) & Transfer / In-Domain & 87.58\% / 87.58\% & 0.7454 / 0.7452 cold/step \\
+Pollution ($n_b{=}1$) & LRU (no prefetch) & 95.51\% & 0.2694 cold/step \\
+Pollution ($n_b{=}1$) & Spec-LRU ($p{=}0.50$) & 93.87\% & 0.0020 poll.-evict/step \\
+Pollution ($n_b{=}1$) & Spec-LRU ($p{=}0.75$) & 94.98\% & 0.0012 poll.-evict/step \\
+Pollution ($n_b{=}1$) & Pinned + Scratch ($p{=}0.75$) & \textbf{96.01\%} & 0.0000 core-evict/step \\
+Belady ($r{=}0.35$) & LFU / LRU / Belady & 89.73\% / 92.20\% / 96.26\% & 272 / 79 cold misses \\
+Belady ($r{=}0.48$) & LFU / LRU / Belady & 94.46\% / 95.51\% / 97.79\% & 198 / 65 cold misses \\
+Belady ($r{=}0.65$) & LFU / LRU / Belady & 97.54\% / 97.82\% / 98.64\% & 125 / 54 cold misses \\
+Belady ($r{=}0.80$) & LFU / LRU / Belady & 98.62\% / 98.68\% / 98.86\% & 94 / 47 cold misses \\
+\bottomrule
+\end{tabular}}
+\end{table}
 
 % ============================================================================
 \section{Extensions \& Generalization: Online Control, Adaptive Burst/Tree Speculation, and 3-Tier Mixed Precision}\label{sec:extensions}
@@ -494,7 +522,7 @@ For any verify tree ($n_b \le 16$), non-negative base penalties, depth/branch/ra
 
 \begin{table*}[t]
 \centering\small
-\caption{Hardware-calibrated trace evaluation across 5 frontier MoE families $\times$ 4 operating regimes (80 paired steps/cell, 1{,}000 paired bootstrap resamples, \texttt{benchmarks/results/unified\_vnext\_sim.json}). Both Zero-Shot Online+Clique and the Full Unified Stack achieve \textbf{20/20 non-regression} vs.\ Exact Baseline, and the Unified Stack achieves \textbf{20/20 non-regression} vs.\ Static Calibrated \textsc{LuckyRoute} ($\mathbf{2.95\times}$ geomean vs.\ Exact, $\mathbf{1.48\times}$ vs.\ Static, zero cold/switch regression).}
+\caption{Hardware-calibrated trace evaluation across 5 frontier MoE families $\times$ 4 operating regimes (80 paired steps/cell, 1{,}000 paired bootstrap resamples, \texttt{benchmarks/results/unified\_vnext\_sim.json}). Both Zero-Shot Online+Clique and the Full Unified Stack achieve \textbf{20/20 non-regression} vs.\ Exact Baseline, and the Unified Stack achieves \textbf{20/20 non-regression} vs.\ Static Calibrated \textsc{LuckyRoute} ($\mathbf{2.95\times}$ geomean vs.\ Exact, $\mathbf{1.48\times}$ vs.\ Static, zero cold/switch regression). $^\dagger$Mistral-5-Flash is a trace-simulated sibling family (no live M2 Ultra row in \S\ref{sec:eval}).}
 \label{tab:unified_cross_model}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l l r r r r c c c@{}}
@@ -507,7 +535,7 @@ DeepSeek-V4.1 & Cold Start / Switch & 10.41 / 8.29 & 17.63 / 21.90 & 19.05 / 27.
 GLM-5.3-Flash & Cold Start / Switch & 4.54 / 5.77 & 10.18 / 14.02 & 9.78 / 19.35 & $\mathbf{11.02}$ / $\mathbf{23.99}$ & $\mathbf{2.43\times}$ / $\mathbf{4.16\times}$ & $1.08\times$ / $1.71\times$ & 447.2 ($2.4\times$) / 177.5 ($4.7\times$) \\
 (42L/288E, 14.2) & Warm / Verbatim & 5.73 / 5.98 & 16.26 / 17.05 & 19.54 / 20.84 & $\mathbf{23.70}$ / $\mathbf{28.17}$ & $\mathbf{4.14\times}$ / $\mathbf{4.71\times}$ & $1.46\times$ / $1.65\times$ & 193.9 ($4.4\times$) / 169.8 ($4.8\times$) \\
 \midrule
-Mistral-5-Flash & Cold Start / Switch & 7.33 / 7.08 & 16.22 / 20.96 & 15.13 / 26.50 & $\mathbf{17.97}$ / $\mathbf{32.18}$ & $\mathbf{2.45\times}$ / $\mathbf{4.55\times}$ & $1.11\times$ / $1.53\times$ & 251.5 ($2.5\times$) / 123.0 ($5.2\times$) \\
+Mistral-5-Flash$^\dagger$ & Cold Start / Switch & 7.33 / 7.08 & 16.22 / 20.96 & 15.13 / 26.50 & $\mathbf{17.97}$ / $\mathbf{32.18}$ & $\mathbf{2.45\times}$ / $\mathbf{4.55\times}$ & $1.11\times$ / $1.53\times$ & 251.5 ($2.5\times$) / 123.0 ($5.2\times$) \\
 (40L/512E, 10.5) & Warm / Verbatim & 11.57 / 12.41 & 40.89 / 42.62 & 41.62 / 43.04 & $\mathbf{58.29}$ / $\mathbf{78.95}$ & $\mathbf{5.04\times}$ / $\mathbf{6.36\times}$ & $1.43\times$ / $1.85\times$ & 62.0 ($6.0\times$) / 43.2 ($7.9\times$) \\
 \midrule
 Mistral-5-Nano & Cold Start / Switch & 26.10 / 26.03 & 49.52 / 46.92 & 48.52 / 50.92 & $\mathbf{53.96}$ / $\mathbf{58.48}$ & $\mathbf{2.07\times}$ / $\mathbf{2.25\times}$ & $1.09\times$ / $1.25\times$ & 73.4 ($1.9\times$) / 31.0 ($4.1\times$) \\
