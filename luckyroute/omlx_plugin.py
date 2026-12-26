@@ -693,12 +693,19 @@ class HotRouteRuntime:
         if not self.zero_shot_online_enabled or self.sensitivity_proxy is None:
             return
         step = self._online_pass_count
+        # After the first 2 fast-start passes, run Primal-Dual updates on the rebalance cadence
+        # instead of every single token pass so GPU penalty caches stay hot.
+        cadence = max(1, int(self.cfg.online_rebalance_interval))
+        if step >= 2 and (step % cadence) != 0:
+            self._online_pass_count += 1
+            return
+
         p_conv = 1.65
         s_scale = 0.05
         sens_scale = 0.015
         min_sub = 0.001
-        max_sub = 0.30
-        max_mult = 2.5
+        max_sub = 0.35
+        max_mult = 6.0
 
         if self.online_controller is not None:
             ocfg = self.online_controller.cfg
@@ -706,14 +713,40 @@ class HotRouteRuntime:
             s_scale = float(ocfg.sub_scale)
             sens_scale = float(ocfg.sensitivity_scale)
             min_sub = float(ocfg.min_sub_target)
-            max_sub = float(ocfg.max_sub_target)
-            max_mult = float(ocfg.max_delta_margin_mult)
+            max_sub = max(float(ocfg.max_sub_target), 0.35)
+            max_mult = max(float(ocfg.max_delta_margin_mult), 6.0)
 
         a_hat = self.sensitivity_proxy.estimate_sensitivity(normalize=True)
         a_eff = sens_scale * a_hat
+        obs_miss = self._online_miss_ema
+
+        # Dual Ascent on lam_miss using observed post-penalty miss rate vs target budget
+        # (default 1.5% miss budget when not explicitly configured, so zero-shot mode
+        # self-calibrates automatically to any model's logit/score scale without collapsing).
+        target_mr = (
+            float(self.cfg.online_target_miss_rate)
+            if self.cfg.online_target_miss_rate is not None
+            else 0.015
+        )
         lam = float(self._online_lam_miss)
+        mean_obs = float(np.mean(obs_miss))
+        update_idx = max(1, step // cadence + 1)
+        eta_l = 0.45 / math.sqrt(float(update_idx))
+        err = mean_obs - target_mr
+        lam = float(
+            np.clip(
+                lam * math.exp(float(np.clip(eta_l * err * 24.0, -0.35, 0.55))),
+                0.02,
+                8.0,
+            )
+        )
+        self._online_lam_miss = lam
+        if self.online_controller is not None:
+            self.online_controller.lam_miss = lam
 
         # KKT optimality: p * a_eff_L * s^(p-1) / s_scale^p == lam_miss
+        # Drive target_deltas directly from KKT s_target (NOT multiplied by post-penalty
+        # obs_miss, which previously caused negative-feedback collapse once penalties worked!).
         s_target = s_scale * np.power(
             (lam * s_scale) / np.maximum(p_conv * a_eff, 1e-10),
             1.0 / (p_conv - 1.0),
@@ -721,8 +754,8 @@ class HotRouteRuntime:
         s_target = np.clip(s_target, 0.0, max_sub)
         s_target = np.where(s_target < min_sub, 0.0, s_target)
 
-        # Scale-invariant margin units (score-space default ~0.25, logit/softmax-space ~1.0)
-        default_margin = 1.0 if (self.penalty_space == "logit" or self.score_func == "softmax") else 0.25
+        # Scale-invariant margin units (score-space default ~0.45, logit/softmax-space ~1.0)
+        default_margin = 1.0 if (self.penalty_space == "logit" or self.score_func == "softmax") else 0.45
         if bool(np.any(self.sensitivity_proxy._has_router_obs)):
             margin_scale = np.where(
                 self.sensitivity_proxy._has_router_obs,
@@ -732,66 +765,49 @@ class HotRouteRuntime:
         else:
             margin_scale = np.full(self.n_layers, default_margin, dtype=np.float64)
 
-        obs_miss = self._online_miss_ema
-        desired_sub = np.minimum(s_target, np.maximum(obs_miss, 0.0))
         target_deltas = np.where(
             s_target <= 0.0,
             0.0,
             np.clip(
-                margin_scale * (desired_sub / max(s_scale, 1e-4)),
+                margin_scale * (s_target / max(s_scale, 1e-4)),
                 0.0,
                 max_mult * margin_scale,
             ),
         )
         cur_deltas = np.asarray(self.deltas, dtype=np.float64)
-        alpha_d = min(0.50, max(0.15, 0.45 / math.sqrt(float(step + 1))))
+        alpha_d = min(0.55, max(0.20, 0.50 / math.sqrt(float(update_idx))))
         new_deltas = np.where(
             s_target <= 0.0,
             0.0,
             (1.0 - alpha_d) * cur_deltas + alpha_d * target_deltas,
         )
 
-        # Optional Dual Ascent on lam_miss when a target miss rate budget is configured
-        if self.cfg.online_target_miss_rate is not None:
-            mean_obs = float(np.mean(obs_miss))
-            eta_l = 0.25 / math.sqrt(float(step + 1))
-            err = mean_obs - float(self.cfg.online_target_miss_rate)
-            self._online_lam_miss = float(
-                np.clip(
-                    lam * math.exp(float(np.clip(eta_l * err * 20.0, -0.5, 0.5))),
-                    0.01,
-                    5.0,
-                )
-            )
-            if self.online_controller is not None:
-                self.online_controller.lam_miss = self._online_lam_miss
-
         # Online Primal Entropic Mirror Descent on Head 0 capacities (exact sum == total_slots)
         if self.online_controller is not None:
             ctrl = self.online_controller
-            grad_c = -(obs_miss * lam + a_eff * np.power(np.maximum(desired_sub, 1e-4), p_conv - 1.0))
+            grad_c = -(obs_miss * lam + a_eff * np.power(np.maximum(s_target, 1e-4), p_conv - 1.0))
             g_std = float(np.std(grad_c))
             if g_std > 1e-12:
                 g_norm = (grad_c - float(np.mean(grad_c))) / g_std
-                eta_c = float(ctrl.cfg.eta_cap) / math.sqrt(float(step + 1))
+                eta_c = float(ctrl.cfg.eta_cap) / math.sqrt(float(update_idx))
                 ctrl.c_cont = project_box_simplex_kl(
                     ctrl.c_cont * np.exp(-eta_c * g_norm),
                     total_slots=ctrl.cfg.total_slots,
                     cap_lo=ctrl.cfg.cap_lo,
                     cap_hi=ctrl.cfg.cap_hi,
                 )
-                if (step + 1) % max(1, int(ctrl.cfg.rebalance_interval)) == 0:
-                    ctrl.caps = hamilton_round_capacities(
-                        ctrl.c_cont,
-                        ctrl.cfg.total_slots,
-                        ctrl.cfg.cap_lo,
-                        ctrl.cfg.cap_hi,
-                    )
-                    self.caps = [int(c) for c in ctrl.caps]
+                ctrl.caps = hamilton_round_capacities(
+                    ctrl.c_cont,
+                    ctrl.cfg.total_slots,
+                    ctrl.cfg.cap_lo,
+                    ctrl.cfg.cap_hi,
+                )
+                self.caps = [int(c) for c in ctrl.caps]
             ctrl.deltas = new_deltas.copy()
 
         self._online_pass_count += 1
-        if float(np.max(np.abs(new_deltas - cur_deltas))) > 1e-6:
+        # Only invalidate GPU penalty caches on meaningful delta changes (>0.01)
+        if float(np.max(np.abs(new_deltas - cur_deltas))) > 0.01:
             self.deltas = [float(d) for d in new_deltas]
             self._invalidate_penalty_caches()
 

@@ -358,12 +358,37 @@ def build_reproducibility_manifest(
     }
 
 
+FULL_STACK_V41_ENV: Dict[str, str] = {
+    "OMLX_V41_PREFETCH_DEPTH": "2",
+    "OMLX_V41_WARM_NOSYNC_40L": "0",
+    "OMLX_V41_ADAPTIVE_PREFETCH": "64",
+    "OMLX_V41_ADAPTIVE_PREFETCH_L2": "6",
+    "OMLX_V41_PREFETCH_MIN_SCORE": "0.50",
+    "OMLX_V41_PREFETCH_MIN_SCORE_L2": "0.55",
+    "OMLX_V41_PREFETCH_MAX": "4",
+    "OMLX_V41_PREFETCH_L2_MAX": "3",
+    "OMLX_V41_DIRECT_SLOT_MIN_SCORE": "0.75",
+    "OMLX_V41_HOT_INIT_K": "288",
+    "OMLX_V41_HOT_INIT_SYNC_K": "160",
+    "OMLX_V41_HOT_INIT_ASYNC": "1",
+    "OMLX_V41_WARM_HYSTERESIS": "1",
+    "OMLX_V41_DSPARK_MAX_WIDTH": "7",
+    "OMLX_V41_WARM_D7_DEPTH": "7",
+    "OMLX_V41_CONF_HEAD_BASE": "0.05",
+    "OMLX_V41_CONF_HEAD_MIN": "0.045",
+    "OMLX_V41_CONF_CUT_BASE": "0.05",
+    "OMLX_V41_CONF_CUT_MIN": "0.045",
+    "OMLX_V41_DSPARK_HEAD_QBITS": "4",
+}
+
+
 def build_mode_plan(
     mode: str,
     model_spec: ModelBenchSpec,
     stock_repo: Optional[str],
     kernels_repo: Optional[str],
     luckyroute_repo: Path,
+    full_stack: bool = False,
 ) -> ModeExecutionPlan:
     """Construct exact server repository and environment overrides for a canonical mode."""
     profiles_json = (
@@ -371,6 +396,7 @@ def build_mode_plan(
         if model_spec.profiles_json_rel
         else ""
     )
+    extra_fs = dict(FULL_STACK_V41_ENV) if (full_stack and model_spec.family == "deepseek_v41") else {}
     base_off_env = {
         "OMLX_HOTROUTE_PROFILE": "off",
         "OMLX_HOTROUTE_ENTROPY_GATE": "0",
@@ -388,15 +414,18 @@ def build_mode_plan(
         )
 
     if mode == "lossless_kernels_only":
+        env = dict(base_off_env)
+        env.update(extra_fs)
         return ModeExecutionPlan(
             mode=mode,
             description="Optimized lossless oMLX kernels only (LuckyRoute disabled)",
             omlx_repo=kernels_repo,
-            env_overrides=base_off_env,
+            env_overrides=env,
         )
 
     if mode == "kernels_plus_luckyroute_calibrated":
         env = {
+            **extra_fs,
             "OMLX_HOTROUTE_REPO": str(luckyroute_repo.resolve()),
             "OMLX_HOTROUTE_PROFILE": model_spec.calibrated_profile,
             "OMLX_HOTROUTE_ENTROPY_GATE": "0",
@@ -415,6 +444,7 @@ def build_mode_plan(
 
     if mode == "kernels_plus_luckyroute_entropy_clique":
         env = {
+            **extra_fs,
             "OMLX_HOTROUTE_REPO": str(luckyroute_repo.resolve()),
             "OMLX_HOTROUTE_PROFILE": model_spec.calibrated_profile,
             "OMLX_HOTROUTE_ENTROPY_GATE": "1",
@@ -434,6 +464,7 @@ def build_mode_plan(
     if mode == "kernels_plus_luckyroute_zero_shot_online":
         # Zero offline calibration: no profile JSON or Head-2 weights required!
         env = {
+            **extra_fs,
             "OMLX_HOTROUTE_REPO": str(luckyroute_repo.resolve()),
             "OMLX_HOTROUTE_PROFILE": "zero_shot_online",
             "OMLX_HOTROUTE_ENTROPY_GATE": "1",
@@ -818,6 +849,11 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     ap.add_argument("--out-json", type=Path, default=DEFAULT_OUT_DIR / "luckyroute_vnext_e2e_bench.json")
     ap.add_argument("--out-md", type=Path, default=DEFAULT_OUT_DIR / "luckyroute_vnext_e2e_bench.md")
     ap.add_argument(
+        "--full-stack",
+        action="store_true",
+        help="Enable full-stack DS-V4.1 d=7 MTP, hot-init, and adaptive prefetch env flags (r=0.50)",
+    )
+    ap.add_argument(
         "--dry-run",
         action="store_true",
         help="Validate mode plans and emit reproducibility manifest without launching omlx serve (pure CPU)",
@@ -828,7 +864,15 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parse_args(argv)
     selected_models = [
-        m
+        ModelBenchSpec(
+            name=m.name,
+            family=m.family,
+            offload_enabled=m.offload_enabled,
+            resident_fraction=0.50 if (args.full_stack and m.family == "deepseek_v41") else m.resident_fraction,
+            engram_ssd_offload=m.engram_ssd_offload,
+            calibrated_profile=m.calibrated_profile,
+            profiles_json_rel=m.profiles_json_rel,
+        )
         for m in DEFAULT_MODEL_SPECS
         if any(q.lower() in m.name.lower() or q.lower() in m.family.lower() for q in args.models)
     ]
@@ -856,6 +900,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         stock_repo=args.stock_repo,
                         kernels_repo=args.kernels_repo,
                         luckyroute_repo=luckyroute_repo,
+                        full_stack=args.full_stack,
                     )
                 )
                 for mode in args.modes
@@ -876,6 +921,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 stock_repo=args.stock_repo,
                 kernels_repo=args.kernels_repo,
                 luckyroute_repo=luckyroute_repo,
+                full_stack=args.full_stack,
             )
             mode_results[mode] = run_mode_live(
                 model_spec=m,
