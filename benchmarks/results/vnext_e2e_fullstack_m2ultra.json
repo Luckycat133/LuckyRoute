@@ -12,7 +12,7 @@
     },
     "repos": {
       "stock_omlx": {
-        "path": "/Users/jack/.gemini/antigravity/scratch/omlx",
+        "path": "/path/to/omlx",
         "commit": "dca25f1",
         "branch": "main",
         "dirty": false

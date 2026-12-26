@@ -98,15 +98,16 @@ def _get_nn() -> Any:
 def _get_metal_kernels() -> Tuple[Any, Any, Any, Any]:
     fns = _MLX_CACHE.get("metal_kernels")
     if fns is None:
-        from .dynamic_router import (
-            route_entropy_gated_batch_union_metal,
-            route_softmax_entropy_gated_batch_union_metal,
-        )
-        from .metal_kernels import (
-            route_batch_union_metal,
-            route_elastic_batch_union_metal,
-            route_softmax_batch_union_metal,
-        )
+        from importlib import import_module
+
+        _pkg = __package__ or (__spec__.parent if __spec__ is not None else "luckyroute")
+        _dyn = import_module(f"{_pkg}.dynamic_router")
+        _mk = import_module(f"{_pkg}.metal_kernels")
+        route_entropy_gated_batch_union_metal = _dyn.route_entropy_gated_batch_union_metal
+        route_softmax_entropy_gated_batch_union_metal = _dyn.route_softmax_entropy_gated_batch_union_metal
+        route_batch_union_metal = _mk.route_batch_union_metal
+        route_elastic_batch_union_metal = _mk.route_elastic_batch_union_metal
+        route_softmax_batch_union_metal = _mk.route_softmax_batch_union_metal
 
         fns = (
             route_batch_union_metal,

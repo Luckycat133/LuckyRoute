@@ -3,7 +3,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PYTHON_BIN="${PYTHON_BIN:-/opt/homebrew/opt/omlx/libexec/bin/python3}"
-SCRATCH_PYTEST="${SCRATCH_PYTEST:-/Users/jack/.gemini/antigravity/brain/f6f5473f-ffad-43ae-8e20-49451be1e693/scratch/py311_pytest}"
+SCRATCH_PYTEST="${SCRATCH_PYTEST:-${TMPDIR:-/tmp}/py311_pytest}"
 
 usage() {
   cat <<'EOF'
