@@ -65,6 +65,7 @@ CANONICAL_MODES: Tuple[str, ...] = (
     "lossless_kernels_only",
     "kernels_plus_luckyroute_calibrated",
     "kernels_plus_luckyroute_entropy_clique",
+    "kernels_plus_luckyroute_elastic_k",
     "kernels_plus_luckyroute_zero_shot_online",
 )
 
@@ -358,18 +359,48 @@ def build_reproducibility_manifest(
     }
 
 
+FULL_STACK_V41_ENV: Dict[str, str] = {
+    "OMLX_V41_PREFETCH_DEPTH": "2",
+    "OMLX_V41_WARM_NOSYNC_40L": "0",
+    "OMLX_V41_ADAPTIVE_PREFETCH": "64",
+    "OMLX_V41_ADAPTIVE_PREFETCH_L2": "6",
+    "OMLX_V41_PREFETCH_MIN_SCORE": "0.50",
+    "OMLX_V41_PREFETCH_MIN_SCORE_L2": "0.55",
+    "OMLX_V41_PREFETCH_MAX": "4",
+    "OMLX_V41_PREFETCH_L2_MAX": "3",
+    "OMLX_V41_DIRECT_SLOT_MIN_SCORE": "0.75",
+    "OMLX_V41_HOT_INIT_K": "288",
+    "OMLX_V41_HOT_INIT_SYNC_K": "160",
+    "OMLX_V41_HOT_INIT_ASYNC": "1",
+    "OMLX_V41_WARM_HYSTERESIS": "1",
+    "OMLX_V41_DSPARK_MAX_WIDTH": "7",
+    "OMLX_V41_WARM_D7_DEPTH": "7",
+    "OMLX_V41_CONF_HEAD_BASE": "0.05",
+    "OMLX_V41_CONF_HEAD_MIN": "0.045",
+    "OMLX_V41_CONF_CUT_BASE": "0.05",
+    "OMLX_V41_CONF_CUT_MIN": "0.045",
+    "OMLX_V41_DSPARK_HEAD_QBITS": "4",
+}
+
+
 def build_mode_plan(
     mode: str,
     model_spec: ModelBenchSpec,
     stock_repo: Optional[str],
     kernels_repo: Optional[str],
     luckyroute_repo: Path,
+    full_stack: bool = False,
 ) -> ModeExecutionPlan:
     """Construct exact server repository and environment overrides for a canonical mode."""
     profiles_json = (
         str((luckyroute_repo / model_spec.profiles_json_rel).resolve())
         if model_spec.profiles_json_rel
         else ""
+    )
+    extra_fs = (
+        {str(k): str(v) for k, v in FULL_STACK_V41_ENV.items()}
+        if (full_stack and model_spec.family == "deepseek_v41")
+        else {}
     )
     base_off_env = {
         "OMLX_HOTROUTE_PROFILE": "off",
@@ -388,15 +419,18 @@ def build_mode_plan(
         )
 
     if mode == "lossless_kernels_only":
+        env = dict(base_off_env)
+        env.update(extra_fs)
         return ModeExecutionPlan(
             mode=mode,
             description="Optimized lossless oMLX kernels only (LuckyRoute disabled)",
             omlx_repo=kernels_repo,
-            env_overrides=base_off_env,
+            env_overrides=env,
         )
 
     if mode == "kernels_plus_luckyroute_calibrated":
         env = {
+            **extra_fs,
             "OMLX_HOTROUTE_REPO": str(luckyroute_repo.resolve()),
             "OMLX_HOTROUTE_PROFILE": model_spec.calibrated_profile,
             "OMLX_HOTROUTE_ENTROPY_GATE": "0",
@@ -415,6 +449,7 @@ def build_mode_plan(
 
     if mode == "kernels_plus_luckyroute_entropy_clique":
         env = {
+            **extra_fs,
             "OMLX_HOTROUTE_REPO": str(luckyroute_repo.resolve()),
             "OMLX_HOTROUTE_PROFILE": model_spec.calibrated_profile,
             "OMLX_HOTROUTE_ENTROPY_GATE": "1",
@@ -431,9 +466,30 @@ def build_mode_plan(
             env_overrides=env,
         )
 
+    if mode == "kernels_plus_luckyroute_elastic_k":
+        env = {
+            **extra_fs,
+            "OMLX_HOTROUTE_REPO": str(luckyroute_repo.resolve()),
+            "OMLX_HOTROUTE_PROFILE": model_spec.calibrated_profile,
+            "OMLX_HOTROUTE_ENTROPY_GATE": "0",
+            "OMLX_HOTROUTE_ZERO_SHOT_ONLINE": "0",
+            "OMLX_HOTROUTE_CLIQUE_PREFETCH": "0",
+            "OMLX_HOTROUTE_ELASTIC_K": "1",
+            "OMLX_V41_PREFETCH_DEPTH": "2",
+        }
+        if profiles_json:
+            env["OMLX_HOTROUTE_PROFILES_JSON"] = profiles_json
+        return ModeExecutionPlan(
+            mode=mode,
+            description="Optimized kernels + LuckyRoute 3-Action Elastic-K (Fetch/Sub/Drop Metal kernel)",
+            omlx_repo=kernels_repo,
+            env_overrides=env,
+        )
+
     if mode == "kernels_plus_luckyroute_zero_shot_online":
         # Zero offline calibration: no profile JSON or Head-2 weights required!
         env = {
+            **extra_fs,
             "OMLX_HOTROUTE_REPO": str(luckyroute_repo.resolve()),
             "OMLX_HOTROUTE_PROFILE": "zero_shot_online",
             "OMLX_HOTROUTE_ENTROPY_GATE": "1",
@@ -610,6 +666,32 @@ def wait_server_ready(port: int, proc: subprocess.Popen, timeout_s: float = 180.
     raise TimeoutError(f"omlx serve on port {port} did not become ready within {timeout_s}s")
 
 
+def build_chat_completion_payload(
+    model_name: str,
+    prompt: str,
+    max_tokens: int,
+) -> Dict[str, Any]:
+    """Build and validate an OpenAI-compatible chat completion payload."""
+    if not isinstance(model_name, str):
+        raise TypeError("model_name must be a string")
+    if not model_name.strip():
+        raise ValueError("model_name must be a non-empty string")
+    if not isinstance(prompt, str):
+        raise TypeError("prompt must be a string")
+    tokens = int(max_tokens)
+    if tokens <= 0:
+        raise ValueError(f"max_tokens must be positive, got {max_tokens!r}")
+    return {
+        "model": model_name,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.0,
+        "seed": 42,
+        "max_tokens": tokens,
+        "stream": True,
+        "stream_options": {"include_usage": True},
+    }
+
+
 def stream_chat_completion(
     port: int,
     model_name: str,
@@ -617,19 +699,11 @@ def stream_chat_completion(
     max_tokens: int,
     timeout_s: float = 300.0,
 ) -> Dict[str, Any]:
-    body = json.dumps(
-        {
-            "model": model_name,
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.0,
-            "seed": 42,
-            "max_tokens": int(max_tokens),
-            "stream": True,
-            "stream_options": {"include_usage": True},
-        }
-    ).encode("utf-8")
+    payload_dict = build_chat_completion_payload(model_name, prompt, max_tokens)
+    body = json.dumps(payload_dict).encode("utf-8")
+    url = f"http://127.0.0.1:{port}/v1/chat/completions"
     req = urllib.request.Request(
-        f"http://127.0.0.1:{port}/v1/chat/completions",
+        url,
         data=body,
         headers={"Content-Type": "application/json"},
     )
@@ -637,7 +711,29 @@ def stream_chat_completion(
     t_first: Optional[float] = None
     chunks: List[str] = []
     usage: Dict[str, Any] = {}
-    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+    try:
+        resp_cm = urllib.request.urlopen(req, timeout=timeout_s)
+    except urllib.error.HTTPError as exc:
+        raw_body = b""
+        try:
+            raw_body = exc.read(4096)
+        except Exception:
+            pass
+        body_text = raw_body.decode("utf-8", errors="replace").strip()
+        if len(body_text) > 512:
+            body_text = body_text[:512] + "...(truncated)"
+        meta = (
+            f"model={payload_dict['model']!r} "
+            f"prompt_chars={len(prompt)} "
+            f"max_tokens={payload_dict['max_tokens']}"
+        )
+        msg = (
+            f"Chat completion HTTPError {exc.code} on {url}: "
+            f"body={body_text!r} ({meta})"
+        )
+        print(f"ERROR: {msg}", flush=True)
+        raise RuntimeError(msg) from exc
+    with resp_cm as resp:
         for raw in resp:
             line = raw.decode("utf-8", errors="ignore").strip()
             if not line.startswith("data:"):
@@ -818,6 +914,11 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     ap.add_argument("--out-json", type=Path, default=DEFAULT_OUT_DIR / "luckyroute_vnext_e2e_bench.json")
     ap.add_argument("--out-md", type=Path, default=DEFAULT_OUT_DIR / "luckyroute_vnext_e2e_bench.md")
     ap.add_argument(
+        "--full-stack",
+        action="store_true",
+        help="Enable full-stack DS-V4.1 d=7 MTP, hot-init, and adaptive prefetch env flags (r=0.50)",
+    )
+    ap.add_argument(
         "--dry-run",
         action="store_true",
         help="Validate mode plans and emit reproducibility manifest without launching omlx serve (pure CPU)",
@@ -828,7 +929,15 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parse_args(argv)
     selected_models = [
-        m
+        ModelBenchSpec(
+            name=m.name,
+            family=m.family,
+            offload_enabled=m.offload_enabled,
+            resident_fraction=0.50 if (args.full_stack and m.family == "deepseek_v41") else m.resident_fraction,
+            engram_ssd_offload=m.engram_ssd_offload,
+            calibrated_profile=m.calibrated_profile,
+            profiles_json_rel=m.profiles_json_rel,
+        )
         for m in DEFAULT_MODEL_SPECS
         if any(q.lower() in m.name.lower() or q.lower() in m.family.lower() for q in args.models)
     ]
@@ -856,6 +965,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         stock_repo=args.stock_repo,
                         kernels_repo=args.kernels_repo,
                         luckyroute_repo=luckyroute_repo,
+                        full_stack=args.full_stack,
                     )
                 )
                 for mode in args.modes
@@ -876,6 +986,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 stock_repo=args.stock_repo,
                 kernels_repo=args.kernels_repo,
                 luckyroute_repo=luckyroute_repo,
+                full_stack=args.full_stack,
             )
             mode_results[mode] = run_mode_live(
                 model_spec=m,

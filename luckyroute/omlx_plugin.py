@@ -52,6 +52,7 @@ _DLR_PAIR_W1_RE = re.compile(r"^dlr_L(\d+)_to_L(\d+)_w1$")
 ENV_ENTROPY_GATE = "OMLX_HOTROUTE_ENTROPY_GATE"
 ENV_ZERO_SHOT_ONLINE = "OMLX_HOTROUTE_ZERO_SHOT_ONLINE"
 ENV_CLIQUE_PREFETCH = "OMLX_HOTROUTE_CLIQUE_PREFETCH"
+ENV_ELASTIC_K = "OMLX_HOTROUTE_ELASTIC_K"
 
 _TRUTHY_ENV = frozenset({"1", "true", "yes", "on"})
 _FALSY_ENV = frozenset({"0", "false", "no", "off"})
@@ -105,6 +106,7 @@ def _get_metal_kernels() -> Tuple[Any, Any, Any, Any]:
         )
         from .metal_kernels import (
             route_batch_union_metal,
+            route_elastic_batch_union_metal,
             route_softmax_batch_union_metal,
         )
 
@@ -113,6 +115,7 @@ def _get_metal_kernels() -> Tuple[Any, Any, Any, Any]:
             route_softmax_batch_union_metal,
             route_entropy_gated_batch_union_metal,
             route_softmax_entropy_gated_batch_union_metal,
+            route_elastic_batch_union_metal,
         )
         _MLX_CACHE["metal_kernels"] = fns
     return fns
@@ -166,6 +169,13 @@ class HotRouteConfig:
     clique_track_horizon2: bool = True
     clique_evict_weight: float = 0.85
     clique_switch_boost_mult: float = 2.0
+    # Opt-in 3-Action Elastic-K (Fetch / Substitute / Drop) routing (default False / "0")
+    elastic_k: Optional[bool] = None
+    elastic_k_min_deep: int = 4
+    elastic_shallow_protected_layers: int = 10
+    elastic_lam_ssd: float = 0.08
+    elastic_lam_ram: float = 0.015
+    elastic_max_drop_weight: float = 0.14
 
 
 class HotRouteRuntime:
@@ -217,6 +227,9 @@ class HotRouteRuntime:
         )
         self.clique_prefetch_enabled: bool = (cfg.mode != "off") and (
             bool(cfg.clique_prefetch) if cfg.clique_prefetch is not None else _env_flag(ENV_CLIQUE_PREFETCH, False)
+        )
+        self.elastic_k_enabled: bool = routing_active and (
+            bool(cfg.elastic_k) if cfg.elastic_k is not None else _env_flag(ENV_ELASTIC_K, False)
         )
 
         # Entropy-gate configs (zero extra parameters; separate canonical defaults for score vs softmax)
@@ -693,12 +706,19 @@ class HotRouteRuntime:
         if not self.zero_shot_online_enabled or self.sensitivity_proxy is None:
             return
         step = self._online_pass_count
+        # After the first 2 fast-start passes, run Primal-Dual updates on the rebalance cadence
+        # instead of every single token pass so GPU penalty caches stay hot.
+        cadence = max(1, int(self.cfg.online_rebalance_interval))
+        if step >= 2 and (step % cadence) != 0:
+            self._online_pass_count += 1
+            return
+
         p_conv = 1.65
         s_scale = 0.05
         sens_scale = 0.015
         min_sub = 0.001
-        max_sub = 0.30
-        max_mult = 2.5
+        max_sub = 0.35
+        max_mult = 6.0
 
         if self.online_controller is not None:
             ocfg = self.online_controller.cfg
@@ -706,14 +726,40 @@ class HotRouteRuntime:
             s_scale = float(ocfg.sub_scale)
             sens_scale = float(ocfg.sensitivity_scale)
             min_sub = float(ocfg.min_sub_target)
-            max_sub = float(ocfg.max_sub_target)
-            max_mult = float(ocfg.max_delta_margin_mult)
+            max_sub = max(float(ocfg.max_sub_target), 0.35)
+            max_mult = max(float(ocfg.max_delta_margin_mult), 6.0)
 
         a_hat = self.sensitivity_proxy.estimate_sensitivity(normalize=True)
         a_eff = sens_scale * a_hat
+        obs_miss = self._online_miss_ema
+
+        # Dual Ascent on lam_miss using observed post-penalty miss rate vs target budget
+        # (default 1.5% miss budget when not explicitly configured, so zero-shot mode
+        # self-calibrates automatically to any model's logit/score scale without collapsing).
+        target_mr = (
+            float(self.cfg.online_target_miss_rate)
+            if self.cfg.online_target_miss_rate is not None
+            else 0.015
+        )
         lam = float(self._online_lam_miss)
+        mean_obs = float(np.mean(obs_miss))
+        update_idx = max(1, step // cadence + 1)
+        eta_l = 0.45 / math.sqrt(float(update_idx))
+        err = mean_obs - target_mr
+        lam = float(
+            np.clip(
+                lam * math.exp(float(np.clip(eta_l * err * 24.0, -0.35, 0.55))),
+                0.02,
+                8.0,
+            )
+        )
+        self._online_lam_miss = lam
+        if self.online_controller is not None:
+            self.online_controller.lam_miss = lam
 
         # KKT optimality: p * a_eff_L * s^(p-1) / s_scale^p == lam_miss
+        # Drive target_deltas directly from KKT s_target (NOT multiplied by post-penalty
+        # obs_miss, which previously caused negative-feedback collapse once penalties worked!).
         s_target = s_scale * np.power(
             (lam * s_scale) / np.maximum(p_conv * a_eff, 1e-10),
             1.0 / (p_conv - 1.0),
@@ -721,8 +767,8 @@ class HotRouteRuntime:
         s_target = np.clip(s_target, 0.0, max_sub)
         s_target = np.where(s_target < min_sub, 0.0, s_target)
 
-        # Scale-invariant margin units (score-space default ~0.25, logit/softmax-space ~1.0)
-        default_margin = 1.0 if (self.penalty_space == "logit" or self.score_func == "softmax") else 0.25
+        # Scale-invariant margin units (score-space default ~0.45, logit/softmax-space ~1.0)
+        default_margin = 1.0 if (self.penalty_space == "logit" or self.score_func == "softmax") else 0.45
         if bool(np.any(self.sensitivity_proxy._has_router_obs)):
             margin_scale = np.where(
                 self.sensitivity_proxy._has_router_obs,
@@ -732,66 +778,49 @@ class HotRouteRuntime:
         else:
             margin_scale = np.full(self.n_layers, default_margin, dtype=np.float64)
 
-        obs_miss = self._online_miss_ema
-        desired_sub = np.minimum(s_target, np.maximum(obs_miss, 0.0))
         target_deltas = np.where(
             s_target <= 0.0,
             0.0,
             np.clip(
-                margin_scale * (desired_sub / max(s_scale, 1e-4)),
+                margin_scale * (s_target / max(s_scale, 1e-4)),
                 0.0,
                 max_mult * margin_scale,
             ),
         )
         cur_deltas = np.asarray(self.deltas, dtype=np.float64)
-        alpha_d = min(0.50, max(0.15, 0.45 / math.sqrt(float(step + 1))))
+        alpha_d = min(0.55, max(0.20, 0.50 / math.sqrt(float(update_idx))))
         new_deltas = np.where(
             s_target <= 0.0,
             0.0,
             (1.0 - alpha_d) * cur_deltas + alpha_d * target_deltas,
         )
 
-        # Optional Dual Ascent on lam_miss when a target miss rate budget is configured
-        if self.cfg.online_target_miss_rate is not None:
-            mean_obs = float(np.mean(obs_miss))
-            eta_l = 0.25 / math.sqrt(float(step + 1))
-            err = mean_obs - float(self.cfg.online_target_miss_rate)
-            self._online_lam_miss = float(
-                np.clip(
-                    lam * math.exp(float(np.clip(eta_l * err * 20.0, -0.5, 0.5))),
-                    0.01,
-                    5.0,
-                )
-            )
-            if self.online_controller is not None:
-                self.online_controller.lam_miss = self._online_lam_miss
-
         # Online Primal Entropic Mirror Descent on Head 0 capacities (exact sum == total_slots)
         if self.online_controller is not None:
             ctrl = self.online_controller
-            grad_c = -(obs_miss * lam + a_eff * np.power(np.maximum(desired_sub, 1e-4), p_conv - 1.0))
+            grad_c = -(obs_miss * lam + a_eff * np.power(np.maximum(s_target, 1e-4), p_conv - 1.0))
             g_std = float(np.std(grad_c))
             if g_std > 1e-12:
                 g_norm = (grad_c - float(np.mean(grad_c))) / g_std
-                eta_c = float(ctrl.cfg.eta_cap) / math.sqrt(float(step + 1))
+                eta_c = float(ctrl.cfg.eta_cap) / math.sqrt(float(update_idx))
                 ctrl.c_cont = project_box_simplex_kl(
                     ctrl.c_cont * np.exp(-eta_c * g_norm),
                     total_slots=ctrl.cfg.total_slots,
                     cap_lo=ctrl.cfg.cap_lo,
                     cap_hi=ctrl.cfg.cap_hi,
                 )
-                if (step + 1) % max(1, int(ctrl.cfg.rebalance_interval)) == 0:
-                    ctrl.caps = hamilton_round_capacities(
-                        ctrl.c_cont,
-                        ctrl.cfg.total_slots,
-                        ctrl.cfg.cap_lo,
-                        ctrl.cfg.cap_hi,
-                    )
-                    self.caps = [int(c) for c in ctrl.caps]
+                ctrl.caps = hamilton_round_capacities(
+                    ctrl.c_cont,
+                    ctrl.cfg.total_slots,
+                    ctrl.cfg.cap_lo,
+                    ctrl.cfg.cap_hi,
+                )
+                self.caps = [int(c) for c in ctrl.caps]
             ctrl.deltas = new_deltas.copy()
 
         self._online_pass_count += 1
-        if float(np.max(np.abs(new_deltas - cur_deltas))) > 1e-6:
+        # Only invalidate GPU penalty caches on meaningful delta changes (>0.01)
+        if float(np.max(np.abs(new_deltas - cur_deltas))) > 0.01:
             self.deltas = [float(d) for d in new_deltas]
             self._invalidate_penalty_caches()
 
@@ -1398,7 +1427,7 @@ class HotRouteRuntime:
             and mx.default_device() == mx.gpu
             and st_mx.dtype == mx.int32
         ):
-            _, route_sm_bu, _, route_sm_ent = _get_metal_kernels()
+            _, route_sm_bu, _, route_sm_ent, _ = _get_metal_kernels()
             ps = self._pos_scale_vec(lid, nb) if nb > 1 else self._get_ones_pos_1()
             rs = self._rank_scale_vec(lid, topk)
             if self.entropy_gate_enabled:
@@ -1568,7 +1597,7 @@ class HotRouteRuntime:
             and mx.default_device() == mx.gpu
             and slot_table is not None
         ):
-            route_bu, _, route_ent_bu, _ = _get_metal_kernels()
+            route_bu, _, route_ent_bu, _, route_elastic_bu = _get_metal_kernels()
             st_gpu = self._get_slot_table(slot_table)
             ps = self._pos_scale_vec(lid, nb)
             rs = self._rank_scale_vec(lid, topk)
@@ -1577,6 +1606,47 @@ class HotRouteRuntime:
             if rsc is None:
                 rsc = mx.array([route_scale], dtype=mx.float32)
                 self._rscale_cache[rsc_key] = rsc
+            if self.elastic_k_enabled:
+                from .elastic_topk import compute_layer_k_min
+
+                k_min_val = compute_layer_k_min(
+                    lid,
+                    self.n_layers,
+                    topk,
+                    self.cfg.elastic_shallow_protected_layers,
+                    self.cfg.elastic_k_min_deep,
+                )
+                kmin_arr = mx.full((nb,), k_min_val, dtype=mx.int32)
+                # Exponential sensitivity decay proxy (shallow=1.0 -> deep=1/238)
+                sens_l = math.exp(-math.log(238.0) * (float(lid) / max(1.0, float(self.n_layers - 1))))
+                ep = mx.array(
+                    [
+                        float(self.cfg.elastic_lam_ssd),
+                        float(self.cfg.elastic_lam_ram),
+                        1.0,
+                        float(self.cfg.elastic_max_drop_weight),
+                        float(sens_l),
+                        1.65,
+                        1.0,
+                    ],
+                    dtype=mx.float32,
+                )
+                idx_e, w_e, _ = route_elastic_bu(
+                    scores.reshape(-1),
+                    base_bias,
+                    pen,
+                    st_gpu,
+                    ps,
+                    rs,
+                    rsc,
+                    kmin_arr,
+                    ep,
+                    nb=nb,
+                    ne=ne,
+                    topk=topk,
+                    batch_union=nb > 1,
+                )
+                return idx_e, w_e
             if self.entropy_gate_enabled:
                 gp = self._get_gate_params_mx(is_softmax=False)
                 return route_ent_bu(

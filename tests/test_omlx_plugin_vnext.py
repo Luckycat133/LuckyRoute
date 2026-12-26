@@ -648,11 +648,12 @@ def test_bench_vnext_e2e_plan_parsers_and_dry_run() -> None:
     """Verify scripts/bench_vnext_e2e.py mode plans, env isolation, log parsing, Markdown output, and --dry-run."""
     from scripts import bench_vnext_e2e as b
 
-    assert len(b.CANONICAL_MODES) == 5
+    assert len(b.CANONICAL_MODES) == 6
+    assert "kernels_plus_luckyroute_elastic_k" in b.CANONICAL_MODES
     ds_spec = b.DEFAULT_MODEL_SPECS[0]
     assert ds_spec.name == "DeepSeek-V4.1-Flash-1214"
 
-    # Verify all 5 mode plans & env isolation
+    # Verify all 6 mode plans & env isolation
     dirty_env = {
         "PATH": "/usr/bin",
         "OMLX_HOTROUTE_PROFILE": "stale_profile",

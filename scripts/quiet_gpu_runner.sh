@@ -92,8 +92,18 @@ restore_darkbloom() {
     sleep 3
     launchctl load "$WATCHDOG_PLIST" 2>/dev/null || true
     sleep 5
+    if ! darkbloom status 2>&1 | grep -q "Daemon: running"; then
+      echo "[quiet_gpu_runner] launchctl load left daemon stopped; invoking darkbloom restart..."
+      darkbloom restart >/tmp/darkbloom_restart.log 2>&1 &
+      for _ in $(seq 1 25); do
+        if darkbloom status 2>&1 | grep -q "Daemon: running"; then
+          break
+        fi
+        sleep 1
+      done
+    fi
     echo "[quiet_gpu_runner] Post-restore darkbloom status:"
-    darkbloom status 2>&1 | grep -E "Daemon|Authorization|Traffic|Warm|Live load|GPU" || true
+    darkbloom status 2>&1 | grep -E "Daemon|Authorization|Traffic|Model switch|Warm|Live load|GPU" || true
   fi
   exit "$rc"
 }

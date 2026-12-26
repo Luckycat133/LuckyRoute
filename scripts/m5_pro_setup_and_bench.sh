@@ -6,6 +6,8 @@ set -euo pipefail
 
 MODEL_REPO="mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
 MODEL_DIR="${MODEL_DIR:-$HOME/omlx-models/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp}"
+QWEN_MODEL_REPO="${QWEN_MODEL_REPO:-mlx-community/Qwen4-35B-A3B-oQ4e-mtp}"
+QWEN_MODEL_DIR="${QWEN_MODEL_DIR:-$HOME/omlx-models/Qwen4-35B-A3B-oQ4e-mtp}"
 REPO_DIR="${REPO_DIR:-$HOME/projects/LuckyRoute}"
 PORT="${PORT:-18020}"
 MODE="${1:-check}"
@@ -32,6 +34,8 @@ if [[ "${MODE}" == "check" ]]; then
   echo "     $0 generalize"
   echo "  4) Run live paired oMLX SSD-offload benchmark (Baseline vs LuckyRoute):"
   echo "     $0 live-ab"
+  echo "  5) Run full setup + generalize + live-ab one-command pipeline:"
+  echo "     $0 all"
   echo "  Optional (raise GPU wired cap to 56 GiB for r=0.72 tier):"
   echo "     sudo sysctl iogpu.wired_limit_mb=57344"
   exit 0
@@ -76,38 +80,47 @@ if [[ "${MODE}" == "generalize" ]]; then
   exit 0
 fi
 
-if [[ "${MODE}" == "live-ab" ]]; then
-  if [[ ! -f "${MODEL_DIR}/config.json" ]]; then
-    echo "ERROR: Model not found at ${MODEL_DIR}." >&2
-    exit 1
-  fi
-  OUT_DIR="${REPO_DIR}/benchmarks/results/m5pro"
-  mkdir -p "${OUT_DIR}"
-  MODEL_PARENT="$(dirname "${MODEL_DIR}")"
-  MODEL_NAME="$(basename "${MODEL_DIR}")"
-  echo "=== Launching pristine oMLX serve for ${MODEL_NAME} on :${PORT} ==="
-  LOG_FILE="${OUT_DIR}/omlx_m5pro_baseline.log"
-  omlx serve --model-dir "${MODEL_PARENT}" --host 127.0.0.1 --port "${PORT}" > "${LOG_FILE}" 2>&1 &
-  SRV_PID=$!
-  trap 'kill -TERM "${SRV_PID}" 2>/dev/null || true; wait "${SRV_PID}" 2>/dev/null || true' EXIT
+run_live_ab_for_model() {
+  local label="$1"
+  local m_dir="$2"
+  local out_dir="$3"
+  local m_parent m_name log_file srv_pid ready baseline_json lucky_json
 
-  READY=0
+  if [[ ! -f "${m_dir}/config.json" ]]; then
+    echo "WARN: Model not found at ${m_dir}; skipping ${label} live-ab." >&2
+    return 1
+  fi
+
+  m_parent="$(dirname "${m_dir}")"
+  m_name="$(basename "${m_dir}")"
+  baseline_json="${out_dir}/${label}_baseline_live.json"
+  lucky_json="${out_dir}/${label}_luckyroute_live.json"
+
+  echo "=== [${label}] Launching pristine oMLX serve (Baseline, HotRoute OFF) on :${PORT} ==="
+  log_file="${out_dir}/omlx_m5pro_${label}_baseline.log"
+  env -u OMLX_STEER_PROFILES -u OMLX_HOTROUTE_PROFILE -u OMLX_HOTROUTE_PROFILES_JSON -u OMLX_HOTROUTE_HEAD2_WEIGHTS \
+    omlx serve --model-dir "${m_parent}" --host 127.0.0.1 --port "${PORT}" > "${log_file}" 2>&1 &
+  srv_pid=$!
+
+  ready=0
   for _ in $(seq 1 90); do
-    if curl -fsS "http://127.0.0.1:${PORT}/v1/models" | grep -q "${MODEL_NAME}"; then
-      READY=1
+    if curl -fsS "httphttp://127.0.0.1:${PORT}/v1/models" | grep -q "${m_name}"; then
+      ready=1
       break
     fi
     sleep 2
   done
-  if [[ "${READY}" -ne 1 ]]; then
-    echo "ERROR: oMLX failed to serve ${MODEL_NAME}. Tail of ${LOG_FILE}:" >&2
-    tail -n 40 "${LOG_FILE}" >&2
-    exit 1
+  if [[ "${ready}" -ne 1 ]]; then
+    echo "ERROR: oMLX failed to serve ${m_name} (baseline). Tail of ${log_file}:" >&2
+    tail -n 40 "${log_FILE}" >&2
+    kill -TERM "${srv_pid}" 2>/dev/null || true
+    wait "${srv_pid}" 2>/dev/null || true
+    return 1
   fi
 
-  "${OMLX_PY}" - "${PORT}" "${MODEL_NAME}" "${OUT_DIR}/m5pro_baseline_live.json" <<'PY'
+  "${OMLX_PY}" - "${PORT}" "${m_name}" "${baseline_json}" "${label}_baseline" <<'PY'
 import json, sys, time, urllib.request
-port, model_id, out_path = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+port, model_id, out_path, tag = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
 prompts = [
     ("cold_start", "Write a clean Python Dijkstra shortest-path implementation with heap optimization and unit tests."),
     ("coding_warm_1", "Implement an O(1) LRU Cache in Python using a doubly linked list with get, put, and assertions."),
@@ -126,15 +139,125 @@ for name, p in prompts:
     ct = int(u.get("completion_tokens", 0))
     tps = round(ct / max(dt, 1e-6), 2)
     rows.append({"name": name, "wall_s": round(dt, 2), "prompt_tokens": u.get("prompt_tokens"), "completion_tokens": ct, "client_tps": tps})
-    print(f"  [M5Pro Baseline] {name:14s}: {tps:5.1f} tok/s ({ct} tok in {dt:.2f}s)", flush=True)
+    print(f"  [{tag}] {name:14s}: {tps:5.1f} tok/s ({ct} tok in {dt:.2f}s)", flush=True)
 with open(out_path, "w") as f:
-    json.dump({"model_id": model_id, "runs": rows}, f, indent=2)
-print(f"Saved {out_path}")
+    json.dump({"model_id": model_id, "arm": tag, "runs": rows}, f, indent=2)
 PY
-  echo "=== Done! Inspect server MoE/MTP telemetry in ${LOG_FILE} ==="
+
+  kill -TERM "${srv_pid}" 2>/dev/null || true
+  wait "${srv_pid}" 2>/dev/null || true
+
+  echo "=== [${label}] Launching oMLX serve (LuckyRoute ON) on :${PORT} ==="
+  log_file="${out_dir}/omlx_m5pro_${label}_luckyroute.log"
+  OMLX_HOTROUTE_REPO="${REPO_DIR}" \
+  OMLX_HOTROUTE_PROFILE="balanced" \
+  OMLX_HOTROUTE_PROFILES_JSON="${REPO_DIR}/artifacts/deepseek_v41_profiles.json" \
+  OMLX_HOTROUTE_HEAD2_WEIGHTS="${REPO_DIR}/artifacts/hotroute_head2.safetensors" \
+    omlx serve --model-dir "${m_parent}" --host 127.0.0.1 --port "${PORT}" > "${log_file}" 2>&1 &
+  srv_pid=$!
+
+  ready=0
+  for _ in $(seq 1 90); do
+    if curl -fsS "http://127.0.0.1:${PORT}/v1/models" | grep -q "${m_name}"; then
+      ready=1
+      break
+    fi
+    sleep 2
+  done
+  if [[ "${ready}" -ne 1 ]]; then
+    echo "ERROR: oMLX failed to serve ${m_name} (LuckyRoute ON). Tail of ${log_file}:" >&2
+    tail -n 40 "${log_file}" >&2
+    kill -TERM "${srv_pid}" 2>/dev/null || true
+    wait "${srv_pid}" 2>/dev/null || true
+    return 1
+  fi
+
+  "${OMLX_PY}" - "${PORT}" "${m_name}" "${lucky_json}" "${label}_luckyroute" <<'PY'
+import json, sys, time, urllib.request
+port, model_id, out_path, tag = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+prompts = [
+    ("cold_start", "Write a clean Python Dijkstra shortest-path implementation with heap optimization and unit tests."),
+    ("coding_warm_1", "Implement an O(1) LRU Cache in Python using a doubly linked list with get, put, and assertions."),
+    ("coding_warm_2", "Write a Python B-Tree (order 3) search and insertion implementation with self-tests."),
+    ("topic_zh", "请从统一内存和 NVMe 带宽角度，分析在 64GB Mac mini 上流式卸载运行 95B MoE 模型时的瓶颈与优化方向。"),
+]
+rows = []
+for name, p in prompts:
+    body = json.dumps({"model": model_id, "messages": [{"role": "user", "content": p}], "temperature": 0.0, "max_tokens": 320}).encode()
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=body, headers={"Content-Type": "application/json"})
+    t0 = time.perf_counter()
+    with urllib.request.urlopen(req, timeout=300) as r:
+        res = json.loads(r.read().decode())
+    dt = time.perf_counter() - t0
+    u = res.get("usage", {})
+    ct = int(u.get("completion_tokens", 0))
+    tps = round(ct / max(dt, 1e-6), 2)
+    rows.append({"name": name, "wall_s": round(dt, 2), "prompt_tokens": u.get("prompt_tokens"), "completion_tokens": ct, "client_tps": tps})
+    print(f"  [{tag}] {name:14s}: {tps:5.1f} tok/s ({ct} tok in {dt:.2f}s)", flush=True)
+with open(out_path, "w") as f:
+    json.dump({"model_id": model_id, "arm": tag, "runs": rows}, f, indent=2)
+PY
+
+  kill -TERM "${srv_pid}" 2>/dev/null || true
+  wait "${srv_pid}" 2>/dev/null || true
+}
+
+if [[ "${MODE}" == "live-ab" ]]; then
+  OUT_DIR="${REPO_DIR}/benchmarks/results/m5pro"
+  SUMMARY_JSON="${REPO_DIR}/benchmarks/results/m5_pro_64g_live_ab.json"
+  mkdir -p "${OUT_DIR}" "$(dirname "${SUMMARY_JSON}")"
+
+  RAN_NANO=0
+  RAN_QWEN=0
+  if run_live_ab_for_model "nemochonk_nano_95b" "${MODEL_DIR}" "${OUT_DIR}"; then
+    RAN_NANO=1
+  fi
+  if run_live_ab_for_model "qwen4_35b" "${QWEN_MODEL_DIR}" "${OUT_DIR}"; then
+    RAN_QWEN=1
+  fi
+
+  "${OMLX_PY}" - "${OUT_DIR}" "${SUMMARY_JSON}" "${RAN_NANO}" "${RAN_QWEN}" <<'PY'
+import json, os, sys
+out_dir, summary_path, ran_nano, ran_qwen = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+
+def load_arm(label, arm):
+    p = os.path.join(out_dir, f"{label}_{arm}_live.json")
+    if not os.path.exists(p):
+        return None
+    with open(p) as f:
+        return json.load(f)
+
+summary = {
+    "hardware_profile": "m5_pro_64gb",
+    "models": {},
+}
+for label, ran in [("nemochonk_nano_95b", ran_nano), ("qwen4_35b", ran_qwen)]:
+    base = load_arm(label, "baseline")
+    lucky = load_arm(label, "luckyroute")
+    entry = {"available": bool(base and lucky), "baseline": base, "luckyroute": lucky, "paired_speedup": []}
+    if base and lucky:
+        b_map = {r["name"]: r["client_tps"] for r in base.get("runs", [])}
+        for r in lucky.get("runs", []):
+            b_tps = b_map.get(r["name"])
+            speedup = round(r["client_tps"] / b_tps, 3) if (b_tps and b_tps > 0) else None
+            entry["paired_speedup"].append({"name": r["name"], "baseline_tps": b_tps, "luckyroute_tps": r["client_tps"], "speedup": speedup})
+    summary["models"][label] = entry
+
+with open(summary_path, "w") as f:
+    json.dump(summary, f, indent=2)
+print(f"Wrote paired A/B summary to {summary_path}")
+PY
+  echo "=== Done! Inspect server MoE/MTP telemetry in ${OUT_DIR} ==="
   grep -E "MTP\[|MoE offload:|Chat completion:" "$HOME/.omlx/logs/server.log" 2>/dev/null | tail -n 20 || true
   exit 0
 fi
 
-echo "Unknown mode: ${MODE} (expected: check | download | generalize | live-ab)" >&2
+if [[ "${MODE}" == "all" ]]; then
+  "$0" download
+  "$0" generalize
+  "$0" live-ab
+  exit 0
+fi
+
+echo "Unknown mode: ${MODE} (expected: check | download | generalize | live-ab | all)" >&2
 exit 2
