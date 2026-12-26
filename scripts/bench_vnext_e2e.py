@@ -65,6 +65,7 @@ CANONICAL_MODES: Tuple[str, ...] = (
     "lossless_kernels_only",
     "kernels_plus_luckyroute_calibrated",
     "kernels_plus_luckyroute_entropy_clique",
+    "kernels_plus_luckyroute_elastic_k",
     "kernels_plus_luckyroute_zero_shot_online",
 )
 
@@ -457,6 +458,26 @@ def build_mode_plan(
         return ModeExecutionPlan(
             mode=mode,
             description="Optimized kernels + LuckyRoute vNext (Entropy-Gated + Co-Activation Clique Prefetch)",
+            omlx_repo=kernels_repo,
+            env_overrides=env,
+        )
+
+    if mode == "kernels_plus_luckyroute_elastic_k":
+        env = {
+            **extra_fs,
+            "OMLX_HOTROUTE_REPO": str(luckyroute_repo.resolve()),
+            "OMLX_HOTROUTE_PROFILE": model_spec.calibrated_profile,
+            "OMLX_HOTROUTE_ENTROPY_GATE": "0",
+            "OMLX_HOTROUTE_ZERO_SHOT_ONLINE": "0",
+            "OMLX_HOTROUTE_CLIQUE_PREFETCH": "0",
+            "OMLX_HOTROUTE_ELASTIC_K": "1",
+            "OMLX_V41_PREFETCH_DEPTH": "2",
+        }
+        if profiles_json:
+            env["OMLX_HOTROUTE_PROFILES_JSON"] = profiles_json
+        return ModeExecutionPlan(
+            mode=mode,
+            description="Optimized kernels + LuckyRoute 3-Action Elastic-K (Fetch/Sub/Drop Metal kernel)",
             omlx_repo=kernels_repo,
             env_overrides=env,
         )
