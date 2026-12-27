@@ -5,10 +5,13 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from luckyroute._burst_controller import BurstDecision
+from luckyroute._unified_engine import DraftProposal
 from luckyroute.burst_spec import CacheGuidedTreePruner, DraftTreeNode, PrunedTreePlan, SAMDraftMatch, SuffixAutomatonDrafter, make_branch_confidence_scale, make_tree_depth_scale, predict_node_cold_experts_from_head2
 
 class _UnifiedEngineProposalMixin:
     def _build_linear_proposal(
+        self,
         draft_tokens: Sequence[int],
         step_alphas: Sequence[float],
         root_token: int,

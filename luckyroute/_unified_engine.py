@@ -87,9 +87,6 @@ from luckyroute.online_luckyroute import (
 
 VALID_MODES = ("calibrated", "zero_shot_online", "burst_co_design")
 
-from luckyroute._unified_init import _UnifiedEngineInitMixin
-from luckyroute._unified_proposal import _UnifiedEngineProposalMixin
-from luckyroute._unified_routing import _UnifiedEngineRoutingMixin
 
 @dataclass(frozen=True)
 class UnifiedEngineConfig:
@@ -563,6 +560,10 @@ def route_unified_tree_entropy_batch_union_numpy(
             out_w[b, j] = np.float32(weight_src[b, int(out_idx[b, j])] * inv)
 
     return (out_idx[0], out_w[0]) if squeeze else (out_idx, out_w)
+
+from luckyroute._unified_init import _UnifiedEngineInitMixin
+from luckyroute._unified_proposal import _UnifiedEngineProposalMixin
+from luckyroute._unified_routing import _UnifiedEngineRoutingMixin
 
 class UnifiedLuckyRouteEngine(_UnifiedEngineInitMixin, _UnifiedEngineProposalMixin, _UnifiedEngineRoutingMixin):
     """Unified LuckyRoute engine coordinating speculative tree proposal, gated routing, and cache state."""

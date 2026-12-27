@@ -14,6 +14,7 @@ from luckyroute.burst_spec import (
     TreeBatchUnionRouter,
 )
 from luckyroute.dynamic_router import EntropyGateConfig, EntropyGatedLuckyRoute
+from luckyroute.online_luckyroute import hamilton_round_capacities, project_box_simplex_kl
 from luckyroute.online_luckyroute import (
     CoActivationCliqueCache,
     CoActivationCliqueConfig,
