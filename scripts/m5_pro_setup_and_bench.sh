@@ -104,7 +104,7 @@ run_live_ab_for_model() {
 
   ready=0
   for _ in $(seq 1 90); do
-    if curl -fsS "httphttp://127.0.0.1:${PORT}/v1/models" | grep -q "${m_name}"; then
+    if curl -fsS "http://127.0.0.1:${PORT}/v1/models" | grep -q "${m_name}"; then
       ready=1
       break
     fi
@@ -112,7 +112,7 @@ run_live_ab_for_model() {
   done
   if [[ "${ready}" -ne 1 ]]; then
     echo "ERROR: oMLX failed to serve ${m_name} (baseline). Tail of ${log_file}:" >&2
-    tail -n 40 "${log_FILE}" >&2
+    tail -n 40 "${log_file}" >&2
     kill -TERM "${srv_pid}" 2>/dev/null || true
     wait "${srv_pid}" 2>/dev/null || true
     return 1

@@ -67,17 +67,18 @@ run_cpu_only() {
     echo "No standalone ablation runner script found; verified existing ablation artifact presence."
   fi
 
-  echo "[3/4] Computing gamma bootstrap CI..."
+  echo "[3/4] Computing gamma bootstrap CI & verifying pricing table..."
   "${PYTHON_BIN}" "${REPO_ROOT}/scripts/compute_gamma_bootstrap.py" \
     --report "${REPO_ROOT}/artifacts/pareto_report.json" \
     --out "${REPO_ROOT}/benchmarks/results/gamma_bootstrap_ci.json"
+  "${PYTHON_BIN}" "${REPO_ROOT}/scripts/verify_pricing_table.py"
 
   echo "[4/4] Checking tectonic LaTeX build..."
   if command -v tectonic >/dev/null 2>&1; then
-    if [[ -f "${REPO_ROOT}/docs/paper/main.tex" ]]; then
-      tectonic -X compile "${REPO_ROOT}/docs/paper/main.tex" --outdir "${REPO_ROOT}/docs/paper" || true
+    if [[ -f "${REPO_ROOT}/docs/paper/luckyroute_paper.tex" ]]; then
+      tectonic -X compile "${REPO_ROOT}/docs/paper/luckyroute_paper.tex" --outdir "${REPO_ROOT}/docs/paper" || true
     else
-      echo "docs/paper/main.tex not found; skipping tectonic compile."
+      echo "docs/paper/luckyroute_paper.tex not found; skipping tectonic compile."
     fi
   else
     echo "tectonic not installed; skipping LaTeX compile."

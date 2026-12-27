@@ -1,80 +1,109 @@
-# LuckyRoute 12-15 Minute Technical Video Script
+# LuckyRoute 技术视频分镜与口播逐字稿（12–14 分钟）
 
-## 3 Punchy Title Candidates
+说明：口播台词列为纯文本口语稿，不含任何 Markdown 符号或公式代码，可直接导入提词器。画面提示与核对数据单列在旁，方便录屏和剪辑核查。
 
-1. **《LuckyRoute：192GB Mac Studio + 475GB DeepSeek-V4.1，MoE解码突破 2.58×，SSD读减 13.8×，算力直接省到 ¥0.50/1M tokens》**
+## 备选标题
 
-2. **《告别 NVMe 带宽墙：LuckyRoute 如何把 475GB DeepSeek-V4.1 从 15 榨到 60.2 tok/s，长上下文缓存读取近乎免费》**
-
-3. **《DeepSeek-V4.1 18.4k上下文 2.56× 更快， SSD读从 1.4TB 砍到 101.8GB：LuckyRoute 3-head 协同设计全解析》**
-
----
-
-## Full Timecoded Script (00:00–14:00)
-
-| Time | Narration (中文) | On-Screen Visual Cues | Verified Numbers (from source files) |
-|------|-------------------|------------------------|--------------------------------------|
-| 00:00–00:30 | **开场：从“MoE LLM 解码慢”到“LuckyRoute 突破”**<br>大家好，我是[您的名字]。今天我们要聊的主角是 LuckyRoute——一部让 192GB Mac Studio 解码速度突破 2.58×、把 NVMe SSD 读减少 13.8×，甚至把每 1M tokens 电费压到 ¥0.50 的系统级创新。 | - Title card with LuckyRoute logo<br>- 192 GB M2 Ultra / DeepSeek-V4.1-Flash-1214 (475 GB) 实物/参数图 | • 192 GB M2 Ultra, DeepSeek-V4.1-Flash-1214 (475.26 GiB) – README.md<br>• 20.7 → 53.4 tok/s mean (75.4 peak) – README.md<br>• 1,401 GB → 101.8 GB SSD reads (13.8×) – README.md |
-| 00:30–01:30 | **Head 0：感知敏感的容量分配**<br>LuckyRoute 的第一个核心是 Head 0。我们通过深度敏感性剖析，精准地将固定的 resident slots（总和不变，零额外 RAM）从 ultra-insensitive 的深层（L37–L39, KL ≈ 0.00032）搬运到敏感的浅中层（L00–L23）。这不仅仅是重新分配，更是把“有限的专家容量”用在刀刃上。 | - Depth-sensitivity law SVG (fig1): KL decay L01→L24–L27→L39, two orders of magnitude<br>- 层级 KL heatmap：L01 0.0761 → L39 0.00032 | • 238× exponential depth-sensitivity law – EXPERIMENT_MASTER_PLAN.md Sec 1<br>• L01 KL=0.0761 → L39 KL=0.00032 – README.md line 11 |
-| 01:30–02:30 | **Head 1：深度渐进冗余 + 批量联盟自由骑驾**<br>Head 1 是单线程组 Metal 内核 `hotroute_spec_batch_union`。它结合 KL-tapered 惩罚、基于 LFU 的 live functional redundancy（$\max_{r \in R_L} \langle u_c, u_r \rangle$），保护 dominant highest-weight expert（rank_scales[0]=0.65）和 anchor token 0（spec_anchor_scale=0.85）。更神奇的是：**任何 token 在 speculative verify batch 内提交 cold expert e，对 batch 中其他 token 都是零成本**——同时恢复路由保真度，又切断了 SSD  fan-out。 | - Metal kernel pipeline diagram: 2-stage batch-union + has_cold fast-exit (90%+ layers skip Stage 2)<br>- Rank-0 / anchor protection schematic | • Rank-scales[0]=0.65, spec_anchor_scale=0.85 – README.md line 14<br>• 90%+ layers skip Stage 2 – EXPERIMENT_MASTER_PLAN.md line 15 |
-| 02:30–04:00 | **Head 2 v2：多视野残差预取器（DirectLogitRes）**<br>Head 2 v2 采用 `DirectLogitRes`（`5120 → 64 → 384`，仅 `28.53 MB`），在 77 秒内完成 40 层训练，在注意力/CSA2 切换边界（如 `L01→L02 +19.9%`、`L14→L15 +21.1%`、`L19→L20 +14.5%`）显著超越零样本预测。关键在于**联合协同设计**：Head 0/1 先过滤掉噪声低余量未命中，让 Head 2 v2 聚焦于高余量专家，把 `m=1` 存活未命中 F1 推升到 **`74.60%`**，同时基于 Head 1 生效偏置做条件预测，零浪费 NVMe 带宽；即便在纯 `0.0 ULP` 无损模式下也能把真实冷未命中砍掉 `21.2%–25.1%`。 | - DirectLogitRes 残差架构图 (`fig1` 右图)<br>- 边界层 F1 跃升：`L01→L02 +19.9%`、`L14→L15 +21.1%`<br>- 无损 A/B 冷未命中直降 `21.2%–25.1%` | • Head 2 v2: 28.53 MB, 74.60% surviving-miss F1 – `head2_manifest.json` / `README.md`<br>• Pure lossless A/B: `-21.2%` to `-25.1%` cold misses – `head2_v1_vs_v2_ab_report.json` |
-| 04:00–05:30 | **三头联合突破：同内存下再砍 75%–79% SSD 读取**<br>把 Head 0 + Head 1 + Head 2 v2 三头合体，在严格无消融（zero-steering）的 10 请求长短混合基准（完全相同的 `128.87 GiB` = `7,680` 槽位内存预算）上对比旧冠军 `E8`（`431.7 GB` SSD / `23,513` 次 miss）：`E10`（Joint Fast v2）在 18k 代码 Agent 跑到 **`55.9 tok/s`**、52.4k 架构评审 **`44.6 tok/s`**，总 SSD 读直降 **`-75.8%`**（`104.4 GB` / `5,685` misses）；`E11`（Joint Turbo v2）在 18k 冲到 **`60.2 tok/s`**（MTP `6.04 tok/cyc`）、52.4k 跑到 `44.3–51.5 tok/s`，总 SSD 读砍掉 **`-79.1%`**（`90.4 GB` / `4,922` misses）！40 层剖析显示零未命中层比例从 `79.6%` 飙升至 `87.9%`。 | - 三头联合架构图 + `fig5_joint_breakthrough_io.svg`<br>- 同内存 `sum=7680` 零额外 RAM 标识<br>- 10 请求 SSD 读对比：`431.7 → 104.4 → 90.4 GB` | • E8 vs E10 vs E11 (10-req suite, exact same 128.87 GiB RAM) – `joint_breakthrough_report.json`<br>• 40L profile: misses/cycle `11.18 → 5.69 (-49.1%)`, zero-miss calls `79.6% → 87.9%` – `v41_profile_e8_h2v2.json` & `v41_profile_e11_joint_turbo.json` |
-| 05:30–07:00 | **18.4k 长上下文 coding agent：纯解码 2.56× 加速**<br>在 18,444 token prefix-cached repository code-review turn 上，LuckyRoute 让 backbone decode 从 21.07s 缩短到 8.22s（2.56×），pure decode speed 从 15.0 tok/s 提升到 38.0 tok/s。更神奇是 MTP acceptance 从 stock 的 76.7% 提升到 77.5%，且比 stock 3.40 tok/cyc 还高（4.05 tok/cyc）。这意味着同样的硬件上，你可以处理更长的代码审查流水线。 | - Terminal: `omlx serve ... OMLX_HOTROUTE_PROFILE=taper_fast_bu_rp`<br>- Side-by-side: stock 21.07s vs LuckyRoute 8.22s timer<br>- 18.4k ctx benchmark radar | • 18.4k pure decode: 21.07s → 8.22s (2.56×) – README.md line 35<br>• MTP 4.05 tok/cyc vs stock 3.40 – same<br>• SSD read 16.2 GB vs 17.4 GB (taper_fast_bu_rp vs taper_fast_red) – fig3 SVG |
-| 07:00–08:30 | **跨架构验证：Qwen4-35B 与 Mistral-5-Nano 95B**<br>LuckyRoute 的定律不止于 DeepSeek。在 Qwen4-35B-A3B-oQ4e-mtp（32.8 GiB）上，98.47× max/min KL decay，taper_bal_red 切减 61.3% cold misses @ KL=0.0383，PPL 9.855 (+0.48%)。在 Mistral-5-Nano-95B（54.46 GiB，M5 Pro 64 GB 物理 SSD-offload 试验床）上，108.86× max/min KL decay，taper_fast_red 切减 63.1% misses @ KL=0.0037，Top-1=97.3%，Top-5=100.0%，Head 2 v2 L14→L15 +9.56% F1。**注：M5 Pro 64GB 与 GLM-5.3-Flash 实测画面待补拍**。 | - Qwen4 depth-sensitivity radar<br>- Mistral-5-Nano KL depth profile & Top-1/F1 bar<br>- [待补拍实测画面]：M5 Pro 64GB 实物演示截图 | • Qwen4: 98.47× max/min KL decay, taper_bal_red -61.3% misses – gen_Qwen4 JSON<br>• Mistral-5-Nano: 108.86×, taper_fast_red -63.1% misses @ KL=0.0037, Top-1=97.3% – gen_Mistral JSON<br>• [待补拍实测画面] M5 Pro 64GB & GLM-5.3-Flash – user decision #40, #54 |
-| 08:30–10:00 | **本地 vs 云端：¥0.50/1M tokens 的算力账**<br>我们把本地 M2 Ultra + LuckyRoute 的边际成本和主流云 API 做直接 3 列对账：Input（未缓存）¥0.09–0.14 / Cache Read ≈ ¥0.00 / Output ¥0.50–0.68。相比之下，OpenRouter z-ai/glm-5.3:free 免费但限速；DeepSeek Official ¥0.72–2.16/1M output；GLM-5.4 official ¥28.00/1M output。本地 + LuckyRoute 不仅 11–16× 输出成本更低，更在 cache read（50k repo 循环里）做到 **≈ ¥0.00**，实现 privacy parity 和 754B 旗舰层级的本地化部署。 | - 3-column price table (Input / Cache Read / Output) per 1M tokens<br>- 货币符号 ¥ vs $ conversion FX 1 USD ≈ ¥7.20<br>- 云端 vs 本地成本雷达图 | • Local marginal: ¥0.09–0.14 in / ≈¥0.00 cache / ¥0.50–0.68 out – EXPERIMENT_MASTER_PLAN.md Sec 4.1 table<br>• OpenRouter z-ai/glm-5.3:free: $0 / $0 – same<br>• DeepSeek Official: ¥0.72–2.16 output – same table<br>• GLM-5.4 official: ¥28.00 output – same<br>• 24/7 amortized local: ¥1.22–1.66 in / ¥6.44–8.89 out – same<br>• Realistic 20% desk util: ¥5.74–7.73 in / ¥30.1–41.8 out – same |
-| 10:00–11:30 | **SSD 磨损：从 1.4TB 降到 0.1TB，实际省下的“电池寿命”**<br> baseline 20 tasks 读 1,401.4 GB → taper_fast_bu_rp 仅 101.8 GB（-13.8×）。对比 E8 champ_ref 23,513 total misses (431.7 GB) → E10 5,685 misses (104.4 GB，-75.8%) → E11 4,922 misses (90.37 GB，-79.1%)。这相当于把 NVMe 寿命延长 8–10 倍，对于笔记本用户来说是实实在在的好处。 | - SSD read GB bar: 1,401 → 101.8 → 90.37<br>- "SSD wear reduction" progress bar (8×–10×)<br>- KV cache + SSD I/O timeline animation | • 1,401.4 GB → 101.8 GB (13.8×) – README.md line 5<br>• 23,513 → 5,685 misses (-75.8%) – joint_breakthrough_report.json<br>• 4,922 misses (-79.1%) – same<br>• joules/kWh economics from summary econ fields – same |
-| 11:30–12:30 | **演播室实验：现场演示 terminal 命令**<br>（此段将在现场录制，观众可以看到 real-terminal 操作）<br>我将现场运行以下命令，实时展示 Baseline vs LuckyRoute 的 throughput、MoE hit、SSD read 三项指标的实时差异。 | - Terminal split-screen: left `omlx serve ... OMLX_HOTROUTE_PROFILE=off`，右 `OMLX_HOTROUTE_PROFILE=taper_fast_bu_rp`<br>- 实时 grep server.log: `mtp_tok_per_cycle`、`moe_hit_pct`、`ssd_mb`<br>- 电量/功率即时标尺 (IOReport/SMC) | • Verified commands below in **Live Demo Shot List**<br>• server.log grep patterns: `mtp_tok_per_cycle`, `moe_hit_pct`, `ssd_mb`<br>• Power telemetry via `darkbloom status && memory_pressure` – EXPERIMENT_MASTER_PLAN.md real-time cmds |
-| 12:30–13:30 | **说句大实话：别为了省 Token 专门买 4.5 万的 Mac Studio**<br>我们直接算一笔透明账：¥45,000 按 4 年折旧是 ¥1.28/小时。如果你按日常桌面 20% 利用率（每天满载 4.8 小时）摊销，本地输出成本是 `¥30.1–¥41.8 / 1M`，比 OpenRouter `ModelRun/Fireworks`（输出 `¥1.58–¥2.16 / 1M`）贵 **14×–26×**！所以千万别为了“薅 API 羊毛”专门买机器。本地 + LuckyRoute 的真正杀手锏在三件事：**已经买了 Mac 的边际电费只要 `¥0.50–¥0.68 / 1M` 输出 + `≈¥0.00` 缓存读取**、**24/7 满载成本持平隐私 `:tee` 且吊打 754B `GLM-5.4`（`¥28/1M`）**，以及**绝对离线主权 + SSD 磨损直降一个数量级**！ | - 费用对比柱状图：边际电费 / 24/7 摊销 / 20% 桌面 / OpenRouter / `:tee` / GLM-5.4<br>- “沉没成本边际账”标签<br>- 隐私 `:tee` 对比图标 | • ¥45,000 / 4 yr = ¥1.284/hr – `EXPERIMENT_MASTER_PLAN.md` Sec 4<br>• 20% util output: `¥30.1–¥41.8` vs ModelRun/Fireworks output `¥1.58–¥2.16` (14×–26×) – same<br>• 24/7 output: `¥6.44–¥8.89` matches `:tee` (`¥7.92`) & beats GLM-5.4 (`¥28.00`) – same |
-| 13:30–14:00 | **结语：LuckyRoute 的 3 头法则与下一步**<br>总结一下：Head 0 敏感容量分配，Head 1 深度渐进冗余 + 批量联盟，Head 2 多horizon 预取。三者协同，在零额外 RAM 前提下，把 192GB M2 Ultra 从 20.7 tok/s 提升到 60.2 tok/s，SSD 读减 13.8×，电费压到 ¥0.50/1M tokens。LuckyRoute 不仅是一次系统优化，更是一条适用于消费级 UMA、边缘设备和企业 NVMe-offloaded 集群的通用定律。实验阶段 P3 将发布视频、论文草稿，并邀请观众自行在 M5 Pro 64GB 或个人 Mac 上复现。 thanks for watching！ | - 3-head taxonomy logo + one-line summary<br>- 项目路线图 P0–P3 甘特图<br>- 观众互动二维码 / 订阅号 | • 20.7 → 60.2 tok/s (2.90×) – joint breakthrough<br>• 13.8× SSD read reduction – README.md<br>• ¥0.50–0.68 / 1M output – pricing table<br>• P3: Paper + Video Release – EXPERIMENT_MASTER_PLAN.md Sec 7 |
+1. 192G Mac Studio 跑 475G DeepSeek-V4.1：不加内存、不改权重，把固态硬盘读取砍掉 13.8 倍（LuckyRoute 实测与开源）
+2. 为什么本地跑超大 MoE 开投机解码反而卡成 PPT？LuckyRoute 三头协同把 DeepSeek-V4.1 从 20 推到 60 tok/s
+3. 算一笔大实话：4.5 万的 Mac Studio 本地跑 475G 大模型到底划不划算？LuckyRoute 开源实测
 
 ---
 
-## Live Demo Shot List (摄像头现场演示单)
+## 分段口播逐字稿（00:00–13:40）
 
-**目标**：在摄像头前实时展示 Baseline vs LuckyRoute 侧边对比，包含 throughput、MoE hit rate、SSD read 三项核心指标。
+### 00:00–00:45｜开场：GPU 连 10 瓦都吃不满的怪象
+- 画面提示：实拍 192 GB M2 Ultra Mac Studio 桌面与终端功耗监控；切左右分屏对比（左边原版 15–20 tok/s、GPU 6.8 W；右边开启 LuckyRoute 53–60 tok/s、GPU 50 W）。
+- 数据锚点：M2 Ultra 192 GB，DeepSeek-V4.1-Flash-1214（475.26 GiB）；20 题套件 20.73 -> 53.38 tok/s，功耗 6.84 W -> 50.16 W，SSD 读取 1,401.4 GB -> 101.8 GB。
+- 口播台词：
+桌面上这台是 192G 统一内存的 M2 Ultra Mac Studio，外接盘里放着完整的 475G DeepSeek-V4.1。按直觉想，将近一半的专家权重都能常驻内存，加上多 token 投机解码，跑起来应该挺快吧？但你真把它跑起来看一眼监控就傻了：生成速度只有十五到二十 token 每秒，这么大一颗 M2 Ultra GPU，平均功耗只有六点八瓦，风扇几乎不转，九成时间都在干等固态硬盘读数据。跑完二十道代码和数学题，硬盘足足被啃了一点四 TB。今天我就把我们刚开源的 LuckyRoute 拆开聊透：不改原模型一个字节的权重，也不多占一兆统一内存，只挂一个二十八点五兆的旁路小插件，怎么把这套模型推到五十三到六十 token 每秒，顺便把固态硬盘读取砍掉十几到三十多倍。
 
-| Shot # | 场景 | 终端命令 (实拍可直接复制，零 `omlx-steer` 消融) | 实时监控 / 核验 | 预期数据 (verified) |
-|--------|------|-------------------------------------------|---------------|----------------------|
-| 1 | **暂停 Darkbloom 并启动原生 Baseline (`off`)** | `OMLX_HOTROUTE_PROFILE=off omlx serve --model-dir /Volumes/Models/omlx-models --host 127.0.0.1 --port 18011` | 等 `/v1/models` 就绪 | 基线模式（无 LuckyRoute） |
-| 2 | **切换启动 LuckyRoute (`joint_fast_v2` / `joint_turbo_v2`)** | `OMLX_HOTROUTE_PROFILE=joint_fast_v2 OMLX_V41_PREFETCH_DEPTH=2 omlx serve --model-dir /Volumes/Models/omlx-models --host 127.0.0.1 --port 18011` | 等 `/v1/models` 就绪 | 3-Head 联合模式（`sum=7680` 零额外内存） |
-| 3 | **运行受控 SpeedBench（E0 vs E10 vs E11）** | `cd /Users/Shared/projects/moe-hotroute && .venv-bench/bin/python benchmarks/speed_bench.py --configs E0_stock E10_joint_fast_v2 E11_joint_turbo_v2 --ctx-tiers 16k 50k` | 自动输出 Markdown 表 + 95% CI | 18k 飙到 `55.9–60.2 tok/s`，52.4k `44.6–51.5 tok/s` |
-| 4 | **实时观察 `server.log` 的 MTP / MoE 命中率 / SSD 读取** | `tail -f ~/.omlx/logs/server.log \| grep -E "MTP\\[|MoE offload:|Chat completion:"` | 同屏观察 `hit_rate` 从 `~86–90%` → `99.3–99.7%`、`fetched MB` 暴跌一个量级 | 实时日志铁证 |
-| 5 | **调取已落盘 20-Task 对比（Stock vs E8）** | `jq '.results \| to_entries[] \| {mode: .key, pass: .value.pass_total, tps: .value.mean_server_tps, ssd_gb: .value.total_ssd_gb_20tasks, gpu_w: .value.mean_gpu_w}' /Users/Shared/projects/moe-hotroute/artifacts/standard_20task_15k_report.json` | 展示 20 题真实对比 | `20.73 → 53.38 tok/s`、`1401.35 → 101.82 GB`、`6.84 → 50.16 W` |
-| 6 | **调取 3-Head Joint 突破对比（E8 vs E10 vs E11）** | `jq '.results \| to_entries[] \| {mode: .key, ctx18k: .value.summary.ctx18k_code_tps, ctx55k_rev: .value.summary.ctx55k_review_tps, misses: .value.summary.total_misses, ssd_gb: .value.summary.total_ssd_gb}' /Users/Shared/projects/moe-hotroute/benchmarks/results/joint_breakthrough_report.json` | 展示同内存下 SSD 读再降 `75.8%–79.1%` | `431.7 → 104.4 → 90.4 GB` |
-| 7 | **M5 Pro 64 GB Mac mini 实拍补镜 [待补拍]** | `bash ~/projects/moe-hotroute/scripts/m5_pro_setup_and_bench.sh live-ab` | 展示 64 GB Mac mini 物理卸载 95B `NemoChonk-Nano-oQ4e-mtp` | `[待补拍实测画面]` |
-| 8 | **恢复 Darkbloom 与内存健康核验** | `darkbloom status && memory_pressure \| tail -n 3` | 确认生产节点恢复在线、内存清洁 | `eligible for coordinator work` |
+### 00:45–02:00｜为什么多 token 投机解码会把固态硬盘打爆？
+- 画面提示：动画展示单 token top-6 路由 vs 5 到 8 个草稿 token 并集扇出；标出 ~190 ms SSD 读取延迟 vs ~60 ms GPU 计算窗口。
+- 数据锚点：每轮校验读盘 1.5–1.9 GB，SSD 延迟约 190 ms > GPU 窗口约 60 ms；Belady 理想预言机在 r=0.48 仍有 2.21% 缺失（r=0.35 下 3.74%）。
+- 口播台词：
+先搞清楚到底卡在哪。稠密模型开投机解码几乎是白捡吞吐，因为不管一次校验一个还是八个草稿 token，权重反正在内存里。但四百多 G 的 MoE 不一样，它每层有三百八十四个专家，内存只塞得下一半。单 token 解码时每层挑六个专家，运气好大部分在内存里；可一旦开启多 token 投机校验，一次塞进去五到八个草稿 token，每个 token 挑各自的专家，取完并集，冷专家数量直接成倍炸开，一轮校验下来要从固态硬盘现拉一点五到一点九 G 的权重。固态硬盘读完这批数据要差不多一百九十毫秒，而 GPU 算完这一轮只要六十毫秒左右。也就是说，哪怕你写一个算命百分之百准的纯无损预取器，硬盘带宽本身也喂不饱 GPU。我们用上帝视角的 Belady 离线最优缓存算过下界，在一半驻留率下照样躲不开百分之二点二一的硬缺失。纯靠无损缓存，这堵墙是撞不开的。
 
-> **注**：以上命令均在 `/Users/Shared/projects/moe-hotroute` 目录下运行。`M5 Pro 64GB` 与 `GLM-5.3-Flash` 实测画段将在后续现场补拍（标记为 [待补拍实测画面]）。
+### 02:00–03:30｜跨四个模型族测出来的物理规律与 Head 0 分槽
+- 画面提示：展示 `fig1_depth_sensitivity_head2.svg` 左图（40 层 KL 敏感度衰减曲线）与 `fig4_cross_arch_universality.svg`（四大家族对比）；对比原版深层塞满 232–240 槽 vs Head 0 把槽位挪给浅中层和注意力边界层。
+- 数据锚点：DeepSeek-V4.1 L01 KL=0.0761 -> L39 KL=0.00032（238 倍衰减）；Qwen4-35B 外部 1024 词元 35.2 倍（探针 98.5 倍）；NemoChonk-Nano-95B 在 64G 驻留比下 223.1 倍；GLM-5.3-Flash 42.4 倍。总槽位 7,680（128.87 GiB）严格守恒；独立验证集与在线反馈仅差 0.18%。
+- 口播台词：
+既然纯无损预取不够，那能不能把一部分冷专家换成内存里现成的相近专家？以前有人试过全模型统一加冷专家惩罚，结果速度是快了，模型智商也跟着掉。我们就做了一件笨活：把 DeepSeek-V4.1 四十层逐层做全词表 KL 扰动测试，结果拉出了一条跨度高达两百三十八倍的指数衰减曲线。第一层的扰动敏感度是零点零七六一，到了第三十九层只剩零点零零零三二，差了两个多数量级。为了确认这不是 DeepSeek 一家的特例，我们又在外部一千零二十四个测试词元上测了另外三套完全不同架构的开源 MoE：用 Softmax 路由的 Qwen4-35B 衰减三十五点二倍，五百一十二专家 Sigmoid 路由的 NemoChonk-Nano 九十五 B 衰减两百二十三点一倍，带超连接的 GLM-5.3-Flash 衰减四十二点四倍。规律完全一致：浅层定方向，换不得；深层做微调，高度冗余。回头再看原版按访问频次分内存的策略有多冤：它在完全不敏感的三十七到三十九层每层占了两百三四十个常驻槽位，反而让最敏感的浅层天天缺槽读盘。所以 LuckyRoute 的第一个模块 Head 0，就是在总槽位七千六百八十个、内存一兆不加的前提下，把深层七百到一千个槽位腾出来，集中补给浅中层和第十五、十九、二十三这几个注意力切换边界层。
+
+### 03:30–05:00｜Head 1 单线程组 Metal 内核与同批次顺风车
+- 画面提示：展示 Head 1 两阶段路由示意图：浅层保护 + 主专家保护 + 余弦相似度判断 + Stage-2 顺风车复用；标注空闲延迟 7.8–8.9 微秒/层。
+- 数据锚点：`hotroute_spec_batch_union` 单层耗时 7.8–8.9 微秒，与参考实现最大权重误差 5.96e-8；90% 以上层触发 `has_cold` 快速退出；SpeedBench 中单开 `Head 0 Only` 命中率从 95.43% 微降到 94.80%（23.9 tok/s），证明必须与 Head 1 协同。
+- 口播台词：
+但这里有个很反直觉的坑，我们实测踩出来了：如果你只开 Head 0 把深层内存槽位抽走，不开路由配合，深层缺失率马上抬头，整体命中率反而从百分之九十五点四微跌到百分之九十四点八，速度还慢了一点点。这就是为什么必须上第二个模块 Head 1。Head 1 写在单个线程组的 Metal 内核里，跑一层只要八微秒左右。它干三件事：第一，按层深给冷专家加渐进门槛，浅层几乎不碰，深层才积极替换，而且专看内存里有没有功能相似的替补专家，同时把每个词元权重排名第一的主专家和零号锚点词元保护起来，合成权重也严格用原始未扰动分数重算。第二件事最妙，叫同批次顺风车。刚才说了，投机校验一次进来五到八个草稿词元，只要其中任何一个词元硬着头皮决定从固态硬盘加载某个冷专家，那这笔硬盘账反正已经付了！Head 1 会在同一个内核的第二阶段立刻把这个冷专家对同批其他词元的惩罚清零，大家免费搭顺风车，一分钱额外硬盘读取不花，直接把长上下文投机接受率救了回来。如果这一批压根没碰冷专家，内核直接快速退出，九成以上的层连第二阶段都不用跑。
+
+### 05:00–06:20｜Head 2 跨层预取与三头合体实测
+- 画面提示：展示 `fig1` 右图（Head 2 DirectLogitRes 边界层 F1 提升）与 `fig5_joint_breakthrough_io.svg`（同内存 10 请求混合基准 SSD 读取从 431.7 GB 降到 104.4 / 83.9 GB）。
+- 数据锚点：Head 2 体积 28.53 MB，本地训练 77 秒，m=1 存活冷缺失 F1 达 74.60%（L14->L15 +21.1%，L01->L02 +19.9%）；纯 0.0-ULP 无损模式下实测减少 21.2%–25.1% 冷缺失。三头合体在 18k 代码场景达 55.9–60.2 tok/s，52.4k 场景 44.6–51.5 tok/s，较双头方案再砍 75.8%–79.1% SSD 读取，单轮每周期缺失从 11.18 降到 5.69（-49.1%）。
+- 口播台词：
+浅层留够了槽位、深层消化了低价值读盘之后，剩下的硬骨头就交给第三个模块 Head 2。它是一个只有二十八点五三兆的双层跨层预取小网络，在本地七十七秒就能训完。它最讨巧的地方是看着 Head 1 的眼色干活：已经被 Head 1 改道消化掉的冷专家它绝不浪费带宽去预取，专门盯那些真正会落到硬盘上的高权重冷专家，提前一到两层异步拉进内存。光在完全不改路由的纯无损模式下，它就能在线砍掉百分之二十一到二十五的冷缺失；和前两个头合在一起，跨层存活缺失预测 F1 能推到百分之七十四点六。把三个头全部打开，在完全相同的 128.87 GiB 内存预算下跑十个长短混合请求：十八 K 上下文写代码直接冲到五十五点九到六十点二 token 每秒，五十二点四 K 长上下文代码评审也能稳在四十四点六到五十一点五 token 每秒，十轮总硬盘读取比只开后两个头又再砍掉百分之七十五点八到七十九点一，从四百三十一 G 压到八十四到一百零四 G。
+
+### 06:20–08:00｜算清两笔硬核拆解账：2x2 正交实验与零校准免标定模式
+- 画面提示：展示 `fig7_orthogonality_2x2.svg`（原厂内核 vs 无损优化内核 x 关/开 LuckyRoute 四格对照）；再切到 5 模式全栈实测表（18.82 -> 38.75 / 36.30 / 33.15 / 31.93 tok/s）。
+- 数据锚点：50k 上下文下，只开底层无损内核仅 17.1 -> 17.6 tok/s（1.03 倍，GPU 13.8 W）；原厂内核单开 LuckyRoute 把 SSD 从 66.1 砍到 1.9 GiB（34.8 倍），提速到 28.5 tok/s；两者叠加达 47.5 tok/s（Coding Warm 最高 60.4 tok/s）。5 模式全栈（r=0.48, K=176）：纯无损内核 18.82 -> 校准版 38.75（2.06 倍） / Elastic-K 36.30（1.93 倍，写代码峰值 44.7） / 零校准在线版 33.15（1.76 倍，写代码峰值 44.0） / 熵门控加团预取 31.93（1.70 倍）。
+- 口播台词：
+做系统优化最怕把底层算子加速和算法加速混在一块报喜。所以我们专门跑了一组二乘二正交实验把账拆干净：在五十 K 长上下文下，如果你只打上我们写的无损 Metal 算子补丁、不开 LuckyRoute，速度只能从十七点一挪到十七点六，几乎没动，因为每轮还要读五六十 G 硬盘，GPU 照样饿在十四瓦；反过来，完全用原厂内核、只开 LuckyRoute，五十 K 硬盘读取直接从六十六点一 G 砸到一点九 G，砍了三十四点八倍，速度先一步抬到二十八点五；等硬盘瓶颈撤掉之后，底层无损算子的算力优势才真正释放出来，一鼓作气推到四十七点五，日常热缓存写代码更是跑到六十点四 token 每秒。你可能还会问：换个新模型不想跑几分钟离线校准怎么办？我们也把免校准的在线模式、按词元不确定度自动收放惩罚的熵门控、共激活专家团预取，还有动态决定拉盘、替换还是丢弃的三动作 Elastic-K 全部塞进了真机服务里测了一遍：在同一套零点四八驻留率基准上，纯无损算子基线是十八点八二 token 每秒，一行离线校准都不跑的零校准在线模式直接跑到三十三点一五，拿到了完整校准版三十八点七五的八成五以上吞吐，写代码峰值照样冲上四十，Elastic-K 更是跑到三十六点三、写代码峰值四十四点七。
+
+### 08:00–09:45｜模型变笨了吗？628 道真题盲测 + 同内存正面对决 2-bit 量化
+- 画面提示：展示 628 题配对评测表（HumanEval 164、GSM8K 100、NIAH、分层 MATH-500、严格版 MBPP+，以及 Nano-95B 和 Qwen4-35B）与 `fig8_multimodel_live_ab.svg`（同内存 FP4+LuckyRoute vs 2-bit Trellis oQ2h + 四模型真机 A/B）。
+- 数据锚点：MATH-500 分层抽样 100 题精确打平 85/100（最难 L5 也是 15/20 打平，McNemar p=1.000，速度 22.50 -> 54.11 tok/s = 2.40 倍）；MBPP+ 94/100（47.67 tok/s = 2.52 倍）；Nano-95B 与 Qwen4-35B 各 76/80 打平（p=1.000）。同内存（约 146–150 GiB）对比原版 oMLX 0.8.9 的 2-bit Trellis（oQ2h）：冷启动快 3.07 倍（45.5 vs 14.8），热写代码快 1.92 倍（56.9 vs 29.6，哪怕 2-bit 已 100% 进内存），50k 快 2.07 倍（48.2 vs 23.3），WikiText-2 困惑度漂移低近一半（+2.99% vs +5.43%）。多模型真机：GLM-5.3-Flash 6.0 -> 15.9（2.65 倍），Nano-95B 冷启 21.5 -> 33.2 / 热 33.5 -> 41.1，Qwen4-35B 46.8 -> 57.9。注：M5 Pro 64 GB Mac mini 真机画面待第二台机器到位后补拍，仓库已提供一键复现脚本。
+- 口播台词：
+很多人最关心的问题肯定是：改了深层冷专家路由，写代码和算数学会不会暗地里降智？我们把所有人工干预全关掉，在三个模型族上硬跑了六百二十八道配对真题。在区分度最高的高难数学竞赛集 MATH-500 上，从难度一到最难的难度五分层抽一百题，LuckyRoute 和无损基线一分不差打成八十五比八十五平手，连最难的五级题都是十五比二十精确对齐，但生成速度从二十二点五直接翻到五十四点一 token 每秒。还有个大家常问的方案：既然内存不够，干脆把模型压成 2-bit 全塞进内存不就行了？我们在完全相同的约一百五十 G 统一内存下，直接拿原版 oMLX 跑官方 2-bit Trellis 量化做同台对决。结果很有意思：哪怕 2-bit 权重已经百分之百塞进内存、零硬盘读取，它每一步都要交沉重的 2-bit 反量化算力税，热缓存写代码只有二十九点六 token 每秒，而我们不改权重的四比特加 LuckyRoute 跑到五十六点九，快了将近一倍，冷启动更是快了三倍多；测连续两千词元的 WikiText-2 困惑度，2-bit 永久损失百分之五点四三，而 LuckyRoute 只有百分之二点九九，连同门师兄弟 CECAR 在同等缺失率下的 KL 散度也比我们高近两成。另外在同台机器上，大专家块的 GLM-5.3-Flash 实测提速二点六五倍，Nano 九十五 B 和小专家块的 Qwen4-35B 也全线提速并砍掉四到五倍硬盘读取。至于六十四 G 内存的 M5 Pro Mac mini，目前我们在 M2 Ultra 上按零点七二同比例驻留完成了验证，一键测试脚本已经放进仓库，等实体机一到我们就补拍真机画面。
+
+### 09:45–11:15｜终端现场演示：同屏看日志、命中率与读盘量
+- 画面提示：终端左右分屏实录：左侧 `OMLX_HOTROUTE_PROFILE=off`，右侧开启 LuckyRoute；下方实时滚动 `server.log` 的 `MTP[`、`MoE offload:`、`Chat completion:` 以及功率计读数。
+- 数据锚点：18.4k 代码评审纯解码耗时 21.07 秒（15.0 tok/s）vs 8.22 秒（38.0 tok/s，2.56 倍），MTP 3.40 -> 4.05 tok/cyc，命中率从 ~86–90% 跳到 99.3%–99.7%。
+- 口播台词：
+光看表格不过瘾，我们直接切终端跑一个一万八千四百词元的真实代码库审查请求。左边是关掉 LuckyRoute 的纯无损基线，右边是打开 LuckyRoute，底下实时抓服务端日志里的投机步长、专家命中率和每次请求的固态硬盘读取兆数。注意看左边的命中率在百分之八十六到九十之间晃，每轮都在猛拉几个 G 的冷专家，GPU 功率计趴在十瓦上下，纯解码足足磨了二十一点零七秒；再看右边，专家命中率直接钉在百分之九十九点三以上，投机每轮接受词元数从三点四升到四点零五，八点二二秒直接收工，纯解码快了二点五六倍，读盘量当场掉了一个数量级。
+
+### 11:15–12:45｜说句大实话：千万别为了省 API 钱去买 4.5 万的 Mac Studio
+- 画面提示：展示三列成本对比表（未缓存输入 / 前缀缓存读取 / 输出，按每百万词元计价）：边际电费 vs 24/7 满载折旧 vs 桌面 20% 利用率折旧 vs OpenRouter / DeepSeek 官方 / 隐私 TEE / 754B 旗舰模型。
+- 数据锚点：¥45,000 按 4 年折旧约 ¥1.284/小时；20% 桌面利用率下输出成本 ¥30.1–41.8/1M，比 OpenRouter ModelRun/Fireworks（¥1.58–2.16/1M）贵 14–26 倍；已购机器边际电费仅输入 ¥0.09–0.14 / 缓存读 ≈¥0.00 / 输出 ¥0.50–0.68；24/7 满载输出 ¥6.44–8.89，持平隐私 TEE（¥7.92）且低于 754B GLM-5.4（¥28.00）。
+- 口播台词：
+视频最后，我们必须算一笔不忽悠人的经济账。一台 192G 的 Mac Studio 卖四万五千块，按四年折旧算，光是停在桌面上每小时就折掉一块二毛八。如果你每天只让它满载跑四个多小时、也就是百分之二十的日常桌面利用率，摊上机器折旧，每输出一百万词元成本高达三十到四十二块钱，比云端最便宜的第三方接口贵了十四到二十六倍！所以说句大实话：千万别为了省那点 API 钱专门掏四万五买机器。那本地跑四百七十五 G 模型加 LuckyRoute 真正值钱在哪？三个场景：第一，这台工作站你本来做开发、剪片子就已经买了，硬件属于沉没成本，那跑模型的边际电费每百万词元输出只要五到七毛钱，连最便宜的云端接口都打不过你；第二，重度代码代理循环，动辄五万到十万上下文反复读前缀缓存，云端哪怕每百万缓存读收一两毛，乘上五十倍读写比也是一笔暗账，而本地恢复前缀缓存的边际电费几乎是零；第三，涉密代码不出内网，二十四小时满载摊销下来每百万输出六到九块钱，跟云端机密计算节点一个价，同时把焊死在主板上的固态硬盘写入和擦除磨损实打实降了五到十四倍。
+
+### 12:45–13:40｜开源地址、边界说明与收尾
+- 画面提示：展示 GitHub 仓库结构、一键 `luckyroute auto` 命令、论文 PDF 首页及局限性说明（单机 M2 Ultra 实测 vs CPU 轨迹模拟边界，4 个上游无损 PR 正在审核中）。
+- 数据锚点：仓库 `Luckycat133/LuckyRoute`，Apache-2.0 协议；区分真机实测与多模型轨迹模拟（自适应突发树 2.95 倍几何均值、三层 4b/2b/SSD 混合精度 -64.8% 缺失）；4 个上游无损 I/O 与 MTP PR 已提交待审。
+- 口播台词：
+目前 LuckyRoute 的全部源码、Metal 内核、六百二十八题评测脚本和整套论文图表都已经按 Apache 2.0 协议开源在 GitHub 上。我们在文档里也把边界写得很透：所有真机速度目前都在这台 192G M2 Ultra 上实测，多模型动态重分槽、树状投机和三层四比特加二比特混合精度内存目前在硬件校准的 CPU 轨迹模拟中完成了验证；顺手抽出来的四个纯无损底层 I/O 和投机补丁也已经分别给 oMLX、mlx-vlm 和 vllm-metal 提了 PR 正在等上游审核。如果你手头正好有 64G 或更大内存的 Apple Silicon 机器，欢迎拉下仓库跑一遍我们的一键脚本，评论区告诉我你的实测数字，我们下期见。
 
 ---
 
-## 3-Column Token Pricing Showdown (Input / Cache Read / Output, per 1M tokens)
+## 现场录屏镜头单（实拍可直接复制命令）
 
-| Deployment / Provider | **Input (Uncached) / 1M** | **Input (Cache Read) / 1M** | **Output / 1M** | Notes |
+所有命令均在仓库根目录 `/Users/Shared/projects/LuckyRoute` 下运行，且强制清空 `OMLX_STEER_PROFILES` 保证原始权重零干预。
+
+| 镜头 | 演示内容 | 终端命令 | 画面看点与核对指标 |
+|---|---|---|---|
+| 1 | 启动纯无损基线服务（关闭 LuckyRoute） | `unset OMLX_STEER_PROFILES && OMLX_HOTROUTE_PROFILE=off omlx serve --model-dir /Volumes/Models/omlx-models --host 127.0.0.1 --port 18011` | 等待 `/v1/models` 就绪，作为左侧对照基线 |
+| 2 | 启动零校准在线模式（免离线剖析） | `unset OMLX_STEER_PROFILES && OMLX_HOTROUTE_REPO="$(pwd)" OMLX_HOTROUTE_PROFILE=zero_shot_online OMLX_HOTROUTE_ZERO_SHOT_ONLINE=1 OMLX_HOTROUTE_ENTROPY_GATE=1 OMLX_HOTROUTE_CLIQUE_PREFETCH=1 OMLX_V41_PREFETCH_DEPTH=2 omlx serve --model-dir /Volumes/Models/omlx-models --host 127.0.0.1 --port 18011` | 展示一行命令开箱即用：`18.82 -> 33.15 tok/s`（写代码峰值 `44.0 tok/s`） |
+| 3 | 一键自动标定并导出三头配置包 | `PYTHONPATH=. python3 -m luckyroute.cli auto --model-dir /Volumes/Models/omlx-models/DeepSeek-V4.1-Flash-1214 --resident-fraction 0.50` | 自动识别模型架构并打印隔离 `--base-path` 启动命令 |
+| 4 | 同屏抓取服务端实时命中率与读盘日志 | `tail -f ~/.omlx/logs/server.log \| grep -E "MTP\\[|MoE offload:|Chat completion:"` | 直观看到 `hit_rate` 从 `~86–90%` 升至 `99.2%–99.7%`，`fetched MB` 大幅下降 |
+| 5 | 调取 20 题标准套件落盘结果对比 | `jq '.results \| to_entries[] \| {mode: .key, pass: .value.pass_total, tps: .value.mean_server_tps, ssd_gb: .value.total_ssd_gb_20tasks, gpu_w: .value.mean_gpu_w}' artifacts/standard_20task_15k_report.json` | 展示 `20.73 -> 53.38 tok/s`、`1401.35 -> 101.82 GB`、`6.84 -> 50.16 W` |
+| 6 | 调取同内存三头协同 10 请求对比 | `jq '.results \| to_entries[] \| {mode: .key, ctx18k: .value.summary.ctx18k_code_tps, ctx55k_rev: .value.summary.ctx55k_review_tps, misses: .value.summary.total_misses, ssd_gb: .value.summary.total_ssd_gb}' benchmarks/results/joint_breakthrough_report.json` | 展示 `128.87 GiB` 同内存下 SSD 读取从 `431.7 GB` 降至 `104.4 / 90.4 GB` |
+| 7 | 运行 CPU 复现与定价校验套件 | `./scripts/reproduce_paper.sh --cpu-only` | 现场跑通单元测试、指数自举置信区间与三列价格核验 |
+| 8 | M5 Pro 64 GB Mac mini 第二硬件补拍（待补拍） | `bash scripts/m5_pro_setup_and_bench.sh live-ab` | 待实体机到位后补录 `NemoChonk-Nano-95B-oQ4e-mtp` 物理卸载实测 |
+
+---
+
+## 附：三列词元成本核对表（每百万词元，汇率按 1 USD ≈ ¥7.20 折算）
+
+| 部署方式 / 服务商 | 未缓存输入 / 1M | 前缀缓存读取 / 1M | 输出 / 1M | 备注 |
 |---|---:|---:|---:|---|
-| **Local M2 Ultra + LuckyRoute — Marginal Electricity (Sunk HW)** | **¥0.09–¥0.14** (`$0.013–$0.020`) | **≈ ¥0.00** (`$0.000`, `< ¥0.0005` 24/7) | **¥0.50–¥0.68** (`$0.069–$0.095`) | Measured 235–316 in tok/s / 43.4–60.2 out tok/s; 100% private |
-| **Local M2 Ultra + LuckyRoute — 24/7 (4-yr amortized)** | **¥1.22–¥1.66** (`$0.17–$0.23`) | **≈ ¥0.00** (`< ¥0.0005`) | **¥6.44–¥8.89** (`$0.89–$1.23`) | `¥7.42–¥8.89` @ 52.4k ctx; `¥6.44` @ 18k ctx 60.2 tok/s |
-| **Local M2 Ultra + LuckyRoute — Realistic 20% Desk Util (4.8h/day)** | **¥5.74–¥7.73** (`$0.80–$1.07`) | **≈ ¥0.00** (`< ¥0.002`) | **¥30.1–¥41.8** (`$4.19–$5.80`) | `¥35.1–¥41.8` @ 52.4k ctx; loses to Flash API if bought *only* for tokens |
-| **Local M2 Ultra + Stock oMLX (NO LuckyRoute, 15.0–20.7 tok/s)** | `¥1.22–¥1.66` *(24/7)* | `≈ ¥0.00` | Elec `¥0.98–¥1.36` \| 24/7 **¥18.2–¥25.1** | Unusable latency + `4.8×–13.8×` heavier SSD wear |
-| **OpenRouter z-ai/glm-5.3:free** | **$0.00** (`¥0.00`) | N/A | **$0.00** (`¥0.00`) | 20 RPM, 50/1k RPD; **no ZDR** (open tasks only) |
-| **OpenRouter deepseek/deepseek-v4.1-flash-1214 (PrimaLabs mxfp4)** | **$0.02** (`¥0.14`) | **$0.018** (`¥0.13`) | **$0.10** (`¥0.72`) | Cheapest non-ZDR host; note high cache-read rate! |
-| **OpenRouter deepseek/deepseek-v4.1-flash-1214 (ModelRun / Fireworks)** | **$0.035–$0.0375** (`¥0.25–¥0.27`) | **$0.001 / $0.000** (`¥0.007 / ¥0`) | **$0.22–$0.30** (`¥1.58–¥2.16`) | Cheapest low-cache cloud hosts |
-| **DeepSeek Official deepseek-flash & MiniMax DeepSeek-Flash (Peak)** | **¥1.00 / ¥2.00** (`$0.15 / $0.30`) | **¥0.02 / ¥0.04** (`$0.003 / $0.006`) | **¥4.00 / ¥8.00** (`$0.60 / $1.20`) | Peak = Mon–Fri 09–12, 14–18 CST |
-| **GLM-5.3-Flash (Official / OpenRouter)** | **¥0.80** (`$0.15`) / OR **$0.075** (`¥0.54`) | **¥0.23** (`$0.03`) / OR **$0.015** (`¥0.11`) | **¥2.80** (`$0.50`) / OR **$0.25** (`¥1.80`) | Official BigModel / Z.ai vs live OR |
-| **Mistral 5 Flash (OR zdr / Official)** | **$0.105 / $0.21** (`¥0.76 / ¥1.51`) | **$0.0125 / $0.025** (`¥0.09 / ¥0.18`) | **$0.30 / $0.60** (`¥2.16 / ¥4.32`) | Official mistral.ai / OR zdr |
-| **GLM-5.4 Official (754B Flagship — BigModel / Z.ai)** | **¥8.00** (`$1.40`) | **¥2.00** (`$0.26`) | **¥28.00** (`$4.40`) | OR min: BaseTen `$1.40/$0.18/$4.40`, Nex AGI `$1.19/$0.221/$3.74` |
-
-> **Brutally Honest Verdict (Section 4.2)**：
-> - **云端何时胜出**：严格不值得为了省钱而专门购买 ¥45,000 M2 Ultra 用于普通 DeepSeek-V4.1-Flash API 使用。在实际桌面 20% 利用率下，新硬件在 output 上 **14×–26×** 更贵 than OpenRouter `ModelRun`/`Fireworks` (`¥0.25–0.27` output)。
-> - **本地 + LuckyRoute 何处有不可逾之值**：
->   1. **Sink-cost 边际（¥0.09–0.14 in / ≈¥0.00 cache / ¥0.50–0.68 out）**：已拥有 Mac 端，边际成本超过 DeepSeek Official 峰值 11.8×–16× output，超过 `ModelRun`/`Fireworks` 2.3×–4.3× output， even undercuts OpenRouter cheapest `PrimaLabs` (`¥0.72` output, `¥0.13` cache)！
->   2. **重长上下文循环（≈¥0.00 Cache Read）**：在 50k–200k repo 循环里 cache read 体积是 output 的 50×，即使 `PrimaLabs` `¥0.13` (`$0.018`) 每 1M cache 也会为每 1M output 叠加 `¥6.48` (`$0.90`) 的缓存读费用，`GLM-5.4` `¥2.00` cache 更会叠加 `¥100 / 1M` output — 本地 prefix-cache restore **近乎免费**。
->   3. **Confidential :tee parity + 754B 旗舰层级**：24/7 本地已匹配 OpenRouter `:tee` (`¥1.51` in / `¥7.92` out) 真正 air-gapped privacy，且 beats `GLM-5.4` (`¥8/¥2/¥28`) output 3.1×–4.3× (输入 4.8×–6.6×）， 包括全额摊销。
->   4. **无节流离线主权 + 4.8×–13.8× SSD 磨损减少**：零速率限制、零静默 provider 算力调配， soldered-NVMe 磨损降一个数量级（20 tasks: `1,401 → 101.8 GB`；vs prior E8: `431.7 → 84–104 GB`）。
->   5. **科学贡献**：LuckyRoute 是一条适用于消费级 UMA、边缘设备和企业 NVMe-offloaded 集群的通用系统定律 — 不是反云端嘲讽。
-
----
-
-**End of script. 🎬**
-
-*All numbers verified against: README.md, docs/EXPERIMENT_MASTER_PLAN.md, benchmarks/results/joint_breakthrough_report.json, artifacts/standard_20task_15k_report.json, artifacts/generalization/gen_Qwen4-35B-A3B-oQ4e-mtp.json, artifacts/generalization/gen_Mistral-5-Nano-95B-MLX-Lossless_r072.json.*
+| 本地 M2 Ultra + LuckyRoute（已购硬件边际电费） | ¥0.09–¥0.14 (`$0.013–$0.020`) | ≈ ¥0.00 (`< ¥0.0005` 24/7) | ¥0.50–¥0.68 (`$0.069–$0.095`) | 实测输入 235–316 tok/s、输出 43.4–60.2 tok/s；数据不出本机 |
+| 本地 M2 Ultra + LuckyRoute（24/7 满载四年折旧） | ¥1.22–¥1.66 (`$0.17–$0.23`) | ≈ ¥0.00 (`< ¥0.0005`) | ¥6.44–¥8.89 (`$0.89–$1.23`) | 18k 约 ¥6.40–¥6.44；52.4k 约 ¥7.42–¥8.89 |
+| 本地 M2 Ultra + LuckyRoute（桌面 20% 利用率折旧） | ¥5.74–¥7.73 (`$0.80–$1.07`) | ≈ ¥0.00 (`< ¥0.002`) | ¥30.1–¥41.8 (`$4.19–$5.80`) | 每天满载 4.8 小时；专门为省 API 钱买新机不划算 |
+| 本地 M2 Ultra 原版无 LuckyRoute（15.0–20.7 tok/s） | ¥1.22–¥1.66 *(24/7)* | ≈ ¥0.00 | 电费 ¥0.98–¥1.36 \| 24/7 ¥18.2–¥25.1 | 交互延迟高，且固态硬盘读取磨损重 4.8–13.8 倍 |
+| OpenRouter `z-ai/glm-5.3:free` | `$0.00` (¥0.00) | N/A | `$0.00` (¥0.00) | 20 RPM 限速，无零数据留存承诺（适合公开任务） |
+| OpenRouter `deepseek-v4.1-flash-1214` (PrimaLabs) | `$0.02` (¥0.14) | `$0.018` (¥0.13) | `$0.10` (¥0.72) | 非零留存最低价节点，但前缀缓存读取单价偏高 |
+| OpenRouter `deepseek-v4.1-flash-1214` (ModelRun / Fireworks) | `$0.035–$0.0375` (¥0.25–¥0.27) | `$0.001 / $0.000` (¥0.007 / ¥0) | `$0.22–$0.30` (¥1.58–¥2.16) | 低缓存读费用的主流低价云节点 |
+| OpenRouter `deepseek-v4.1-flash-1214:tee`（机密计算） | `$0.21` (¥1.51) | `$0.0021` (¥0.015) | `$1.10` (¥7.92) | 隐私隔离云节点，24/7 本地摊销已与其持平 |
+| DeepSeek 官方 / MiniMax 高峰档 | ¥1.00 / ¥2.00 (`$0.15 / $0.30`) | ¥0.02 / ¥0.04 (`$0.003 / $0.006`) | ¥4.00 / ¥8.00 (`$0.60 / $1.20`) | 工作日北京时间 09–12、14–18 高峰定价 |
+| GLM-5.3-Flash（官方 / OpenRouter） | ¥0.80 (`$0.15`) / `$0.075` (¥0.54) | ¥0.23 (`$0.03`) / `$0.015` (¥0.11) | ¥2.80 (`$0.50`) / `$0.25` (¥1.80) | BigModel / Z.ai 官方与 OpenRouter 对比 |
+| Mistral 5 Flash（OpenRouter ZDR / 官方） | `$0.105 / $0.21` (¥0.76 / ¥1.51) | `$0.0125 / $0.025` (¥0.09 / ¥0.18) | `$0.30 / $0.60` (¥2.16 / ¥4.32) | 零数据留存云节点与官方定价 |
+| GLM-5.4 官方（754B 旗舰） | ¥8.00 (`$1.40`) | ¥2.00 (`$0.26`) | ¥28.00 (`$4.40`) | 高频长上下文缓存读取成本极高 |

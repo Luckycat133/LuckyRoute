@@ -1,58 +1,62 @@
-# LuckyRoute v2: Cross-Device Safe Recursive Self-Improvement (RSI) Deployment Controller
+# Cross-Device Runtime Policy Controller (RSI Follow-Up Specification)
 
-> Architecture & Collaboration Specification (MLSys / ASPLOS / OSDI Systems Blueprint)
+Status: Design specification for follow-up cross-device work layered on top of LuckyRoute. This controller is separate from the single-host M2 Ultra results in the LuckyRoute paper and targets automated policy transfer across heterogeneous unified-memory and discrete-GPU workstations.
 
-## Core Design Principle
-Never let an LLM rewrite inference kernels or routing code on the hot path. Instead, formulate embedded **Recursive Self-Improvement (RSI)** as **closed-loop policy search over a bounded, formally verified parameter manifold** $\Theta_{\text{safe}}$ layered directly on top of LuckyRoute's existing zero-base-weight-mutation actuators.
+## Design Rule
 
----
-
-## 1. Three-Layer Architecture
-
-### Layer 1 — 5-Second Hardware Roofline Profiler (Cold-Start Fingerprint)
-At engine startup (or on first model load), execute a bounded micro-benchmark ($\le 5\text{ s}$, $\le 128$ tokens) measuring real device characteristics:
-- Unified RAM / VRAM sustained bandwidth (`BW_ram`, `BW_vram`),
-- NVMe SSD sequential & 4–18 MB expert-slab random read bandwidth and latency (`BW_ssd`, `L_ssd`),
-- GPU compute throughput & kernel dispatch latency (`T_gpu_per_layer`, `T_dispatch`),
-- Available residency memory headroom and thermal throttle slope.
-
-Outputs a normalized device fingerprint $\mathbf{fp} \in \mathbb{R}^d$ and feasible operating envelope (e.g., whether 2-bit Warm RAM satisfies the KKT break-even law on this hardware).
-
-### Layer 2 — Safe Bandit / Evolutionary Policy Brain (Embedded RSI Core)
-Indexed by `(device_fingerprint, model_family, workload_regime)`:
-- Queries a persistent **Cross-Device Policy Memory Store** for warm-start priors from similar hardware/model fingerprints.
-- Runs low-overhead **Contextual LinUCB / CMA-ES / Online Primal-Dual** search strictly inside $\Theta_{\text{safe}}$, optimizing the joint deployment & prefetch policy vector $\theta$:
-  - **Deployment allocation**: per-layer RAM capacity (`Head 0`), `4-bit Hot / 2-bit Warm / 4-bit SSD` tier split (`TieredPrecisionAllocator`).
-  - **Prefetch orchestration**: lookahead depth (`m = 1, 2`), confidence score thresholds (`min_score_L1`, `min_score_L2`), max experts prefetched per layer, co-activation clique eviction weight (`OnlineCoActivationTracker`).
-  - **Routing & speculation**: depth-tapered cold penalties, entropy gate strength, 3-action Elastic-K thresholds (`lam_ram`, `lam_ssd`, `k_min`), and adaptive speculative burst width (`AdaptiveBurstController`).
-- Emits signed, immutable policy snapshots — zero runtime code generation.
-
-### Layer 3 — Existing LuckyRoute Actuators (Production Hot Path)
-Existing verified LuckyRoute primitives (`HotRouteRuntime`, `<10 us` fused single-threadgroup Metal kernels, `DirectLogitRes`, `OnlineSelfCalibratingLuckyRoute`, `TieredPrecisionAllocator`, `AdaptiveBurstController`, `route_elastic_batch_union_metal`) consume $\theta$ via double-buffered atomic swap with **$< 1\%$ control-plane overhead**.
+Never let an LLM rewrite inference kernels or routing code on the serving hot path. Instead, treat embedded Recursive Self-Improvement (RSI) as bounded numerical policy search over a verified parameter space $\Theta_{\text{safe}}$, driving LuckyRoute's existing zero-weight-mutation runtime hooks via atomic configuration swaps.
 
 ---
 
-## 2. Safety Invariants & Zero-Regression Rollback Guardrails
+## 1. Three-Layer Stack
 
-1. **Closed, Bounded Policy Manifold ($\Theta_{\text{safe}}$)**: Hard bounds on shallow-layer protection, Rank-0 protection, RAM ceiling, and non-negative penalty monotonicity; arbitrary kernel/AST mutations are disallowed.
-2. **Shadow Quality Gate**: Candidate policies $\theta'$ are checked against a lightweight calibration replay window before promotion; promotion requires $\mathrm{KL}(P_{\theta'} \| P_{\mathrm{base}}) \le \tau_{\mathrm{kl}}$ and $\Delta\mathrm{PPL} \le \tau_{\mathrm{ppl}}$.
-3. **Zero-Regression Watchdog Rollback**: Continuous sliding-window telemetry tracks `(tok/s, TTFT, miss_rate, MTP accept_rate, entropy drift)`. Any degradation across $k$ consecutive windows triggers immediate atomic rollback to the last verified $\theta^*$ and blacklists the failing `(fp, theta')` region.
+### Layer 1 — Startup Hardware Profiler (`<= 5 s` Cold-Start Probe)
+
+On first model load (or hardware change), run a bounded micro-benchmark (`<= 5 s`, `<= 128` tokens) to measure the host's physical roof-line parameters:
+- Sustained unified RAM or discrete VRAM bandwidth (`BW_ram`, `BW_vram`),
+- NVMe sequential read bandwidth and random read latency on 4–21 MB expert slabs (`BW_ssd`, `L_ssd`),
+- Per-layer GPU compute time and kernel dispatch latency (`T_gpu_per_layer`, `T_dispatch`),
+- Available wired-memory headroom and sustained thermal power envelope.
+
+The profiler emits a normalized hardware vector $\mathbf{fp} \in \mathbb{R}^d$ and checks analytical operating bounds—for example, whether a 2-bit Warm RAM tier satisfies the KKT break-even inequality $\tau_{\text{deq}} + q_L/\lambda_{\text{lat}} < (1 - b_2/b_4)\tau_{\text{ssd}}$ on the target device.
+
+### Layer 2 — Bounded Policy Controller & Cross-Device Prior Store
+
+Keyed by `(hardware_profile, model_family, workload_regime)`:
+- Loads warm-start priors from a local/shared policy store populated by previously validated `(hardware_profile, model_family)` runs.
+- Updates the numerical policy vector $\theta \in \Theta_{\text{safe}}$ using low-overhead contextual bandit (LinUCB), CMA-ES, or online primal-dual steps over:
+  - **Memory layout**: per-layer resident slot counts (`Head 0`) and `4-bit Hot / 2-bit Warm / 4-bit Cold SSD` byte split (`TieredPrecisionAllocator`).
+  - **Prefetch thresholds**: lookahead horizon (`m = 1, 2`), score cutoffs (`min_score_L1`, `min_score_L2`), per-layer prefetch cap, and co-activation clique eviction weights (`CoActivationCliqueCache`).
+  - **Routing & speculation**: depth-tapered cold penalties, entropy gate strength, 3-action Elastic-K thresholds (`lam_ram`, `lam_ssd`, `k_min`), and speculative draft burst width (`AdaptiveBurstController`).
+- Emits signed, immutable JSON policy snapshots—zero runtime code generation.
+
+### Layer 3 — LuckyRoute Runtime Actuators (Serving Hot Path)
+
+Existing LuckyRoute primitives (`HotRouteRuntime`, `<10 us/layer` single-threadgroup Metal kernels, `DirectLogitRes`, `OnlineSelfCalibratingLuckyRoute`, `TieredPrecisionAllocator`, `AdaptiveBurstController`, `route_elastic_batch_union_metal`) read $\theta$ through a double-buffered atomic pointer swap at `< 1%` control-plane overhead.
 
 ---
 
-## 3. Clean 2-Person Collaboration Split
+## 2. Safety Bounds & Automatic Rollback
 
-| Track | LuckyRoute Core Side (Apple Silicon / Actuators) | Collaborator Side (Embedded RSI Brain / Cross-Backend) |
+1. **Bounded Parameter Space ($\Theta_{\text{safe}}$)**: Enforces hard invariants on shallow-layer zero/low penalty bounds, Rank-0 and anchor-token protection floors, wired-RAM byte ceiling, and non-negative depth monotonicity. Kernel source and model weights are read-only.
+2. **Held-Out Replay Gate**: Before promoting a candidate snapshot $\theta'$, the controller scores it on a short held-out replay window and requires $\mathrm{KL}(P_{\theta'} \| P_{\text{base}}) \le \tau_{\text{kl}}$ and $\Delta\mathrm{PPL} \le \tau_{\text{ppl}}$.
+3. **Sliding-Window Watchdog Rollback**: Live telemetry monitors `(tok/s, TTFT, miss_rate, MTP accept_rate, router_entropy)`. If throughput or acceptance drops beyond tolerance across $k$ consecutive windows, the runtime reverts atomically to the last verified snapshot $\theta^\star$ and marks the `(fp, theta')` region infeasible.
+
+---
+
+## 3. Two-Person Implementation Split
+
+| Area | LuckyRoute Runtime Track (Apple Silicon / Actuators) | Policy & Cross-Backend Track (Controller / Linux GPU) |
 |---|---|---|
-| **Execution & Kernels** | M2 Ultra / M5 Pro Metal actuators, `HotRouteRuntime`, `oMLX` / `mlx-lm` / `llama.cpp` hooks | Non-Apple backend abstraction (`CUDA` / `Vulkan` / `llama.cpp` offload hooks) |
-| **Profiling & Harness** | Standardized A/B benchmark harness, quality gates, reproducibility ledger (`artifacts/`) | 5-second Hardware Roofline Profiler & cross-device fingerprint normalization |
-| **RSI Policy & Memory** | Safety guardrails & `OnlineSelfCalibratingLuckyRoute` / `TieredPrecision` / `Elastic-K` contracts | Contextual Bandit / Evolutionary RSI search + Cross-Device Policy Memory Store |
+| **Runtime & Kernels** | M2 Ultra / M5 Pro Metal kernels, `HotRouteRuntime`, `oMLX` / `mlx-lm` hooks | `CUDA` / `Vulkan` / `llama.cpp` expert-offload actuator hooks |
+| **Profiling & Harness** | Zero-steering A/B benchmark suite, replay quality gates, artifact manifests | 5-second startup hardware profiler and cross-device feature normalization |
+| **Policy & Priors** | Parameter bounds for `OnlineSelfCalibratingLuckyRoute`, `TieredPrecision`, `Elastic-K` | Contextual bandit / CMA-ES search loop and cross-device policy store |
 
 ---
 
-## 4. Two-Week MVP Roadmap (Joint Paper & Open-Source v2)
+## 4. Two-Week Prototype Schedule
 
-- **Days 1–3 (Schema & Profiler)**: Freeze `PolicySchema v2` JSON contract; run the 5-second Roofline Profiler on M2 Ultra 192 GB, M5 Pro 64 GB, and collaborator's GPU/workstation nodes.
-- **Days 4–7 (Shadow Gate & Watchdog Rollback)**: Wire KL/PPL shadow check + automatic rollback; verify 100% zero-regression recovery under injected bad policies at $<1\%$ overhead.
-- **Days 8–11 (Cross-Device Transfer)**: Evaluate Policy Memory Store warm-start transfer (`M2 Ultra <-> M5 Pro <-> CUDA/Vulkan`) against (a) zero-shot static config, (b) unguarded RSI, and (c) hand-tuned oracle.
-- **Days 12–14 (Ablations & Release)**: Generate multi-device Pareto frontiers, reproducibility scripts, and v2 RFC / joint systems paper draft.
+- **Days 1–3 (Schema & Startup Profiler)**: Freeze the JSON policy schema; run the 5-second hardware profiler across M2 Ultra 192 GB, M5 Pro 64 GB, and Linux discrete-GPU offload hosts.
+- **Days 4–7 (Replay Gate & Watchdog)**: Wire the held-out KL/PPL gate and sliding-window rollback; inject deliberately bad policy vectors to verify deterministic `< 1%`-overhead recovery.
+- **Days 8–11 (Cross-Device Warm-Start Transfer)**: Benchmark policy transfer (`M2 Ultra <-> M5 Pro <-> CUDA/Vulkan`) against static defaults, unguarded search, and per-host hand-tuned configs.
+- **Days 12–14 (Multi-Host Ablations & Release)**: Package reproduction scripts, multi-host Pareto plots, and the standalone follow-up technical report.
