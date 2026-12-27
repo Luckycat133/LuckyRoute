@@ -171,6 +171,7 @@ class OmlxKernelsMixin:
         raw = self.cfg.spec_anchor_scale + 0.08 * np.arange(nb, dtype=np.float32)
         return np.minimum(np.float32(1.35), raw).astype(np.float32)
 
+    @staticmethod
     def _select_topk_with_rank0(
         logits_2d: Any,
         pen_2d: Any,
@@ -194,6 +195,7 @@ class OmlxKernelsMixin:
         rest = mx.argpartition(sel_rest, kth=-(topk - 1), axis=-1)[:, -(topk - 1) :]
         return mx.concatenate([r0, rest], axis=-1)
 
+    @staticmethod
     def _select_topk_with_rank0_np(
         logits_2d: np.ndarray,
         pen_2d: np.ndarray,
@@ -264,6 +266,7 @@ class OmlxKernelsMixin:
             self._rank_scale_cache[rs_key] = rs
         return rs
 
+    @staticmethod
     def _mlx_entropy_gate(
         values_2d: Any,
         weight_src_2d: Any,
@@ -307,6 +310,8 @@ class OmlxKernelsMixin:
         ne = int(logits.shape[-1])
         logits_2d = np.asarray(logits, dtype=np.float32).reshape(-1, ne)
         nb = int(logits_2d.shape[0])
+
+        self._observe_cache_counters_cpu(lid, cache_obj, nb, topk)
 
         delta = self.deltas[lid] if lid < len(self.deltas) else 0.0
         st_ref = self._get_slot_table(cache_obj)
@@ -425,6 +430,8 @@ class OmlxKernelsMixin:
         logits_2d = logits.astype(mx.float32).reshape(-1, ne)
         nb = int(logits_2d.shape[0])
 
+        self._observe_cache_counters_cpu(lid, cache_obj, nb, topk)
+
         delta = self.deltas[lid] if lid < len(self.deltas) else 0.0
         st_mx = self._get_slot_table(cache_obj)
         if (
@@ -524,6 +531,7 @@ class OmlxKernelsMixin:
         scores_2d = np.asarray(scores, dtype=np.float32).reshape(-1, ne)
         nb = int(scores_2d.shape[0])
         cache_arg = slot_table if slot_table is not None else in_ram
+        self._observe_cache_counters_cpu(lid, cache_arg, nb, topk)
         pen = self.cold_penalty_vec(lid, cache_arg, cache_ver=cache_ver, apply_shift=True)
 
         if pen is None:
@@ -608,6 +616,7 @@ class OmlxKernelsMixin:
         scores_2d = scores.reshape(-1, ne)
         nb = int(scores_2d.shape[0])
         cache_arg = slot_table if slot_table is not None else in_ram
+        self._observe_cache_counters_cpu(lid, cache_arg, nb, topk)
         pen = self.cold_penalty_vec(lid, cache_arg, cache_ver=cache_ver, apply_shift=True)
 
         # Fast fused Metal kernel path on Apple Silicon GPU (<10 us, zero global scratch)

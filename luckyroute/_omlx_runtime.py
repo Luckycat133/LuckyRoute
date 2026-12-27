@@ -88,6 +88,7 @@ class HotRouteRuntime(OmlxCliqueMixin, OmlxKernelsMixin):
         self._online_lam_miss: float = float(cfg.online_lam_miss_init)
         self._online_miss_ema: np.ndarray = np.zeros(self.n_layers, dtype=np.float64)
         self._online_seen_layer: np.ndarray = np.zeros(self.n_layers, dtype=bool)
+        self._online_cache_counters: Dict[int, Tuple[int, int]] = {}
         if self.zero_shot_online_enabled:
             self.sensitivity_proxy = ZeroShotSensitivityProxy(
                 n_layers=self.n_layers,
