@@ -84,11 +84,11 @@ def test_unified_engine_facade_cpu() -> None:
     engine = unified_engine.UnifiedLuckyRouteEngine(cfg)
     rng = np.random.default_rng(3)
     scores = rng.standard_normal((2, 16)).astype(np.float32)
-    bias = np.zeros((2, 16), dtype=np.float32)
+    bias = np.zeros(16, dtype=np.float32)
     idx, weights = unified_engine.route_exact_identity_scores_numpy(scores, bias, topk=2)
     assert idx.shape == (2, 2)
     assert weights.shape == (2, 2)
-    assert engine.config.n_layers == 2
+    assert engine.cfg.n_layers == 2
 
 
 def test_dynamic_router_facade_cpu() -> None:
