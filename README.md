@@ -107,6 +107,17 @@ Full-vocabulary KL profiling shows that routing perturbation sensitivity drops b
 2. **Head 1 — Redundancy-Modulated & 2-Stage Speculative Batch-Union Router (`luckyroute/metal_kernels.py`)**: Runs in a single-threadgroup Metal kernel (`hotroute_spec_batch_union`, `7.8–8.9 us/layer` on idle M2 Ultra, `5.96e-8` max FP32 weight deviation vs. NumPy reference). Applies a depth-increasing cold-expert margin penalty scaled by live spectral cosine similarity $\max_{r \in R_L} \langle u_c, u_r \rangle$ against the dynamic LFU resident set $R_L$, protects Rank-0 (`rank0_scales`) and anchor token 0 (`spec_anchor_scale = 0.85`), normalizes combination weights from unperturbed scores, and executes **Stage-2 Batch-Union Free-Riding**: once any token in an `nb`-token verify batch commits to fetching cold expert `e`, Stage 2 zeroes `e`'s penalty for all other tokens in the batch (provably zero extra SSD reads; `has_cold` fast-exit skips Stage 2 on ~90% of layer calls). Optional extensions add zero-parameter token-adaptive entropy gating (`luckyroute/dynamic_router.py`) and 3-action Elastic-K (`Fetch / Substitute / Drop`, `luckyroute/elastic_topk.py`).
 3. **Head 2 — `DirectLogitRes` Multi-Horizon Prefetcher (`luckyroute/prefetch_head.py`)**: A `5120 -> 64 -> 384` (`28.53 MB`, trained across 40 layers in `77s`) residual lookahead network at horizons `m = 1, 2`. Conditioning on Head 1's effective routing bias avoids wasting NVMe bandwidth on rerouted cold experts, lifting `m = 1` surviving-miss F1 from `71.31% -> 74.60%` (`L01->L02 +19.9%`, `L14->L15 +21.1%`, `L19->L20 +14.5%`) and cutting cold misses by `21.2%–25.1%` even under `0.0-ULP` lossless routing.
 
+### Decomposed Architecture Modules
+
+- **Speculative & Burst Routing**: `luckyroute/burst_spec.py` (`_burst_*` helpers)
+- **Cross-Model Generalization Eval**: `luckyroute/generalize_eval.py` (`_generalize_*` helpers)
+- **Tiered Precision & Allocation**: `luckyroute/tiered_precision.py` (`_tiered_*` helpers)
+- **Batch Scheduling & Union Routing**: `luckyroute/batch_scheduler.py` (`_batch_*` helpers)
+- **oMLX Plugin & Runtime**: `luckyroute/omlx_plugin.py` (`_omlx_*` helpers)
+- **Online Routing & Calibration**: `luckyroute/online_luckyroute.py` (`_online_*` helpers)
+- **Unified Engine**: `luckyroute/unified_engine.py` (`_unified_*` helpers)
+- **Dynamic Routing & Gating**: `luckyroute/dynamic_router.py` (`_dynamic_*` helpers)
+
 ![Depth Sensitivity & Head 2 Co-Design](docs/figures/fig1_depth_sensitivity_head2.svg)
 
 ![LuckyRoute 3-Head Joint Co-Design](docs/figures/fig5_joint_breakthrough_io.svg)

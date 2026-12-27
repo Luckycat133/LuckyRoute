@@ -10,6 +10,6 @@ Memory-constrained MoE + MTP speculative decoding routing/prefetch acceleration 
 
 ## Verification Commands
 
-- Isolated Python 3.11 pytest: `/opt/homebrew/opt/omlx/libexec/bin/python3 -m pytest` (with `py311_pytest` on `PYTHONPATH`)
+- Routine pytest (CPU-only): `python3 -m pytest -q -m "not gpu"`
 - Paper build: `tectonic docs/paper/luckyroute_paper.tex` (require 0 errors, 0 undefined refs/cites)
 - Repro verification: `bash scripts/reproduce_paper.sh --cpu-only` and `python3 scripts/verify_pricing_table.py`
