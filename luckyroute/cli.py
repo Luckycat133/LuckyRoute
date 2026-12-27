@@ -158,6 +158,15 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("eval-pareto", help="Run live DeepSeek-V4.1 Quality-vs-Speed Pareto benchmark")
     sub.add_parser("bench-standard", help="Run 20-task standard + 15k-context live oMLX MTP benchmark")
     sub.add_parser("plot", help="Generate SVG figures from benchmark artifacts")
+
+    p_inst = sub.add_parser("install-omlx", help="Install LuckyRoute hook bridge into an oMLX package directory")
+    p_inst.add_argument("--omlx-pkg-dir", type=Path, default=None, help="Explicit path to oMLX package directory")
+    p_inst.add_argument("--check", action="store_true", help="Check installation status without modifying files")
+    p_inst.add_argument("--dry-run", action="store_true", help="Preview installation without modifying files")
+
+    p_uninst = sub.add_parser("uninstall-omlx", help="Uninstall LuckyRoute hook bridge and restore backup")
+    p_uninst.add_argument("--omlx-pkg-dir", type=Path, default=None, help="Explicit path to oMLX package directory")
+    p_uninst.add_argument("--dry-run", action="store_true", help="Preview uninstallation without modifying files")
     return ap
 
 
@@ -287,6 +296,26 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         from .plot_figures import main as plot_main
 
         plot_main()
+    elif args.cmd == "install-omlx":
+        from .omlx_installer import check_status, install_omlx_bridge
+
+        if getattr(args, "check", False):
+            result = check_status(getattr(args, "omlx_pkg_dir", None))
+        else:
+            result = install_omlx_bridge(
+                getattr(args, "omlx_pkg_dir", None),
+                luckyroute_repo=REPO_ROOT,
+                dry_run=bool(getattr(args, "dry_run", False)),
+            )
+        print(json.dumps(result, indent=2))
+    elif args.cmd == "uninstall-omlx":
+        from .omlx_installer import uninstall_omlx_bridge
+
+        result = uninstall_omlx_bridge(
+            getattr(args, "omlx_pkg_dir", None),
+            dry_run=bool(getattr(args, "dry_run", False)),
+        )
+        print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

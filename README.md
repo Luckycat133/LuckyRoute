@@ -6,11 +6,12 @@ Running a 400B+ MoE model such as `DeepSeek-V4.1-Flash-1214` (475 GB on disk) on
 
 LuckyRoute sits alongside `oMLX` without modifying base checkpoint weights (`0.0-ULP` bit-exact when disabled) and without allocating extra unified RAM (`sum = 7,680` resident expert slots = `128.87 GiB` held constant on DeepSeek-V4.1). Its learned state is a `28.53 MB` prefetch sidecar (`0.006%` of a 475 GB checkpoint), and it also supports a zero-calibration online mode out of the box.
 
-On a 192 GB M2 Ultra running unmodified `DeepSeek-V4.1-Flash-1214`:
-- **20-task executable suite**: `20.73 -> 53.38 tok/s` (`2.58x`), SSD reads reduced `13.8x` (`1,401.4 -> 101.8 GB`), 18.4k-context pure decode `15.0 -> 38.0 tok/s` (`2.56x`).
-- **Full 3-head co-design**: `55.9–60.2 tok/s` on 18k coding agents, `44.6–51.5 tok/s` at 52.4k context, cutting 10-request SSD traffic another `75.8%–79.1%` over 2-head routing+prefetch at identical RAM, and reaching `60.4 tok/s` coding warm (`¥6.40 / 1M` 24/7 amortized) with up to `34.8x` lower 50k SSD traffic (`66.1 -> 1.9 GiB`).
-- **Live 5-mode full-stack serving (`r = 0.48`, `K = 176` sync hot-init)**: `18.82 -> 38.75 tok/s` (`2.06x`, Calibrated), `36.30 tok/s` (`1.93x`, 3-action Elastic-K), `33.15 tok/s` (`1.76x`, Zero-Shot Online with zero offline calibration), and `31.93 tok/s` (`1.70x`, Entropy-Gated + Clique Prefetch).
-- **Accuracy & iso-RAM 2-bit comparison**: statistically indistinguishable from exact lossless offload across 628 paired tasks spanning 3 MoE families (`MATH-500` exact 85/100 level-by-level tie at `54.11 tok/s`, `p = 1.000`; `MBPP+` 94/100 at `47.67 tok/s`), running `1.92x–3.07x` faster than iso-RAM 2-bit Trellis (`oQ2h` on stock `oMLX 0.8.9`) with nearly half the WikiText-2 perplexity drift (`+2.99%` vs. `+5.43%`).
+On a 192 GB M2 Ultra (`DeepSeek-V4.1-Flash-1214`, `GLM-5.3-Flash`, `NemoChonk-Nano-95B`, `Qwen4-35B-A3B`) and a 64 GB M5 Pro (`NemoChonk-Nano-95B`):
+- **20-task executable suite (M2 Ultra)**: `20.73 -> 53.38 tok/s` (`2.58x`), SSD reads reduced `13.8x` (`1,401.4 -> 101.8 GB`), 18.4k-context pure decode `15.0 -> 38.0 tok/s` (`2.56x`).
+- **Live 12-turn coding agent session (M2 Ultra, peak 20,128 prompt tokens)**: mean decode rises from `17.83 tok/s` (`1,485.1 GB` SSD) to `35.22 tok/s` under same-engine `Uniform-Penalty` and `44.32 tok/s` (`2.49x`) under `Calibrated LuckyRoute`, saving `342.8 GB` of NVMe reads (`-23.1%`) and `14.4%` end-to-end session wall time (`700.1 -> 599.2 s`) with zero swap growth; 3-action `Elastic-K` saves `351.0 GB` of NVMe reads (`31.75 tok/s`, `89.63%` hit rate).
+- **Second-hardware 64 GB Apple M5 Pro live A/B (`NemoChonk-Nano-95B-oQ4e-mtp`, `r = 0.48`, zero swap growth)**: `20.98 -> 30.30 tok/s` (`1.44x`, `-41.4%` SSD reads, `+5.22 pp` MoE hit rate); calibration-free `Zero-Shot Online` reaches `26.68 tok/s` (`1.27x`, `-17.9%` mean TTFT).
+- **Full 3-head co-design & 5-mode serving (M2 Ultra)**: `55.9–60.2 tok/s` on 18k coding agents, `44.6–51.5 tok/s` at 52.4k context (`-75.8%` to `-79.1%` SSD traffic vs. 2-head routing+prefetch at identical RAM), `60.4 tok/s` coding warm (`¥6.40 / 1M` 24/7 amortized, up to `34.8x` lower 50k SSD traffic), and live 5-mode serving at `38.75 tok/s` (`2.06x`, Calibrated), `36.30 tok/s` (`1.93x`, `Elastic-K`), and `33.15 tok/s` (`1.76x`, `Zero-Shot Online`).
+- **Accuracy, live `WikiText-2` PPL/KL & iso-RAM 2-bit comparison**: statistically indistinguishable from exact lossless offload across 628 paired tasks spanning 3 MoE families (`MATH-500` exact 85/100 level-by-level tie at `54.11 tok/s`, `p = 1.000`; `MBPP+` 94/100 at `47.67 tok/s`); on the warm 4x512 live GPU `WikiText-2` sweep (`2.9953` exact), `Elastic-K` reaches `2.9859` (`-0.31%` PPL, `KL = 0.0486`, `Top-1 = 94.73%`) and `Calibrated` reaches `3.0329` (`+1.26%`, `KL = 0.0549`), while running `1.92x–3.07x` faster than iso-RAM 2-bit Trellis (`oQ2h` on stock `oMLX 0.8.9`, `+5.43%` PPL).
 
 ---
 
@@ -22,7 +23,22 @@ Requires macOS on Apple Silicon, Python `>= 3.11`, `mlx >= 0.24.0`, and `oMLX >=
 pip install -e .
 ```
 
-### 1. Zero-Calibration Online Serving (No Offline Profiling)
+### 1. One-Command Vanilla `oMLX` Bridge Install / Uninstall
+
+Attach or remove the LuckyRoute runtime bridge shim (`patches/moe_luckyroute.py`) against an existing `oMLX` installation with SHA-256 backup tracking:
+
+```bash
+# Inspect detected oMLX package directory and patch targets (read-only)
+luckyroute install-omlx --check
+
+# Install hook bridge shim with atomic backup manifest
+luckyroute install-omlx
+
+# Remove shim and restore original package state
+luckyroute uninstall-omlx
+```
+
+### 2. Zero-Calibration Online Serving (No Offline Profiling)
 
 Launch `omlx serve` directly with the online sensitivity proxy, token-adaptive entropy gate, and co-activation clique prefetcher:
 
@@ -37,7 +53,7 @@ OMLX_V41_PREFETCH_DEPTH=2 \
 omlx serve --model-dir /Volumes/Models/omlx-models --host 127.0.0.1 --port 8080
 ```
 
-### 2. Calibrated 3-Head Pipeline (`DeepSeek-V4.1`, `Qwen4`, `NemoChonk-Nano`, `GLM-5.3`)
+### 3. Calibrated 3-Head Pipeline (`DeepSeek-V4.1`, `Qwen4`, `NemoChonk-Nano`, `GLM-5.3`)
 
 Auto-detect model family from `config.json`, calibrate Head 0/1/2, and print an isolated `omlx serve` launch command:
 
@@ -55,7 +71,7 @@ PYTHONPATH=. python3 -m luckyroute.cli calibrate \
   --corpus-root /path/to/local/codebase
 ```
 
-### 3. Tests & Paper Reproduction
+### 4. Tests & Paper Reproduction
 
 ```bash
 # Unit tests, slot-conservation checks, and Metal 0.0-ULP / 5.96e-8 parity suite
@@ -80,7 +96,7 @@ See Appendix D of [docs/paper/luckyroute_paper.pdf](docs/paper/luckyroute_paper.
 
 Full-vocabulary KL profiling shows that routing perturbation sensitivity drops by 1.5–2.4 orders of magnitude from shallow to deep layers across four distinct routing functions and hybrid backbones (the three non-DeepSeek models are evaluated on 1,024 disjoint external HumanEval+GSM8K tokens with 95% block-bootstrap CIs):
 
-- `DeepSeek-V4.1-Flash-1214` (40L, 384E/top-6, `sqrtsoftplus`, MLA+CSA2): `238x` max/min KL decay (`L01: 0.0761` -> `L39: 0.00032`); local substitution sweep fits $K(s) = 3.093\,s^{2.361}$ ($R^2 = 0.9989$ on $s \in [0.215, 0.354]$).
+- `DeepSeek-V4.1-Flash-1214` (40L, 384E/top-6, `sqrtsoftplus`, MLA+CSA2): `238x` max/min KL decay (`L01: 0.0761` -> `L39: 0.00032`); uniform penalty sweeps show two-regime distortion behavior — sublinear tail saturation $K(s) = 0.173\,s^{0.356}$ ($R^2_{\log} = 0.936$ across 10 points on warm caches, $s \in [0.036, 0.093]$) followed by super-quadratic growth $K(s) = 3.093\,s^{2.361}$ ($R^2 = 0.9989$ on colder fan-out trajectories, $s \in [0.215, 0.354]$).
 - `Qwen4-35B-A3B-oQ4e-mtp` (40L, 256E/top-8, `softmax`, Gated DeltaNet+QSA+PLE): `35.2x` external-1024 (`98.5x` on 256-token probe).
 - `NemoChonk-Nano-95B-oQ4e-mtp` (28 MoE L, 512E/top-10, normalized `sigmoid`, Shortcut Latent MoE+Mamba2-GDP): `223.1x` at `r = 0.72` (64 GB M5 Pro residency parity; `31.4x` at `r = 0.48`).
 - `GLM-5.3-Flash-oQ4e-mtp` (42 MoE L, 288E/top-8, grouped `sigmoid`, KDA+DSA+Hyper-Connections): `42.4x` max/min decay (`8.4x` shallow/deep) at `r = 0.48`.
@@ -99,11 +115,11 @@ Full-vocabulary KL profiling shows that routing perturbation sensitivity drops b
 
 ---
 
-## Live Hardware Benchmarks (192 GB Apple M2 Ultra)
+## Live Hardware Benchmarks (192 GB Apple M2 Ultra & 64 GB Apple M5 Pro)
 
-All live benchmarks below run on a 192 GB M2 Ultra Mac Studio (`Mac14,14`, `iogpu.wired_limit_mb=176128`) against unmodified official checkpoints with `omlx-steer` disabled (`PristineServerSession` hard guard). CPU trace simulations are reported separately in the next section.
+All live benchmarks below run against unmodified official checkpoints with `omlx-steer` disabled (`PristineServerSession` hard guard) on two Apple Silicon unified-memory hosts: a 192 GB M2 Ultra Mac Studio (`Mac14,14`, `iogpu.wired_limit_mb=176128`) and a 64 GB M5 Pro (18 logical cores, installed `oMLX` package via `luckyroute install-omlx`). CPU trace simulations are reported separately in the next section.
 
-### 1. Live 5-Mode Full-Stack Serving (`DeepSeek-V4.1-Flash-1214`, `r = 0.48`)
+### 1. Live 5-Mode Full-Stack Serving (`DeepSeek-V4.1-Flash-1214`, `r = 0.48`, M2 Ultra)
 
 End-to-end `omlx serve` sweep across 4 measured coding, editing, systems-reasoning, and prefix-cached repository prompts (following uncounted warmup/prime turns) under bounded synchronous hot-init (`K = 176`) and prefill host-sync guards:
 
@@ -117,7 +133,33 @@ End-to-end `omlx serve` sweep across 4 measured coding, editing, systems-reasoni
 
 `Zero-Shot Online` reaches `85.5%` of calibrated throughput (`33.15` vs. `38.75 tok/s`) with the lowest mean TTFT (`15.65 s`) and zero offline calibration traces; `Elastic-K` reaches `93.7%` of calibrated mean throughput and peaks at `44.7 tok/s` (`4.68` MTP tok/cyc) on coding generation.
 
-### 2. 20-Task Executable Suite + 18.4k-Token Coding Agent (`omlx serve` + DSpark MTP)
+### 2. Live 12-Turn Coding Agent Session (`DeepSeek-V4.1-Flash-1214`, Peak 20,128 Tokens, M2 Ultra)
+
+Multi-turn repository exploration, bug-tracing, invariant-review, unit-test, and PR-summary session ([benchmarks/results/multiturn_agent_12turn_m2ultra.json](benchmarks/results/multiturn_agent_12turn_m2ultra.json)) on live `omlx serve` (`r = 0.48`, `K = 176` hot-init, paged prefix cache growing from `1,019` to `18,297` tokens across 12 turns, peaking at `20,128` prompt tokens with `2,420` generated completion tokens per mode):
+
+| Live 12-Turn Agent Mode | Mean Decode `tok/s` | Decode Speedup | Session Wall (s) | Mean TTFT (s) | MTP `tok/cyc` | MoE Hit % | Total SSD Read (GB) | Swap Delta (MB) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Lossless Kernels Only | 17.83 | 1.00x | 700.1 | 45.68 | 2.46 | 87.68% | 1,485.1 | +554.4 |
+| Uniform-Penalty Baseline (`uniform_d040`, 0 Head-0 realloc) | 35.22 | 1.98x | 630.6 (-9.9%) | 45.36 | 4.11 | 87.99% | 1,318.1 (-167.0 GB) | -24.0 |
+| Calibrated LuckyRoute (Head 0+1+2) | 44.32 | 2.49x | 599.2 (-14.4%) | 44.03 | 3.68 | 89.57% | 1,142.3 (-342.8 GB) | -45.5 |
+| Elastic-K (Fetch / Substitute / Drop) | 31.75 | 1.78x | 617.0 (-11.9%) | 43.69 | 2.48 | 89.63% | 1,134.0 (-351.0 GB) | +1,848.5 |
+| Zero-Shot Online (0 offline calibration) | 28.00 | 1.57x | 647.3 (-7.5%) | 45.40 | 2.56 | 89.60% | 1,226.6 (-258.5 GB) | -24.0 |
+
+Although uncached prompt suffixes (~1.7k–1.8k new tokens appended per turn) dominate per-turn TTFT across all modes, `Calibrated LuckyRoute` cuts total 12-turn session wall time by `14.4%` (`100.9 s` saved), reduces cumulative NVMe reads by `342.8 GB` (`-23.1%`), and decodes `25.8%` faster than same-engine `Uniform-Penalty` (`44.32` vs. `35.22 tok/s`, peaking at `57.8 tok/s` server decode on Turn 10 at 16.6k context) with zero swap growth (`-45.5 MB`). `Elastic-K` achieves the lowest cumulative SSD read (`1,134.0 GB`, `-351.0 GB`) and lowest mean TTFT (`43.69 s`).
+
+### 3. Second-Hardware Live A/B: 64 GB Apple M5 Pro (`NemoChonk-Nano-95B-oQ4e-mtp`, `r = 0.48`)
+
+End-to-end live `omlx serve` validation on a physical 64 GB Apple M5 Pro ([benchmarks/results/m5_pro_64g_live_ab.json](benchmarks/results/m5_pro_64g_live_ab.json), 18 logical cores) serving `NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp` (28 MoE layers, 512E/top-10) at `r = 0.48` residency across 4 measured coding, code-edit burst, systems-reasoning, and 2.6k-token paged prefix-cached prompts (following uncounted warmup and prefix-prime turns):
+
+| M5 Pro 64 GB Live Mode | Mean `tok/s` | Speedup | Peak `tok/s` | Mean TTFT (s) | MTP `tok/cyc` (Acc%) | MoE Hit % | Total SSD Read (GB) | Swap Delta (MB) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Lossless Kernels Only | 20.98 | 1.00x | 23.8 | 3.14 | 2.19 (64.1%) | 86.20% | 115.98 | -312.3 |
+| Calibrated LuckyRoute (`lucky_pareto`) | 30.30 | 1.44x | 32.0 | 2.79 (-11.1%) | 2.30 (65.2%) | 91.42% (+5.22 pp) | 67.95 (-41.4%) | -32.0 |
+| Zero-Shot Online (0 offline calibration) | 26.68 | 1.27x | 28.6 | 2.58 (-17.9%) | 2.21 (68.5%) | 86.00% | 111.95 (-3.5%) | -24.0 |
+
+All three modes run with zero swap growth (`swap_delta_mb <= -24.0 MB`). `Calibrated LuckyRoute` lifts mean throughput `1.44x` (`20.98 -> 30.30 tok/s`; `18.7 -> 29.2 tok/s` on coding algorithm and `20.6 -> 32.0 tok/s` on code-edit bursts), cuts NVMe traffic by `41.4%` (`115.98 -> 67.95 GB`), and raises MoE cache hit rate by `+5.22 pp` (`86.20% -> 91.42%`). `Zero-Shot Online` recovers `88.0%` of calibrated throughput (`26.68 tok/s`, `1.27x`) and lowers mean TTFT by `17.9%` (`3.14 -> 2.58 s`) without offline calibration.
+
+### 4. 20-Task Executable Suite + 18.4k-Token Coding Agent (`omlx serve` + DSpark MTP, M2 Ultra)
 
 20 tasks at `temperature=0.0`, `max_tokens=448` (10 Python unit-tested tasks + 5 multi-step math tasks + 5 strict JSON function-calling tasks), followed by an 18,444-token prefix-cached repository code-review turn:
 
@@ -132,7 +174,7 @@ Adding fused Stage-2 Batch-Union and Rank-0 protection over `Head 1+2 (Fast)` re
 
 ![20-Task Standard & 15k-Context Agent Results](docs/figures/fig3_standard_20task_15k.svg)
 
-### 3. 3-Head Joint Co-Design (`128.87 GiB` = `7,680` Slots Conserved)
+### 5. 3-Head Joint Co-Design (`128.87 GiB` = `7,680` Slots Conserved)
 
 10-request multi-context benchmark comparing 2-head routing+prefetch (`Head 1+2 (Batch-Union)`) against full 3-head LuckyRoute with Head 0 capacity reallocation under the exact same `128.87 GiB` unified-RAM slot budget:
 
@@ -144,7 +186,7 @@ Adding fused Stage-2 Batch-Union and Rank-0 protection over `Head 1+2 (Fast)` re
 
 40-layer profiling (`Head 1+2` -> `LuckyRoute (Turbo)`): per-cycle SSD misses drop `11.18 -> 5.69 (-49.1%)`, per-cycle SSD stall drops `29.49 -> 16.03 ms/cycle`, and zero-miss layer calls rise `79.6% -> 87.9%`. Marginal electricity at 52.4k context is `¥0.50 / 1M` output tokens (`¥7.42 / 1M` 24/7 amortized).
 
-### 4. 2x2 Kernel–Algorithm Orthogonality & Head-0 Single-Head Ablation (`SpeedBench`, `n = 3`, 95% CIs)
+### 6. 2x2 Kernel–Algorithm Orthogonality & Head-0 Single-Head Ablation (`SpeedBench`, `n = 3`, 95% CIs)
 
 Evaluated via `benchmarks/speed_bench.py` (`--repeats 3 --ctx-tiers 16k 50k`) to separate lossless 0.0-ULP Metal/I/O engine kernels from LuckyRoute's 3-head algorithm:
 
@@ -162,7 +204,7 @@ Evaluated via `benchmarks/speed_bench.py` (`--repeats 3 --ctx-tiers 16k 50k`) to
 
 ![2x2 Orthogonality & LuckyRoute Pareto Tiers](docs/figures/fig7_orthogonality_2x2.svg)
 
-### 5. Multi-Model Live A/B & Iso-RAM 2-Bit Trellis (`oQ2h`) Comparison
+### 7. Multi-Model Live A/B & Iso-RAM 2-Bit Trellis (`oQ2h`) Comparison
 
 Same-hardware M2 Ultra `omlx serve` comparison across four MoE families and unmodified `oMLX 0.8.9` 2-bit Trellis (`oQ2h`) at matched unified RAM (`~146–150 GiB`):
 
@@ -183,7 +225,7 @@ Same-hardware M2 Ultra `omlx serve` comparison across four MoE families and unmo
 
 ![Controlled Live Multi-Model A/B](docs/figures/fig8_multimodel_live_ab.svg)
 
-### 6. Accuracy (`QualityBench`, 628 Paired Tasks) & Continuous `WikiText-2` Perplexity
+### 8. Accuracy (`QualityBench`, 628 Paired Tasks), Live 4x512 `WikiText-2` Perplexity & Two-Regime Convexity
 
 Paired evaluation (`max_tokens=1536` for code, `2048` for competition math, two-sided exact paired McNemar tests):
 
@@ -200,7 +242,20 @@ Paired evaluation (`max_tokens=1536` for code, `2048` for competition math, two-
 | Nano-95B (`r=0.48`) HumanEval-40 / GSM8K-40 | 37/40 / 39/40 | 41.0 / 42.1 | 37/40 / 39/40 (76/80) | 55.4 / 53.9 | 1.35x / 1.28x | 1.000 |
 | Qwen4-35B (`r=0.48`) HumanEval-40 / GSM8K-40 | 38/40 / 38/40 | 58.2 / 62.5 | 37/40 / 39/40 (76/80) | 87.9 / 72.3 | 1.51x / 1.16x | 1.000 |
 
-Teacher-forced continuous `WikiText-2` test perplexity (2,048 tokens across 4x512 chunks, disjoint validation-warmed `7,680` slots, identical token IDs):
+Live GPU 4x512 `WikiText-2` perplexity and full-vocabulary KL sweep ([benchmarks/results/live_ppl_convexity_m2ultra.json](benchmarks/results/live_ppl_convexity_m2ultra.json), `2,048` tokens across `4 x 512` chunks on 475 GB `DeepSeek-V4.1-Flash-1214`, warm `10.71%` baseline cold-miss state, zero swap growth):
+
+| Live GPU Mode (`4 x 512` WikiText-2 Tokens) | PPL ($\Delta$ vs. Exact) | Full-Vocab KL | Top-1 / Top-5 | Cold Miss % | Eval Wall (s) |
+|---|---:|---:|---:|---:|---:|
+| Exact Baseline (FP4/FP8, 0.0 ULP) | 2.9953 (+0.00%) | 0.0000 | 100.00% / 100.00% | 10.71% | 49.71 |
+| Elastic-K (Fetch / Substitute / Drop) | 2.9859 (-0.31%) | 0.0486 | 94.73% / 99.80% | 8.23% | 32.63 |
+| Calibrated LuckyRoute | 3.0329 (+1.26%) | 0.0549 | 93.16% / 99.71% | 3.34% | 23.09 |
+| Margin-Bounded CECAR (Matched) | 3.0393 (+1.47%) | 0.0668 | 93.07% / 99.56% | 2.59% | 23.71 |
+| Uniform Penalty ($\delta = 0.40$) | 3.0498 (+1.82%) | 0.0704 | — | 2.63% | — |
+| Zero-Shot Online (0 offline calibration) | 3.1917 (+6.56%) | 0.1104 | 92.38% / 99.07% | 3.68% | 25.61 |
+
+**10-point two-regime convexity note**: Sweeping 10 uniform penalties $\delta \in \{0.05, 0.10, 0.15, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.85\}$ ($\text{df} = 8$, 1,000 bootstrap resamples) on this warm `10.71%`-miss state lowers cold misses monotonically from `7.11%` to `1.45%` (total substituted fraction $s \in [0.0361, 0.0926]$). Within this low-substitution warm-cache tail, full-vocabulary KL saturates sublinearly as $K(s) = 0.173\,s^{0.356}$ ($\hat{\gamma} = 0.356$, 95% CI $[0.293, 0.496]$, $R^2_{\text{KL}} = 0.924$, $R^2_{\log} = 0.936$) and `WikiText-2` perplexity stays within `3.0215–3.0647` (`+0.87%` to `+2.32%`) across all 10 points. Combined with the higher-miss probe sweep ($K(s) = 3.093\,s^{2.361}$, $R^2 = 0.9989$ on $s \in [0.215, 0.354]$), routing perturbation follows two distinct regimes: mild sublinear saturation when trimming `<10%` low-margin tail misses on warmed caches, transitioning to steep super-quadratic growth once substitution exceeds `~20%` and diverts higher-margin core experts under cold starts or wide MTP fan-out.
+
+Higher-miss validation-warmed iso-miss comparison against stock `oMLX 0.8.9` 2-bit Trellis (`oQ2h`) and aggressive entropy-gating ablation (2,048 `WikiText-2` test tokens, `20.64%` exact baseline cold-miss state, identical token IDs):
 
 | Method (2,048 WikiText-2 Test Tokens) | PPL ($\Delta$ vs. FP4) | Full-Vocab KL | Top-1 / Top-5 | Cold Miss % | Base Weights |
 |---|---:|---:|---:|---:|---|
@@ -213,7 +268,7 @@ Teacher-forced continuous `WikiText-2` test perplexity (2,048 tokens across 4x51
 | LuckyRoute (Aggressive Static, no Batch-Union) | 3.5710 (+19.22%) | 0.2422 | 87.99% / 97.95% | 4.46% | Unmodified |
 | Entropy-Gated LuckyRoute (Aggressive) | 3.2023 (+6.91%, -64% $\Delta$) | 0.1370 (-43.5%) | 90.72% / 99.02% | 6.00% | Unmodified |
 
-### 7. Cross-Architecture Offline Characterization, Long-Context Prefetch Ablation & `nb=5` Pareto Sweep
+### 9. Cross-Architecture Offline Characterization, Long-Context Prefetch Ablation & `nb=5` Pareto Sweep
 
 Cross-architecture streaming evaluation via [luckyroute/generalize_eval.py](luckyroute/generalize_eval.py) (`F_NOCACHE` streaming in `<6 GB` peak RAM, external 1,024-token HumanEval+GSM8K splits):
 - `Qwen4-35B-A3B-oQ4e-mtp` (`r=0.48`): `35.22x` max/min KL decay (`5.10x` shallow/deep), Head 1+2 (Balanced) cuts `-79.7%` cold misses at `KL = 0.0710` (95% CI `[0.0405, 0.1156]`), `Top-5 = 99.7%`, and `5/6` Head 2 DLR pairs show `+4.6%` to `+16.3%` F1 gain.
@@ -248,7 +303,7 @@ Long-context scaling (17k & 50.4k prefix-cached coding agent, 320 output tokens,
 
 ## Hardware-Calibrated CPU Trace Simulations
 
-While `Zero-Shot Online`, `Elastic-K`, and `Entropy-Gated + Clique` are verified live on M2 Ultra `omlx serve` (Table 1 above), three broader multi-family extensions are evaluated via deterministic, CPU-only trace simulations anchored to M2 Ultra latency/bandwidth telemetry and real 40-layer router traces:
+While `Zero-Shot Online`, `Elastic-K`, and `Entropy-Gated + Clique` are verified live on M2 Ultra and M5 Pro `omlx serve` (Subsections 1–3 and 8 above), three broader multi-family extensions are evaluated via deterministic, CPU-only trace simulations anchored to M2 Ultra latency/bandwidth telemetry and real 40-layer router traces:
 
 - **Online Primal-Dual Slot Reallocation & Co-Activation Clique Eviction (`luckyroute/online_luckyroute.py`)**: Physics-derived cold-start depth proxy achieves mean Spearman $\rho = 0.9465$ across 5 MoE checkpoints; Entropic Mirror Descent cuts 40-layer DeepSeek-V4.1 validation-trace KL by `-77.9%` vs. equal-miss uniform penalty with zero offline calibration; `CoActivationCliqueCache` cuts multi-topic switch demand misses by `-28.8%` vs. LFU and `-6.8%` vs. LRU (`-12.6%` post-switch).
 - **Cache-Aware Adaptive Burst & Tree Speculation (`luckyroute/burst_spec.py`, `luckyroute/unified_engine.py`)**: Across 5 MoE families x 4 regimes (20 cells), blind `d = 12` burst speculation regresses throughput on `18/20` cells due to cold-expert union fan-out; adaptive burst width + cache-guided tree pruning achieves `20/20` non-regression (`2.95x` geomean vs. Exact Baseline, `1.48x` vs. Static Calibrated).
@@ -258,9 +313,9 @@ While `Zero-Shot Online`, `Elastic-K`, and `Entropy-Gated + Clique` are verified
 
 ## Limitations & Upstream Status
 
-- **Single live hardware host so far**: All live GPU/NVMe numbers were measured on one 192 GB M2 Ultra Mac Studio. The 64 GB M5 Pro Mac mini regime is currently emulated on M2 Ultra at `r = 0.72` residency; the one-command second-hardware reproduction kit ([scripts/m5_pro_setup_and_bench.sh](scripts/m5_pro_setup_and_bench.sh), [docs/M5_PRO_RUNBOOK.md](docs/M5_PRO_RUNBOOK.md)) is ready in the repo and awaiting a live run on physical M5 Pro 64 GB hardware.
-- **Bounded routing shaping vs. lossless prefetch**: Head 2 prefetching and Stage-2 Batch-Union Free-Riding are strictly lossless (`0.0-ULP` routing decisions), whereas Head 1 applies bounded cold-expert penalties that trade minor distribution shift (`+2.99%` WikiText-2 PPL at iso-miss) for lower NVMe traffic. Head 2 lookahead F1 gains concentrate on attention/SSM boundary transitions rather than uniformly across all layer pairs.
-- **Upstream PR status**: All `0.0-ULP` engine/I/O patches are kept separate from LuckyRoute's algorithmic gains (isolated in Table 4's `2x2` matrix). Currently **4 upstream PRs are open under review** — `jundot/omlx` (`#6684` DSpark prefix-cache context snapshot, `#6685` short cached suffix fusion & batch token drain), `Neywa-Labs/mlx-vlm` (`#3059` `MADV_RANDOM` + 64-bit page-aligned `MADV_WILLNEED` Engram prefetching, `16.53x` cold 1,024-row lookup), and `vllm-project/vllm-metal` (`#1721` `F_RDAHEAD=0` on offloaded expert checkpoint FDs) — while additional `oMLX` Metal decode and `SlotCache` patches (`#7085`, `#7086`, `#7090`) await manual PR-template sign-off to reopen. None are merged yet.
+- **Hardware & simulation scope**: Live GPU/NVMe serving is validated across two Apple Silicon unified-memory hosts — a 192 GB M2 Ultra Mac Studio (`DeepSeek-V4.1`, `GLM-5.3-Flash`, `NemoChonk-Nano-95B`, `Qwen4-35B-A3B`) and a 64 GB M5 Pro (`NemoChonk-Nano-95B` at `r = 0.48`, zero swap growth; reproduction kit in [scripts/m5_pro_setup_and_bench.sh](scripts/m5_pro_setup_and_bench.sh) and [docs/M5_PRO_RUNBOOK.md](docs/M5_PRO_RUNBOOK.md)). Discrete PCIe GPU offloading on Linux and multi-tenant concurrent session scheduling are not evaluated here, and the multi-family dynamic per-step slot-resizing, tree-verification, and 2-bit warm-shard sweeps above remain CPU-calibrated trace simulations.
+- **Bounded routing shaping vs. lossless prefetch**: Head 2 prefetching and Stage-2 Batch-Union Free-Riding are strictly lossless (`0.0-ULP` routing decisions), whereas Head 1 applies bounded cold-expert penalties that trade minor distribution shift (`-0.31%` `WikiText-2` PPL under 3-action `Elastic-K` and `+1.26%` under `Calibrated` on the warm 4x512 sweep; `+2.99%` under higher-miss iso-miss profiling) for lower NVMe traffic. Head 2 lookahead F1 gains concentrate on attention/SSM boundary transitions rather than uniformly across all layer pairs.
+- **Upstream PR status**: All `0.0-ULP` engine/I/O patches are kept separate from LuckyRoute's algorithmic gains (isolated in Subsection 6's `2x2` matrix). Currently **4 upstream PRs are open under review** — `jundot/omlx` (`#6684` DSpark prefix-cache context snapshot, `#6685` short cached suffix fusion & batch token drain), `Neywa-Labs/mlx-vlm` (`#3059` `MADV_RANDOM` + 64-bit page-aligned `MADV_WILLNEED` Engram prefetching, `16.53x` cold 1,024-row lookup), and `vllm-project/vllm-metal` (`#1721` `F_RDAHEAD=0` on offloaded expert checkpoint FDs) — while additional `oMLX` Metal decode and `SlotCache` patches (`#7085`, `#7086`, `#7090`) await manual PR-template sign-off to reopen. None are merged yet.
 
 ---
 
@@ -272,8 +327,8 @@ While `Zero-Shot Online`, `Elastic-K`, and `Entropy-Gated + Clique` are verified
 - `luckyroute/dynamic_router.py`, `luckyroute/elastic_topk.py`: Token-adaptive entropy gating and 3-action (`Fetch / Substitute / Drop`) Elastic-K Metal routing.
 - `luckyroute/online_luckyroute.py`, `luckyroute/burst_spec.py`, `luckyroute/tiered_precision.py`, `luckyroute/unified_engine.py`: Zero-calibration online primal-dual control, co-activation clique cache, adaptive burst/tree speculation, and 3-tier `4b/2b/SSD` mixed-precision allocator.
 - `luckyroute/generalize_eval.py`: Cross-architecture `F_NOCACHE` low-memory (`<6 GB` RAM) evaluator for `qwen4_moe`, `mistral_large5`/`nemochonk`, and `glm5_next`.
-- `luckyroute/omlx_plugin.py`: Live `HotRouteRuntime` hook for `oMLX` with dynamic LFU slot tracking, Empty-Slot Exact Warmup Guard, and Metal dispatch.
-- `benchmarks/harness_common.py`, `benchmarks/quality_bench.py`, `benchmarks/speed_bench.py`: Zero-steering benchmark harness (`2x2` orthogonality matrix, multi-model live A/B, 628-task `QualityBench`, Wilson 95% CIs, paired McNemar tests).
+- `luckyroute/omlx_plugin.py`, `luckyroute/omlx_installer.py`: Live `HotRouteRuntime` hook for `oMLX` (dynamic LFU slot tracking, Empty-Slot Exact Warmup Guard, Metal dispatch) and one-command vanilla `oMLX` hook installer/uninstaller (`luckyroute install-omlx` / `uninstall-omlx`).
+- `benchmarks/harness_common.py`, `benchmarks/quality_bench.py`, `benchmarks/speed_bench.py`, `benchmarks/results/`: Zero-steering benchmark harness (`2x2` orthogonality matrix, M2 Ultra & M5 Pro 64 GB live A/B, 12-turn coding agent session, 4x512 live GPU `WikiText-2` PPL & 10-point convexity sweep, 628-task `QualityBench`).
 - `scripts/m5_pro_setup_and_bench.sh`, `docs/M5_PRO_RUNBOOK.md`: Second-hardware validation kit for M5 Pro 64 GB Mac mini.
 - `docs/RSI_ARCHITECTURE_SPEC.md`: Follow-up cross-device runtime policy controller design specification.
 - `docs/paper/`: Paper manuscript (`luckyroute_paper.tex`, `appendix.tex`, `luckyroute_paper.pdf`) and `references.bib`.
