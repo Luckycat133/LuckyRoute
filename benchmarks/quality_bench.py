@@ -24,7 +24,7 @@ import time
 import urllib.request
 from pathlib import Path
 import importlib.util
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 if importlib.util.find_spec("datasets") is not None:
     from datasets import load_dataset
@@ -39,6 +39,7 @@ from benchmarks.harness_common import (
     collect_repro_manifest,
     load_hw_probe,
     parse_omlx_request_chunk,
+    read_swap_used_mb,
 )
 
 PORT = 18010
@@ -69,7 +70,13 @@ def mcnemar_exact_p(base_outcomes: List[bool], cand_outcomes: List[bool]) -> flo
     return round(min(1.0, p), 5)
 
 
-def openai_chat(port: int, model_id: str, messages: List[Dict[str, str]], max_tokens: int = 1536) -> Tuple[str, Dict[str, Any], float, str]:
+def openai_chat(
+    port: int,
+    model_id: str,
+    messages: List[Dict[str, str]],
+    max_tokens: int = 1536,
+    timeout: Optional[float] = 360.0,
+) -> Tuple[str, Dict[str, Any], float, str]:
     body = json.dumps(
         {
             "model": model_id,
@@ -84,8 +91,9 @@ def openai_chat(port: int, model_id: str, messages: List[Dict[str, str]], max_to
         data=body,
         headers={"Content-Type": "application/json"},
     )
+    effective_timeout = None if (timeout is not None and timeout <= 0) else timeout
     t0 = time.perf_counter()
-    with urllib.request.urlopen(req, timeout=360) as r:
+    with urllib.request.urlopen(req, timeout=effective_timeout) as r:
         raw = json.loads(r.read().decode("utf-8"))
     dt = time.perf_counter() - t0
     choice = raw["choices"][0]
@@ -275,32 +283,52 @@ def exec_mbpp_sandbox(
         Path(tmp_path).unlink(missing_ok=True)
 
 
-def build_niah_cases(lengths: List[int]) -> List[Dict[str, Any]]:
+def _format_length_tag(target_tok: int) -> str:
+    if target_tok >= 1_048_576 and target_tok % 1_048_576 == 0:
+        return f"{target_tok // 1_048_576}m"
+    return f"{target_tok // 1024}k"
+
+
+def build_niah_cases(
+    lengths: Sequence[int],
+    depths: Sequence[float] = (0.55,),
+) -> List[Dict[str, Any]]:
     filler = (
         "Distributed storage benchmarks show that sequential prefetch queues saturate NVMe channels "
         "when block alignment matches physical flash page boundaries across multi-die controllers. "
     )
-    cases = []
-    for i, target_tok in enumerate(lengths):
-        needle_code = f"ALPHA-{7319 + i * 113}"
-        needle = f"\n[CONFIDENTIAL TELEMETRY KEY: The recovery passcode for Sector-{i+1} is {needle_code}.]\n"
-        # ~3.8 chars/token
+    depth_list = list(depths) if depths else [0.55]
+    cases: List[Dict[str, Any]] = []
+    case_idx = 0
+    for length_idx, target_tok in enumerate(lengths):
         target_chars = target_tok * 4
         reps = max(1, target_chars // len(filler))
-        # Place needle at 55% depth
-        mid = int(reps * 0.55)
-        haystack = (filler * mid) + needle + (filler * (reps - mid))
-        cases.append(
-            {
-                "id": f"niah_{target_tok // 1024}k",
-                "target_tokens": target_tok,
-                "needle_code": needle_code,
-                "prompt": (
-                    f"{haystack}\n\nQuestion: What is the exact recovery passcode for Sector-{i+1} "
-                    f"mentioned in the text above? Reply with ONLY the passcode."
-                ),
-            }
-        )
+        len_tag = _format_length_tag(target_tok)
+        for depth in depth_list:
+            clamped_depth = max(0.0, min(1.0, float(depth)))
+            depth_pct = int(round(clamped_depth * 100))
+            needle_code = f"ALPHA-{7319 + case_idx * 113 + length_idx * 997}"
+            sector_id = case_idx + 1
+            needle = f"\n[CONFIDENTIAL TELEMETRY KEY: The recovery passcode for Sector-{sector_id} is {needle_code}.]\n"
+            mid = int(reps * clamped_depth)
+            prefix = filler * mid
+            suffix = filler * (reps - mid)
+            haystack = f"{prefix}{needle}{suffix}"
+            cases.append(
+                {
+                    "id": f"niah_{len_tag}_d{depth_pct:02d}",
+                    "target_tokens": target_tok,
+                    "depth": clamped_depth,
+                    "needle_code": needle_code,
+                    "needle_offset_chars": len(prefix),
+                    "haystack_chars": len(haystack),
+                    "prompt": (
+                        f"{haystack}\n\nQuestion: What is the exact recovery passcode for Sector-{sector_id} "
+                        f"mentioned in the text above? Reply with ONLY the passcode."
+                    ),
+                }
+            )
+            case_idx += 1
     return cases
 
 
@@ -329,6 +357,13 @@ def run_eval(
     max_tokens_code: int = 1536,
     max_tokens_math: int = 2048,
     out_tag: str = "",
+    niah_lengths: Sequence[int] = (8192, 16384, 32768, 65536),
+    niah_depths: Sequence[float] = (0.55,),
+    model_dir: Optional[Path] = None,
+    paged_ssd_cache_dir: Optional[Path] = None,
+    out_prefix: str = "",
+    port: int = PORT,
+    timeout: float = 0.0,
 ) -> None:
     BENCH_OUT_DIR.mkdir(parents=True, exist_ok=True)
     probe = load_hw_probe()  # noqa: F841
@@ -341,18 +376,27 @@ def run_eval(
         if "math500" in tasks
         else []
     )
-    niah_cases = build_niah_cases([8192, 16384, 32768, 65536]) if "niah" in tasks else []
+    niah_cases = build_niah_cases(niah_lengths, depths=niah_depths) if "niah" in tasks else []
+    req_timeout: Optional[float] = None if timeout <= 0 else timeout
 
     all_reports: Dict[str, Any] = {}
     for cid in config_ids:
         exp = EXPERIMENTS[cid]
         manifest = collect_repro_manifest(exp)
-        log_path = BENCH_OUT_DIR / f"quality_{cid}.server.log"
-        res: Dict[str, Any] = {"manifest": manifest, "scores": {}}
+        prefix = f"{out_prefix}_" if out_prefix else "quality_"
+        log_path = BENCH_OUT_DIR / f"{prefix}{cid}.server.log"
+        swap_before_mb = read_swap_used_mb()
+        res: Dict[str, Any] = {"manifest": manifest, "scores": {}, "swap_before_mb": swap_before_mb}
 
-        with PristineServerSession(exp, PORT, log_path) as sess:
+        with PristineServerSession(
+            exp,
+            port,
+            log_path,
+            model_dir=model_dir,
+            paged_ssd_cache_dir=paged_ssd_cache_dir,
+        ) as sess:
             # Tiny warmup
-            openai_chat(PORT, exp.model_id, [{"role": "user", "content": "OK"}], max_tokens=8)
+            openai_chat(port, exp.model_id, [{"role": "user", "content": "OK"}], max_tokens=8, timeout=req_timeout)
             sess.tail_omlx_log()
 
             if he_ds is not None:
@@ -365,7 +409,7 @@ def run_eval(
                         "containing the full function implementation.\n\n" + row["prompt"]
                     )
                     txt, _, _, fin = openai_chat(
-                        PORT, exp.model_id, [{"role": "user", "content": prompt}], max_tokens=max_tokens_code
+                        port, exp.model_id, [{"role": "user", "content": prompt}], max_tokens=max_tokens_code, timeout=req_timeout
                     )
                     if fin == "length":
                         truncated += 1
@@ -398,7 +442,7 @@ def run_eval(
                     row = gsm_ds[idx]
                     prompt = row["question"] + "\nSolve step by step concisely and end with `#### <number>`."
                     txt, _, _, fin = openai_chat(
-                        PORT, exp.model_id, [{"role": "user", "content": prompt}], max_tokens=max_tokens_math
+                        port, exp.model_id, [{"role": "user", "content": prompt}], max_tokens=max_tokens_math, timeout=req_timeout
                     )
                     if fin == "length":
                         truncated += 1
@@ -439,7 +483,7 @@ def run_eval(
                         "containing the full function implementation.\n\n" + row["prompt"]
                     )
                     txt, _, _, fin = openai_chat(
-                        PORT, exp.model_id, [{"role": "user", "content": prompt}], max_tokens=max_tokens_code
+                        port, exp.model_id, [{"role": "user", "content": prompt}], max_tokens=max_tokens_code, timeout=req_timeout
                     )
                     if fin == "length":
                         truncated += 1
@@ -477,7 +521,7 @@ def run_eval(
                         f"Task: {row['prompt']}\nExample test: `{sample_assert}`"
                     )
                     txt, _, _, fin = openai_chat(
-                        PORT, exp.model_id, [{"role": "user", "content": prompt}], max_tokens=max_tokens_code
+                        port, exp.model_id, [{"role": "user", "content": prompt}], max_tokens=max_tokens_code, timeout=req_timeout
                     )
                     if fin == "length":
                         truncated += 1
@@ -513,7 +557,7 @@ def run_eval(
                         + "\n\nSolve step by step concisely and put your final simplified answer inside `\\boxed{...}`."
                     )
                     txt, _, _, fin = openai_chat(
-                        PORT, exp.model_id, [{"role": "user", "content": prompt}], max_tokens=max_tokens_math
+                        port, exp.model_id, [{"role": "user", "content": prompt}], max_tokens=max_tokens_math, timeout=req_timeout
                     )
                     if fin == "length":
                         truncated += 1
@@ -554,13 +598,17 @@ def run_eval(
                 passed = 0
                 details = []
                 for nc in niah_cases:
-                    txt, u, dt, fin = openai_chat(PORT, exp.model_id, [{"role": "user", "content": nc["prompt"]}], max_tokens=512)
+                    txt, u, dt, fin = openai_chat(
+                        port, exp.model_id, [{"role": "user", "content": nc["prompt"]}], max_tokens=512, timeout=req_timeout
+                    )
                     sm = parse_omlx_request_chunk(sess.tail_omlx_log())
                     ok = nc["needle_code"] in txt
                     if ok:
                         passed += 1
                     details.append({
                         "id": nc["id"],
+                        "target_tokens": nc.get("target_tokens"),
+                        "depth": nc.get("depth"),
                         "passed": ok,
                         "finish_reason": fin,
                         "prompt_tok": u.get("prompt_tokens"),
@@ -569,9 +617,16 @@ def run_eval(
                     print(f"  [{cid}] NIAH {nc['id']}: {'PASS' if ok else 'FAIL'} (prompt={u.get('prompt_tokens')})", flush=True)
                 res["scores"]["niah"] = {"passed": passed, "total": len(niah_cases), "cases": details}
 
+        swap_after_mb = read_swap_used_mb()
+        res["swap_after_mb"] = swap_after_mb
+        if swap_before_mb is not None and swap_after_mb is not None:
+            res["swap_delta_mb"] = round(swap_after_mb - swap_before_mb, 2)
+        else:
+            res["swap_delta_mb"] = None
+
         all_reports[cid] = res
         suffix = f"_{out_tag}" if out_tag else ""
-        out_file = BENCH_OUT_DIR / f"quality_{cid}{suffix}.json"
+        out_file = BENCH_OUT_DIR / f"{prefix}{cid}{suffix}.json"
         out_file.write_text(json.dumps(res, indent=2, ensure_ascii=False))
         print(f"[QualityBench] Saved {out_file}", flush=True)
 
@@ -590,7 +645,8 @@ def run_eval(
             all_reports[cid]["paired_significance"] = paired
 
     tag_s = f"_{out_tag}" if out_tag else ""
-    summary_file = BENCH_OUT_DIR / f"quality_summary{tag_s}_{time.strftime('%Y%m%d_%H%M%S')}.json"
+    summary_prefix = f"{out_prefix}_summary" if out_prefix else "quality_summary"
+    summary_file = BENCH_OUT_DIR / f"{summary_prefix}{tag_s}_{time.strftime('%Y%m%d_%H%M%S')}.json"
     summary_file.write_text(json.dumps(all_reports, indent=2, ensure_ascii=False))
     print(f"[QualityBench] Summary written to {summary_file}", flush=True)
 
@@ -607,6 +663,35 @@ def main() -> None:
     ap.add_argument("--max-tokens-code", type=int, default=1536)
     ap.add_argument("--max-tokens-math", type=int, default=2048)
     ap.add_argument("--out-tag", type=str, default="")
+    ap.add_argument(
+        "--niah-lengths",
+        nargs="+",
+        type=int,
+        default=[8192, 16384, 32768, 65536],
+        help="Target NIAH context lengths in tokens (e.g. 65536 131072 262144 524288 1048576)",
+    )
+    ap.add_argument(
+        "--niah-depths",
+        nargs="+",
+        type=float,
+        default=[0.55],
+        help="Needle placement depths in [0.0, 1.0] (e.g. 0.25 0.5 0.75)",
+    )
+    ap.add_argument("--model-dir", type=Path, default=None, help="Optional model directory forwarded to PristineServerSession")
+    ap.add_argument(
+        "--paged-ssd-cache-dir",
+        type=Path,
+        default=None,
+        help="Optional paged SSD cache directory forwarded to PristineServerSession",
+    )
+    ap.add_argument("--out-prefix", type=str, default="", help="Optional output filename prefix under BENCH_OUT_DIR")
+    ap.add_argument("--port", type=int, default=PORT, help="Local benchmark server port")
+    ap.add_argument(
+        "--timeout",
+        type=float,
+        default=0.0,
+        help="Request timeout in seconds (<= 0 uses timeout=None for unlimited long-context NIAH)",
+    )
     args = ap.parse_args()
     if args.dry_run:
         dry_run_check()
@@ -621,6 +706,13 @@ def main() -> None:
             args.max_tokens_code,
             args.max_tokens_math,
             args.out_tag,
+            niah_lengths=args.niah_lengths,
+            niah_depths=args.niah_depths,
+            model_dir=args.model_dir,
+            paged_ssd_cache_dir=args.paged_ssd_cache_dir,
+            out_prefix=args.out_prefix,
+            port=args.port,
+            timeout=args.timeout,
         )
 
 

@@ -866,5 +866,137 @@ Anti-circularity validated & Done & \S\ref{app:theorem1:anticircular} (pure-val 
 \end{tabular}}
 \end{center}
 
+\section{Supplementary Microbenchmarks, Head-2 Prefetch Ablation, and Trace Studies}
+\label{app:supp_eval}
+
+To keep the main text focused on controlled, non-overlapping end-to-end evaluations, this appendix preserves the supplementary microbenchmarks referenced in \S\ref{sec:eval}: the 256-token Pareto probe (Table~\ref{tab:pareto}), the 20-task executable suite (Table~\ref{tab:twentytask}), the 10-request 3-head co-design profile (Table~\ref{tab:joint}), the pure 0.0-ULP lossless Head~2 prefetcher ablation (Table~\ref{tab:head2}), the 5-mode full-stack M2 Ultra sweep (Table~\ref{tab:live_fullstack}), and the deterministic 40-layer router trace ablations for temporal OOD transfer, speculative cache pollution, and Belady bounds (Table~\ref{tab:trace_ablations}).
+
+\begin{table}[h]
+\centering\small
+\caption{Supplementary 256-token probe quality vs.\ fused $n_b{=}5$ throughput Pareto frontier on 475~GB DeepSeek-V4.1-Flash-1214 (small-sample probe variance produces minor negative $\Delta\text{PPL}$; see Table~\ref{tab:ppl_prior_art} for continuous 2{,}048-token \texttt{WikiText-2} perplexity across all four model families).}
+\label{tab:pareto}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}l c c c c c@{}}
+\toprule
+Configuration & PPL ($\Delta$) & KL & Top-1/5 & Eff.\ tok/s & Hit \% \\
+\midrule
+Kernels Only & 8.531 (0\%) & 0.000 & 100/100 & 19.2 & 93.04 \\
+Head 2 Only & 8.531 (0\%) & 0.000 & 100/100 & 27.7 & 95.47 \\
+Uniform Penalty & 8.618 (+1.0\%) & 0.177 & 86.7/99.0 & 59.8 & 99.41 \\
+Head 1+2 (Conservative) & 8.090 ($-$5.2\%) & 0.064 & 92.0/99.3 & 50.6 & 98.81 \\
+Head 1+2 (Balanced) & 8.561 (+0.4\%) & 0.085 & 91.7/99.7 & 56.3 & 99.23 \\
+Head 1+2 (Fast) & 8.292 ($-$2.8\%) & 0.142 & 87.0/99.3 & $\mathbf{61.8}$ & $\mathbf{99.53}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table*}[h]
+\centering\small
+\caption{Supplementary 20-task executable suite (10 Python, 5 Math, 5 JSON) + 18.4k-token long-context turn on DeepSeek-V4.1-Flash-1214 (Tier-1 workstation). Head~1+2 (Batch-Union) adds 2-stage speculative batch-union and Rank-0 protection.}
+\label{tab:twentytask}
+\begin{tabular}{@{}l c c c c c c@{}}
+\toprule
+Configuration & pass & mean tok/s & mean hit & SSD GB & GPU W & 18.4k tok/s \\
+\midrule
+Kernels Only & $18/20$ & 20.73 & 90.68\% & 1401.35 & 6.84 & 15.0 \\
+Head 1+2 (Balanced) & $19/20$ & 46.74 & 98.67\% & 170.12 & 39.69 & 27.6 \\
+Head 1+2 (Fast) & $19/20$ & 53.3 & 99.19\% & 110.49 & 49.75 & 30.8 \\
+Head 1+2 (Batch-Union) & $19/20$ & 53.38 & 99.28\% & 101.82 & 50.16 & 38.0 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[h]
+\centering\small
+\caption{Supplementary 3-head joint co-design on the 10-request multi-context suite, DeepSeek-V4.1-Flash-1214 (identical 128.87~GiB slot budget). Per-layer profiling on Turbo lowers misses/cycle from $11.18\to5.69$ ($-49.1\%$), I/O stall time from $29.49\to16.03$~ms/cycle, and raises zero-miss layers from $79.6\%\to87.9\%$.}
+\label{tab:joint}
+\begin{tabular}{@{}l c c c c c@{}}
+\toprule
+Configuration & 18k tok/s (SSD) & 52.4k tok/s & guards & 10-req misses & 10-req SSD GB \\
+\midrule
+Head 1+2 (Batch-Union) & 48.8 (27.5~GB) & 40.5--46.6 & 3/5 & 23{,}513 & 431.7 \\
+LuckyRoute (Base) & $\mathbf{55.9}$ (8.4~GB) & 43.4--44.6 & 4/5 & 5{,}685 ($-75.8\%$) & 104.4 ($-75.8\%$) \\
+LuckyRoute (Turbo) & $\mathbf{60.2}$ (5.9~GB) & 44.3--51.5 & 3/5 & 4{,}572--4{,}922 ($-79.1\%$) & 83.9--90.4 ($-79.1\%$) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[h]
+\centering\small
+\caption{Pure 0.0-ULP lossless live A/B (Head~2 Only): compact Rank-32 hidden residual (7.19~MB) vs.\ \texttt{DirectLogitRes} (28.53~MB) on \texttt{omlx serve}.}
+\label{tab:head2}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}l c c c c@{}}
+\toprule
+Prompt (Head 2 Only) & Rank-32 Misses & DLR Misses ($\Delta$) & SSD GB & Wall Time \\
+\midrule
+Coding Turn 1 & 7{,}407 & 5{,}837 ($\mathbf{-21.2\%}$) & 139.3 $\to$ 109.7 & 62.4 $\to$ 49.9s \\
+Coding Turn 2 & 5{,}509 & 4{,}273 ($\mathbf{-22.4\%}$) & 103.6 $\to$ 80.3 & 26.6 $\to$ 18.9s \\
+Chinese Switch & 6{,}388 & 4{,}782 ($\mathbf{-25.1\%}$) & 120.1 $\to$ 89.9 & 31.6 $\to$ 23.5s \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[h]
+\centering\small
+\caption{Live 5-mode full-stack sweep on \texttt{DeepSeek-V4.1} (Tier-1 workstation, $r{=}0.48$, bounded synchronous hot-init $K{=}176$, prefill host-sync guards).}
+\label{tab:live_fullstack}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}l c c c c c@{}}
+\toprule
+Live Serving Mode & Mean tok/s & Speedup & TTFT (s) & Hit \% & SSD (GB) \\
+\midrule
+Lossless Kernels Only & 18.82 & $1.00\times$ & 17.46 & 90.05\% & 332.5 \\
+Calibrated \textsc{LuckyRoute} & \textbf{38.75} & $\mathbf{2.06\times}$ & 15.91 & \textbf{93.72\%} & \textbf{201.8} ($-39.3\%$) \\
+Elastic-K (Fetch/Sub/Drop) & 36.30 & $1.93\times$ & 16.00 & 92.80\% & 210.7 ($-36.6\%$) \\
+Zero-Shot Online (0 calib.) & 33.15 & $1.76\times$ & \textbf{15.65} & 93.12\% & 218.2 ($-34.4\%$) \\
+Entropy-Gated + Clique & 31.93 & $1.70\times$ & 16.98 & 93.22\% & 217.7 ($-34.5\%$) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[h]
+\centering\small
+\caption{40-layer \texttt{DeepSeek-V4.1} router trace ablations (temporal OOD transfer at $r{=}0.48$, speculative cache pollution at $n_b{=}1$, and Belady oracle sweeps).}
+\label{tab:trace_ablations}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}l l c c@{}}
+\toprule
+Ablation / Regime & Policy & Hit Rate & Secondary Metric \\
+\midrule
+OOD ($r{=}0.48$) & Transfer / In-Domain & 87.58\% / 87.58\% & 0.7454 / 0.7452 cold/step \\
+Pollution ($n_b{=}1$) & LRU (no prefetch) & 95.51\% & 0.2694 cold/step \\
+Pollution ($n_b{=}1$) & Spec-LRU ($p{=}0.50$) & 93.87\% & 0.0020 poll.-evict/step \\
+Pollution ($n_b{=}1$) & Spec-LRU ($p{=}0.75$) & 94.98\% & 0.0012 poll.-evict/step \\
+Pollution ($n_b{=}1$) & Pinned + Scratch ($p{=}0.75$) & \textbf{96.01\%} & 0.0000 core-evict/step \\
+Belady ($r{=}0.35$) & LFU / LRU / Belady & 89.73\% / 92.20\% / 96.26\% & 272 / 79 cold misses \\
+Belady ($r{=}0.48$) & LFU / LRU / Belady & 94.46\% / 95.51\% / 97.79\% & 198 / 65 cold misses \\
+Belady ($r{=}0.65$) & LFU / LRU / Belady & 97.54\% / 97.82\% / 98.64\% & 125 / 54 cold misses \\
+Belady ($r{=}0.80$) & LFU / LRU / Belady & 98.62\% / 98.68\% / 98.86\% & 94 / 47 cold misses \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table*}[h]
+\centering\small
+\caption{Supplementary local vs.\ cloud token economics snapshot per 1M tokens (FX $1\text{ USD}\approx\text{\textyen}7.20$ CNY, verified against \texttt{pricing\_snapshot\_20261226.json}).}
+\label{tab:econ}
+\begin{tabular}{@{}l c c c@{}}
+\toprule
+Deployment & Input (Uncached) & Input (Cache Read) & Output \\
+\midrule
+Local M2 Ultra + LuckyRoute, marginal (sunk HW) & \textyen 0.09--0.14 & $\approx$\textyen 0.00 & \textyen 0.50--0.68 \\
+Local M2 Ultra + LuckyRoute, 24/7 100\% util & \textyen 1.22--1.66 & $\approx$\textyen 0.00 & \textyen 6.44--8.89 \\
+Local M2 Ultra + LuckyRoute, 20\% desk util & \textyen 5.74--7.73 & $\approx$\textyen 0.00 & \textyen 30.1--41.8 \\
+OpenRouter glm-5.3:free & \$0.00 & N/A & \$0.00 \\
+OpenRouter DeepSeek-V4.1-Flash PrimaLabs & \$0.02 (\textyen 0.14) & \$0.018 (\textyen 0.13) & \$0.10 (\textyen 0.72) \\
+OpenRouter DeepSeek-V4.1-Flash ModelRun/Fireworks & \$0.035--0.0375 & \$0.001/\$0.000 & \$0.22--0.30 \\
+OpenRouter DeepSeek-V4.1-Flash :tee & \$0.21 (\textyen 1.51) & \$0.0021 (\textyen 0.015) & \$1.10 (\textyen 7.92) \\
+GLM-5.3-Flash Official / OpenRouter & \textyen 0.80 / \$0.075 & \textyen 0.23 / \$0.015 & \textyen 2.80 / \$0.25 \\
+GLM-5.4 Official (754B flagship) & \textyen 8.00 & \textyen 2.00 & \textyen 28.00 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
 % ------------------------------------------------------------------------------
 \endinput
