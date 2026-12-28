@@ -623,7 +623,7 @@ In Figure~\ref{fig:online_burst} and Table~\ref{tab:unified_cross_model}, Zero-S
 Uniform 4-bit offloading leaves $35\%$--$52\%$ of experts on SSD, while uniform 2-bit Trellis quantization (\texttt{oQ2h}) incurs both $+5.425\%$ \texttt{WikiText-2} perplexity degradation (Table~\ref{tab:ppl_prior_art}) and 2-bit dequantization compute overhead on the hottest $75\%$--$90\%$ of expert calls, reducing throughput by $8\%$--$27\%$ on smaller-slab or high-hit models. We address both effects in \texttt{luckyroute/tiered\_precision.py} with a byte-budgeted 3-tier hierarchy: Tier~0 (4-bit Hot RAM, $b_4$ bytes, $0$~ms stall, $0$ quantization KL), Tier~1 (2-bit Warm RAM, $b_2{=}\rho b_4$ with $\rho{\approx}0.55$, $0$~ms I/O stall, dequantization cost $\tau_{\text{deq}}$, sensitivity-weighted quantization NLL $q_L$), and Tier~2 (4-bit Cold SSD, $0$~RAM bytes, stall $\tau_{\text{ssd}}$).
 
 \paragraph{Byte-budgeted KKT formulation and break-even condition.}
-Under unified-memory byte conservation $\sum_{L=0}^{N-1}(b_4 C_{L,4} + b_2 C_{L,2}) \le B_{\text{ram}}$, the monotone boundary reparameterization $u_L{=}C_{L,4}$ and $v_L{=}C_{L,4}{+}C_{L,2}$ ($C_{\min,4}\le u_L\le v_L\le E$) makes both the byte budget and the quantization-plus-latency objective separable across $(u_L, v_L)$:
+Under resident-memory byte conservation $\sum_{L=0}^{N-1}(b_4 C_{L,4} + b_2 C_{L,2}) \le B_{\text{ram}}$, the monotone boundary reparameterization $u_L{=}C_{L,4}$ and $v_L{=}C_{L,4}{+}C_{L,2}$ ($C_{\min,4}\le u_L\le v_L\le E$) makes both the byte budget and the quantization-plus-latency objective separable across $(u_L, v_L)$:
 \begin{equation}
 \min_{u,v} \sum_{L=0}^{N-1}\Bigl[\alpha_L\bigl(F_L(v_L)-F_L(u_L)\bigr) + \beta_L\bigl(1-F_L(v_L)\bigr)\Bigr],
 \label{eq:tiered_obj}

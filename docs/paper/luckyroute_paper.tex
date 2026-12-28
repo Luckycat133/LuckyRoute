@@ -1,217 +1,207 @@
 \documentclass[10pt,twocolumn]{article}
-\usepackage{amsmath,amssymb,amsthm,booktabs,graphicx,algorithm,algorithmic,hyperref,xcolor,textcomp,microtype}
-\usepackage[margin=0.85in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amsthm}
+\usepackage{newtxtext,newtxmath}
+\usepackage[margin=0.75in,columnsep=0.25in]{geometry}
+\usepackage{booktabs,array,graphicx,algorithm,algorithmic,xcolor,textcomp,microtype,dblfloatfix}
+\usepackage[font=small,labelfont=bf,skip=4pt]{caption}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\titlespacing*{\section}{0pt}{10pt plus 2pt minus 2pt}{4pt plus 1pt minus 1pt}
+\titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 2pt}{3pt plus 1pt minus 1pt}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+
+\setlist[itemize]{leftmargin=1.2em,itemsep=2pt,topsep=3pt,parsep=0pt}
+\setlist[enumerate]{leftmargin=1.4em,itemsep=2pt,topsep=3pt,parsep=0pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\emergencystretch=1.5em
+
 \newtheorem{theorem}{Theorem}
 
-\title{LuckyRoute: Sensitivity-Aware Joint Capacity, Routing, and Lookahead Prefetch Co-Design for SSD-Offloaded MoE LLMs}
-\author{The LuckyRoute Authors\\\small Code \& Artifacts: \url{https://github.com/Luckycat133/LuckyRoute}}
-\date{\today}
+\title{\Large\bfseries LuckyRoute: Sensitivity-Aware Capacity Allocation, Routing, and Lookahead Prefetching for Offloaded MoE Inference}
+\author{The LuckyRoute Authors\\\small\url{https://github.com/Luckycat133/LuckyRoute}}
+\date{}
 
 \begin{document}
 
 \maketitle
 
 \begin{abstract}
-Serving large Mixture-of-Experts (MoE) language models on unified-memory workstations requires offloading cold experts to NVMe SSDs whenever checkpoint size exceeds wired GPU memory. Under multi-token speculative decoding (MTP), verifying a candidate draft batch activates the union of distinct cold experts across all positions, pushing storage I/O well past the GPU compute window so that lossless prefetching cannot hide the stall. Across diverse MoE architectures, however, routing KL sensitivity decays by one to two orders of magnitude with layer depth, most avoidable SSD reads occur on low-margin redundant cold experts, and any cold expert fetched for one draft token can be reused by sibling tokens at zero extra I/O. We present \textsc{LuckyRoute}, a runtime 3-head co-design that leaves base weights unmodified: a Lagrangian sensitivity-aware capacity allocator (Head~0), a spectral-redundancy-weighted two-stage batch-union router fused into a single-threadgroup GPU kernel (Head~1), and a bias-conditioned lookahead prefetcher (Head~2). Evaluated across four open-weight MoE families and two unified-memory hardware tiers, \textsc{LuckyRoute} accelerates decoding by up to $2.77\times$ ($1.87\times$--$2.55\times$ across contexts up to $1\text{M}$ tokens), outperforms iso-RAM 2-bit quantization by $1.9\times$--$3.1\times$ with lower perplexity drift, and preserves exact-offload accuracy across paired code, math, and retrieval benchmarks.
+Serving large Mixture-of-Experts (MoE) models whose checkpoints exceed fast resident memory requires offloading inactive experts to a slower backing tier (e.g., host DRAM or NVMe storage). Under multi-token speculative decoding, verifying a draft batch activates the union of cold experts across all positions, pushing transfer volume past the compute window so lossless prefetching cannot hide I/O stalls. Across diverse sparse MoE architectures, routing KL sensitivity decays by one to two orders of magnitude with depth, avoidable cold misses concentrate on low-margin experts with resident substitutes, and fetched cold experts can be shared across a verify batch at zero extra I/O. We present \textsc{LuckyRoute}, a weight-preserving co-design combining sensitivity-aware capacity allocation (Head~0), redundancy-weighted two-stage batch-union routing (Head~1), and bias-conditioned lookahead prefetching (Head~2). \textsc{LuckyRoute} accelerates decoding up to $2.77\times$ across contexts up to $1\text{M}$ tokens, beats iso-memory 2-bit quantization by $1.9\times$--$3.1\times$ with lower perplexity drift, and preserves exact-offload accuracy.
 \end{abstract}
 
-\section{Introduction}
+\section{Introduction}\label{sec:intro}
 
-Sparse Mixture-of-Experts (MoE) architectures decouple model capacity from per-token FLOPs by activating only a small top-$k$ subset of experts per layer. This sparsity makes high-memory unified-memory workstations an attractive deployment target for frontier open-weight models. In practice, however, modern MoE checkpoints span hundreds of gigabytes and routinely exceed the wired GPU memory cap, forcing inference engines to retain a hot subset of experts in RAM while streaming cold experts on demand from NVMe SSDs.
+Sparse Mixture-of-Experts (MoE) architectures decouple total parameter count from per-token compute by activating only a small top-$k$ subset of experts at each layer. While sparse activation lowers per-token FLOPs, total checkpoint footprint still grows linearly with expert count and routinely reaches hundreds of gigabytes. Whenever total model size exceeds the fast resident memory tier $C_{\text{fast}}$ (whether discrete GPU HBM backed by PCIe host DRAM/NVMe or unified system DRAM backed by NVMe storage), serving engines must retain a resident working set of hot experts in fast memory and stream cold experts on demand from a slower backing tier of bandwidth $B_{\text{slow}} \ll B_{\text{fast}}$.
 
-Under SSD offloading, practitioners face a painful two-way trap. On one hand, multi-token speculative decoding (MTP) is essential to amortize memory-bandwidth latency during autoregressive generation, yet verifying an $n_b$-token draft batch expands the distinct set of cold experts read per layer nearly linearly with $n_b$. Storage transfer latency then exceeds the GPU compute window by more than $3\times$, stalling the accelerator below $10\%$ utilization even under idealized lossless prefetching. On the other hand, compressing weights aggressively to 1--2 bits so they fit in RAM avoids storage traffic, but permanently degrades next-token distributions and introduces heavy dequantization overhead that caps decoding throughput.
+In this memory-oversubscribed regime, existing acceleration strategies encounter a fundamental tension. First, multi-token speculative decoding (MTP) is essential to amortize memory-bandwidth latency during autoregressive generation, yet validating an $n_b$-token draft batch requires loading the \emph{union} of distinct cold experts across all $n_b$ positions. Per-cycle transfer volume then grows nearly linearly with $n_b$ and exceeds the accelerator compute window by several multiples, stalling execution even under idealized lossless prefetching. Second, aggressive ultra-low-bit compression (e.g., 2-bit nonlinear trellis or codebook quantization) shrinks memory footprint, but permanently degrades output distributions and introduces substantial on-the-fly dequantization overhead: because commodity matrix-multiply pipelines do not natively execute 2-bit nonlinear weights, every weight tile must be unpacked and decoded into FP16/BF16 registers prior to compute, throttling warm-cache throughput even when storage I/O vanishes.
 
-This paper shows that neither compromise is necessary. Studying four open-weight MoE families spanning distinct router formulations and sequence-mixing layers, we uncover three structural properties that link storage I/O to routing fidelity: (i)~layer-wise routing KL sensitivity decays by one to two orders of magnitude from shallow to deep layers; (ii)~cold-tail misses are dominated by low-margin decisions where a functionally redundant expert already resides in RAM; and (iii)~within any speculative verify batch, once one token commits to fetching a cold expert from SSD, all other tokens in the batch can share that expert at strictly zero additional I/O.
-
-We exploit these properties in \textsc{LuckyRoute}, a lightweight runtime sidecar ($<0.01\%$ of checkpoint size) that leaves base weights byte-exact and unmodified. Rather than tuning caching, routing, or prefetching in isolation, \textsc{LuckyRoute} couples three heads into a closed loop:
-\begin{itemize}
-\item \textbf{Head~0 (Sensitivity-Aware Capacity Allocation)} solves a separable Lagrangian program under strict total-slot conservation ($\sum_L C_L = C_{\text{tot}}$), shifting resident RAM slots from insensitive deep layers to sensitive shallow layers where substitution is costly.
-\item \textbf{Head~1 (Redundancy-Weighted 2-Stage Batch-Union Routing)} suppresses redundant deep-layer cold misses using live spectral cosine similarity against resident experts, protects Rank-0 and anchor tokens, and executes a provably zero-extra-I/O second pass so sibling verify-batch tokens free-ride on committed cold fetches inside a $<$10~$\mu$s/layer single-threadgroup GPU kernel.
-\item \textbf{Head~2 (Bias-Conditioned Lookahead Prefetching)} trains a low-rank multi-horizon residual predictor directly on Head~1's \emph{surviving} cold misses, preventing prefetch bandwidth from being wasted on low-margin misses that Head~1 already suppresses.
-\end{itemize}
-
-This paper makes four core contributions:
+This paper investigates whether offloaded MoE serving can break the speculative I/O wall without mutating or re-quantizing base model weights. By analyzing sparse routing behavior across distinct router formulations, expert granularities, and attention/state-space backbones, we identify three structural properties connecting memory hierarchy latency to routing fidelity:
 \begin{enumerate}
-\item \textbf{First-principles I/O model and cross-family characterization (\S\ref{sec:empirical}).} We model speculative cold-union I/O amplification under Roofline bounds and measure universal $31\times$--$238\times$ depth-sensitivity decay, attention-boundary predictability transitions, and a two-regime KL response across four MoE families.
-\item \textbf{Coupled 3-head co-design with formal guarantees (\S\ref{sec:method}).} We formulate Head~0's KKT marginal equalization rule, prove Stage-2 cold-fetch monotonicity and strict retained-score improvement (Theorem~\ref{thm:monotonicity_main}), and introduce bias-conditioned residual lookahead (Head~2), alongside runtime Entropy Gating and 3-action \texttt{Elastic-K}.
-\item \textbf{Unified-memory GPU and storage implementation (\S\ref{sec:system}).} We implement single-threadgroup 32-lane SIMD-group batch-union routing with a \texttt{has\_cold} fast-exit, OS read-ahead/page-cache bypass discipline, a cold-boot exact-warmup guard, and a reversible plugin installer.
-\item \textbf{Controlled multi-family, 1M-context, and dual-tier evaluation (\S\ref{sec:eval}).} Using a two-tier kernel-isolation protocol across four MoE families and two unified-memory tiers, we disentangle routing gains from lossless GPU/I/O kernels ($2\times2$ orthogonality), demonstrate sustained speedup across $16\text{k}$--$1\text{M}$ contexts, outperform iso-RAM 2-bit quantization in both speed and perplexity, and verify task and full-vocabulary distribution fidelity across all four families.
+\item \textbf{Depth-dependent sensitivity decay.} Layer-wise routing perturbation KL diverges by one to two orders of magnitude between shallow and deep layers, while moderate substitution in the low-margin cold tail lies on a flat perplexity plateau.
+\item \textbf{Redundant low-margin cold misses.} Avoidable cold-tier fetches are dominated by near-tied top-$k$ margins where a functionally similar expert already resides in fast memory.
+\item \textbf{Zero-marginal-cost batch sharing.} Within any speculative verification batch, once a single token commits to fetching a cold expert from the slow tier, sibling tokens can share that expert at strictly zero additional transfer cost.
 \end{enumerate}
 
-\section{Bottleneck Model and Empirical Characterization}\label{sec:empirical}
+Grounded in these observations, we present \textsc{LuckyRoute}, a lightweight ($<0.01\%$ of checkpoint size), weight-preserving runtime sidecar that couples three coordinated mechanisms into a closed control loop: sensitivity-aware resident capacity allocation (Head~0), redundancy-weighted two-stage batch-union routing (Head~1), and bias-conditioned lookahead prefetching trained strictly on Head~1's surviving cold misses (Head~2). When disabled, the system exhibits $0.0$-ULP bit-identity with exact offloading.
 
-\subsection{Speculative verification I/O amplification and Roofline wall}
+Our contributions are as follows:
+\begin{itemize}
+\item \textbf{Analytical I/O model and empirical characterization (\S\ref{sec:background}).} We formalize tiered-memory speculative cold-union amplification under Roofline bounds and characterize depth-sensitivity decay ($31\times$--$238\times$), cross-layer predictability transitions, and a two-regime KL response across diverse sparse MoE architectures.
+\item \textbf{Coupled three-head optimization with formal guarantees (\S\ref{sec:method}).} We derive a separable Lagrangian capacity allocator (Head~0) with exact slot conservation, prove cold-fetch monotonicity and retained-score improvement for two-stage batch-union routing (Head~1, Theorem~\ref{thm:monotonicity_main}), and introduce bias-conditioned lookahead prefetching (Head~2), alongside runtime Entropy Gating and three-action \texttt{Elastic-K}.
+\item \textbf{Low-overhead system prototype (\S\ref{sec:system}).} We implement a single-threadgroup GPU batch-union router ($<$10~$\mu$s/layer) with a \texttt{has\_cold} fast-exit, direct-I/O page-cache discipline, an exact-warmup guard, and a reversible serving-engine plugin.
+\item \textbf{Controlled evaluation (\S\ref{sec:eval}).} Using a two-tier kernel-isolation protocol across diverse MoE architectures and two memory-capacity tiers, we isolate routing gains from lossless compute/I/O kernels, demonstrate sustained speedup up to $1\text{M}$-token contexts, outperform iso-memory 2-bit quantization in both throughput and perplexity, and verify task and full-vocabulary distribution fidelity.
+\end{itemize}
 
-Consider an $N$-layer MoE model with $E$ routed experts per layer, top-$k$ activation, per-expert storage slab size $S_E$, and resident set $R_L$ of size $C_L$ ($r = C_L / E$). During autoregressive decoding with $n_b = 1$, each layer fetches an expected $k \cdot p_{\text{miss}}$ cold experts. During multi-token speculative verification, however, the engine validates $n_b = 1 + d$ tokens concurrently and must materialize the \emph{union} of distinct cold experts across the batch:
+\section{Background and Problem Formulation}\label{sec:background}
+
+\subsection{Tiered-Memory MoE Serving and Speculative I/O Amplification}\label{sec:roofline}
+
+Consider an $N$-layer sparse MoE model with $E$ routed experts per layer, top-$k$ activation per token, and per-expert storage footprint $S_E$. When total checkpoint size $M$ fits inside fast memory ($M \le C_{\text{fast}}$), all experts remain resident and offloading overhead is zero. Whenever $M > C_{\text{fast}}$, the serving runtime partitions each layer into a resident set $R_L \subseteq \{0,\dots,E-1\}$ of capacity $C_L$ (resident fraction $r = C_L/E$, subject to total budget $\sum_{L=0}^{N-1} C_L = C_{\text{tot}}$) held in fast memory and a cold complement $\{0,\dots,E-1\}\setminus R_L$ stored on a slower backing tier with effective random-slab transfer bandwidth $B_{\text{slow}}$. This abstraction applies uniformly to discrete GPU servers (fast tier: HBM; slow tier: PCIe host DRAM or NVMe SSD) and unified-memory workstations (fast tier: resident DRAM; slow tier: NVMe SSD).
+
+During standard autoregressive decoding ($n_b = 1$), layer $L$ transfers an expected $k \cdot p_{\text{miss}}$ cold experts. Under multi-token speculative decoding, however, the target model verifies a batch of $n_b = 1 + d$ tokens concurrently (one anchor token plus $d$ drafted tokens) and must materialize the \emph{union} of distinct cold experts selected across all positions:
 \begin{equation}
 \mathcal{U}_{\text{cold},L} = \Bigl(\bigcup_{b=0}^{n_b-1} I_{L,b}\Bigr) \setminus R_L.
 \label{eq:cold_union}
 \end{equation}
-If cold-tail expert $e \notin R_L$ is selected with small per-token probability $q_e$, the probability that at least one token in the verify batch activates $e$ is $1 - (1 - q_e)^{n_b} \approx n_b q_e$. Consequently, per-cycle storage read volume $V_{\text{read}}(n_b) = \sum_{L=0}^{N-1} \mathbb{E}[|\mathcal{U}_{\text{cold},L}|] \cdot S_E$ expands nearly linearly with $n_b$ (reaching $1.5$--$1.9$~GB/cycle on 400B-class models).
-
-Under a Roofline latency model with GPU compute window $T_{\text{compute}}$ ($\sim 60$~ms) and effective random-slab NVMe bandwidth $B_{\text{ssd}}$ ($\sim 7$--$8$~GB/s), even an oracle lossless prefetcher cannot overlap storage latency past
+If a cold-tail expert $e \notin R_L$ is chosen with small per-token probability $q_e$, the probability that at least one token in the verification batch activates $e$ is $1 - (1 - q_e)^{n_b} \approx n_b q_e$. Consequently, per-cycle slow-tier transfer volume
 \begin{equation}
-T_{\text{cycle}} \ge \max\!\Bigl(T_{\text{compute}},\; \frac{V_{\text{read}}(n_b)}{B_{\text{ssd}}}\Bigr).
+V_{\text{read}}(n_b) = \sum_{L=0}^{N-1} \mathbb{E}\bigl[|\mathcal{U}_{\text{cold},L}|\bigr] \cdot S_E
+\end{equation}
+expands nearly linearly with $n_b$. Under a Roofline latency model with accelerator compute window $T_{\text{compute}}$ and backing-tier bandwidth $B_{\text{slow}}$, even an oracle lossless prefetcher is lower-bounded by
+\begin{equation}
+T_{\text{cycle}} \ge \max\!\Bigl(T_{\text{compute}},\; \frac{V_{\text{read}}(n_b)}{B_{\text{slow}}}\Bigr).
 \label{eq:roofline}
 \end{equation}
-Because $V_{\text{read}}/B_{\text{ssd}}$ ($\sim 190$~ms) exceeds $T_{\text{compute}}$ by over $3\times$, lossless prefetching and GPU kernel optimizations remain fundamentally I/O-bound until $V_{\text{read}}$ itself is reduced. Moreover, Equation~(\ref{eq:roofline}) predicts a physical scaling law: I/O stall fraction grows monotonically with $S_E \cdot (1 - h_0)$ (slab size times baseline miss rate), which directly governs achievable speedup across model families (\S\ref{sec:rq3}).
-
-\subsection{Margin skew and depth-sensitivity decay}
-
-In Pre-LN Transformers ($x_{L+1} = x_L + F_L(\text{LN}(x_L))$), a routing perturbation $\Delta F_L$ at layer $L$ propagates to final logits via $\Delta z_N \approx (\prod_{j=L+1}^{N-1} (I + J_j))\,\Delta F_L$. Shallow perturbations compound across dozens of downstream attention and MoE blocks, whereas residual-stream norm $\|x_L\|$ grows with depth and dilutes deep-layer updates; because output KL scales quadratically in logit perturbation via the Fisher information matrix ($D_{\text{KL}}(P\|Q) \approx \frac{1}{2}\Delta z^\top \text{Cov}_P(e_y)\Delta z$), shallow-to-deep sensitivity diverges dramatically.
-
-Table~\ref{tab:depth_decay} confirms two universal properties across four distinct MoE families: (1)~cold-tail routing margins are heavily skewed toward zero (medians $p50 \in [0.036, 0.196]$), meaning most avoidable NVMe reads stem from near-tied top-$k$ choices; and (2)~layer-wise routing perturbation KL decays by $31.4\times$--$238\times$ from shallow to deep layers.
+For large-slab checkpoints backed by NVMe storage (e.g., $S_E \approx 21$~MB, $V_{\text{read}} \approx 1.5$--$1.9$~GB/cycle, $B_{\text{slow}} \approx 7$--$8$~GB/s), transfer latency ($\sim 190$~ms) exceeds $T_{\text{compute}}$ ($\sim 60$~ms) by over $3\times$. In this regime, neither lossless prefetching nor compute-kernel tuning can break the I/O wall unless $V_{\text{read}}(n_b)$ itself is reduced. Moreover, Eq.~(\ref{eq:roofline}) implies a direct physical scaling law: I/O stall fraction grows monotonically with $S_E \cdot (1 - h_0)$ (expert slab size times baseline miss rate), governing the achievable speedup of any cache-aware router across model scales (\S\ref{sec:rq3}).
 
 \begin{table*}[t]
-\centering\small
-\caption{Empirical depth-sensitivity decay (max/min KL and shallow/deep ratio) and routing margin skew across four MoE families.}
+\centering\footnotesize
+\setlength{\tabcolsep}{5pt}
+\caption{Empirical depth-sensitivity decay (max/min and shallow/deep layer KL ratios) and cold-tail routing margin skew across diverse sparse MoE architectures.}
 \label{tab:depth_decay}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}l c c c c@{}}
+\begin{tabular}{@{}l c c c l@{}}
 \toprule
-Model Family (Eval Split) & max/min KL & shallow/deep & margin $p50$ & Router / Sequence Mixing \\
+Model Architecture (Eval Split) & max/min KL & shallow/deep & margin $p50$ & Router / Sequence Mixing \\
 \midrule
-DeepSeek-V4.1 (40L/384E/top-6) & $\mathbf{238\times}$ & --- & 0.196 & $\sqrt{\cdot}\text{softplus}$, MLA+DSA \\
-Qwen4-35B-A3B (40L/256E/top-8, ext-1024 / 256) & $35.2\times$ / $98.5\times$ & $5.10\times$ / $7.53\times$ & 0.133 & Softmax, DeltaNet+PLE \\
-NemoChonk-Nano-95B (28L/512E/top-10, $r{=}0.48$ / $0.72$) & $31.4\times$ / $\mathbf{223.1\times}$ & $4.1\times$ / $10.7\times$ & $0.053$ / $0.036$ & Norm-Sigmoid, Hybrid Linear \\
-GLM-5.3-Flash (42L/288E/top-8, $r{=}0.48$, ext-1024) & $\mathbf{42.4\times}$ & $8.44\times$ & 0.042 & Grouped Sigmoid, KDA+DSA \\
+DeepSeek-V4.1 (40L / 384E / top-6) & $\mathbf{238\times}$ & --- & 0.196 & $\sqrt{\cdot}\text{softplus}$, MLA+DSA \\
+Qwen4-35B-A3B (40L / 256E / top-8, ext-1024 / 256) & $35.2\times$ / $98.5\times$ & $5.10\times$ / $7.53\times$ & 0.133 & Softmax, DeltaNet+PLE \\
+NemoChonk-Nano-95B (28L / 512E / top-10, $r{=}0.48$ / $0.72$) & $31.4\times$ / $\mathbf{223.1\times}$ & $4.1\times$ / $10.7\times$ & $0.053$ / $0.036$ & Norm-Sigmoid, Hybrid Linear \\
+GLM-5.3-Flash (42L / 288E / top-8, $r{=}0.48$, ext-1024) & $\mathbf{42.4\times}$ & $8.44\times$ & 0.042 & Grouped Sigmoid, KDA+DSA \\
 \bottomrule
-\end{tabular}}
+\end{tabular}
 \end{table*}
-
-\subsection{Predictability transition and two-regime KL response}
-
-Cross-layer expert predictability also shifts sharply with depth and sequence-mixing boundaries (Figure~\ref{fig:depth_head2}): shallow layers ($L00$--$L13$) require learned residual predictors, whereas deep layers ($L22$--$L39$) reach $77\%$--$87\%$ zero-shot predictability. Learned lookahead gains concentrate at full-attention/state-space transitions, lifting F1 by $+4.6\%$ to $+16.3\%$ on 5 of 6 boundary pairs on external-1024 \texttt{Qwen4-35B-A3B} and up to $+9.7\%$ on \texttt{NemoChonk-Nano-95B}.
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.94\textwidth]{../figures/fig1_depth_sensitivity_head2.pdf}
-\caption{40-layer routing KL depth-sensitivity decay ($238\times$ max/min) and Head~2 \texttt{DirectLogitRes} co-design synergy on DeepSeek-V4.1.}
+\includegraphics[width=0.92\textwidth]{../figures/fig1_depth_sensitivity_head2.pdf}
+\caption{Layer-wise routing KL depth-sensitivity decay ($238\times$ max/min) and Head~2 \texttt{DirectLogitRes} co-design synergy on DeepSeek-V4.1.}
 \label{fig:depth_head2}
 \end{figure*}
 
-Sweeping routing substitution fraction $s$ on live GPUs further reveals a \textbf{two-regime KL response} (Figure~\ref{fig:convexity}):
+\subsection{Structural Properties of Sparse MoE Routing}\label{sec:empirical}
+
+\textbf{Depth-sensitivity decay and margin skew.} In Pre-LN Transformers ($x_{L+1} = x_L + F_L(\text{LN}(x_L))$), a routing perturbation $\Delta F_L$ at layer $L$ propagates to final output logits via $\Delta z_N \approx \bigl(\prod_{j=L+1}^{N-1} (I + J_j)\bigr)\Delta F_L$. Shallow perturbations compound through dozens of downstream attention and MoE blocks, whereas residual-stream norm $\|x_L\|$ grows with depth and attenuates deep-layer relative perturbations. Because next-token KL scales quadratically in logit perturbation via the Fisher information matrix, $D_{\text{KL}}(P\|Q) \approx \frac{1}{2}\Delta z^\top \mathrm{Cov}_P(e_y)\Delta z$, sensitivity varies dramatically across depth. Table~\ref{tab:depth_decay} confirms two consistent properties across models with distinct routers and sequence-mixing layers: (i)~layer-wise routing perturbation KL decays by $31.4\times$--$238\times$ from shallow to deep layers; and (ii)~cold-tail top-$k$ margins are tightly skewed toward zero (medians $p50 \in [0.036, 0.196]$), indicating that most avoidable cold-tier transfers originate from near-tied routing decisions.
+
+\textbf{Predictability transitions and two-regime KL response.} Cross-layer expert predictability also shifts across depth and attention boundaries (Figure~\ref{fig:depth_head2}): shallow layers ($L00$--$L13$) require learned residual predictors, whereas deep layers ($L22$--$L39$) reach $77\%$--$87\%$ zero-shot predictability. Learned lookahead gains concentrate at full-attention/state-space transitions, lifting F1 by $+4.6\%$ to $+16.3\%$ on 5 of 6 boundary pairs on external-1024 \texttt{Qwen4-35B-A3B} and up to $+9.7\%$ on \texttt{NemoChonk-Nano-95B}.
+
+Sweeping routing substitution fraction $s$ further reveals a \textbf{two-regime KL response} (Figure~\ref{fig:convexity}):
 (i)~under heavy substitution ($\delta \in \{0.20, 0.40, 0.70\}$, $s \in [0.215, 0.354]$), full-vocabulary KL grows super-quadratically as $K(s) = 3.093\,s^{2.361}$ ($R^2{=}0.9989$);
-(ii)~in a 10-point ($\text{df}{=}8$) warmed \texttt{WikiText-2} sweep ($\delta \in [0.05, 0.85]$, 2{,}048 tokens, 1{,}000-resample bootstrap; Appendix~\ref{app:theorem1:convexity}), substituted fractions remain in the warm low-margin tail ($s \in [0.036, 0.093]$), where KL follows a flat sublinear plateau $K(s) = 0.173\,s^{0.356}$ ($95\%$ CI $[0.293, 0.496]$, $R^2_{\log}{=}0.9355$) and $\Delta\text{PPL}$ stays within $+0.87\%$ to $+2.32\%$ across a $17\times$ penalty range. Moderate cold-tail substitution is therefore nearly flat in perplexity, while heavy substitution triggers steep convex KL escalation unless sensitive shallow layers are protected.
+(ii)~in a 10-point ($\text{df}{=}8$) warmed \texttt{WikiText-2} sweep ($\delta \in [0.05, 0.85]$, $2{,}048$ tokens, $1{,}000$-resample bootstrap; Appendix~\ref{app:theorem1:convexity}), substitution remains inside the warm low-margin tail ($s \in [0.036, 0.093]$), where KL follows a flat sublinear plateau $K(s) = 0.173\,s^{0.356}$ ($95\%$ CI $[0.293, 0.496]$, $R^2_{\log}{=}0.9355$) and $\Delta\text{PPL}$ stays within $+0.87\%$ to $+2.32\%$ across a $17\times$ penalty range. Moderate cold-tail substitution therefore incurs minimal perplexity drift, whereas heavy substitution triggers steep convex KL escalation unless sensitive shallow layers are protected.
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.94\textwidth]{../figures/fig6_kl_convexity_and_head2_qwen4.pdf}
-\caption{Super-quadratic KL convexity fit ($K(s)=3.093\,s^{2.361}$, $R^2{=}0.9989$) and external-1024 Qwen4-35B-A3B Head~2 predictability transition across attention/SSM boundaries.}
+\includegraphics[width=0.92\textwidth]{../figures/fig6_kl_convexity_and_head2_qwen4.pdf}
+\caption{Two-regime KL convexity fit ($K(s)=3.093\,s^{2.361}$, $R^2{=}0.9989$) and external-1024 Qwen4-35B-A3B Head~2 predictability transition across attention/SSM boundaries.}
 \label{fig:convexity}
 \end{figure*}
 
-\section{LuckyRoute 3-Head Co-Design}\label{sec:method}
+\section{Methodology: Coupled Three-Head Co-Design}\label{sec:method}
 
-\subsection{Design overview: closed-loop coupling}
+\subsection{Closed-Loop Coupling and Weight Preservation}
 
-\textsc{LuckyRoute} runs as a lightweight runtime sidecar ($<0.01\%$ of checkpoint size; 28.53~MB for 40-layer \texttt{DirectLogitRes} + spectral embeddings, 7.19~MB in Rank-32 mode) without modifying base weights (0.0-ULP parity when disabled). Its three heads are tightly coupled: Head~0 moves RAM slots from insensitive deep layers into sensitive shallow layers where substitution would trigger convex KL growth; Head~1 absorbs the resulting deep-layer misses via redundancy-weighted batch-union routing; and Head~2 trains strictly on the sparse cold misses that survive Head~1, avoiding wasted prefetch I/O.
+\textsc{LuckyRoute} operates as a compact runtime sidecar ($<0.01\%$ of checkpoint size; $28.53$~MB for 40-layer \texttt{DirectLogitRes} plus spectral embeddings, $7.19$~MB in Rank-32 mode) that leaves base weights unmodified ($0.0$-ULP identity when disabled). Rather than optimizing caching, routing, or prefetching independently, the three heads form a coupled loop: Head~0 reallocates resident memory slots from insensitive deep layers to sensitive shallow layers to prevent convex KL growth; Head~1 absorbs the resulting deep-layer misses via redundancy-weighted batch-union routing; and Head~2 trains strictly on the sparse cold misses that survive Head~1, eliminating wasted prefetch bandwidth.
 
-\subsection{Head 0: Sensitivity-aware capacity allocation}
+\subsection{Head 0: Sensitivity-Aware Capacity Allocation}
 
-Head~0 jointly selects per-layer resident capacities $\{C_L\}$ and base penalties $\{\delta_L\}$ under exact total-slot conservation:
+Head~0 jointly selects per-layer resident capacities $\{C_L\}$ and base routing penalties $\{\delta_L\}$ under exact total-slot conservation:
 \begin{align}
 &\min_{\{C_L, \delta_L\}} \sum_{L=0}^{N-1} \Bigl( K_L(C_L, \delta_L) + \lambda\, M_L(C_L, \delta_L) \Bigr) \nonumber\\
 &\quad\text{s.t.}\quad \sum_{L=0}^{N-1} C_L = C_{\text{tot}}, \quad C_{\min} \le C_L \le C_{\max},
 \label{eq:lagrangian}
 \end{align}
-where $K_L(C_L,\delta_L) = a_L s_L^{\hat{\gamma}}$ ($\hat{\gamma}{=}2.361 > 1$) models convex layer KL, $M_L$ is the surviving cold-miss rate, and $\lambda > 0$ traces the latency--fidelity Pareto frontier. Introducing the slot shadow price $\mu$ decouples Eq.~(\ref{eq:lagrangian}) into $N$ independent per-layer subproblems. At any interior KKT optimum (Appendix~\ref{app:theorem1}), marginal KL-plus-miss reduction per resident slot equalizes across all layers:
+where $K_L(C_L,\delta_L) = a_L s_L^{\hat{\gamma}}$ ($\hat{\gamma}{=}2.361 > 1$) models convex layer KL, $M_L$ is the surviving cold-miss rate, and $\lambda > 0$ traces the latency--fidelity Pareto frontier. Introducing a slot shadow price $\mu$ decouples Eq.~(\ref{eq:lagrangian}) into $N$ independent per-layer subproblems. At any interior KKT optimum (Appendix~\ref{app:theorem1}), marginal KL-plus-miss reduction per resident slot equalizes across layers:
 \begin{equation}
 \frac{\partial K_L}{\partial C_L}(C_L^\star,\delta_L^\star) + \lambda\,\frac{\partial M_L}{\partial C_L}(C_L^\star,\delta_L^\star) = -\mu^\star.
 \label{eq:kkt_head0}
 \end{equation}
-Because total demand $\sum_L C_L^\star(\mu)$ decreases monotonically in $\mu$, bisection solves Eq.~(\ref{eq:lagrangian}) to exact slot conservation in $\mathcal{O}(N\log(1/\epsilon))$ time. On held-out validation without live-trace feedback (Appendix~\ref{app:theorem1:anticircular}), pure-validation optimization matches live-feedback calibration within $0.18\%$ KL ($0.2832$ vs.\ $0.2827$), confirming that slot reallocation reflects the intrinsic depth gradient rather than trace overfitting.
+Because total slot demand $\sum_L C_L^\star(\mu)$ decreases monotonically in $\mu$, bisection solves Eq.~(\ref{eq:lagrangian}) to exact slot conservation in $\mathcal{O}(N\log(1/\epsilon))$ time. On held-out validation without live-trace feedback (Appendix~\ref{app:theorem1:anticircular}), pure-validation optimization matches live-feedback calibration within $0.18\%$ KL ($0.2832$ vs.\ $0.2827$), confirming that slot reallocation exploits the intrinsic depth sensitivity gradient rather than trace overfitting.
 
-\subsection{Head 1: Redundancy-weighted 2-stage batch-union routing}
+\subsection{Head 1: Redundancy-Weighted Two-Stage Batch-Union Routing}
 
-Uniform cold penalties penalize replaceable experts and unique specialists identically. Using offline-extracted 32-dimensional unit spectral embeddings $\{u_e\}_{e=0}^{E-1}$ per layer, Head~1 scales each cold expert's penalty by its maximum cosine similarity to the live resident set $R_L$:
+Uniform cold penalties treat replaceable experts and unique specialists identically. Using offline-extracted 32-dimensional unit spectral embeddings $\{u_e\}_{e=0}^{E-1}$ per layer, Head~1 scales each cold expert's penalty by its maximum cosine similarity to the live resident set $R_L$:
 \begin{equation}
 p_L(e) = \mathbb{I}[e \notin R_L]\,\delta_L \cdot \Bigl((1-\alpha) + \alpha \operatorname{clip}_{[0,1]}\!\bigl(\max_{r \in R_L}\langle u_e, u_r\rangle\bigr)\Bigr).
 \label{eq:head1}
 \end{equation}
-Redundant cold experts ($\max_{r\in R_L}\langle u_e,u_r\rangle \approx 1$) receive full penalty $\delta_L$, whereas unique specialists are discounted to $(1-\alpha)\delta_L$ so they can still trigger SSD fetches. For verify-batch position $b \in \{0,\dots,n_b-1\}$ and greedy rank $j \in \{0,\dots,k-1\}$, candidate selection scores are
+Redundant cold experts ($\max_{r\in R_L}\langle u_e,u_r\rangle \approx 1$) receive full penalty $\delta_L$, whereas unique specialists are discounted to $(1-\alpha)\delta_L$ so they remain eligible for slow-tier fetches. For verification-batch position $b \in \{0,\dots,n_b-1\}$ and greedy rank $j \in \{0,\dots,k-1\}$, selection scores are
 \begin{equation}
 \tilde{s}_L(b, e, j) = s_L(b, e) + b_L[e] - \gamma_b\,\rho_{L,j}\,p_L(e),
 \label{eq:head1_sel}
 \end{equation}
-with anchor scaling $\gamma_b = \gamma_0 + \beta b$ ($\gamma_0{=}0.85, \beta{=}0.15$) and Rank-0 protection ($\rho_{L,0} \in [0.50,0.65]$ in shallow layers, $\rho_{L,j>0}{=}1.0$). Combination weights $W_{b,j}$ are always normalized from \emph{unperturbed} scores $s_L(b,e)$, eliminating first-order weight distortion whenever top-$k$ membership is unchanged.
+with anchor scaling $\gamma_b = \gamma_0 + \beta b$ ($\gamma_0{=}0.85, \beta{=}0.15$) and Rank-0 protection ($\rho_{L,0} \in [0.50,0.65]$ in shallow layers, $\rho_{L,j>0}{=}1.0$). Expert combination weights $W_{b,j}$ are always normalized from \emph{unperturbed} scores $s_L(b,e)$, avoiding first-order weight distortion whenever top-$k$ membership is unchanged.
 
-To exploit verify-batch sharing, Algorithm~\ref{alg:batch_union} runs a two-stage pass. Stage~1 identifies the committed cold union $\mathcal{F}_1$; if $\mathcal{F}_1 = \emptyset$, a \texttt{has\_cold} fast-exit skips Stage~2 (taken on $>85\%$ of layers). Otherwise, Stage~2 zeroes penalties on $R_L \cup \mathcal{F}_1$ and re-selects per token.
+To exploit batch sharing across drafted tokens, Algorithm~\ref{alg:batch_union} executes two stages. Stage~1 determines the committed cold union $\mathcal{F}_1$; if $\mathcal{F}_1 = \emptyset$, a \texttt{has\_cold} fast-exit skips Stage~2 (taken on $>85\%$ of layers). Otherwise, Stage~2 clears penalties on $R_L \cup \mathcal{F}_1$ and re-selects per token.
 
 \begin{theorem}[Stage-2 Cold-Fetch Monotonicity \& Score Improvement]
 \label{thm:monotonicity_main}
-For any layer $L$ and verify batch, Stage~2 of Algorithm~\ref{alg:batch_union} satisfies $U_2 \setminus R_L \subseteq U_1 \setminus R_L$ (zero additional SSD reads relative to Stage~1) while monotonically increasing per-token retained unperturbed routing score $\sum_{e\in I_b} (s_L(b,e)+b_L[e])$ whenever $\mathcal{F}_1 \neq \emptyset$.
+For any layer $L$ and verification batch, Stage~2 of Algorithm~\ref{alg:batch_union} satisfies $U_2 \setminus R_L \subseteq U_1 \setminus R_L$ (zero additional slow-tier reads relative to Stage~1) while monotonically increasing per-token retained unperturbed routing score $\sum_{e\in I_b} (s_L(b,e)+b_L[e])$ whenever $\mathcal{F}_1 \neq \emptyset$.
 \end{theorem}
-\noindent\textit{Proof sketch.} Clearing penalties on $\mathcal{F}_1$ raises scores only for experts in $R_L \cup \mathcal{F}_1$ while leaving all external cold experts $e' \notin R_L \cup \mathcal{F}_1$ unchanged; thus no external cold expert can newly enter any token's top-$k$, and any replacement in $I_b$ strictly increases unperturbed score mass (full proof in Appendix~\ref{app:theorem2}).
-
-\textbf{Runtime fidelity extensions.} Within the same fused kernel, we support two drop-in routing refinements: (1)~\emph{Entropy Gating}, which modulates penalties per token by normalized router entropy $g_{\text{ent}}(x_t) = g_{\min} + (1-g_{\min})(H(p_\tau(x_t))/\log E)^\eta$, preserving low-entropy deterministic tokens; and (2)~3-action \emph{Elastic-K} (\texttt{Fetch}/\texttt{Substitute}/\texttt{Drop}), which drops low-weight deep cold experts and renormalizes the remaining active experts instead of forcing mismatched substitutes whenever dropped weight stays below a threshold.
+\noindent\textit{Proof sketch.} Clearing penalties on $\mathcal{F}_1$ raises scores exclusively for experts in $R_L \cup \mathcal{F}_1$ while leaving all external cold experts $e' \notin R_L \cup \mathcal{F}_1$ unchanged. Consequently, no external cold expert can newly enter any token's top-$k$, and any replacement in $I_b$ strictly increases unperturbed score mass (complete proof in Appendix~\ref{app:theorem2}).
 
 \begin{algorithm}[t]
-\caption{2-Stage Speculative Batch-Union Routing (Head 1)}
+\caption{Two-Stage Speculative Batch-Union Routing (Head~1)}
 \label{alg:batch_union}
 \begin{algorithmic}
 \STATE \textbf{Input:} verify scores $s_L \in \mathbb{R}^{n_b \times E}$, bias $b_L$, resident mask $R_L$, penalty $p_L$, scales $\gamma_b, \rho_{L,j}$
 \STATE \textbf{Output:} selected indices $I \in \mathbb{N}^{n_b \times k}$, normalized weights $W$
-\STATE \textbf{Stage 1 (1 GPU threadgroup over $b \in \{0,\dots,n_b-1\}$):}
+\STATE \textbf{Stage 1 (parallel over $b \in \{0,\dots,n_b-1\}$):}
 \STATE Select greedy top-$k$ $I^{(1)}_b$ using $\tilde{s}_L(b,e,j) = s_L(b,e)+b_L[e]-\gamma_b\rho_{L,j}p_L(e)$
 \STATE Compute committed cold union $\mathcal{F}_1 \gets \bigl(\bigcup_b I^{(1)}_b\bigr) \setminus R_L$
 \IF{$\mathcal{F}_1 = \emptyset$ (\texttt{has\_cold} fast-exit)}
   \STATE $I \gets I^{(1)}$ \quad \COMMENT{skips Stage 2 on 80--90\%+ of layers}
 \ELSE
-  \STATE \textbf{Stage 2 (Free-Ride):} set $p_L^{(2)}(e) \gets 0$ for $e \in R_L \cup \mathcal{F}_1$
-  \STATE Re-select $I_b$ with $p_L^{(2)}$ (zero extra SSD I/O, Theorem~\ref{thm:monotonicity_main})
+  \STATE \textbf{Stage 2 (Batch Reuse):} set $p_L^{(2)}(e) \gets 0$ for $e \in R_L \cup \mathcal{F}_1$
+  \STATE Re-select $I_b$ with $p_L^{(2)}$ (zero extra I/O, Theorem~\ref{thm:monotonicity_main})
 \ENDIF
 \STATE $W_{b,j} \gets \text{route\_scale} \cdot s_L(b, I_{b,j}) / \bigl(\sum_r s_L(b, I_{b,r}) + \epsilon\bigr)$
 \STATE \textbf{return} $(I, W)$
 \end{algorithmic}
 \end{algorithm}
 
-\subsection{Head 2: Bias-conditioned lookahead prefetcher}
+\textbf{Runtime fidelity refinements.} Within the same router interface, we support two optional mechanisms: (1)~\emph{Entropy Gating}, which scales penalties per token by normalized router entropy $g_{\text{ent}}(x_t) = g_{\min} + (1-g_{\min})(H(p_\tau(x_t))/\log E)^\eta$ to protect low-entropy deterministic decisions; and (2)~three-action \emph{Elastic-K} (\texttt{Fetch}/\texttt{Substitute}/\texttt{Drop}), which drops low-weight deep cold experts and renormalizes the remaining active experts instead of forcing mismatched substitutes whenever dropped mass lies below a threshold.
 
-A prefetcher trained on raw unperturbed routing suffers severe label shift under Head~1: $70\%$--$80\%$ of raw cold misses are suppressed by Head~1 and never read from storage, so prefetching them wastes NVMe bandwidth and pollutes the cache. Head~2 instead predicts multi-horizon ($m \in \{1,2\}$) post-bias routing logits via a low-rank residual bottleneck:
+\subsection{Head 2: Bias-Conditioned Lookahead Prefetching}
+
+A prefetcher trained on unperturbed routing exhibits severe label shift under Head~1: $70\%$--$80\%$ of raw cold misses are suppressed by Head~1 and never read from the slow tier, so prefetching them wastes bandwidth and pollutes the resident cache. Head~2 instead predicts multi-horizon ($m \in \{1,2\}$) post-bias routing logits via a low-rank residual bottleneck:
 \begin{equation}
 \hat{z}_{L+m} = z_L + W_{2,L,m}\,\sigma(W_{1,L,m}\,h_L),
 \label{eq:head2}
 \end{equation}
-with bottleneck width $64$ ($W_1 \in \mathbb{R}^{64 \times d}$, $W_2 \in \mathbb{R}^{E \times 64}$), trained directly on Head~1's surviving cold misses. Conditioning on Head~1 raises $m{=}1$ surviving-miss F1 to $74.60\%$ across all 40 layers (up to $+21.1\%$ on $L14{\to}L15$) and cuts pure 0.0-ULP lossless cold misses by $21.2\%$--$25.1\%$ (Table~\ref{tab:head2}).
+with bottleneck width $64$ ($W_1 \in \mathbb{R}^{64 \times d}$, $W_2 \in \mathbb{R}^{E \times 64}$), trained directly on Head~1's surviving cold misses. Conditioning on Head~1 raises $m{=}1$ surviving-miss F1 to $74.60\%$ across all 40 layers (up to $+21.1\%$ at attention boundaries) and reduces pure $0.0$-ULP lossless cold misses by $21.2\%$--$25.1\%$ (Table~\ref{tab:head2}).
 
-\section{Unified-Memory GPU and Storage Implementation}\label{sec:system}
-
-We implement \textsc{LuckyRoute} as a reversible runtime plugin atop an open-source Metal/MLX MoE serving engine (\texttt{oMLX}):
-\begin{itemize}
-\item \textbf{Single-threadgroup GPU routing ($<$10~$\mu$s/layer).} Stage~1 selection, threadgroup cold-union bitmask reduction across 32-lane SIMD-groups, \texttt{has\_cold} fast-exit, Stage~2 free-ride re-selection, and unperturbed weight normalization execute in one threadgroup ($n_b \le 16$) with zero global-memory scratch buffers and zero CPU--GPU synchronization.
-\item \textbf{Storage I/O discipline.} Sparse checkpoint descriptors enforce \texttt{F\_RDAHEAD=0} and \texttt{F\_NOCACHE=1} to eliminate kernel read amplification and unified-buffer-cache (UBC) page thrashing under random multi-megabyte expert reads; large mmap embedding tables use \texttt{MADV\_RANDOM} plus page-aligned \texttt{MADV\_WILLNEED} prefetching ($16.53\times$ speedup on 98.3~GB cold lookups).
-\item \textbf{Cold-boot warmup guard and reversible bridge.} Offload caches that boot with unpopulated slots enforce 0.0-ULP exact routing while \texttt{cache.free} is non-empty, preventing cold-cache accuracy drops. A CLI bridge (\texttt{luckyroute install-omlx}) injects five minimal plugin call sites with SHA-256 backups and byte-exact uninstall. Standalone 0.0-ULP Metal/I/O engine optimizations are isolated from \textsc{LuckyRoute} via our $2\times2$ evaluation protocol (\S\ref{sec:rq1}) and released separately.
-\end{itemize}
-
-\section{Experimental Evaluation}\label{sec:eval}
-
-We organize our evaluation around five research questions:
-\textbf{RQ1}~(\S\ref{sec:rq1}) isolates \textsc{LuckyRoute} from lossless GPU/I/O kernels and tests co-design necessity;
-\textbf{RQ2}~(\S\ref{sec:rq2}) measures decode scaling across $16\text{k}$--$1\text{M}$ contexts;
-\textbf{RQ3}~(\S\ref{sec:rq3}) verifies the cross-family slab-size scaling law and compares against iso-RAM 2-bit quantization;
-\textbf{RQ4}~(\S\ref{sec:rq4}) quantifies paired task accuracy and 4-family full-vocabulary distribution fidelity; and
-\textbf{RQ5}~(\S\ref{sec:rq5}) evaluates multi-turn growing-context agent workloads and portability to a 64~GB workstation.
-
-\subsection{Experimental setup and isolation protocol}\label{sec:setup}
-
-\textbf{Platforms.} Controlled same-hardware suites run on a Tier-1 unified-memory workstation (Apple M2 Ultra, 192~GB RAM, 76 GPU cores, 172~GiB wired GPU cap, internal NVMe SSD). Hardware portability is validated on a Tier-2 workstation (Apple M5 Pro Mac mini, 64~GB RAM, 20 GPU cores, 51.8~GiB max GPU working set, external PCIe NVMe SSD) running identical \texttt{oMLX 0.8.6 + MLX 0.32.5}. Power is read via \texttt{IOReport}/\texttt{AppleSMC} and swap via \texttt{vm.swapusage}.
-
-\textbf{Models.} We evaluate four unmodified open-weight MoE checkpoints: (1)~\texttt{DeepSeek-V4.1-Flash-1214} (475~GB native FP4/FP8, 40L/384E/top-6, 21.2~MB/E, MLA+DSA, exceeding 192~GB RAM); (2)~\texttt{GLM-5.3-Flash-oQ4e-mtp} (180~GB 4-bit, 42L/288E/top-8, 14.1~MB/E, KDA+DSA); (3)~\texttt{NemoChonk-Nano-95B-oQ4e-mtp} (54.5~GB 4-bit, 28L/512E/top-10, 3.3~MB/E, hybrid linear+full attention); and (4)~\texttt{Qwen4-35B-A3B-oQ4e-mtp} (45.0~GB 4-bit, 40L/256E/top-8, 1.8~MB/E, DeltaNet+full attention). As an iso-RAM quantization baseline, we run official 2-bit Trellis \texttt{DeepSeek-V4.1-oQ2h-mtp} ($\sim$146--150~GiB resident at $r{=}0.80$) on unmodified stock \texttt{oMLX 0.8.9}. All runs enforce zero steering (\texttt{omlx-steer} unset) and pinned SHA-256 code fingerprints (Appendix~\ref{app:repro}).
-
-\textbf{Isolation and statistics.} Within-model OFF/ON comparisons freeze stock engine kernels (Tier-1 isolation); Tier-2 isolation evaluates a full $2\times2$ kernel-vs-algorithm matrix. Repeated throughput tiers report $n{=}3$ means with small-sample Student-$t$ ($df{=}2$) 95\% confidence intervals; paired accuracy benchmarks report exact two-sided McNemar $p$-values.
-
-\subsection{RQ1: Kernel--algorithm orthogonality and co-design necessity}\label{sec:rq1}
-
-\textbf{Takeaway:} \emph{Lossless GPU kernels alone deliver only $1.03\times$ speedup under SSD stalls; \textsc{LuckyRoute} removes the NVMe bottleneck first ($34.8\times$ less SSD I/O), unlocking an additional $1.44\times$--$1.67\times$ compute gain when paired with lossless kernels.}
-
-Table~\ref{tab:orthogonality} and Figure~\ref{fig:ortho} report the controlled 7-configuration matrix on 475~GB \texttt{DeepSeek-V4.1}. Enabling all 20 lossless Metal/I/O kernels without \textsc{LuckyRoute} (\texttt{Stock Baseline} $\to$ \texttt{Kernels Only}) leaves 50k throughput flat ($17.1\to17.6$~tok/s) because $56$--$66$~GiB/turn of NVMe traffic keeps GPU power at $13.8$--$15.3$~W. Enabling \textsc{LuckyRoute} on stock kernels drops 50k SSD reads $34.8\times$ ($66.1\to1.9$~GiB) and speeds up decoding $1.50\times$--$2.13\times$. Adding lossless kernels on top then raises GPU power $3.6\times$ ($13.8\to50.6$~W) for a combined $2.42\times$--$2.77\times$ gain (up to $60.4$~tok/s warm coding). Running Head~0 alone without Head~1 slightly lowers hit rate ($95.43\%\to94.80\%$), confirming that shallow-layer slot reallocation must be coupled with Head~1 to absorb deep-layer misses. Supplementary 20-task ($20.73\to53.38$~tok/s, $2.58\times$), 10-request 3-head ($-79.1\%$ misses), and 5-mode sweeps appear in Appendix~\ref{app:supp_eval}.
+\section{Prototype Implementation}\label{sec:system}
 
 \begin{table*}[t]
-\centering\small
-\caption{Controlled 7-configuration $2\times2$ kernel--algorithm orthogonality matrix and Head-0 ablation ($n{=}3$ repeats, $df{=}2$ 95\% CIs, 475~GB \texttt{DeepSeek-V4.1}, Tier-1 workstation).}
+\centering\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{Controlled 7-configuration $2\times2$ kernel--algorithm orthogonality matrix and Head-0 ablation ($n{=}3$ repeats, $df{=}2$ 95\% CIs, 475~GB \texttt{DeepSeek-V4.1}, Tier-1 testbed).}
 \label{tab:orthogonality}
-\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l c c c c c c c@{}}
 \toprule
 Configuration & Coding Warm tok/s (95\% CI) & ZH Switch & 16k Cached (SSD) & 50k Cached (SSD) & Mean Hit & GPU W & 24/7 Cost \\
@@ -224,30 +214,57 @@ LuckyRoute (Base) & 54.0 [43.6, 64.5] & 30.8 & 41.7 (4.3~GiB) & $\mathbf{47.5}$ 
 LuckyRoute (Balanced) & $\mathbf{60.4}$ [50.4, 70.4] & $\mathbf{30.9}$ & 42.6 (3.9~GiB) & 42.8 (6.5~GiB) & 99.17\% & $\mathbf{50.6}$ & $\mathbf{\text{\textyen}6.40}$ \\
 LuckyRoute (Speed) & 56.5 [48.4, 64.6] & 30.4 & $\mathbf{44.6}$ (2.3~GiB) & 45.5 ($\mathbf{2.0}$~GiB) & $\mathbf{99.40\%}$ & 50.0 & \textyen 6.84 \\
 \bottomrule
-\end{tabular}}
+\end{tabular}
 \end{table*}
 
-\begin{figure*}[t]
+\begin{figure*}[b]
 \centering
-\includegraphics[width=0.94\textwidth]{../figures/fig7_orthogonality_2x2.pdf}
-\caption{Controlled $2\times2$ kernel--algorithm orthogonality matrix, Head~0 ablation, and 3-head Pareto tiers with 95\% CIs.}
+\includegraphics[width=0.88\textwidth]{../figures/fig7_orthogonality_2x2.pdf}
+\caption{Controlled $2\times2$ kernel--algorithm orthogonality matrix, Head~0 ablation, and three-head Pareto tiers with 95\% CIs.}
 \label{fig:ortho}
 \end{figure*}
 
-\subsection{RQ2: Long-context scaling up to 1M tokens}\label{sec:rq2}
+Although \textsc{LuckyRoute}'s formulation applies to any tiered-memory MoE accelerator (e.g., CUDA warp-level reductions coupled with pinned asynchronous PCIe H2D transfers), we build and evaluate a reversible prototype atop an open-source Metal/MLX MoE serving engine (\texttt{oMLX}) targeting DRAM-to-NVMe offloading:
+\begin{itemize}
+\item \textbf{Single-threadgroup GPU routing ($<$10~$\mu$s/layer).} Stage~1 selection, threadgroup cold-union bitmask reduction across 32-lane SIMD-groups, \texttt{has\_cold} fast-exit, Stage~2 re-selection, and unperturbed weight normalization execute inside a single GPU threadgroup ($n_b \le 16$) with zero global-memory scratch buffers and zero host--device synchronization (Appendix~\ref{app:kernel}).
+\item \textbf{Direct-I/O storage discipline.} Sparse expert descriptors enforce \texttt{F\_RDAHEAD=0} and \texttt{F\_NOCACHE=1} to eliminate OS read amplification and page-cache thrashing under random multi-megabyte expert reads; memory-mapped embedding tables apply \texttt{MADV\_RANDOM} with page-aligned \texttt{MADV\_WILLNEED} hints ($16.53\times$ speedup on $98.3$~GB cold lookups).
+\item \textbf{Cold-boot warmup guard and reversible plugin bridge.} Caches that initialize with unpopulated slots enforce $0.0$-ULP exact routing while \texttt{cache.free} is non-empty, preventing transient accuracy drops during cache fill. A CLI bridge (\texttt{luckyroute install-omlx}) inserts five minimal call sites with SHA-256 backups and byte-exact uninstall. Standalone $0.0$-ULP GPU/I/O engine optimizations are strictly isolated from \textsc{LuckyRoute} under our evaluation protocol (\S\ref{sec:rq1}).
+\end{itemize}
 
-\textbf{Takeaway:} \emph{\textsc{LuckyRoute} sustains $1.87\times$--$2.55\times$ decode speedup across two orders of magnitude in context length ($18\text{k}\to973\text{k}$ tokens), holding $36.83$~tok/s and $99.9\%$ hit rate with zero swap growth at near-1M context.}
+\section{Experimental Evaluation}\label{sec:eval}
 
-Table~\ref{tab:long_context_1m} evaluates strictly nested power-of-2 prefixes from $16\text{k}$ to $1\text{M}$ ($973{,}188$ prompt tokens) on 475~GB \texttt{DeepSeek-V4.1} with persistent SSD KV caching ($n{=}3$ repeats, unlimited timeout). Because sparse MLA+DSA attention bounds KV bandwidth growth, \textsc{LuckyRoute} experiences only a $16.9\%$ decode slowdown from $16\text{k}$ ($44.30$~tok/s) to $973\text{k}$ ($36.83$~tok/s) while keeping GPU utilization near $60$~W and swap growth at zero. Initial cold priming of a $973\text{k}$ prefix remains prefill I/O-bound ($2{,}608$~s once), but restoring the persisted SSD KV cache on subsequent turns takes $91.6$~s.
+We evaluate \textsc{LuckyRoute} to answer five research questions:
+(\textbf{RQ1}, \S\ref{sec:rq1})~How do routing gains interact with lossless compute/I/O kernels, and is head coupling necessary?
+(\textbf{RQ2}, \S\ref{sec:rq2})~How does decode throughput scale across contexts from $16\text{k}$ to $1\text{M}$ tokens?
+(\textbf{RQ3}, \S\ref{sec:rq3})~Does speedup follow the Roofline slab-size law across architectures, and how does unmodified 4-bit offloading compare to iso-memory 2-bit quantization?
+(\textbf{RQ4}, \S\ref{sec:rq4})~What is the impact on paired task accuracy and full-vocabulary output distributions?
+(\textbf{RQ5}, \S\ref{sec:rq5})~How does \textsc{LuckyRoute} behave under multi-turn growing-context sessions and tighter memory capacities?
+
+\subsection{Experimental Setup and Isolation Protocol}\label{sec:setup}
+
+\textbf{Hardware testbeds.} Controlled same-hardware comparisons run on a Tier-1 DRAM/NVMe workstation (Apple M2 Ultra, $192$~GB RAM, 76 GPU cores, $172$~GiB wired GPU cap, internal NVMe SSD). Portability under tighter memory budgets is tested on a Tier-2 workstation (Apple M5 Pro, $64$~GB RAM, 20 GPU cores, $51.8$~GiB GPU working set, external PCIe NVMe SSD) running identical \texttt{oMLX 0.8.6 + MLX 0.32.5}. Power is sampled via \texttt{IOReport}/\texttt{AppleSMC} and swap via \texttt{vm.swapusage}.
+
+\textbf{Evaluated architectures.} To verify generality across router types, expert granularities, and sequence-mixing layers, we evaluate unmodified open-weight MoE checkpoints spanning distinct design points:
+DeepSeek-V4.1-Flash ($475$~GB native FP4/FP8, 40L/384E/top-6, $21.2$~MB/E, MLA+DSA);
+GLM-5.3-Flash ($180$~GB 4-bit \texttt{oQ4e-mtp}, 42L/288E/top-8, $14.1$~MB/E, KDA+DSA);
+NemoChonk-Nano-95B ($54.5$~GB 4-bit \texttt{oQ4e-mtp}, 28L/512E/top-10, $3.3$~MB/E, hybrid linear+full attention); and
+Qwen4-35B-A3B ($45.0$~GB 4-bit \texttt{oQ4e-mtp}, 40L/256E/top-8, $1.8$~MB/E, DeltaNet+full attention).
+As an iso-memory quantization baseline on the same Tier-1 budget ($\sim$146--150~GiB resident), we evaluate official 2-bit Trellis DeepSeek-V4.1 (\texttt{oQ2h-mtp}, $313.1$~GB on disk, $r{=}0.80$) on unmodified stock \texttt{oMLX 0.8.9}. All experiments enforce zero activation steering (\texttt{omlx-steer} unset) and pinned SHA-256 code fingerprints (Appendix~\ref{app:repro}).
+
+\textbf{Isolation and statistical methodology.} Within-architecture OFF/ON comparisons freeze engine compute kernels (Tier-1 isolation); Tier-2 isolation runs a full $2\times2$ kernel-vs-algorithm factorial matrix. Repeated throughput measurements report $n{=}3$ means with Student-$t$ ($df{=}2$) 95\% confidence intervals; paired accuracy suites report exact two-sided McNemar $p$-values.
+
+\subsection{RQ1: Kernel--Algorithm Orthogonality and Ablation}\label{sec:rq1}
+
+Table~\ref{tab:orthogonality} and Figure~\ref{fig:ortho} present the controlled 7-configuration matrix on 475~GB \texttt{DeepSeek-V4.1}. Enabling all 20 lossless Metal/I/O compute kernels without \textsc{LuckyRoute} (\texttt{Stock Baseline} $\to$ \texttt{Kernels Only}) leaves 50k decode throughput virtually unchanged ($17.1\to17.6$~tok/s, $1.03\times$) because $56$--$66$~GiB/turn of slow-tier traffic stalls GPU power at $13.8$--$15.3$~W. Enabling \textsc{LuckyRoute} atop stock kernels cuts 50k storage reads by $34.8\times$ ($66.1\to1.9$~GiB) and accelerates decoding by $1.50\times$--$2.13\times$. Pairing \textsc{LuckyRoute} with lossless kernels then unlocks $3.6\times$ higher GPU power ($13.8\to50.6$~W) for a combined $2.42\times$--$2.77\times$ speedup (up to $60.4$~tok/s warm coding). Running Head~0 alone without Head~1 slightly lowers mean hit rate ($95.43\%\to94.80\%$), confirming that shallow-layer slot reallocation requires Head~1 to absorb deep-layer misses. Additional 20-task ($20.73\to53.38$~tok/s, $2.58\times$), 10-request three-head ($-79.1\%$ misses), and five-mode ablations appear in Appendix~\ref{app:supp_eval}.
 
 \begin{table*}[t]
-\centering\small
-\caption{Live 7-tier power-of-2 long-context scaling ($16\text{k}\to1\text{M}$, strictly nested prefixes, $n{=}3$ repeats with $df{=}2$ 95\% CIs, persistent SSD KV cache) on 475~GB \texttt{DeepSeek-V4.1} (Tier-1 workstation).}
+\centering\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{Live 7-tier power-of-2 long-context scaling ($16\text{k}\to1\text{M}$, strictly nested prefixes, $n{=}3$ repeats with $df{=}2$ 95\% CIs, persistent SSD KV cache) on 475~GB \texttt{DeepSeek-V4.1} (Tier-1 testbed).}
 \label{tab:long_context_1m}
-\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l r c c c c c c@{}}
 \toprule
-Context Tier & Prompt Tok & Exact Baseline tok/s (95\% CI) & \textsc{LuckyRoute} tok/s (95\% CI) & Speedup & Hit \% (Base $\to$ ON) & GPU W (Base $\to$ ON) & ON Swap $\Delta$ \\
+Tier & Prompt Tok & Exact Base tok/s (95\% CI) & \textsc{LuckyRoute} tok/s (95\% CI) & Speedup & Hit \% (Base $\to$ ON) & GPU W (Base $\to$ ON) & Swap $\Delta$ \\
 \midrule
 16k & 18{,}187 & 17.73 [9.87, 25.60] & \textbf{44.30} [32.59, 56.01] & $\mathbf{2.50\times}$ & 94.8\% $\to$ 99.5\% & 14.7 $\to$ 53.9 & $-16.0$~MB \\
 32k & 36{,}491 & 18.73 [15.05, 22.42] & \textbf{41.30} [31.15, 51.45] & $\mathbf{2.21\times}$ & 95.7\% $\to$ 99.7\% & 12.7 $\to$ 59.2 & $0.0$~MB \\
@@ -257,33 +274,31 @@ Context Tier & Prompt Tok & Exact Baseline tok/s (95\% CI) & \textsc{LuckyRoute}
 512k & 657{,}382 & 18.90 [11.94, 25.86] & \textbf{38.93} [34.42, 43.44] & $\mathbf{2.06\times}$ & 96.7\% $\to$ 99.9\% & 22.1 $\to$ 61.2 & $0.0$~MB \\
 \textbf{1M} & \textbf{973{,}188} & 19.73 [14.26, 25.21] & \textbf{36.83} [27.75, 45.92] & $\mathbf{1.87\times}$ & 97.1\% $\to$ \textbf{99.9\%} & 28.7 $\to$ \textbf{59.0} & $\mathbf{-16.0}$~MB \\
 \bottomrule
-\end{tabular}}
+\end{tabular}
 \end{table*}
 
-\subsection{RQ3: Cross-family scaling law and iso-RAM 2-bit quantization}\label{sec:rq3}
-
-\textbf{Takeaway:} \emph{Speedup scales monotonically with $S_E \cdot (1 - h_0)$ across four MoE architectures ($1.24\times\to2.77\times$), and unmodified 4-bit weights with \textsc{LuckyRoute} beat iso-RAM 2-bit quantization by $1.92\times$--$3.07\times$.}
-
-Table~\ref{tab:multimodel_live} and Figure~\ref{fig:multimodel_live} confirm the Roofline prediction of \S\ref{sec:empirical}: as expert slab size grows from $1.8$~MB/E (\texttt{Qwen4-35B-A3B}, $1.24\times$) to $3.3$~MB/E (\texttt{NemoChonk-Nano-95B}, $1.23\times$--$1.54\times$), $14.1$~MB/E (\texttt{GLM-5.3-Flash}, $2.25\times$--$2.65\times$), and $21.2$~MB/E (\texttt{DeepSeek-V4.1}, $2.35\times$--$2.77\times$), \textsc{LuckyRoute} reduces warm SSD traffic by $4.0\times$--$35\times$ and yields monotonically larger decode speedups. At matched unified RAM ($\sim$146--150~GiB), unmodified FP4/FP8 weights with \textsc{LuckyRoute} outperform 2-bit Trellis (\texttt{oQ2h}, stock \texttt{oMLX 0.8.9}) by $3.07\times$ cold ($45.5$ vs.\ $14.8$~tok/s), $1.92\times$ warm ($56.9$ vs.\ $29.6$~tok/s even when 2-bit weights reside $100\%$ in RAM), and $2.07\times$ at 50k context ($48.2$ vs.\ $23.3$~tok/s), reducing 24/7 amortized token cost by $46.6\%$ (full local vs.\ cloud cost comparison in Appendix~\ref{app:supp_eval}, Table~\ref{tab:econ}).
-
-\begin{figure*}[t]
+\begin{figure*}[b]
 \centering
-\includegraphics[width=0.94\textwidth]{../figures/fig8_multimodel_live_ab.pdf}
-\caption{Controlled same-hardware live \texttt{omlx serve} A/B across four MoE families, confirming monotonic throughput scaling with $S_E \cdot (1 - h_0)$.}
+\includegraphics[width=0.88\textwidth]{../figures/fig8_multimodel_live_ab.pdf}
+\caption{Controlled same-hardware live \texttt{omlx serve} A/B across distinct MoE architectures, confirming monotonic throughput scaling with $S_E \cdot (1 - h_0)$.}
 \label{fig:multimodel_live}
 \end{figure*}
 
+\subsection{RQ2: Long-Context Scaling up to 1M Tokens}\label{sec:rq2}
+
+Table~\ref{tab:long_context_1m} measures decode scaling across strictly nested power-of-2 prefixes from $16\text{k}$ ($18{,}187$ tokens) to $1\text{M}$ ($973{,}188$ tokens) on 475~GB \texttt{DeepSeek-V4.1} with persistent SSD KV caching ($n{=}3$ repeats, no timeout cap). Because sparse MLA+DSA attention bounds KV bandwidth growth, \textsc{LuckyRoute} sustains $1.87\times$--$2.55\times$ speedup across two orders of magnitude in context length, showing only a $16.9\%$ decode slowdown from $16\text{k}$ ($44.30$~tok/s) to $973\text{k}$ ($36.83$~tok/s) while maintaining $99.9\%$ expert hit rate, $\sim 60$~W GPU utilization, and zero swap growth. Initial cold priming of a $973\text{k}$ prefix remains prefill I/O-bound ($2{,}608$~s once), whereas restoring the persisted KV cache on subsequent turns takes $91.6$~s.
+
 \begin{table*}[t]
-\centering\small
-\caption{Controlled same-hardware live \texttt{omlx serve} A/B across four MoE families and the iso-RAM 2-bit Trellis (\texttt{oQ2h}) baseline on Tier-1 hardware.}
+\centering\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{Controlled same-hardware live \texttt{omlx serve} A/B across distinct MoE architectures and the iso-memory 2-bit Trellis (\texttt{oQ2h}) baseline on Tier-1 hardware.}
 \label{tab:multimodel_live}
-\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l c c c c c c@{}}
 \toprule
 Model \& Configuration & Cold & Coding Warm (Speedup) & ZH Switch & 16k / 50k & Warm SSD Cut & 24/7 Cost \\
 \midrule
 DeepSeek-V4.1: Kernels Only (FP4/FP8, $r{=}0.50$) & 17.8 & 24.2 ($1.00\times$) & 15.3 & 18.0 / 20.4 & $1.0\times$ & \textyen 15.52 \\
-DeepSeek-V4.1: 2-bit Trellis (\texttt{oQ2h}, $r{=}0.80$) & 14.8 & 29.6 ($1.22\times$) & 19.9 & 19.7 / 23.3 & $100\%$ hit & \textyen 12.70 \\
+DeepSeek-V4.1: 2-bit Trellis (\texttt{oQ2h}, $r{=}0.80$) & 14.8 & 29.6 ($1.22\times$) & 19.9 & 19.7 / 23.3 & $100\%$ warm hit & \textyen 12.70 \\
 DeepSeek-V4.1: \textsc{LuckyRoute} (FP4/FP8, $r{=}0.50$) & $\mathbf{45.5}$ & $\mathbf{56.9}$ ($\mathbf{2.35\times}$) & $\mathbf{32.3}$ & $\mathbf{37.6}$ / $\mathbf{48.2}$ & $\mathbf{14.8\times}$ & $\mathbf{\text{\textyen}6.78}$ \\
 \midrule
 GLM-5.3-Flash: Stock Baseline ($r{=}0.48$, 14.1~MB/E) & 5.1 & 6.0 ($1.00\times$) & 5.9 & 5.0 / --- & $1.0\times$ & \textyen 61.18 \\
@@ -294,22 +309,20 @@ NemoChonk-Nano-95B: Base / \textsc{LuckyRoute} ($r{=}0.72$) & 30.0 / $\mathbf{31
 \midrule
 Qwen4-35B-A3B: Base / \textsc{LuckyRoute} ($r{=}0.48$) & 42.7 / 36.8 & 46.8 / $\mathbf{57.9}$ ($\mathbf{1.24\times}$) & 45.0 / $\mathbf{52.8}$ & 40.5 / $\mathbf{45.5}$ & $\mathbf{4.6\times}$ & \textyen 7.90 / $\mathbf{6.39}$ \\
 \bottomrule
-\end{tabular}}
+\end{tabular}
 \end{table*}
 
-\subsection{RQ4: Task accuracy and 4-family full-vocabulary fidelity}\label{sec:rq4}
+\subsection{RQ3: Cross-Architecture Scaling and Iso-Memory 2-Bit Quantization}\label{sec:rq3}
 
-\textbf{Takeaway:} \emph{Across 708 paired tasks spanning all four MoE families, \textsc{LuckyRoute} matches exact offloading with zero statistically significant loss ($p \ge 0.45$), while achieving $17.9\%$--$30.9\%$ lower full-vocabulary KL than prior cache-aware routers and roughly one quarter the perplexity drift of 2-bit quantization.}
+Table~\ref{tab:multimodel_live} and Figure~\ref{fig:multimodel_live} validate the Roofline scaling prediction of \S\ref{sec:roofline}: as per-expert slab size increases from $1.8$~MB/E (\texttt{Qwen4-35B-A3B}, $1.24\times$) to $3.3$~MB/E (\texttt{NemoChonk-Nano-95B}, $1.23\times$--$1.54\times$), $14.1$~MB/E (\texttt{GLM-5.3-Flash}, $2.25\times$--$2.65\times$), and $21.2$~MB/E (\texttt{DeepSeek-V4.1}, $2.35\times$--$2.77\times$), \textsc{LuckyRoute} reduces warm storage traffic by $4.0\times$--$35\times$ and yields monotonically larger decode speedups across distinct router and sequence-mixing designs.
 
-Table~\ref{tab:quality} summarizes paired zero-steering task accuracy across HumanEval, GSM8K, NIAH, stratified \texttt{MATH-500}, and strict EvalPlus \texttt{MBPP+}. On \texttt{DeepSeek-V4.1}, pooled accuracy is $438/468$ ($93.59\%$) vs.\ $440/468$ ($94.02\%$) exact, including an exact level-by-level tie on \texttt{MATH-500} ($85/100$, L5 $15/20$, $p{=}1.000$) at $54.11$ vs.\ $22.50$~tok/s ($2.40\times$). Across the remaining three families (80 paired tasks each at $r{=}0.48$), \texttt{GLM-5.3-Flash} scores $36/40$ HumanEval and an exact $39/40$ GSM8K tie ($75/80$ vs.\ $76/80$, $p{=}1.000$ on both benchmarks at $1.91\times$--$2.22\times$ speedup), while \texttt{NemoChonk-Nano-95B} and \texttt{Qwen4-35B-A3B} each tie exact offloading at $76/80$ ($p{=}1.000$).
+\textbf{Why iso-memory 2-bit quantization underperforms unmodified 4-bit weights.} At matched resident memory ($\sim$146--150~GiB), unmodified FP4/FP8 weights with \textsc{LuckyRoute} outperform 2-bit Trellis (\texttt{oQ2h}) by $3.07\times$ cold ($45.5$ vs.\ $14.8$~tok/s), $1.92\times$ warm ($56.9$ vs.\ $29.6$~tok/s), and $2.07\times$ at 50k context ($48.2$ vs.\ $23.3$~tok/s), cutting amortized 24/7 token cost by $46.6\%$ (Table~\ref{tab:econ} in Appendix~\ref{app:supp_eval}). Two hardware mechanisms explain why 2-bit quantization can be \emph{slower} than 4-bit weights. First, commodity GPU matrix-multiply pipelines operate natively on FP16/BF16 (or regular FP8/FP4) operands, not on nonlinear 2-bit codebook/trellis codes; consequently, every active expert tile must undergo on-the-fly bit-unpacking, trellis/codebook lookup, and FP16/BF16 dequantization in registers prior to matrix multiplication. During speculative batch verification ($n_b \approx 4$--$8$), this dequantization ALU and register-pressure overhead shifts hot-expert execution from memory-bandwidth-bound to dequantize-bound: even on warm coding turns where \texttt{oQ2h} records $100.0\%$ resident hit rate and $0.0$~MB SSD traffic at $44.9$~W GPU power, its backbone latency caps throughput at $29.6$~tok/s vs.\ $56.9$~tok/s for FP4/FP8 with \textsc{LuckyRoute}. Second, at $313.1$~GB on disk ($r{=}0.80$ resident), \texttt{oQ2h} still overflows 192~GB RAM on cold starts ($85.4\%$ hit rate, $102.5$~GB SSD read), compounding residual storage stalls with 2-bit dequantization overhead ($14.8$ vs.\ $17.8$~tok/s for exact FP4/FP8 offloading).
 
-Table~\ref{tab:ppl_prior_art} evaluates teacher-forced \texttt{WikiText-2} perplexity and full-vocabulary KL ($2{,}048$ tokens, $4\times512$ chunks, live decode/verify regime) across all four MoE families. On \texttt{DeepSeek-V4.1}, 3-action \texttt{Elastic-K} achieves the lowest KL of all evaluated methods ($0.0486$, $\Delta\text{PPL}{=}{-}0.31\%$, Top-5 $99.80\%$), cutting KL by $27.3\%$ vs.\ Margin-Bounded CECAR~\cite{kim2026cecar} and $30.9\%$ vs.\ Uniform Penalty~\cite{skliar2024cachecond}, while Calibrated \textsc{LuckyRoute} cuts cold misses $68.8\%$ at $+1.26\%~\Delta\text{PPL}$ (vs.\ $+5.43\%$ for 2-bit Trellis). Across the remaining three families, calibrated routing cuts cold misses by $66.8\%$--$77.4\%$ while maintaining $98.78\%$--$99.95\%$ Top-5 agreement (with \texttt{NemoChonk-Nano-95B} at $\text{KL}{=}0.0111$, $\Delta\text{PPL}{=}{+}0.84\%$).
-
-\begin{table*}[t]
-\centering\small
-\caption{Zero-steering paired \texttt{QualityBench} across MoE families (including stratified \texttt{MATH-500}, EvalPlus \texttt{MBPP+}, and iso-RAM 2-bit Trellis \texttt{oQ2h}). All exact McNemar $p \ge 0.45$ confirm no statistically significant degradation.}
+\begin{table*}[b]
+\centering\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{Zero-steering paired \texttt{QualityBench} across evaluated MoE architectures (including stratified \texttt{MATH-500}, EvalPlus \texttt{MBPP+}, and iso-memory 2-bit Trellis \texttt{oQ2h}). All exact McNemar $p \ge 0.45$ confirm no statistically significant degradation.}
 \label{tab:quality}
-\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l c c c c c c@{}}
 \toprule
 Model \& Benchmark & Exact Baseline & Base tok/s & \textsc{LuckyRoute} Score & ON tok/s & Speedup & McNemar $p$ \\
@@ -327,50 +340,48 @@ GLM-5.3-Flash ($r{=}0.48$) HE-40 / GSM-40 & 37/40 / 39/40 & 6.21 / 7.52 & 36/40 
 NemoChonk-Nano-95B ($r{=}0.48$) HE-40 / GSM-40 & 37/40 / 39/40 & 41.0 / 42.1 & $\mathbf{37/40}$ / $\mathbf{39/40}$ (76/80) & 55.4 / 53.9 & $\mathbf{1.35\times}$ / $1.28\times$ & $\mathbf{1.000}$ \\
 Qwen4-35B-A3B ($r{=}0.48$) HE-40 / GSM-40 & 38/40 / 38/40 & 58.2 / 62.5 & $\mathbf{37/40}$ / $\mathbf{39/40}$ (76/80) & $\mathbf{87.9}$ / 72.3 & $\mathbf{1.51\times}$ / $1.16\times$ & $\mathbf{1.000}$ \\
 \bottomrule
-\end{tabular}}
+\end{tabular}
 \end{table*}
 
 \begin{table*}[t]
-\centering\small
-\caption{Live 2{,}048-token \texttt{WikiText-2} test Perplexity, full-vocabulary KL, Top-1/Top-5 agreement, and cold-miss reduction across all four MoE families ($r{=}0.48$ decode/verify regime) plus prior-art and 2-bit Trellis baselines.}
+\centering\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Live 2{,}048-token \texttt{WikiText-2} test Perplexity, full-vocabulary KL, Top-1/Top-5 agreement, and cold-miss reduction ($r{=}0.48$ decode/verify regime) alongside prior-art and 2-bit Trellis baselines.}
 \label{tab:ppl_prior_art}
-\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l c c c c c@{}}
 \toprule
-Model \& Policy (2{,}048 WikiText-2 Test Tokens) & PPL ($\Delta$ vs.\ Exact) & Full-Vocab KL & Top-1 / Top-5 & Cold Miss \% & Base Weights \\
+Model \& Policy (2{,}048 WikiText-2 Test Tokens) & PPL ($\Delta$ vs.\ Exact) & Full-Vocab KL & Top-1 / Top-5 & Cold Miss & Weights \\
 \midrule
 \multicolumn{6}{l}{\textit{DeepSeek-V4.1 cold-tail validation-warmed regime (Exact PPL $= 2.9953$, $20.64\%$ miss) vs.\ 2-bit Trellis:}} \\
-2-bit Trellis (\texttt{oQ2h}, stock \texttt{oMLX 0.8.9}, $r{=}0.80$) & 3.1578 ($\mathbf{+5.43\%}$) & --- & --- & --- & Re-quantized 2-bit \\
-Uniform Penalty~\cite{skliar2024cachecond} / CECAR~\cite{kim2026cecar} ($\delta/\tau{=}0.40$) & 3.0886 / 3.0785 ($+3.12 / 2.78\%$) & 0.1038 / 0.1029 & 92.4 / 92.7\% & 6.48 / 6.74\% & Unmodified \\
-\textsc{LuckyRoute} Iso-Miss / Entropy-Gated & 3.0854 / 3.0849 ($+3.01 / 2.99\%$) & $\mathbf{0.0829}$ / 0.0896 & $\mathbf{93.16\%}$ / 99.41\% & 8.41 / 7.55\% & Unmodified \\
+2-bit Trellis (\texttt{oQ2h}, stock \texttt{oMLX 0.8.9}, $r{=}0.80$) & 3.1578 ($\mathbf{+5.43\%}$) & --- & --- & --- & 2-bit \\
+Uniform Penalty~\cite{skliar2024cachecond} / CECAR~\cite{kim2026cecar} ($\delta/\tau{=}0.40$) & 3.0886 / 3.0785 ($+3.12 / 2.78\%$) & 0.1038 / 0.1029 & 92.4 / 92.7\% & 6.48 / 6.74\% & Exact \\
+\textsc{LuckyRoute} Iso-Miss / Entropy-Gated & 3.0854 / 3.0849 ($+3.01 / 2.99\%$) & $\mathbf{0.0829}$ / 0.0896 & $\mathbf{93.16\%}$ / 99.41\% & 8.41 / 7.55\% & Exact \\
 \midrule
 \multicolumn{6}{l}{\textit{DeepSeek-V4.1 warmed full-stack GPU regime ($r{=}0.48$, Exact PPL $= 2.9953$, $10.71\%$ exact miss):}} \\
-\textbf{Elastic-K (Fetch / Sub / Drop)} & $\mathbf{2.9859}$ ($\mathbf{-0.31\%}$) & $\mathbf{0.0486}$ ($\mathbf{-27.3\%}$) & $\mathbf{94.73\%}$ / $\mathbf{99.80\%}$ & 8.23\% & Unmodified \\
-\textbf{Calibrated \textsc{LuckyRoute}} & $\mathbf{3.0329}$ ($\mathbf{+1.26\%}$) & $\mathbf{0.0549}$ ($\mathbf{-17.9\%}$) & 93.16\% / 99.71\% & 3.34\% & Unmodified \\
-Margin-Bounded CECAR / Uniform ($\delta{=}0.40$) & 3.0393 / 3.0498 ($+1.47 / 1.82\%$) & 0.0668 / 0.0704 & 93.07\% / 99.56\% & 2.59 / 2.63\% & Unmodified \\
-Zero-Shot Online (0 offline calibration) & 3.1917 ($+6.56\%$) & 0.1104 & 92.38\% / 99.07\% & 3.68\% & Unmodified \\
+\textbf{Elastic-K (Fetch / Sub / Drop)} & $\mathbf{2.9859}$ ($\mathbf{-0.31\%}$) & $\mathbf{0.0486}$ ($\mathbf{-27.3\%}$) & $\mathbf{94.73\%}$ / $\mathbf{99.80\%}$ & 8.23\% & Exact \\
+\textbf{Calibrated \textsc{LuckyRoute}} & $\mathbf{3.0329}$ ($\mathbf{+1.26\%}$) & $\mathbf{0.0549}$ ($\mathbf{-17.9\%}$) & 93.16\% / 99.71\% & 3.34\% & Exact \\
+Margin-Bounded CECAR / Uniform ($\delta{=}0.40$) & 3.0393 / 3.0498 ($+1.47 / 1.82\%$) & 0.0668 / 0.0704 & 93.07\% / 99.56\% & 2.59 / 2.63\% & Exact \\
+Zero-Shot Online (0 offline calibration) & 3.1917 ($+6.56\%$) & 0.1104 & 92.38\% / 99.07\% & 3.68\% & Exact \\
 \midrule
 \multicolumn{6}{l}{\textit{Cross-architecture decode-step \texttt{WikiText-2} ($r{=}0.48$, 4-token verify steps, identical token IDs):}} \\
-NemoChonk-Nano-95B: Exact $\to$ \textbf{Calibrated} & 7.9002 $\to$ \textbf{7.9666} ($+0.84\%$) & $\mathbf{0.0111}$ & $\mathbf{96.39\%}$ / $\mathbf{99.95\%}$ & 6.51 $\to$ \textbf{1.47\%} & Unmodified \\
-Qwen4-35B-A3B: Exact $\to$ \textbf{Calibrated} / Online & 7.3026 $\to$ 7.6874 / \textbf{7.3420} & 0.1120 / \textbf{0.0233} & 88.2 / \textbf{92.6\%} (T5 99.3/99.9\%) & 4.73 $\to$ \textbf{1.38\%} & Unmodified \\
-GLM-5.3-Flash: Exact $\to$ \textbf{Calibrated} & 3.0185 $\to$ 3.3343 ($+10.46\%$) & 0.1852 & 87.11\% / 98.78\% & 15.17 $\to$ \textbf{5.03\%} & Unmodified \\
+NemoChonk-Nano-95B: Exact $\to$ \textbf{Calibrated} & 7.9002 $\to$ \textbf{7.9666} ($+0.84\%$) & $\mathbf{0.0111}$ & $\mathbf{96.39\%}$ / $\mathbf{99.95\%}$ & 6.51 $\to$ \textbf{1.47\%} & Exact \\
+Qwen4-35B-A3B: Exact $\to$ \textbf{Calibrated} / Online & 7.3026 $\to$ 7.6874 / \textbf{7.3420} & 0.1120 / \textbf{0.0233} & 88.2 / \textbf{92.6\%} (T5 99.3/99.9\%) & 4.73 $\to$ \textbf{1.38\%} & Exact \\
+GLM-5.3-Flash: Exact $\to$ \textbf{Calibrated} & 3.0185 $\to$ 3.3343 ($+10.46\%$) & 0.1852 & 87.11\% / 98.78\% & 15.17 $\to$ \textbf{5.03\%} & Exact \\
 \bottomrule
-\end{tabular}}
+\end{tabular}
 \end{table*}
 
-\subsection{RQ5: Multi-turn agent E2E and Tier-2 64~GB portability}\label{sec:rq5}
+\subsection{RQ4: Task Accuracy and Distribution Fidelity}\label{sec:rq4}
 
-\textbf{Takeaway:} \emph{In growing-context coding sessions, \textsc{LuckyRoute} speeds up decode $2.49\times$ and avoids $>340$~GB of NVMe wear while exposing prefill Amdahl bounds; on a 64~GB Tier-2 workstation, it reproduces the slab-size scaling law with zero swap growth up to $256\text{k}$ context.}
+Table~\ref{tab:quality} reports paired zero-steering task accuracy across HumanEval, GSM8K, NIAH, stratified \texttt{MATH-500}, and strict EvalPlus \texttt{MBPP+} (708 paired tasks total). Across every benchmark and architecture, exact two-sided McNemar tests yield $p \ge 0.45$, showing no statistically significant accuracy degradation. On \texttt{DeepSeek-V4.1}, pooled accuracy is $438/468$ ($93.59\%$) vs.\ $440/468$ ($94.02\%$) exact, including an exact level-by-level tie on \texttt{MATH-500} ($85/100$, L5 $15/20$, $p{=}1.000$) at $54.11$ vs.\ $22.50$~tok/s ($2.40\times$). Across the additional architectures (80 paired tasks each at $r{=}0.48$), \texttt{GLM-5.3-Flash} achieves $36/40$ HumanEval and an exact $39/40$ GSM8K tie ($p{=}1.000$ at $1.91\times$--$2.22\times$ speedup), while \texttt{NemoChonk-Nano-95B} and \texttt{Qwen4-35B-A3B} each tie exact offloading at $76/80$ ($p{=}1.000$).
 
-Table~\ref{tab:multiturn_agent} evaluates a 12-turn repository-debugging session growing from $1{,}021$ to $20{,}128$ prompt tokens ($2{,}420$ output tokens, paged prefix reuse). Calibrated \textsc{LuckyRoute} increases decode throughput $2.49\times$ over Lossless Kernels ($17.83\to44.32$~tok/s) and $+25.8\%$ over same-engine Uniform Penalty ($35.22$~tok/s), cutting session SSD traffic by $342.8$~GB ($-23.1\%$) and wall time by $14.4\%$ ($700.1\to599.2$~s). Because incremental suffix prefill accounts for $78\%$--$88\%$ of turn latency at 20k context, wall-clock speedup is bounded by Amdahl's law even as decode responsiveness and SSD endurance improve substantially.
+Table~\ref{tab:ppl_prior_art} evaluates teacher-forced \texttt{WikiText-2} perplexity and full-vocabulary KL ($2{,}048$ tokens, $4\times512$ chunks, live decode/verify regime). On \texttt{DeepSeek-V4.1}, three-action \texttt{Elastic-K} achieves the lowest KL among all evaluated methods ($0.0486$, $\Delta\text{PPL}{=}{-}0.31\%$, Top-5 $99.80\%$), reducing KL by $27.3\%$ relative to Margin-Bounded CECAR~\cite{kim2026cecar} and $30.9\%$ relative to Uniform Penalty~\cite{skliar2024cachecond}; Calibrated \textsc{LuckyRoute} cuts cold misses by $68.8\%$ at $+1.26\%~\Delta\text{PPL}$ (roughly one quarter of 2-bit Trellis's $+5.43\%$). Across the other architectures, calibrated routing reduces cold misses by $66.8\%$--$77.4\%$ while sustaining $98.78\%$--$99.95\%$ Top-5 agreement (reaching $\text{KL}{=}0.0111$, $\Delta\text{PPL}{=}{+}0.84\%$ on \texttt{NemoChonk-Nano-95B} and $\text{KL}{=}0.0233$, $\Delta\text{PPL}{=}{+}0.54\%$ in Online mode on \texttt{Qwen4-35B-A3B}).
 
-Table~\ref{tab:m5pro_live} validates portability on the 64~GB Tier-2 workstation ($r{=}0.48$, external NVMe SSD, zero swap growth): Calibrated \textsc{LuckyRoute} accelerates \texttt{NemoChonk-Nano-95B} by $1.44\times$ ($20.98\to30.30$~tok/s, $-41.4\%$ SSD; \texttt{Zero-Shot Online} $1.27\times$, $-17.9\%$ TTFT) and \texttt{Qwen4-35B-A3B} by $1.21\times$ mean ($41.68\to50.33$~tok/s, peak $62.0$~tok/s / $1.44\times$, $-34.8\%$ SSD). Across a $16\text{k}\to512\text{k}$ ladder on 64~GB, \texttt{Qwen4-35B-A3B} sustains zero-swap gains up to $256\text{k}$ ($16\text{k}$: $1.31\times$; $128\text{k}$: $1.48\times$; $256\text{k}$ / $303\text{k}$ tok: $21.6\to25.5$~tok/s, $1.18\times$, $98.4\%$ hit) before reaching the physical 64~GB KV/swap ceiling at $512\text{k}$ ($698{,}914$ tokens, $\sim 7$~tok/s).
-
-\begin{table*}[t]
-\centering\small
-\caption{Live 12-turn growing-context coding agent E2E (\texttt{DeepSeek-V4.1}, $r{=}0.48$, peak 20{,}128 prompt tokens, 2{,}420 completion tokens, paged prefix cache).}
+\begin{table*}[b]
+\centering\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{Live 12-turn growing-context coding session E2E (\texttt{DeepSeek-V4.1}, $r{=}0.48$, peak 20{,}128 prompt tokens, 2{,}420 completion tokens, paged prefix cache).}
 \label{tab:multiturn_agent}
-\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l c c c c c c c@{}}
 \toprule
 Live 12-Turn Agent Mode & Mean Decode tok/s & Speedup & Wall Time (s) & Mean TTFT (s) & MTP t/cyc & Hit \% & Total SSD Read (GB) \\
@@ -381,53 +392,59 @@ Uniform Penalty (same engine) & 35.22 & $1.98\times$ & 630.6 ($-9.9\%$) & 45.36 
 Elastic-K (Fetch/Sub/Drop) & 31.75 & $1.78\times$ & 617.0 ($-11.9\%$) & \textbf{43.69} & 2.48 & \textbf{89.63\%} & \textbf{1{,}134.0} ($\mathbf{-23.6\%}$, $-351.0$~GB) \\
 Zero-Shot Online (0 calib.) & 28.00 & $1.57\times$ & 647.3 ($-7.5\%$) & 45.40 & 2.56 & 89.60\% & 1{,}226.6 ($-17.4\%$) \\
 \bottomrule
-\end{tabular}}
+\end{tabular}
 \end{table*}
 
+\subsection{RQ5: Multi-Turn Workloads and Memory-Tier Portability}\label{sec:rq5}
+
+Table~\ref{tab:multiturn_agent} evaluates a 12-turn growing-context repository-debugging session ($1{,}021\to20{,}128$ prompt tokens, $2{,}420$ output tokens, paged prefix reuse). Calibrated \textsc{LuckyRoute} accelerates decoding by $2.49\times$ over Lossless Kernels ($17.83\to44.32$~tok/s) and $+25.8\%$ over same-engine Uniform Penalty ($35.22$~tok/s), reducing session storage writes/reads by $342.8$~GB ($-23.1\%$) and total wall time by $14.4\%$ ($700.1\to599.2$~s). Because incremental suffix prefill accounts for $78\%$--$88\%$ of turn latency at $20\text{k}$ context, end-to-end wall-time reduction follows Amdahl's law even as decode responsiveness and storage endurance improve substantially.
+
+Table~\ref{tab:m5pro_live} validates portability on the 64~GB Tier-2 testbed ($r{=}0.48$, external NVMe SSD, zero swap growth). Calibrated \textsc{LuckyRoute} accelerates \texttt{NemoChonk-Nano-95B} by $1.44\times$ ($20.98\to30.30$~tok/s, $-41.4\%$ SSD; \texttt{Zero-Shot Online} $1.27\times$, $-17.9\%$ TTFT) and \texttt{Qwen4-35B-A3B} by $1.21\times$ mean ($41.68\to50.33$~tok/s, peak $62.0$~tok/s / $1.44\times$, $-34.8\%$ SSD). Across a $16\text{k}\to512\text{k}$ scaling ladder on 64~GB, \texttt{Qwen4-35B-A3B} sustains zero-swap gains up to $256\text{k}$ ($16\text{k}$: $1.31\times$; $128\text{k}$: $1.48\times$; $256\text{k}$ / $303\text{k}$ tok: $21.6\to25.5$~tok/s, $1.18\times$, $98.4\%$ hit) before reaching the 64~GB physical KV/swap ceiling at $512\text{k}$ ($698{,}914$ tokens, $\sim 7$~tok/s).
+
 \begin{table}[t]
-\centering\small
-\caption{Tier-2 64~GB workstation live A/B across two unmodified \texttt{oQ4e-mtp} models ($r{=}0.48$, zero swap growth).}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Tier-2 64~GB testbed live A/B ($r{=}0.48$, zero swap growth).}
 \label{tab:m5pro_live}
-\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}l c c c c c@{}}
 \toprule
-Tier-2 64~GB Model \& Mode & tok/s & Spdup & TTFT (ms) & Hit \% & SSD (GB) \\
+Model \& Mode & tok/s & Spd & TTFT (ms) & Hit \% & SSD (GB) \\
 \midrule
 \multicolumn{6}{l}{\textit{NemoChonk-Nano-95B (54.5~GB, 3.3~MB/E):}} \\
-Lossless Kernels Only & 20.98 & $1.00\times$ & 3{,}136.5 & 86.20\% & 115.98 \\
-\textbf{Calibrated \textsc{LuckyRoute}} & \textbf{30.30} & $\mathbf{1.44\times}$ & 2{,}788.0 & \textbf{91.42\%} & \textbf{67.95} ($-41.4\%$) \\
-Zero-Shot Online (0 calib.) & 26.68 & $1.27\times$ & \textbf{2{,}575.7} & 86.00\% & 111.95 ($-3.5\%$) \\
+Lossless Kernels & 20.98 & $1.00\times$ & 3{,}136.5 & 86.20\% & 115.98 \\
+\textbf{Calibrated LR} & \textbf{30.30} & $\mathbf{1.44\times}$ & 2{,}788.0 & \textbf{91.42\%} & \textbf{67.95} \\
+Zero-Shot Online & 26.68 & $1.27\times$ & \textbf{2{,}575.7} & 86.00\% & 111.95 \\
 \midrule
 \multicolumn{6}{l}{\textit{Qwen4-35B-A3B (45.0~GB, 1.8~MB/E):}} \\
-Lossless Kernels Only & 41.68 & $1.00\times$ & \textbf{1{,}767.1} & 88.00\% & 49.62 \\
-\textbf{Calibrated \textsc{LuckyRoute}} & \textbf{50.33} & $\mathbf{1.21\times}$ & 2{,}064.7 & \textbf{91.53\%} & \textbf{32.36} ($-34.8\%$) \\
-Zero-Shot Online (0 calib.) & 42.03 & $1.01\times$ & 2{,}115.6 & 88.18\% & 49.94 ($+0.6\%$) \\
+Lossless Kernels & 41.68 & $1.00\times$ & \textbf{1{,}767.1} & 88.00\% & 49.62 \\
+\textbf{Calibrated LR} & \textbf{50.33} & $\mathbf{1.21\times}$ & 2{,}064.7 & \textbf{91.53\%} & \textbf{32.36} \\
+Zero-Shot Online & 42.03 & $1.01\times$ & 2{,}115.6 & 88.18\% & 49.94 \\
 \bottomrule
-\end{tabular}}
+\end{tabular}
 \end{table}
 
-\section{Discussion: Analytical Design-Space Extensions}\label{sec:extensions}
+\section{Analytical Extensions}\label{sec:extensions}
 
-While Sections~\ref{sec:empirical}--\ref{sec:eval} report strictly live hardware measurements, our Lagrangian and batch-union framework extends naturally in three directions whose full hardware-calibrated trace studies and proofs are deferred to Appendices~\ref{app:extensions_eval}--\ref{app:extensions_proofs}:
+While Sections~\ref{sec:background}--\ref{sec:eval} report strictly live hardware measurements, our Lagrangian and batch-union formulation extends in three directions whose proofs and hardware-calibrated trace studies appear in Appendices~\ref{app:extensions_eval}--\ref{app:extensions_proofs}:
 (1)~\textbf{Online Primal-Dual Slot Control:} initializing sensitivity from Pre-LN depth and router susceptibility (mean Spearman $\rho{=}0.9465$ at $t{=}0$) and updating slot shares via Entropic Mirror Descent with KL water-filling projection yields $\mathcal{O}(\sqrt{\log(N)/T})$ regret under exact slot conservation (Theorem~\ref{thm:online_regret});
-(2)~\textbf{Adaptive Burst \& Tree Speculation:} renewal-reward burst sizing paired with tree-generalized batch-union routing preserves Theorem~\ref{thm:monotonicity_main}'s zero-extra-SSD guarantee for arbitrary verify trees ($n_b \le 16$, Theorem~\ref{thm:tree_monotonicity}), preventing naive long-burst drafting from regressing under SSD offload; and
-(3)~\textbf{3-Tier Mixed-Precision RAM:} allocating bytes across 4-bit hot RAM, 2-bit warm RAM, and 4-bit cold SSD yields a shadow-price-free KKT break-even threshold $\tau_{\text{deq}} + q_L/\lambda_{\text{lat}} < (1 - b_2/b_4)\tau_{\text{ssd}}$ (Theorem~\ref{thm:breakeven}) that keeps sensitive shallow layers strictly 4-bit while collapsing the 2-bit tier automatically on high-hit caches.
+(2)~\textbf{Adaptive Burst and Tree Speculation:} renewal-reward burst sizing paired with tree-generalized batch-union routing preserves Theorem~\ref{thm:monotonicity_main}'s zero-extra-I/O guarantee for arbitrary verify trees ($n_b \le 16$, Theorem~\ref{thm:tree_monotonicity}), preventing long-burst drafting from regressing under offloading; and
+(3)~\textbf{Three-Tier Mixed-Precision Residency:} allocating memory across 4-bit hot slots, 2-bit warm slots, and 4-bit cold storage yields a shadow-price-free KKT break-even threshold $\tau_{\text{deq}} + q_L/\lambda_{\text{lat}} < (1 - b_2/b_4)\tau_{\text{ssd}}$ (Theorem~\ref{thm:breakeven}) that keeps sensitive shallow layers strictly 4-bit while automatically collapsing the 2-bit tier when dequantization cost outweighs storage savings.
 
 \input{related_work}
 
 \section{Limitations and Conclusion}\label{sec:concl}
 
-\textbf{Limitations and threats to validity.} (i)~Live measurements span two unified-memory workstation tiers; discrete PCIe GPU/host-RAM servers and Linux NVMe stacks remain future work. (ii)~Dynamic per-step slot resizing, tree-verify attention kernels, and on-disk 2-bit warm shards in \S\ref{sec:extensions} are evaluated via calibrated CPU traces (Appendix~\ref{app:extensions_eval}) rather than live hardware. (iii)~Calibration-free \texttt{Zero-Shot Online} exhibits higher transient perplexity drift than calibrated or \texttt{Elastic-K} modes, and heavy-prefill multi-turn workloads remain bounded by Amdahl's law. Within-model OFF/ON deltas freeze stock engine kernels, quantization formats are held constant within each family, and thermal/swap stability is tracked per run.
+\textbf{Limitations.} (i)~Although our formulation models general fast/slow memory hierarchies, live hardware measurements cover DRAM-to-NVMe workstations; empirical validation on discrete PCIe GPU/host-RAM servers and Linux NVMe stacks remains future work. (ii)~Dynamic per-step slot resizing, tree-verify attention kernels, and on-disk 2-bit warm shards in \S\ref{sec:extensions} are evaluated via calibrated CPU traces (Appendix~\ref{app:extensions_eval}) rather than live runtime kernels. (iii)~Calibration-free \texttt{Zero-Shot Online} exhibits higher transient perplexity drift than calibrated or \texttt{Elastic-K} modes, and heavy-prefill multi-turn workloads remain bounded by Amdahl's law.
 
-\textbf{Conclusion.} \textsc{LuckyRoute} shows that unified-memory workstations can serve frontier SSD-offloaded MoE models at interactive speeds without re-quantizing or mutating base weights. By coupling sensitivity-aware capacity allocation, spectral-redundancy-weighted two-stage batch-union routing, and bias-conditioned lookahead prefetching, it removes the speculative verification I/O wall across four MoE architectures, two hardware tiers, and contexts approaching one million tokens while preserving exact-offload accuracy.
+\textbf{Conclusion.} \textsc{LuckyRoute} demonstrates that memory-oversubscribed MoE language models can be served at interactive speeds under speculative decoding without re-quantizing or mutating base weights. By coupling sensitivity-aware capacity allocation, spectral-redundancy-weighted two-stage batch-union routing, and bias-conditioned lookahead prefetching, it removes the speculative verification I/O wall across diverse sparse MoE architectures, memory budgets, and contexts approaching one million tokens while preserving exact-offload task accuracy.
+
+{\footnotesize
+\bibliographystyle{plain}
+\bibliography{references}
+}
 
 \clearpage
 \appendix
 \input{appendix}
-
-{\small
-\bibliographystyle{plain}
-\bibliography{references}
-}
 
 \end{document}
