@@ -6,10 +6,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="${REPO_DIR:-$(cd "${SCRIPT_DIR}/.." && pwd)}"
-DEFAULT_MODEL_ROOT="$HOME/omlx-models"
-if [[ -d "/Volumes/ACSIS/Model Library/hf" ]]; then
-  DEFAULT_MODEL_ROOT="/Volumes/ACSIS/Model Library/hf"
-fi
+DEFAULT_MODEL_ROOT="${OMLX_MODEL_ROOT:-$HOME/omlx-models}"
 MODEL_REPO="mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
 MODEL_DIR="${MODEL_DIR:-${DEFAULT_MODEL_ROOT}/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp}"
 QWEN_MODEL_REPO="${QWEN_MODEL_REPO:-mlx-community/Qwen4-35B-A3B-oQ4e-mtp}"
@@ -25,8 +22,6 @@ OMLX_BIN="${OMLX_BIN:-}"
 if [[ -z "${OMLX_BIN}" ]]; then
   if [[ -x "$HOME/omlx-m5pro-venv/bin/omlx" ]]; then
     OMLX_BIN="$HOME/omlx-m5pro-venv/bin/omlx"
-  elif [[ -x "/Users/jack/omlx-m5pro-venv/bin/omlx" ]]; then
-    OMLX_BIN="/Users/jack/omlx-m5pro-venv/bin/omlx"
   else
     OMLX_BIN="$(command -v omlx 2>/dev/null || echo omlx)"
   fi
