@@ -98,7 +98,7 @@ def test_format_summary_markdown() -> None:
 def test_dry_run_cli_exit_zero() -> None:
     proc = subprocess.run(
         [
-            "/opt/homebrew/opt/omlx/libexec/bin/python3",
+            sys.executable,
             str(REPO_ROOT / "scripts" / "eval_live_ppl_and_convexity.py"),
             "--dry-run",
         ],
