@@ -22,6 +22,7 @@
 \emergencystretch=1.5em
 
 \newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
 
 \title{\Large\bfseries LuckyRoute: Sensitivity-Aware Capacity Allocation, Routing, and Lookahead Prefetching for Offloaded MoE Inference}
 \author{The LuckyRoute Authors\\\small\url{https://github.com/Luckycat133/LuckyRoute}}
@@ -156,7 +157,16 @@ Algorithm~\ref{alg:batch_union} executes a two-stage pass. Stage~1 computes the 
 \label{thm:monotonicity_main}
 For any layer $L$ and verify batch, Stage~2 of Algorithm~\ref{alg:batch_union} satisfies $U_2 \setminus R_L \subseteq U_1 \setminus R_L$ (zero additional backing-tier reads relative to Stage~1) while monotonically increasing per-token retained unperturbed score $\sum_{e\in I_b} (s_L(b,e)+b_L[e])$ whenever $\mathcal{F}_1 \neq \emptyset$.
 \end{theorem}
-\noindent\textit{Proof sketch.} Clearing penalties on $\mathcal{F}_1$ strictly preserves scores on all external cold experts $e' \notin R_L \cup \mathcal{F}_1$ while non-decreasing scores on $R_L \cup \mathcal{F}_1$; hence no $e' \notin R_L \cup \mathcal{F}_1$ can newly enter top-$k$, and every swap strictly increases unperturbed score mass (Appendix~\ref{app:theorem2}).
+\noindent\textit{Proof sketch.} Clearing penalties on $\mathcal{F}_1$ strictly preserves scores on all external cold experts $e' \notin R_L \cup \mathcal{F}_1$ while non-decreasing scores on $R_L \cup \mathcal{F}_1$; hence no $e' \notin R_L \cup \mathcal{F}_1$ can newly enter top-$k$, and every swap strictly increases unperturbed score mass under non-decreasing rank scales $0 \le \rho_{L,0} \le \dots \le \rho_{L,k-1}$ (Appendix~\ref{app:theorem2}).
+
+\begin{proposition}[Speculative Marginal Shift \& Causal Prefix Reuse]
+\label{prop:causal_union}
+Because full-batch Stage~2 exposes $\mathcal{F}_1(\mathbf{x}_{0..n_b-1})$ to position $b$, the marginal accepted distribution $p_{\text{acc}}(\cdot \mid x_{<b}) = \mathbb{E}_{\mathbf{x}_{>b}^{\text{draft}}}[\tilde{p}_b(\cdot \mid x_{<b}, \mathcal{F}_1, R_L)]$ deviates from exact decoding by at most
+\begin{equation}
+\mathrm{TV}\bigl(p_{\text{acc}}(\cdot \mid x_{<b}),\, p_{\text{exact}}(\cdot \mid x_{<b})\bigr) \le \sqrt{\tfrac{1}{2}\sum_{L=0}^{N-1} K_L\bigl(s_{L,b}^{(1)}\bigr)}.
+\end{equation}
+Restricting Stage~2 reuse to the causal prefix $\mathcal{F}_{1,\le b} = \bigl(\bigcup_{t \le b} I_L^{(1)}(t)\bigr) \setminus R_L$ (implemented with zero extra shared memory via atomic minimum \texttt{first\_pos[e] <= b}) eliminates future-draft coupling identically while preserving Theorem~\ref{thm:monotonicity_main} and $50\%$ of symmetric batch reuse (Appendix~\ref{app:theorem2}).
+\end{proposition}
 
 \begin{algorithm}[t]
 \caption{Two-Stage Speculative Batch-Union Routing (Head~1)}
@@ -187,7 +197,7 @@ Because Head~1 suppresses $70\%$--$80\%$ of unperturbed cold misses, prefetchers
 \hat{z}_{L+m} = z_L + W_{2,L,m}\,\sigma(W_{1,L,m}\,h_L),
 \label{eq:head2}
 \end{equation}
-($W_1 \in \mathbb{R}^{64 \times d}$, $W_2 \in \mathbb{R}^{E \times 64}$), trained strictly on Head~1's surviving misses. Conditioning lifts $m{=}1$ surviving-miss F1 to $74.60\%$ across 40 layers (up to $+21.1\%$ at attention boundaries) and cuts $0.0$-ULP lossless cold misses by $21.2\%$--$25.1\%$ (Table~\ref{tab:head2}).
+($W_1 \in \mathbb{R}^{64 \times d}$, $W_2 \in \mathbb{R}^{E \times 64}$), trained strictly on Head~1's surviving misses and exported sparsely only for source layers exceeding a validation F1-gain gate ($\ge 0.005$, e.g., $8/27$ active pairs / $4.39$~MB on NemoChonk-Nano-95B). Conditioning lifts $m{=}1$ surviving-miss F1 to $74.60\%$ across 40 layers (up to $+21.1\%$ at attention boundaries) and cuts $0.0$-ULP lossless cold misses by $21.2\%$--$25.1\%$ (Table~\ref{tab:head2}).
 
 \section{Prototype Implementation}\label{sec:system}
 
@@ -220,7 +230,7 @@ LuckyRoute (Speed) & 56.5 [48.4, 64.6] & 30.4 & $\mathbf{44.6}$ (2.3~GiB) & 45.5
 
 While \textsc{LuckyRoute} maps directly to any tiered-memory accelerator (e.g., CUDA warp reductions with async pinned PCIe H2D streams), we implement a reversible prototype atop the open-source Metal/MLX engine \texttt{oMLX} for DRAM-to-NVMe offloading:
 \begin{itemize}
-\item \textbf{Single-threadgroup GPU router ($<$10~$\mu$s/layer).} Stage~1 selection, 32-lane SIMD-group bitmask union reduction, \texttt{has\_cold} fast-exit, Stage~2 re-selection, and unperturbed weight normalization execute within one threadgroup ($n_b \le 16$) with zero global scratch buffers and zero host--device synchronization (Appendix~\ref{app:kernel}).
+\item \textbf{Single-threadgroup GPU router ($<$10~$\mu$s/layer).} Stage~1 selection, 32-lane SIMD-group bitmask union reduction (or atomic \texttt{first\_pos[e] <= b} causal prefix mode via \texttt{OMLX\_HOTROUTE\_CAUSAL\_UNION}), \texttt{has\_cold} fast-exit, Stage~2 re-selection, and unperturbed weight normalization execute within one threadgroup ($n_b \le 16$) with zero global scratch buffers and zero host--device synchronization (Appendix~\ref{app:kernel}); prefill chunks ($n_b > 16$) bypass directly to exact native routing.
 \item \textbf{Direct-I/O discipline.} Expert file descriptors enforce \texttt{F\_RDAHEAD=0} and \texttt{F\_NOCACHE=1} to prevent OS read amplification and page-cache eviction; mmap embedding tables use \texttt{MADV\_RANDOM} with page-aligned \texttt{MADV\_WILLNEED} prefetching ($16.53\times$ speedup on $98.3$~GB cold lookups).
 \item \textbf{Exact-warmup invariant and reversible bridge.} Non-empty \texttt{cache.free} forces $0.0$-ULP exact routing during cold cache fill. A CLI bridge (\texttt{luckyroute install-omlx}) patches five call sites with SHA-256 backups and byte-exact uninstall; standalone $0.0$-ULP engine kernels remain isolated in evaluation (\S\ref{sec:rq1}).
 \end{itemize}
@@ -335,7 +345,7 @@ Qwen4-35B-A3B ($r{=}0.48$) HE-40 / GSM-40 & 38/40 / 38/40 & 58.2 / 62.5 & $\math
 \begin{table*}[t]
 \centering\scriptsize
 \setlength{\tabcolsep}{3.5pt}
-\caption{Live 2{,}048-token \texttt{WikiText-2} test Perplexity, full-vocabulary KL, Top-1/Top-5 agreement, and cold-miss reduction ($r{=}0.48$ decode/verify regime) alongside prior-art and 2-bit Trellis baselines.}
+\caption{Live 2{,}048-token \texttt{WikiText-2} test Perplexity, full-vocabulary KL, Top-1/Top-5 agreement, and cold-miss reduction ($r{=}0.48$ decode/verify regime) alongside uniform-penalty, margin-only CECAR routing ablation (without dual-MLP eviction scoring or rank truncation), and 2-bit trellis baselines.}
 \label{tab:ppl_prior_art}
 \begin{tabular}{@{}l c c c c c@{}}
 \toprule
@@ -343,13 +353,13 @@ Model \& Policy (2{,}048 WikiText-2 Test Tokens) & PPL ($\Delta$ vs.\ Exact) & F
 \midrule
 \multicolumn{6}{l}{\textit{DeepSeek-V4.1 cold-tail validation-warmed regime (Exact PPL $= 2.9953$, $20.64\%$ miss) vs.\ 2-bit Trellis:}} \\
 2-bit Trellis (\texttt{oQ2h}, stock \texttt{oMLX 0.8.9}, $r{=}0.80$) & 3.1578 ($\mathbf{+5.43\%}$) & --- & --- & --- & 2-bit \\
-Uniform Penalty~\cite{skliar2024cachecond} / CECAR~\cite{kim2026cecar} ($\delta/\tau{=}0.40$) & 3.0886 / 3.0785 ($+3.12 / 2.78\%$) & 0.1038 / 0.1029 & 92.4 / 92.7\% & 6.48 / 6.74\% & Exact \\
+Uniform~\cite{skliar2024cachecond} / Margin-only (CECAR abl.~\cite{kim2026cecar}) & 3.0886 / 3.0785 ($+3.12 / 2.78\%$) & 0.1038 / 0.1029 & 92.4 / 92.7\% & 6.48 / 6.74\% & Exact \\
 \textsc{LuckyRoute} Iso-Miss / Entropy-Gated & 3.0854 / 3.0849 ($+3.01 / 2.99\%$) & $\mathbf{0.0829}$ / 0.0896 & $\mathbf{93.16\%}$ / 99.41\% & 8.41 / 7.55\% & Exact \\
 \midrule
 \multicolumn{6}{l}{\textit{DeepSeek-V4.1 warmed full-stack GPU regime ($r{=}0.48$, Exact PPL $= 2.9953$, $10.71\%$ exact miss):}} \\
 \textbf{Elastic-K (Fetch / Sub / Drop)} & $\mathbf{2.9859}$ ($\mathbf{-0.31\%}$) & $\mathbf{0.0486}$ ($\mathbf{-27.3\%}$) & $\mathbf{94.73\%}$ / $\mathbf{99.80\%}$ & 8.23\% & Exact \\
 \textbf{Calibrated \textsc{LuckyRoute}} & $\mathbf{3.0329}$ ($\mathbf{+1.26\%}$) & $\mathbf{0.0549}$ ($\mathbf{-17.9\%}$) & 93.16\% / 99.71\% & 3.34\% & Exact \\
-Margin-Bounded CECAR / Uniform ($\delta{=}0.40$) & 3.0393 / 3.0498 ($+1.47 / 1.82\%$) & 0.0668 / 0.0704 & 93.07\% / 99.56\% & 2.59 / 2.63\% & Exact \\
+Margin-only (CECAR abl.) / Uniform ($\delta{=}0.40$) & 3.0393 / 3.0498 ($+1.47 / 1.82\%$) & 0.0668 / 0.0704 & 93.07\% / 99.56\% & 2.59 / 2.63\% & Exact \\
 Zero-Shot Online (0 offline calibration) & 3.1917 ($+6.56\%$) & 0.1104 & 92.38\% / 99.07\% & 3.68\% & Exact \\
 \midrule
 \multicolumn{6}{l}{\textit{Cross-architecture decode-step \texttt{WikiText-2} ($r{=}0.48$, 4-token verify steps, identical token IDs):}} \\
@@ -364,7 +374,7 @@ GLM-5.3-Flash: Exact $\to$ \textbf{Calibrated} & 3.0185 $\to$ 3.3343 ($+10.46\%$
 
 Table~\ref{tab:quality} reports zero-steering paired accuracy over 708 tasks (HumanEval, GSM8K, NIAH, stratified \texttt{MATH-500}, EvalPlus \texttt{MBPP+}). Exact two-sided McNemar $p \ge 0.45$ across every benchmark. DeepSeek-V4.1 pools $438/468$ ($93.59\%$) vs.\ $440/468$ ($94.02\%$) exact, tying \texttt{MATH-500} level-by-level ($85/100$, L5 $15/20$, $p{=}1.000$) at $2.40\times$ speedup; GLM-5.3-Flash ($75/80$, $1.91\times$--$2.22\times$), NemoChonk-Nano-95B ($76/80$), and Qwen4-35B-A3B ($76/80$) all yield $p{=}1.000$.
 
-Table~\ref{tab:ppl_prior_art} evaluates live decode-step \texttt{WikiText-2} perplexity and full-vocabulary KL ($2{,}048$ tokens, $4\times512$ chunks). On DeepSeek-V4.1, \texttt{Elastic-K} achieves the lowest KL ($0.0486$, $\Delta\text{PPL}{=}{-}0.31\%$, Top-5 $99.80\%$), cutting KL by $27.3\%$ vs.\ CECAR~\cite{kim2026cecar} and $30.9\%$ vs.\ Uniform Penalty~\cite{skliar2024cachecond}; Calibrated \textsc{LuckyRoute} cuts cold misses $68.8\%$ at $+1.26\%~\Delta\text{PPL}$ (vs.\ $+5.43\%$ for 2-bit trellis). Across the other architectures, calibrated routing cuts cold misses $66.8\%$--$77.4\%$ while sustaining $98.78\%$--$99.95\%$ Top-5 agreement ($\text{KL}{=}0.0111$, $\Delta\text{PPL}{=}{+}0.84\%$ on NemoChonk-Nano-95B; $\text{KL}{=}0.0233$, $\Delta\text{PPL}{=}{+}0.54\%$ in Online mode on Qwen4-35B-A3B).
+Table~\ref{tab:ppl_prior_art} evaluates live decode-step \texttt{WikiText-2} perplexity and full-vocabulary KL ($2{,}048$ tokens, $4\times512$ chunks). On DeepSeek-V4.1, \texttt{Elastic-K} achieves the lowest KL ($0.0486$, $\Delta\text{PPL}{=}{-}0.31\%$, Top-5 $99.80\%$), cutting KL by $27.3\%$ vs.\ the margin-only CECAR routing ablation~\cite{kim2026cecar} and $30.9\%$ vs.\ Uniform Penalty~\cite{skliar2024cachecond}; Calibrated \textsc{LuckyRoute} cuts cold misses $68.8\%$ at $+1.26\%~\Delta\text{PPL}$ (vs.\ $+5.43\%$ for 2-bit trellis). Notably, \texttt{Elastic-K}'s higher fidelity yields higher speculative acceptance ($3.18$ vs.\ $2.80$ tok/cyc in five-mode sweeps) yet $6.3\%$ lower throughput ($36.3$ vs.\ $38.8$~tok/s), because retaining \texttt{Fetch} on mid-margin cold experts increases per-cycle misses by $9.5\%$--$54.0\%$ and extends cycle latency by $16.6\%$--$37.4\%$. Across the other architectures, calibrated routing cuts cold misses $66.8\%$--$77.4\%$ while sustaining $98.78\%$--$99.95\%$ Top-5 agreement ($\text{KL}{=}0.0111$, $\Delta\text{PPL}{=}{+}0.84\%$ on NemoChonk-Nano-95B; $\text{KL}{=}0.0233$, $\Delta\text{PPL}{=}{+}0.54\%$ in Online mode on Qwen4-35B-A3B).
 
 \begin{table*}[b]
 \centering\scriptsize

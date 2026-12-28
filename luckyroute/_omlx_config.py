@@ -51,6 +51,8 @@ ENV_ENTROPY_GATE = "OMLX_HOTROUTE_ENTROPY_GATE"
 ENV_ZERO_SHOT_ONLINE = "OMLX_HOTROUTE_ZERO_SHOT_ONLINE"
 ENV_CLIQUE_PREFETCH = "OMLX_HOTROUTE_CLIQUE_PREFETCH"
 ENV_ELASTIC_K = "OMLX_HOTROUTE_ELASTIC_K"
+ENV_PREFILL_BYPASS_NB = "OMLX_HOTROUTE_PREFILL_BYPASS_NB"
+ENV_CAUSAL_UNION = "OMLX_HOTROUTE_CAUSAL_UNION"
 
 _TRUTHY_ENV = frozenset({"1", "true", "yes", "on"})
 _FALSY_ENV = frozenset({"0", "false", "no", "off"})
@@ -132,6 +134,8 @@ class HotRouteConfig:
     head2_manifest_path: Optional[Path] = None
     # MoE-Spec-inspired speculative verify-batch co-design
     batch_union: bool = False  # 2-stage batch-union free-ride routing when nb > 1
+    causal_batch_union: bool = False  # strict causal prefix union (first_pos[e] <= b)
+    prefill_bypass_threshold: int = 16  # bypass penalty/union when nb > threshold (<=0 disables)
     spec_anchor_scale: float = 0.85  # lighter penalty on guaranteed anchor token b=0
     spec_pos_slope: float = 0.15  # incremental penalty slope per speculative draft position b>=1
     # Rank-aware protection (e.g. [0.6, 1.0, 1.0, 1.0, 1.0, 1.0] protects dominant rank-0 expert)

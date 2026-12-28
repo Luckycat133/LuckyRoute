@@ -24,7 +24,7 @@ The profiler emits a normalized hardware vector $\mathbf{fp} \in \mathbb{R}^d$ a
 
 Keyed by `(hardware_profile, model_family, workload_regime)`:
 - Loads warm-start priors from a local/shared policy store populated by previously validated `(hardware_profile, model_family)` runs.
-- Updates the numerical policy vector $\theta \in \Theta_{\text{safe}}$ using low-overhead contextual bandit (LinUCB), CMA-ES, or online primal-dual steps over:
+- Updates the numerical policy vector $\theta \in \Theta_{\text{safe}}$ using **SafeOpt** (pessimistic GP/linear upper confidence bound $\widehat{\mathrm{KL}}(\theta) + \beta_t \hat{\sigma}(\theta) \le \tau_{\text{kl}}$, avoiding unconstrained LinUCB KL violations during exploration) or online primal-dual steps with 1--2\% asynchronous shadow counterfactual probing over:
   - **Memory layout**: per-layer resident slot counts (`Head 0`) and `4-bit Hot / 2-bit Warm / 4-bit Cold SSD` byte split (`TieredPrecisionAllocator`).
   - **Prefetch thresholds**: lookahead horizon (`m = 1, 2`), score cutoffs (`min_score_L1`, `min_score_L2`), per-layer prefetch cap, and co-activation clique eviction weights (`CoActivationCliqueCache`).
   - **Routing & speculation**: depth-tapered cold penalties, entropy gate strength, 3-action Elastic-K thresholds (`lam_ram`, `lam_ssd`, `k_min`), and speculative draft burst width (`AdaptiveBurstController`).
@@ -32,15 +32,15 @@ Keyed by `(hardware_profile, model_family, workload_regime)`:
 
 ### Layer 3 — LuckyRoute Runtime Actuators (Serving Hot Path)
 
-Existing LuckyRoute primitives (`HotRouteRuntime`, `<10 us/layer` single-threadgroup Metal kernels, `DirectLogitRes`, `OnlineSelfCalibratingLuckyRoute`, `TieredPrecisionAllocator`, `AdaptiveBurstController`, `route_elastic_batch_union_metal`) read $\theta$ through a double-buffered atomic pointer swap at `< 1%` control-plane overhead.
+Existing LuckyRoute primitives (`HotRouteRuntime`, `<10 us/layer` single-threadgroup Metal kernels, `DirectLogitRes`, `OnlineSelfCalibratingLuckyRoute`, `TieredPrecisionAllocator`, `AdaptiveBurstController`, `route_elastic_batch_union_metal`) read $\theta$ through a double-buffered atomic pointer swap **strictly at decode-step boundaries** (never mid-forward across layers, preserving cross-layer `slot_table` consistency) at `< 1%` control-plane overhead.
 
 ---
 
 ## 2. Safety Bounds & Automatic Rollback
 
 1. **Bounded Parameter Space ($\Theta_{\text{safe}}$)**: Enforces hard invariants on shallow-layer zero/low penalty bounds, Rank-0 and anchor-token protection floors, wired-RAM byte ceiling, and non-negative depth monotonicity. Kernel source and model weights are read-only.
-2. **Held-Out Replay Gate**: Before promoting a candidate snapshot $\theta'$, the controller scores it on a short held-out replay window and requires $\mathrm{KL}(P_{\theta'} \| P_{\text{base}}) \le \tau_{\text{kl}}$ and $\Delta\mathrm{PPL} \le \tau_{\text{ppl}}$.
-3. **Sliding-Window Watchdog Rollback**: Live telemetry monitors `(tok/s, TTFT, miss_rate, MTP accept_rate, router_entropy)`. If throughput or acceptance drops beyond tolerance across $k$ consecutive windows, the runtime reverts atomically to the last verified snapshot $\theta^\star$ and marks the `(fp, theta')` region infeasible.
+2. **Held-Out Replay Gate ($\ge 2{,}048$ tokens or SPRT)**: Before promoting a candidate snapshot $\theta'$, the controller scores it on a held-out replay window of at least $2{,}048$ tokens (or via a Sequential Probability Ratio Test, avoiding high-variance false negatives observed on 256-token probes) and requires $\mathrm{KL}(P_{\theta'} \| P_{\text{base}}) \le \tau_{\text{kl}}$ and $\Delta\mathrm{PPL} \le \tau_{\text{ppl}}$.
+3. **Sliding-Window Watchdog Rollback**: Live telemetry monitors `(tok/s, TTFT, miss_rate, MTP accept_rate, router_entropy)`. If throughput or acceptance drops beyond tolerance across $k$ consecutive windows, the runtime reverts atomically at the next decode-step boundary to the last verified snapshot $\theta^\star$ and marks `(fp, regime_cluster, theta')` infeasible with an exponentially decaying TTL (preventing permanent cross-regime blacklisting).
 
 ---
 

@@ -70,7 +70,7 @@ shadow price $\mu^\star$ for every layer $L$:
     &
     \frac{\partial K_L}{\partial C_L}(C_L^\star,\delta_L^\star)
     + \lambda \frac{\partial M_L}{\partial C_L}(C_L^\star,\delta_L^\star)
-    + \mu^\star = 0,
+    + \mu^\star - \nu_L^{-} + \nu_L^{+} = 0,
     \label{eq:kkt-c}\\
     &
     \frac{\partial K_L}{\partial \delta_L}(C_L^\star,\delta_L^\star)
@@ -219,8 +219,8 @@ Because shallow layers carry the dominant routing mass (largest $s$ for a
 given capacity) and $\rho \gg 1$, the inequality holds strictly, so total KL
 strictly decreases.
 
-For misses, $M_L(C_L)$ is monotonically non-increasing and concave in
-$C_L$ (diminishing returns: each additional resident slot yields fewer
+For misses, $M_L(C_L)$ is monotonically non-increasing and convex in
+$C_L$ ($\partial M_L/\partial C_L \le 0$, $\partial^2 M_L/\partial C_L^2 \ge 0$, reflecting diminishing marginal returns: each additional resident slot yields fewer
 avoided SSD fetches).  Deep layers under \textsc{LuckyRoute} are over-provisioned
 by stock trace-only slot allocators ($L24$--$L39$ receive 232--240 of 384 slots despite $238\times$
 lower KL sensitivity), placing them on the flat tail of their miss curve where
@@ -308,7 +308,7 @@ rank weight (Rank-0 protection via \texttt{rank0\_scales}).  Let
 \end{equation}
 
 be the union of distinct experts selected across the batch, and let
-$\mathcal{F}_1 = U_1 \cap \{ e : \text{token } b \text{ committed to fetch } e \}$ be the
+$\mathcal{F}_1 = U_1 \setminus R_L$ be the
 subset of Stage-1 cold experts actually fetched from SSD.
 
 % ----------------------------------------------------------------------------
@@ -369,13 +369,15 @@ logic in a single threadgroup (\texttt{luckyroute/metal\_kernels.py}).
 
     \textbf{Case 2: $e \notin \mathcal{F}_1$.}  Then $\mathrm{pen}^{(2)}_L(e) =
     \mathrm{pen}^{(1)}_L(e)$, so $u^{(2)}_b(e) = u^{(1)}_b(e)$ and $e$'s
-    selection status is unchanged.  Moreover, suppose for contradiction that
+    selection status is unchanged.  Assume non-decreasing rank scales
+    $0 \le \rho_{L,0} \le \dots \le \rho_{L,k-1}$ (as enforced by Rank-0
+    protection).  Suppose for contradiction that
     some token $b$ selects $e \in (U_2 \setminus R_L) \setminus (U_1 \setminus R_L)$
     at greedy rank $j$.  Because the per-token penalty satisfies
     $\mathrm{pen}^{(2)}_L \le \mathrm{pen}^{(1)}_L$ pointwise over $\mathcal{E}_L$
     (zeroed on $R_L \cup \mathcal{F}_1$ and unchanged elsewhere), every expert in
     $R_L \cup \mathcal{F}_1$ has a weakly higher effective score in Stage~2 than
-    in Stage~1, while $e$ retains its exact Stage-1 score.  By induction over
+    in Stage~1 at every rank $r \le j$, while $e$ retains its exact Stage-1 score.  By induction over
     ranks $r = 0, \dots, k-1$, the set of experts in $R_L \cup \mathcal{F}_1$
     that displaced or ranked ahead of $e$ in Stage~1 continues to dominate or
     tie-break ahead of $e$ in Stage~2, contradicting that $e$ enters
@@ -419,6 +421,21 @@ unchanged or smaller.  Hence Stage 2 achieves
 Stage 1.  This is the ``free-ride'' property: once any token in the batch pays
 the SSD cost to warm expert $e$, every other token in the same batch uses $e$
 at zero marginal I/O cost.
+
+% ----------------------------------------------------------------------------
+\subsection{Proof of Proposition~\ref{prop:causal_union}: Speculative Marginal Shift \& Causal Prefix Reuse}
+\label{app:theorem2:causal}
+
+Under full-batch Stage~2, the committed cold union $\mathcal{F}_1(\mathbf{x}_{0..n_b-1})$ depends on future draft tokens $\mathbf{x}_{>b}^{\text{draft}} \sim r(\cdot \mid x_{<b})$, so standard speculative rejection sampling accepts from the marginalized mixture $p_{\text{acc}}(\cdot \mid x_{<b}) = \mathbb{E}_{\mathbf{x}_{>b}^{\text{draft}}}[\tilde{p}_b(\cdot \mid x_{<b}, \mathcal{F}_1, R_L)]$. By convexity of total variation distance, Pinsker's inequality, Jensen's inequality, and Stage-2 substitution monotonicity $s_{L,b}^{(2)} \le s_{L,b}^{(1)}$ under the additive layer-KL surrogate $\sum_{L=0}^{N-1} K_L(s_{L,b})$,
+\begin{align}
+\mathrm{TV}\bigl(p_{\text{acc}},\, p_{\text{exact}}\bigr)
+&\le \mathbb{E}_{\mathbf{x}_{>b}^{\text{draft}}}\!\left[\mathrm{TV}\bigl(\tilde{p}_b(\cdot \mid \mathcal{F}_1),\, p_{\text{exact}}\bigr)\right] \nonumber\\
+&\le \mathbb{E}\!\left[\sqrt{\tfrac{1}{2} D_{\mathrm{KL}}\bigl(p_{\text{exact}} \,\|\, \tilde{p}_b\bigr)}\right] \nonumber\\
+&\le \sqrt{\tfrac{1}{2}\sum_{L=0}^{N-1} K_L\bigl(s_{L,b}^{(1)}\bigr)}.
+\end{align}
+By the triangle inequality, the maximum conditional swing across any two draft suffixes $\mathbf{x}_{>b}, \mathbf{x}'_{>b}$ is at most $\sqrt{2\sum_{L=0}^{N-1} K_L(s_{L,b}^{(1)})}$.
+
+Restricting Stage~2 penalty clearance to the causal prefix $\mathcal{F}_{1,\le b} = \bigl(\bigcup_{t \le b} I_L^{(1)}(t)\bigr) \setminus R_L$ makes $\tilde{p}_b$ strictly measurable with respect to $x_{\le b}$ (zero dependence on $\mathbf{x}_{>b}^{\text{draft}}$), restoring exact Markov prefix invariance. Because $\mathcal{F}_{1,\le b} \subseteq \mathcal{F}_1$ for every $b$, Stage-2 monotonicity $U_2 \setminus R_L \subseteq U_1 \setminus R_L$ holds identically. In \texttt{hotroute\_spec\_batch\_union}, replacing \texttt{picked[E]} with \texttt{atomic\_uint first\_pos[E]} (same $4E$-byte threadgroup footprint, initialized to \texttt{0xFFFFFFFFu}, updated via \texttt{atomic\_fetch\_min\_explicit} in Stage~1, tested via \texttt{first\_pos[e] <= b} in Stage~2) implements causal prefix reuse with zero extra shared memory and zero extra barriers; under exchangeable token distributions, position $b$ sees $b$ prior positions out of $n_b - 1$ peers, preserving $\frac{1}{n_b}\sum_{b=0}^{n_b-1} \frac{b}{n_b-1} = \frac{1}{2}$ ($50\%$) of full-batch reuse. \hfill$\square$
 
 % ============================================================================
 \section{Fused Metal Kernel Analysis (\texttt{hotroute\_spec\_batch\_union})}
@@ -686,8 +703,8 @@ In Figure~\ref{fig:tiered_pareto} and Table~\ref{tab:tiered_precision}, on 40-la
 \subsection{Proof sketch of Theorem~\ref{thm:online_regret} (Online Primal-Dual Regret)}
 \label{app:theorem_online}
 Part~(1) follows from the KKT optimality of KL water-filling projection $c_L(\nu^\star) = \operatorname{clip}(\nu^\star \tilde{c}_L, c_{\min}, c_{\max})$ onto the box-constrained simplex $\mathcal{C}$ and the feasibility of Hamilton largest-remainder rounding on integer bounds $[c_{\min}, c_{\max}]$, yielding $\sum_{L=0}^{N-1} C_L(t) = C_{\mathrm{tot}}$ and $|C_L(t) - c_L(t)| < 1$ at every step $t$.
-Part~(2) applies the standard three-point Bregman mirror descent inequality for negative-entropy mirror map $\psi(x) = \sum_L x_L \log x_L$ ($1$-strongly convex w.r.t.\ $\|\cdot\|_1$ by Pinsker's inequality), telescoping $\sum_{t=0}^{T-1}\eta_t^{-1}\bigl(D_{\mathrm{KL}}(x^\star \| x^{(t)}) - D_{\mathrm{KL}}(x^\star \| x^{(t+1)})\bigr)$ with $D_{\mathrm{KL}}(x^\star \| x^{(0)}) \le \log N$ and $\sum_{t=1}^T t^{-1/2} \le 2\sqrt{T}$, giving average primal regret $\mathcal{O}(\sqrt{\log(N)/T})$.
-Part~(3) applies online exponentiated gradient ascent on the dual potential $\log(\lambda_{\max}/\lambda_{\min})$ under bounded miss-rate residuals $|M_t - M_{\mathrm{target}}| \le 1$, yielding $\mathcal{O}(1/\sqrt{T})$ average miss-budget violation. \hfill$\square$
+Part~(2) applies the standard three-point Bregman mirror descent inequality for negative-entropy mirror map $\psi(x) = \sum_L x_L \log x_L$ ($1$-strongly convex w.r.t.\ $\|\cdot\|_1$ by Pinsker's inequality), telescoping $\sum_{t=0}^{T-1}\eta_t^{-1}\bigl(D_{\mathrm{KL}}(x^\star \| x^{(t)}) - D_{\mathrm{KL}}(x^\star \| x^{(t+1)})\bigr)$ with $D_{\mathrm{KL}}(x^\star \| x^{(0)}) \le \log N$ and $\sum_{t=1}^T t^{-1/2} \le 2\sqrt{T}$, giving average primal regret $\mathcal{O}(\sqrt{\log(N)/T})$ under full-information (or unbiased counterfactual-probed) gradient feedback.
+Part~(3) assumes strict feasibility (Slater's condition: there exists $c^{\circ} \in \mathcal{C}$ with $M(c^{\circ}) < M_{\mathrm{target}}$) and applies online exponentiated gradient ascent on the dual potential $\log(\lambda_{\max}/\lambda_{\min})$ under bounded miss-rate residuals $|M_t - M_{\mathrm{target}}| \le 1$, yielding $\mathcal{O}(1/\sqrt{T})$ average miss-budget violation. \hfill$\square$
 
 \subsection{Proof sketch of Theorem~\ref{thm:tree_monotonicity} (Tree Batch-Union Free-Ride Monotonicity)}
 \label{app:theorem_tree}

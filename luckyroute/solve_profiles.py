@@ -41,9 +41,12 @@ MEASURED_EXACT_KL_D035: Dict[int, float] = {
 }
 
 
+DEFAULT_KL_GAMMA = 2.361
+
 def build_optimal_profiles(
     data_dir: Path = DATA_DIR,
     out_path: Path = ARTIFACTS_DIR / "deepseek_v41_profiles_v2.json",
+    kl_gamma: float = DEFAULT_KL_GAMMA,
 ) -> Dict:
     data_dir = Path(data_dir)
     out_path = Path(out_path)
@@ -98,7 +101,7 @@ def build_optimal_profiles(
         ref_kl = layer_kl_d035[lid]
         # Quadratic KL growth with saved misses (captures steep tail cost of extreme deltas)
         kls = [
-            float(ref_kl * ((max(m0 - m_d, 0.0) / ref_sv) ** 2.0)) if m0 > m_d else 0.0
+            float(ref_kl * ((max(m0 - m_d, 0.0) / ref_sv) ** float(kl_gamma))) if m0 > m_d else 0.0
             for m_d in miss_grid[lid]
         ]
         curves.append(
