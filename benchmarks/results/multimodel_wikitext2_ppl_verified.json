@@ -1,0 +1,155 @@
+{
+  "out_prefix": "multimodel_wikitext2_ppl_verified",
+  "resident_fraction": 0.48,
+  "chunks": 4,
+  "chunk_tokens": 512,
+  "models": {
+    "qwen4": {
+      "model_id": "Qwen4-35B-A3B-oQ4e-mtp",
+      "model_type": "qwen4_moe",
+      "bundle_dir": "/Users/Shared/projects/LuckyRoute/artifacts/bundles/Qwen4-35B-A3B-oQ4e-mtp_r48",
+      "modes": {
+        "exact": {
+          "tokens_evaluated": 2048,
+          "chunks": 4,
+          "mean_nll": 1.988229,
+          "ppl": 7.3026,
+          "wall_s": 29.49,
+          "offload_stats": {
+            "delta_hits": 370458,
+            "delta_misses": 18401,
+            "hit_rate_pct": 95.27
+          }
+        },
+        "calibrated_luckyroute": {
+          "tokens_evaluated": 2048,
+          "chunks": 4,
+          "mean_nll": 2.03958,
+          "ppl": 7.6874,
+          "kl_mean": 0.111964,
+          "top1_agree_pct": 88.18,
+          "top5_agree_pct": 99.27,
+          "wall_s": 30.86,
+          "offload_stats": {
+            "delta_hits": 377911,
+            "delta_misses": 5276,
+            "hit_rate_pct": 98.62
+          }
+        },
+        "zero_shot_online": {
+          "tokens_evaluated": 2048,
+          "chunks": 4,
+          "mean_nll": 1.993606,
+          "ppl": 7.342,
+          "kl_mean": 0.023278,
+          "top1_agree_pct": 92.63,
+          "top5_agree_pct": 99.85,
+          "wall_s": 32.99,
+          "offload_stats": {
+            "delta_hits": 370813,
+            "delta_misses": 18234,
+            "hit_rate_pct": 95.31
+          }
+        }
+      }
+    },
+    "nano95": {
+      "model_id": "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
+      "model_type": "mistral_large5",
+      "bundle_dir": "/Users/Shared/projects/LuckyRoute/artifacts/bundles/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp_r48",
+      "modes": {
+        "exact": {
+          "tokens_evaluated": 2048,
+          "chunks": 4,
+          "mean_nll": 2.06689,
+          "ppl": 7.9002,
+          "wall_s": 32.76,
+          "offload_stats": {
+            "delta_hits": 349764,
+            "delta_misses": 24369,
+            "hit_rate_pct": 93.49
+          }
+        },
+        "calibrated_luckyroute": {
+          "tokens_evaluated": 2048,
+          "chunks": 4,
+          "mean_nll": 2.075263,
+          "ppl": 7.9666,
+          "kl_mean": 0.011116,
+          "top1_agree_pct": 96.39,
+          "top5_agree_pct": 99.95,
+          "wall_s": 31.7,
+          "offload_stats": {
+            "delta_hits": 364743,
+            "delta_misses": 5440,
+            "hit_rate_pct": 98.53
+          }
+        },
+        "zero_shot_online": {
+          "tokens_evaluated": 2048,
+          "chunks": 4,
+          "mean_nll": 2.06689,
+          "ppl": 7.9002,
+          "kl_mean": 0.0,
+          "top1_agree_pct": 100.0,
+          "top5_agree_pct": 100.0,
+          "wall_s": 39.75,
+          "offload_stats": {
+            "delta_hits": 350529,
+            "delta_misses": 23604,
+            "hit_rate_pct": 93.69
+          }
+        }
+      }
+    },
+    "glm53": {
+      "model_id": "Jundot-GLM-5.3-Flash-oQ4e-mtp",
+      "model_type": "glm5_next",
+      "bundle_dir": "/Users/Shared/projects/LuckyRoute/artifacts/bundles/Jundot-GLM-5.3-Flash-oQ4e-mtp_r48",
+      "modes": {
+        "exact": {
+          "tokens_evaluated": 2048,
+          "chunks": 4,
+          "mean_nll": 1.104775,
+          "ppl": 3.0185,
+          "wall_s": 982.42,
+          "offload_stats": {
+            "delta_hits": 397873,
+            "delta_misses": 71134,
+            "hit_rate_pct": 84.83
+          }
+        },
+        "calibrated_luckyroute": {
+          "tokens_evaluated": 2048,
+          "chunks": 4,
+          "mean_nll": 1.204265,
+          "ppl": 3.3343,
+          "kl_mean": 0.185242,
+          "top1_agree_pct": 87.11,
+          "top5_agree_pct": 98.78,
+          "wall_s": 932.24,
+          "offload_stats": {
+            "delta_hits": 433583,
+            "delta_misses": 22979,
+            "hit_rate_pct": 94.97
+          }
+        },
+        "zero_shot_online": {
+          "tokens_evaluated": 2048,
+          "chunks": 4,
+          "mean_nll": 1.104775,
+          "ppl": 3.0185,
+          "kl_mean": 0.0,
+          "top1_agree_pct": 100.0,
+          "top5_agree_pct": 100.0,
+          "wall_s": 1098.0,
+          "offload_stats": {
+            "delta_hits": 397699,
+            "delta_misses": 71308,
+            "hit_rate_pct": 84.8
+          }
+        }
+      }
+    }
+  }
+}

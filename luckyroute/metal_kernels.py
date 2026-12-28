@@ -20,10 +20,10 @@ _BATCH_UNION_SRC = r"""
     const uint tid = thread_index_in_threadgroup;
     const uint nthreads = threads_per_threadgroup.x;
 
-    threadgroup uint picked[NE];
+    threadgroup atomic_uint first_pos[NE];
     threadgroup uint has_cold;
     for (uint e = tid; e < uint(NE); e += nthreads) {
-        picked[e] = 0u;
+        atomic_store_explicit(&first_pos[e], 0xFFFFFFFFu, memory_order_relaxed);
     }
     if (tid == 0) has_cold = 0u;
     threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -75,7 +75,7 @@ _BATCH_UNION_SRC = r"""
         }
         chosen[k] = bi;
         if (lane == 0 && bi < NE) {
-            picked[bi] = 1u;
+            atomic_fetch_min_explicit(&first_pos[bi], b, memory_order_relaxed);
             if (slot_table[bi] < 0) has_cold = 1u;
         }
         #pragma clang loop unroll(full)
@@ -94,7 +94,9 @@ _BATCH_UNION_SRC = r"""
         for (int i = 0; i < PER; ++i) {
             const uint e = lane + 32u * uint(i);
             if (e < uint(NE)) {
-                pen2[i] = (slot_table[e] >= 0 || picked[e] != 0u) ? 0.0f : pen1[i];
+                const uint fp = atomic_load_explicit(&first_pos[e], memory_order_relaxed);
+                const bool is_free = (slot_table[e] >= 0) || ((CAUSAL_UNION != 0) ? (fp <= b) : (fp != 0xFFFFFFFFu));
+                pen2[i] = is_free ? 0.0f : pen1[i];
             } else {
                 pen2[i] = 0.0f;
             }
@@ -175,6 +177,7 @@ def route_batch_union_metal(
     nb: int,
     ne: int,
     topk: int,
+    causal_batch_union: bool = False,
 ) -> Tuple[mx.array, mx.array]:
     """Launch fused 1-TG Metal kernel for NB <= 16 speculative verify tokens."""
     if nb > 16:
@@ -182,7 +185,7 @@ def route_batch_union_metal(
     k = _batch_union_metal_kernel()
     return k(
         inputs=[scores_flat, bias, cold_pen, slot_table, pos_scale, rank_scale, route_scale_arr],
-        template=[("NE", ne), ("TOPK", topk)],
+        template=[("NE", ne), ("TOPK", topk), ("CAUSAL_UNION", 1 if causal_batch_union else 0)],
         grid=(nb * 32, 1, 1),
         threadgroup=(nb * 32, 1, 1),
         output_shapes=[(nb, topk), (nb, topk)],
@@ -197,10 +200,10 @@ _SOFTMAX_BATCH_UNION_SRC = r"""
     const uint tid = thread_index_in_threadgroup;
     const uint nthreads = threads_per_threadgroup.x;
 
-    threadgroup uint picked[NE];
+    threadgroup atomic_uint first_pos[NE];
     threadgroup uint has_cold;
     for (uint e = tid; e < uint(NE); e += nthreads) {
-        picked[e] = 0u;
+        atomic_store_explicit(&first_pos[e], 0xFFFFFFFFu, memory_order_relaxed);
     }
     if (tid == 0) has_cold = 0u;
     threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -281,7 +284,7 @@ _SOFTMAX_BATCH_UNION_SRC = r"""
         chosen[k] = bi;
         chosen_p[k] = bp;
         if (lane == 0 && bi < NE) {
-            picked[bi] = 1u;
+            atomic_fetch_min_explicit(&first_pos[bi], b, memory_order_relaxed);
             if (slot_table[bi] < 0) has_cold = 1u;
         }
         #pragma clang loop unroll(full)
@@ -298,7 +301,9 @@ _SOFTMAX_BATCH_UNION_SRC = r"""
             for (int i = 0; i < PER; ++i) {
                 const uint e = lane + 32u * uint(i);
                 if (e < uint(NE)) {
-                    pen2[i] = (slot_table[e] >= 0 || picked[e] != 0u) ? 0.0f : pen1[i];
+                    const uint fp = atomic_load_explicit(&first_pos[e], memory_order_relaxed);
+                    const bool is_free = (slot_table[e] >= 0) || ((CAUSAL_UNION != 0) ? (fp <= b) : (fp != 0xFFFFFFFFu));
+                    pen2[i] = is_free ? 0.0f : pen1[i];
                 } else {
                     pen2[i] = 0.0f;
                 }
@@ -384,6 +389,7 @@ def route_softmax_batch_union_metal(
     topk: int,
     batch_union: bool = True,
     norm_topk_prob: bool = True,
+    causal_batch_union: bool = False,
 ) -> Tuple[mx.array, mx.array]:
     """Launch fused 1-TG Metal kernel for softmax logit-space routing (NB <= 16)."""
     if nb > 16:
@@ -396,6 +402,7 @@ def route_softmax_batch_union_metal(
             ("TOPK", topk),
             ("BATCH_UNION", 1 if (batch_union and nb > 1) else 0),
             ("NORM_TOPK", 1 if norm_topk_prob else 0),
+            ("CAUSAL_UNION", 1 if causal_batch_union else 0),
         ],
         grid=(nb * 32, 1, 1),
         threadgroup=(nb * 32, 1, 1),
@@ -511,7 +518,8 @@ _ELASTIC_BATCH_UNION_SRC = r"""
         for (int i = 0; i < PER; ++i) {
             const uint e = lane + 32u * uint(i);
             if (e < uint(NE)) {
-                pen2[i] = (is_res[i] || picked[e] != 0u) ? 0.0f : pen1[i];
+                const bool is_free = is_res[i] || (picked[e] != 0u);
+                pen2[i] = is_free ? 0.0f : pen1[i];
             } else {
                 pen2[i] = 0.0f;
             }

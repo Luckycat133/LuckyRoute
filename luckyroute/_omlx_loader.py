@@ -7,9 +7,11 @@ from typing import Any, Dict, Optional
 
 from luckyroute._omlx_runtime import HotRouteRuntime
 from luckyroute._omlx_config import (
+    ENV_CAUSAL_UNION,
     ENV_CLIQUE_PREFETCH,
     ENV_ELASTIC_K,
     ENV_ENTROPY_GATE,
+    ENV_PREFILL_BYPASS_NB,
     ENV_ZERO_SHOT_ONLINE,
     HotRouteConfig,
     PREFILL_BATCH_THRESHOLD,
@@ -150,6 +152,8 @@ def load_profile_runtime(
         use_head2=use_head2,
         head2_weights_path=None if want_zero_shot else resolved_h2,
         batch_union=bool(prof.get("batch_union", want_zero_shot)),
+        causal_batch_union=bool(prof.get("causal_batch_union", _env_flag(ENV_CAUSAL_UNION, False))),
+        prefill_bypass_threshold=int(prof.get("prefill_bypass_threshold", int(__import__("os").environ.get(ENV_PREFILL_BYPASS_NB, "16")))),
         spec_anchor_scale=float(prof.get("spec_anchor_scale", 0.85)),
         spec_pos_slope=float(prof.get("spec_pos_slope", 0.15)),
         rank_scales=prof.get("rank_scales"),

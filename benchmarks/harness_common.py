@@ -24,15 +24,16 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-REPO_ROOT = Path("/Users/Shared/projects/LuckyRoute")
+REPO_ROOT = Path(os.environ.get("LUCKYROUTE_REPO_ROOT", str(Path(__file__).resolve().parent.parent)))
 ARTIFACTS_DIR = REPO_ROOT / "artifacts"
 BENCH_OUT_DIR = REPO_ROOT / "benchmarks" / "results"
 PLIST_PATH = Path(os.environ.get("OMLX_PLIST_PATH", str(Path.home() / ".omlx/local.omlx.serve.plist")))
 SERVER_LOG = Path(os.environ.get("OMLX_SERVER_LOG", str(Path.home() / ".omlx/logs/server.log")))
-TELEMETRY_PY = Path("/Users/Shared/projects/crouter/lib/omlx-telemetry.py")
+TELEMETRY_PY = Path(os.environ.get("OMLX_TELEMETRY_PY", "/Users/Shared/projects/crouter/lib/omlx-telemetry.py"))
 PROFILES_JSON = ARTIFACTS_DIR / "deepseek_v41_profiles_v2.json"
-OMLX_BIN = Path("/opt/homebrew/bin/omlx")
-LLAMA_SERVER_BIN = Path("/opt/homebrew/bin/llama-server")
+OMLX_BIN = Path(os.environ.get("OMLX_BIN", "/opt/homebrew/bin/omlx"))
+DEFAULT_MODEL_DIR = Path(os.environ.get("OMLX_MODEL_DIR", "/Volumes/Models/omlx-models"))
+LLAMA_SERVER_BIN = Path(os.environ.get("LLAMA_SERVER_BIN", "/opt/homebrew/bin/llama-server"))
 
 MTP_RE = re.compile(
     r"MTP\[(\d+)\]\s+finish=(\S+)\s+tokens=(\d+)\s+cycles=(\d+)\s+tok/cycle=([\d.]+)\s+"
@@ -429,7 +430,7 @@ EXPERIMENTS: Dict[str, ExperimentConfig] = {
         model_id="Jundot-GLM-5.3-Flash-oQ4e-mtp",
         hotroute_profile="lucky_pareto",
         resident_fraction=0.48,
-        profiles_json="/Users/Shared/projects/moe-hotroute/artifacts/bundles/Jundot-GLM-5.3-Flash-oQ4e-mtp_r48/profiles.json",
+        profiles_json=str(REPO_ROOT / "artifacts/bundles/Jundot-GLM-5.3-Flash-oQ4e-mtp_r48/profiles.json"),
         notes="Auto-calibrated LuckyRoute Head 0+1+2 Pareto tier on GLM-5.3-Flash r=0.48.",
     ),
     "M1_glm53_speed": ExperimentConfig(
@@ -439,7 +440,7 @@ EXPERIMENTS: Dict[str, ExperimentConfig] = {
         model_id="Jundot-GLM-5.3-Flash-oQ4e-mtp",
         hotroute_profile="lucky_speed",
         resident_fraction=0.48,
-        profiles_json="/Users/Shared/projects/moe-hotroute/artifacts/bundles/Jundot-GLM-5.3-Flash-oQ4e-mtp_r48/profiles.json",
+        profiles_json=str(REPO_ROOT / "artifacts/bundles/Jundot-GLM-5.3-Flash-oQ4e-mtp_r48/profiles.json"),
         notes="Auto-calibrated LuckyRoute Head 0+1+2 Speed tier on GLM-5.3-Flash r=0.48.",
     ),
     "M2_qwen4_off": ExperimentConfig(
@@ -458,8 +459,22 @@ EXPERIMENTS: Dict[str, ExperimentConfig] = {
         model_id="Qwen4-35B-A3B-oQ4e-mtp",
         hotroute_profile="lucky_pareto",
         resident_fraction=0.48,
-        profiles_json="/Users/Shared/projects/moe-hotroute/artifacts/bundles/Qwen4-35B-A3B-oQ4e-mtp_r48/profiles.json",
+        profiles_json=str(REPO_ROOT / "artifacts/bundles/Qwen4-35B-A3B-oQ4e-mtp_r48/profiles.json"),
         notes="Auto-calibrated LuckyRoute Head 0+1+2 on Qwen4-35B-A3B r=0.48.",
+    ),
+    "M2_qwen4_online": ExperimentConfig(
+        exp_id="M2_qwen4_online",
+        label="Zero-Shot Online: Qwen4-35B-A3B r=0.48 (Online Routing + Entropy Gate + Clique Prefetch)",
+        backend="omlx",
+        model_id="Qwen4-35B-A3B-oQ4e-mtp",
+        hotroute_profile="zero_shot_online",
+        resident_fraction=0.48,
+        extra_env={
+            "OMLX_HOTROUTE_ZERO_SHOT_ONLINE": "1",
+            "OMLX_HOTROUTE_ENTROPY_GATE": "1",
+            "OMLX_HOTROUTE_CLIQUE_PREFETCH": "1",
+        },
+        notes="Calibration-free zero-shot online routing preset for Qwen4-35B-A3B r=0.48.",
     ),
     "M3_nano_r72_off": ExperimentConfig(
         exp_id="M3_nano_r72_off",
@@ -477,7 +492,7 @@ EXPERIMENTS: Dict[str, ExperimentConfig] = {
         model_id="NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
         hotroute_profile="lucky_pareto",
         resident_fraction=0.72,
-        profiles_json="/Users/Shared/projects/moe-hotroute/artifacts/bundles/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp_r72/profiles.json",
+        profiles_json=str(REPO_ROOT / "artifacts/bundles/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp_r72/profiles.json"),
         notes="Auto-calibrated LuckyRoute Head 0+1+2 on NemoChonk-Nano-95B r=0.72.",
     ),
     "M3_nano_r48_off": ExperimentConfig(
@@ -496,8 +511,22 @@ EXPERIMENTS: Dict[str, ExperimentConfig] = {
         model_id="NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
         hotroute_profile="lucky_pareto",
         resident_fraction=0.48,
-        profiles_json="/Users/Shared/projects/moe-hotroute/artifacts/bundles/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp_r48/profiles.json",
+        profiles_json=str(REPO_ROOT / "artifacts/bundles/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp_r48/profiles.json"),
         notes="Auto-calibrated LuckyRoute Head 0+1+2 on NemoChonk-Nano-95B r=0.48.",
+    ),
+    "M3_nano_r48_online": ExperimentConfig(
+        exp_id="M3_nano_r48_online",
+        label="Zero-Shot Online: NemoChonk-Nano-95B r=0.48 (Online Routing + Entropy Gate + Clique Prefetch)",
+        backend="omlx",
+        model_id="NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
+        hotroute_profile="zero_shot_online",
+        resident_fraction=0.48,
+        extra_env={
+            "OMLX_HOTROUTE_ZERO_SHOT_ONLINE": "1",
+            "OMLX_HOTROUTE_ENTROPY_GATE": "1",
+            "OMLX_HOTROUTE_CLIQUE_PREFETCH": "1",
+        },
+        notes="Calibration-free zero-shot online routing preset for NemoChonk-Nano-95B r=0.48.",
     ),
     "B1_ds_1bit_gguf": ExperimentConfig(
         exp_id="B1_ds_1bit_gguf",
@@ -571,14 +600,34 @@ def load_hw_probe():
         return None
 
 
+def read_swap_used_mb() -> Optional[float]:
+    """Read current macOS swap usage in MB from `sysctl -n vm.swapusage`."""
+    try:
+        out = subprocess.check_output(["sysctl", "-n", "vm.swapusage"], text=True, stderr=subprocess.DEVNULL).strip()
+        m = re.search(r"used\s*=\s*([\d.]+)([MG])", out)
+        if not m:
+            return None
+        val = float(m.group(1))
+        return val * 1024.0 if m.group(2) == "G" else val
+    except Exception:
+        return None
+
+
 def build_pristine_omlx_cmd_and_env(
     exp: ExperimentConfig,
     port: int,
     base_dir: Optional[Path] = None,
+    model_dir: Optional[Path] = None,
+    paged_ssd_cache_dir: Optional[Path] = None,
+    paged_ssd_cache_max_size: str = "80GB",
+    hot_cache_write_through: bool = True,
 ) -> Tuple[List[str], Dict[str, str]]:
     """Build pristine `omlx serve` command WITHOUT `omlx-steer` abliteration wrapper."""
-    with PLIST_PATH.open("rb") as f:
-        pl = plistlib.load(f)
+    effective_model_dir = model_dir or DEFAULT_MODEL_DIR
+    pl: Dict[str, Any] = {}
+    if PLIST_PATH.exists():
+        with PLIST_PATH.open("rb") as f:
+            pl = plistlib.load(f)
     env = os.environ.copy()
     for k, v in pl.get("EnvironmentVariables", {}).items():
         # Strip any steering/abliteration env vars & omlx-steer PYTHONPATH for strict benchmark purity!
@@ -596,31 +645,50 @@ def build_pristine_omlx_cmd_and_env(
         env.pop("OMLX_HOTROUTE_REPO", None)
         env.pop("OMLX_HOTROUTE_PROFILES_JSON", None)
     else:
+        profiles_path = Path(exp.profiles_json) if exp.profiles_json else PROFILES_JSON
         env["OMLX_HOTROUTE_PROFILE"] = exp.hotroute_profile
         env["OMLX_HOTROUTE_REPO"] = str(REPO_ROOT)
-        env["OMLX_HOTROUTE_PROFILES_JSON"] = str(exp.profiles_json or PROFILES_JSON)
+        env["OMLX_HOTROUTE_PROFILES_JSON"] = str(profiles_path)
+        head2_candidate = profiles_path.parent / "head2.safetensors"
+        if head2_candidate.exists() and "OMLX_HOTROUTE_HEAD2_WEIGHTS" not in env:
+            env["OMLX_HOTROUTE_HEAD2_WEIGHTS"] = str(head2_candidate)
     for k, v in exp.extra_env.items():
         env[k] = str(v)
 
     # Extract CLI args starting from `serve` (bypassing `omlx-steer/deploy/launch.py`!)
-    raw_argv = list(pl["ProgramArguments"])
+    raw_argv = list(pl.get("ProgramArguments") or [])
     try:
         serve_idx = raw_argv.index("serve")
         serve_args = raw_argv[serve_idx:]
     except ValueError:
-        serve_args = ["serve", "--model-dir", "/Volumes/Models/omlx-models", "--host", "127.0.0.1"]
+        serve_args = ["serve", "--model-dir", str(effective_model_dir), "--host", "127.0.0.1"]
 
     cmd = ["/opt/homebrew/opt/omlx/libexec/bin/python3", "-m", "omlx.cli"] if exp.clean_stock_omlx else [str(OMLX_BIN)]
+    ssd_value_flags = {"--port", "--base-path", "--model-dir"}
+    if paged_ssd_cache_dir is not None:
+        ssd_value_flags.update({"--paged-ssd-cache-dir", "--paged-ssd-cache-max-size"})
     skip = False
     for a in serve_args:
         if skip:
             skip = False
             continue
-        if a in ("--port", "--base-path"):
+        if a in ssd_value_flags:
             skip = True
             continue
+        if paged_ssd_cache_dir is not None and a == "--hot-cache-write-through":
+            continue
         cmd.append(a)
-    cmd.extend(["--port", str(port)])
+    cmd.extend(["--model-dir", str(effective_model_dir), "--port", str(port)])
+    if paged_ssd_cache_dir is not None:
+        paged_ssd_cache_dir.mkdir(parents=True, exist_ok=True)
+        cmd.extend([
+            "--paged-ssd-cache-dir",
+            str(paged_ssd_cache_dir),
+            "--paged-ssd-cache-max-size",
+            str(paged_ssd_cache_max_size),
+        ])
+        if hot_cache_write_through:
+            cmd.append("--hot-cache-write-through")
     if base_dir is not None:
         base_dir.mkdir(parents=True, exist_ok=True)
         ms = {
@@ -659,10 +727,23 @@ def build_llama_cpp_cmd(exp: ExperimentConfig, port: int) -> Tuple[List[str], Di
 class PristineServerSession:
     """Context manager that launches a clean benchmark server (zero steering) and always cleans up."""
 
-    def __init__(self, exp: ExperimentConfig, port: int, log_path: Path):
+    def __init__(
+        self,
+        exp: ExperimentConfig,
+        port: int,
+        log_path: Path,
+        model_dir: Optional[Path] = None,
+        paged_ssd_cache_dir: Optional[Path] = None,
+        paged_ssd_cache_max_size: str = "80GB",
+        hot_cache_write_through: bool = True,
+    ):
         self.exp = exp
         self.port = port
         self.log_path = log_path
+        self.model_dir = model_dir
+        self.paged_ssd_cache_dir = paged_ssd_cache_dir
+        self.paged_ssd_cache_max_size = paged_ssd_cache_max_size
+        self.hot_cache_write_through = hot_cache_write_through
         self.proc: Optional[subprocess.Popen] = None
         self._lf = None
         self.server_log_path: Path = SERVER_LOG
@@ -677,7 +758,15 @@ class PristineServerSession:
                 self.server_log_path = base_dir / "logs" / "server.log"
             else:
                 self.server_log_path = SERVER_LOG
-            cmd, env = build_pristine_omlx_cmd_and_env(self.exp, self.port, base_dir=base_dir)
+            cmd, env = build_pristine_omlx_cmd_and_env(
+                self.exp,
+                self.port,
+                base_dir=base_dir,
+                model_dir=self.model_dir,
+                paged_ssd_cache_dir=self.paged_ssd_cache_dir,
+                paged_ssd_cache_max_size=self.paged_ssd_cache_max_size,
+                hot_cache_write_through=self.hot_cache_write_through,
+            )
         elif self.exp.backend == "llama_cpp":
             cmd, env = build_llama_cpp_cmd(self.exp, self.port)
         else:

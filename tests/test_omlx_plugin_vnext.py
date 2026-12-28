@@ -608,6 +608,102 @@ def test_clique_eviction_protection_and_topic_switch_detection(
     assert status["clique_memory_bytes"] > 0
 
 
+def test_zero_shot_online_cpu_cache_counter_warmup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify Zero-Shot Online warms up via CPU cache hits/misses counters with zero GPU sync."""
+    _clear_vnext_env(monkeypatch)
+    monkeypatch.setenv(ENV_ZERO_SHOT_ONLINE, "1")
+    n_layers = 4
+    n_experts = 16
+    topk = 2
+    rt = HotRouteRuntime(
+        HotRouteConfig(mode="calibrated", deltas=[0.0] * n_layers, n_experts=n_experts, topk=topk),
+        n_layers=n_layers,
+    )
+    caches = [MockGenericOffloadedExpert(n_experts, resident_ids=[0, 1, 2, 3]) for _ in range(n_layers)]
+    for c in caches:
+        c.hits = 0
+        c.misses = 0
+
+    rng = np.random.default_rng(7)
+    logits = rng.standard_normal((1, n_experts)).astype(np.float32)
+
+    # Baseline observation (prev is None -> no delta change yet)
+    for lid in range(n_layers):
+        caches[lid].hits = 10
+        caches[lid].misses = 2
+        rt.route_softmax(lid, logits, caches[lid], topk=topk)
+    assert rt._online_delta_version == 0
+
+    # Advancing counters across layers 0..n_layers-1 triggers online step on final layer
+    for step in range(1, 5):
+        for lid in range(n_layers):
+            caches[lid].hits += 2
+            caches[lid].misses += 6 * step
+            rt.route_softmax(lid, logits, caches[lid], topk=topk)
+
+    assert rt._online_delta_version > 0
+    assert any(float(d) > 0.0 for d in rt.deltas[1:])
+
+
+def test_speculative_batch_union_cpu_cache_counter_warmup_and_off_mode_noop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify batch-union counter warmup and strict 0.0-ULP no-op in mode='off'."""
+    _clear_vnext_env(monkeypatch)
+    monkeypatch.setenv(ENV_ZERO_SHOT_ONLINE, "1")
+    n_layers = 3
+    n_experts = 16
+    topk = 2
+    rt = HotRouteRuntime(
+        HotRouteConfig(mode="calibrated", deltas=[0.0] * n_layers, n_experts=n_experts, topk=topk),
+        n_layers=n_layers,
+    )
+    slot_tables = [MockGenericOffloadedExpert(n_experts, resident_ids=[0, 1, 2, 3]) for _ in range(n_layers)]
+    for st in slot_tables:
+        st.hits = 0
+        st.misses = 0
+
+    scores = np.linspace(0.0, 1.0, 2 * n_experts, dtype=np.float32).reshape(2, n_experts)
+    base_bias = np.zeros((n_experts,), dtype=np.float32)
+    in_ram = np.zeros((n_experts,), dtype=bool)
+    in_ram[:4] = True
+
+    # Baseline + advancing misses across layers
+    for step in range(6):
+        for lid in range(n_layers):
+            slot_tables[lid].hits += 1
+            slot_tables[lid].misses += 4
+            rt.route_speculative_batch_union(
+                lid, scores, base_bias, in_ram, topk=topk, route_scale=1.0, slot_table=slot_tables[lid]
+            )
+    assert rt._online_delta_version > 0
+    assert any(float(d) > 0.0 for d in rt.deltas[1:])
+
+    # mode='off' remains strictly exact 0.0-ULP no-op and leaves deltas untouched
+    rt_off = HotRouteRuntime(
+        HotRouteConfig(mode="off", deltas=[0.0] * n_layers, n_experts=n_experts, topk=topk),
+        n_layers=n_layers,
+    )
+    rt_off.zero_shot_online_enabled = True
+    off_caches = [MockGenericOffloadedExpert(n_experts, resident_ids=[0, 1, 2, 3]) for _ in range(n_layers)]
+    for c in off_caches:
+        c.hits = 0
+        c.misses = 0
+    for step in range(5):
+        for lid in range(n_layers):
+            off_caches[lid].hits += 2
+            off_caches[lid].misses += 10
+            idx_o, w_o = rt_off.route_softmax(lid, logits_1d := scores[:1], off_caches[lid], topk=topk)
+            idx_ref, w_ref = route_exact_identity_softmax_numpy(logits_1d, topk=topk)
+            assert np.array_equal(idx_o, idx_ref)
+            assert np.allclose(w_o, w_ref, atol=0.0)
+    assert rt_off._online_delta_version == 0
+    assert all(float(d) == 0.0 for d in rt_off.deltas)
+
+
+
 # ---------------------------------------------------------------------------
 # 6. Profile Loading with Env Flags + `scripts/bench_vnext_e2e.py` CPU Checks
 # ---------------------------------------------------------------------------

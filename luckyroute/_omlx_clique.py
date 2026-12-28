@@ -496,3 +496,34 @@ class OmlxCliqueMixin:
                 self._online_step_from_telemetry()
         if self.clique_prefetch_enabled and selected_experts is not None:
             self.record_layer_experts(lid, selected_experts, n_miss=n_miss, n_routes=n_routes)
+
+    def _observe_cache_counters_cpu(self, lid: int, cache_obj: Any, nb: int, topk: int) -> None:
+        """Observe CPU-side cache hit/miss counters without GPU sync for Zero-Shot Online."""
+        if self.cfg.mode in ("off", "prefetch"):
+            return
+        if not self.zero_shot_online_enabled or cache_obj is None:
+            return
+        if not (0 <= lid < self.n_layers):
+            return
+        if not (1 <= nb <= PREFILL_BATCH_THRESHOLD):
+            return
+        hits = getattr(cache_obj, "hits", None)
+        misses = getattr(cache_obj, "misses", None)
+        if not (isinstance(hits, int) and not isinstance(hits, bool)):
+            return
+        if not (isinstance(misses, int) and not isinstance(misses, bool)):
+            return
+        prev = self._online_cache_counters.get(lid)
+        self._online_cache_counters[lid] = (hits, misses)
+        if prev is None:
+            return
+        dh = hits - prev[0]
+        dm = misses - prev[1]
+        if dh < 0 or dm < 0:
+            return
+        total = dh + dm
+        if total <= 0:
+            return
+        n_routes_obs = min(total, max(1, nb * max(1, topk)))
+        n_miss_obs = int(round((dm / float(total)) * n_routes_obs))
+        self.record_layer_miss(lid, n_miss_obs, n_routes_obs)

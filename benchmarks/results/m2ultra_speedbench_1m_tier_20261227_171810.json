@@ -1,0 +1,325 @@
+{
+  "E0_stock": {
+    "manifest": {
+      "timestamp": "2026-12-27 17:18:10",
+      "experiment": {
+        "exp_id": "E0_stock",
+        "label": "Stock oMLX R10 (Lossless Baseline)",
+        "backend": "omlx",
+        "model_id": "DeepSeek-V4.1-Flash-1214",
+        "hotroute_profile": "off",
+        "extra_env": {
+          "OMLX_V41_PREFETCH_DEPTH": "1",
+          "OMLX_V41_ADAPTIVE_PREFETCH": "12",
+          "OMLX_V41_WARM_NOSYNC_40L": "0"
+        },
+        "gguf_path": null,
+        "resident_fraction": null,
+        "profiles_json": null,
+        "mtp_enabled": true,
+        "clean_stock_omlx": false,
+        "notes": "Pristine official DeepSeek-V4.1-Flash-1214, zero steering, zero HotRoute."
+      },
+      "abliteration_steer_enabled": false,
+      "versions": {
+        "omlx": "0.8.6",
+        "llama_server": "version: 0.7.0 (build 11669, commit 620d2225c)"
+      },
+      "hardware": {
+        "model": "Mac14,14",
+        "memsize_gb": 192.0,
+        "iogpu_wired_limit_mb": "0"
+      },
+      "code_fingerprints": {
+        "decode_moe_sha16": "3ffba2228fbfc099",
+        "decode_fused_sha16": "3e66f90a81b6a2d9",
+        "metal_kernels_sha16": "14f1bb61f0d97c21",
+        "omlx_plugin_sha16": "48b23ef99ea14384",
+        "head2_weights_sha16": "c4c0c6cda8a83213",
+        "profiles_json_sha16": "a1b59969556e286e"
+      }
+    },
+    "tiers": {
+      "ctx_1m_cached": {
+        "wall_s": 17.9,
+        "prompt_tokens": 973188,
+        "completion_tokens": 320,
+        "gpu_w": 28.67,
+        "system_w": 119.86,
+        "mtp_tok_per_cycle": 3.9,
+        "mtp_accept_pct": 76.7,
+        "backbone_ms": 14575.8,
+        "mtp_head_ms": 23.6,
+        "moe_hit_pct": 97.1,
+        "moe_misses": 2462,
+        "ssd_mb": 46287.2,
+        "prompt_tok": 973188,
+        "output_tok": 320,
+        "server_tps": 19.73,
+        "cache_source": "paged",
+        "cached_tokens": 973164,
+        "suffix_tokens": 24,
+        "tps_source": "server_log",
+        "status": "ok",
+        "prime_s": 2608.38,
+        "prime_wall_s": 2608.38,
+        "prefix_cached_tokens": 973164,
+        "prefix_suffix_tokens": 24,
+        "swap_before_mb": 3373.12,
+        "swap_after_mb": 3470.44,
+        "swap_delta_mb": 97.32,
+        "tps_stats": {
+          "mean": 19.73,
+          "std": 2.2,
+          "ci95": [
+            14.26,
+            25.21
+          ],
+          "n": 3
+        },
+        "repeats": [
+          {
+            "wall_s": 75.57,
+            "prompt_tokens": 973188,
+            "completion_tokens": 320,
+            "gpu_w": 33.57,
+            "system_w": 96.57,
+            "mtp_tok_per_cycle": 4.32,
+            "mtp_accept_pct": 82.3,
+            "backbone_ms": 18099.9,
+            "mtp_head_ms": 55.0,
+            "moe_hit_pct": 89.3,
+            "moe_misses": 9528,
+            "ssd_mb": 179132.5,
+            "prompt_tok": 973188,
+            "output_tok": 320,
+            "server_tps": 17.2,
+            "cache_source": "paged",
+            "cached_tokens": 966656,
+            "suffix_tokens": 6532,
+            "tps_source": "server_log"
+          },
+          {
+            "wall_s": 18.08,
+            "prompt_tokens": 973188,
+            "completion_tokens": 320,
+            "gpu_w": 26.74,
+            "system_w": 114.15,
+            "mtp_tok_per_cycle": 4.05,
+            "mtp_accept_pct": 78.4,
+            "backbone_ms": 14872.2,
+            "mtp_head_ms": 8.6,
+            "moe_hit_pct": 96.7,
+            "moe_misses": 2681,
+            "ssd_mb": 50404.5,
+            "prompt_tok": 973188,
+            "output_tok": 320,
+            "server_tps": 20.8,
+            "cache_source": "paged",
+            "cached_tokens": 973164,
+            "suffix_tokens": 24,
+            "tps_source": "server_log"
+          },
+          {
+            "wall_s": 17.9,
+            "prompt_tokens": 973188,
+            "completion_tokens": 320,
+            "gpu_w": 28.67,
+            "system_w": 119.86,
+            "mtp_tok_per_cycle": 3.9,
+            "mtp_accept_pct": 76.7,
+            "backbone_ms": 14575.8,
+            "mtp_head_ms": 23.6,
+            "moe_hit_pct": 97.1,
+            "moe_misses": 2462,
+            "ssd_mb": 46287.2,
+            "prompt_tok": 973188,
+            "output_tok": 320,
+            "server_tps": 21.2,
+            "cache_source": "paged",
+            "cached_tokens": 973164,
+            "suffix_tokens": 24,
+            "tps_source": "server_log"
+          }
+        ]
+      },
+      "coding_warm_mean_tps": 0.0,
+      "coding_warm_stats": {
+        "mean": null,
+        "std": null,
+        "ci95": null,
+        "n": 0
+      }
+    },
+    "summary": {
+      "mean_moe_hit_pct": 97.1,
+      "mean_gpu_w": 28.67,
+      "mean_system_w": 119.86
+    },
+    "economics_coding": {}
+  },
+  "E13_lucky_pareto": {
+    "manifest": {
+      "timestamp": "2026-12-27 18:03:43",
+      "experiment": {
+        "exp_id": "E13_lucky_pareto",
+        "label": "LuckyRoute v3 Pareto (Head 0+1+2v2 Full-39L, -54% Shallow KL)",
+        "backend": "omlx",
+        "model_id": "DeepSeek-V4.1-Flash-1214",
+        "hotroute_profile": "lucky_pareto_v3",
+        "extra_env": {
+          "OMLX_V41_PREFETCH_DEPTH": "2",
+          "OMLX_V41_WARM_NOSYNC_40L": "0",
+          "OMLX_V41_ADAPTIVE_PREFETCH": "64",
+          "OMLX_V41_PREFETCH_MIN_SCORE": "0.50",
+          "OMLX_V41_PREFETCH_MIN_SCORE_L2": "0.55",
+          "OMLX_V41_PREFETCH_MAX": "4",
+          "OMLX_V41_PREFETCH_L2_MAX": "3",
+          "OMLX_V41_DIRECT_SLOT_MIN_SCORE": "0.75"
+        },
+        "gguf_path": null,
+        "resident_fraction": null,
+        "profiles_json": null,
+        "mtp_enabled": true,
+        "clean_stock_omlx": false,
+        "notes": "Live-feedback Lagrangian Head 0+1+2v2 across all 39 pairs; sum=7680 RAM conserved."
+      },
+      "abliteration_steer_enabled": false,
+      "versions": {
+        "omlx": "0.8.6",
+        "llama_server": "version: 0.7.0 (build 11669, commit 620d2225c)"
+      },
+      "hardware": {
+        "model": "Mac14,14",
+        "memsize_gb": 192.0,
+        "iogpu_wired_limit_mb": "0"
+      },
+      "code_fingerprints": {
+        "decode_moe_sha16": "3ffba2228fbfc099",
+        "decode_fused_sha16": "3e66f90a81b6a2d9",
+        "metal_kernels_sha16": "14f1bb61f0d97c21",
+        "omlx_plugin_sha16": "48b23ef99ea14384",
+        "head2_weights_sha16": "c4c0c6cda8a83213",
+        "profiles_json_sha16": "a1b59969556e286e"
+      }
+    },
+    "tiers": {
+      "ctx_1m_cached": {
+        "wall_s": 9.11,
+        "prompt_tokens": 973188,
+        "completion_tokens": 320,
+        "gpu_w": 59.01,
+        "system_w": 168.61,
+        "mtp_tok_per_cycle": 4.64,
+        "mtp_accept_pct": 81.2,
+        "backbone_ms": 7454.5,
+        "mtp_head_ms": 18.3,
+        "moe_hit_pct": 99.9,
+        "moe_misses": 112,
+        "ssd_mb": 2105.7,
+        "prompt_tok": 973188,
+        "output_tok": 320,
+        "server_tps": 36.83,
+        "cache_source": "paged",
+        "cached_tokens": 973186,
+        "suffix_tokens": 2,
+        "tps_source": "server_log",
+        "status": "ok",
+        "prime_s": 91.63,
+        "prime_wall_s": 91.63,
+        "prefix_cached_tokens": 973186,
+        "prefix_suffix_tokens": 2,
+        "swap_before_mb": 3454.44,
+        "swap_after_mb": 3438.44,
+        "swap_delta_mb": -16.0,
+        "tps_stats": {
+          "mean": 36.83,
+          "std": 3.66,
+          "ci95": [
+            27.75,
+            45.92
+          ],
+          "n": 3
+        },
+        "repeats": [
+          {
+            "wall_s": 10.6,
+            "prompt_tokens": 973188,
+            "completion_tokens": 320,
+            "gpu_w": 55.75,
+            "system_w": 170.27,
+            "mtp_tok_per_cycle": 4.1,
+            "mtp_accept_pct": 77.2,
+            "backbone_ms": 9174.5,
+            "mtp_head_ms": 15.8,
+            "moe_hit_pct": 99.8,
+            "moe_misses": 200,
+            "ssd_mb": 3760.1,
+            "prompt_tok": 973188,
+            "output_tok": 320,
+            "server_tps": 33.3,
+            "cache_source": "paged",
+            "cached_tokens": 973186,
+            "suffix_tokens": 2,
+            "tps_source": "server_log"
+          },
+          {
+            "wall_s": 9.87,
+            "prompt_tokens": 973188,
+            "completion_tokens": 320,
+            "gpu_w": 58.86,
+            "system_w": 178.86,
+            "mtp_tok_per_cycle": 4.32,
+            "mtp_accept_pct": 80.1,
+            "backbone_ms": 8333.0,
+            "mtp_head_ms": 8.0,
+            "moe_hit_pct": 99.8,
+            "moe_misses": 153,
+            "ssd_mb": 2876.5,
+            "prompt_tok": 973188,
+            "output_tok": 320,
+            "server_tps": 36.6,
+            "cache_source": "paged",
+            "cached_tokens": 973186,
+            "suffix_tokens": 2,
+            "tps_source": "server_log"
+          },
+          {
+            "wall_s": 9.11,
+            "prompt_tokens": 973188,
+            "completion_tokens": 320,
+            "gpu_w": 59.01,
+            "system_w": 168.61,
+            "mtp_tok_per_cycle": 4.64,
+            "mtp_accept_pct": 81.2,
+            "backbone_ms": 7454.5,
+            "mtp_head_ms": 18.3,
+            "moe_hit_pct": 99.9,
+            "moe_misses": 112,
+            "ssd_mb": 2105.7,
+            "prompt_tok": 973188,
+            "output_tok": 320,
+            "server_tps": 40.6,
+            "cache_source": "paged",
+            "cached_tokens": 973186,
+            "suffix_tokens": 2,
+            "tps_source": "server_log"
+          }
+        ]
+      },
+      "coding_warm_mean_tps": 0.0,
+      "coding_warm_stats": {
+        "mean": null,
+        "std": null,
+        "ci95": null,
+        "n": 0
+      }
+    },
+    "summary": {
+      "mean_moe_hit_pct": 99.9,
+      "mean_gpu_w": 59.01,
+      "mean_system_w": 168.61
+    },
+    "economics_coding": {}
+  }
+}

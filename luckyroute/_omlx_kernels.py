@@ -171,6 +171,7 @@ class OmlxKernelsMixin:
         raw = self.cfg.spec_anchor_scale + 0.08 * np.arange(nb, dtype=np.float32)
         return np.minimum(np.float32(1.35), raw).astype(np.float32)
 
+    @staticmethod
     def _select_topk_with_rank0(
         logits_2d: Any,
         pen_2d: Any,
@@ -194,6 +195,7 @@ class OmlxKernelsMixin:
         rest = mx.argpartition(sel_rest, kth=-(topk - 1), axis=-1)[:, -(topk - 1) :]
         return mx.concatenate([r0, rest], axis=-1)
 
+    @staticmethod
     def _select_topk_with_rank0_np(
         logits_2d: np.ndarray,
         pen_2d: np.ndarray,
@@ -264,6 +266,7 @@ class OmlxKernelsMixin:
             self._rank_scale_cache[rs_key] = rs
         return rs
 
+    @staticmethod
     def _mlx_entropy_gate(
         values_2d: Any,
         weight_src_2d: Any,
@@ -307,6 +310,21 @@ class OmlxKernelsMixin:
         ne = int(logits.shape[-1])
         logits_2d = np.asarray(logits, dtype=np.float32).reshape(-1, ne)
         nb = int(logits_2d.shape[0])
+
+        self._observe_cache_counters_cpu(lid, cache_obj, nb, topk)
+
+        bypass_thr = int(getattr(self.cfg, "prefill_bypass_threshold", 16))
+        if bypass_thr > 0 and nb > bypass_thr:
+            shifted = logits_2d - np.max(logits_2d, axis=-1, keepdims=True)
+            ex = np.exp(np.maximum(shifted, np.float32(-80.0))).astype(np.float32)
+            probs_2d = (ex / (np.sum(ex, axis=-1, keepdims=True) + np.float32(1e-20))).astype(np.float32)
+            inds = np.argsort(-logits_2d, axis=-1, kind="stable")[:, :topk].astype(np.uint32)
+            w_raw = np.take_along_axis(probs_2d, inds.astype(np.int64), axis=-1)
+            if norm_topk_prob:
+                w = w_raw / (np.sum(w_raw, axis=-1, keepdims=True) + np.float32(1e-20))
+            else:
+                w = w_raw.astype(np.float32)
+            return inds.reshape(*orig_prefix, topk).astype(np.uint32), w.reshape(*orig_prefix, topk).astype(np.float32)
 
         delta = self.deltas[lid] if lid < len(self.deltas) else 0.0
         st_ref = self._get_slot_table(cache_obj)
@@ -383,10 +401,19 @@ class OmlxKernelsMixin:
         pen1_2d = ps_np[:, None] * pen_np[None, :]
         inds = self._select_topk_with_rank0_np(logits_2d, pen1_2d, topk, r0_scale)
         if self.cfg.batch_union and nb > 1:
-            picked = np.zeros((ne,), dtype=bool)
-            picked[inds.reshape(-1)] = True
-            pen2 = np.where(in_ram | picked, np.float32(0.0), pen_np)
-            inds = self._select_topk_with_rank0_np(logits_2d, ps_np[:, None] * pen2[None, :], topk, r0_scale)
+            if getattr(self.cfg, "causal_batch_union", False):
+                inds2 = np.empty_like(inds)
+                seen = np.zeros((ne,), dtype=bool)
+                for b in range(nb):
+                    seen[inds[b]] = True
+                    pen2_b = np.where(in_ram | seen, np.float32(0.0), pen_np)
+                    inds2[b] = self._select_topk_with_rank0_np(logits_2d[b : b + 1], ps_np[b : b + 1, None] * pen2_b[None, :], topk, r0_scale)[0]
+                inds = inds2
+            else:
+                picked = np.zeros((ne,), dtype=bool)
+                picked[inds.reshape(-1)] = True
+                pen2 = np.where(in_ram | picked, np.float32(0.0), pen_np)
+                inds = self._select_topk_with_rank0_np(logits_2d, ps_np[:, None] * pen2[None, :], topk, r0_scale)
         w = np.take_along_axis(probs_2d, inds.astype(np.int64), axis=-1)
         if norm_topk_prob:
             w = w / (np.sum(w, axis=-1, keepdims=True) + np.float32(1e-20))
@@ -425,6 +452,8 @@ class OmlxKernelsMixin:
         logits_2d = logits.astype(mx.float32).reshape(-1, ne)
         nb = int(logits_2d.shape[0])
 
+        self._observe_cache_counters_cpu(lid, cache_obj, nb, topk)
+
         delta = self.deltas[lid] if lid < len(self.deltas) else 0.0
         st_mx = self._get_slot_table(cache_obj)
         if (
@@ -440,9 +469,20 @@ class OmlxKernelsMixin:
                 w = w / (mx.sum(w, axis=-1, keepdims=True) + 1e-20)
             return inds.reshape(*orig_prefix, topk).astype(mx.uint32), w.reshape(*orig_prefix, topk).astype(mx.float32)
 
+        bypass_thr = int(getattr(self.cfg, "prefill_bypass_threshold", 16))
+        if bypass_thr > 0 and nb > bypass_thr:
+            probs_2d = mx.softmax(logits_2d, axis=-1, precise=True)
+            inds = mx.argpartition(logits_2d, kth=-topk, axis=-1)[:, -topk:]
+            w = mx.take_along_axis(probs_2d, inds, axis=-1)
+            if norm_topk_prob:
+                w = w / (mx.sum(w, axis=-1, keepdims=True) + 1e-20)
+            return inds.reshape(*orig_prefix, topk).astype(mx.uint32), w.reshape(*orig_prefix, topk).astype(mx.float32)
+
         pen = self.cold_penalty_vec(lid, cache_obj, cache_ver=cache_ver, apply_shift=True)
+        bypass_gpu = bypass_thr > 0 and nb > bypass_thr
         if (
-            pen is not None
+            not bypass_gpu
+            and pen is not None
             and nb <= 16
             and mx.default_device() == mx.gpu
             and st_mx.dtype == mx.int32
@@ -477,6 +517,7 @@ class OmlxKernelsMixin:
                     topk=topk,
                     batch_union=bool(self.cfg.batch_union),
                     norm_topk_prob=bool(norm_topk_prob),
+                    causal_batch_union=bool(getattr(self.cfg, "causal_batch_union", False)),
                 )
             return inds_2d.reshape(*orig_prefix, topk), w_2d.reshape(*orig_prefix, topk)
 
@@ -495,12 +536,24 @@ class OmlxKernelsMixin:
                 pen1_2d = pos_scale[:, None] * pen[None, :]
             inds = self._select_topk_with_rank0(logits_2d, pen1_2d, topk, r0_scale)
             if self.cfg.batch_union and nb > 1:
-                flat1 = inds.reshape(-1)
-                picked = mx.zeros((ne,), dtype=mx.bool_).at[flat1].add(True)
-                free_mask = in_ram | picked
-                pen2 = mx.where(free_mask, 0.0, pen)
-                pen2_2d = pos_scale[:, None] * pen2[None, :] * (gate if gate is not None else 1.0)
-                inds = self._select_topk_with_rank0(logits_2d, pen2_2d, topk, r0_scale)
+                if getattr(self.cfg, "causal_batch_union", False):
+                    rows2 = []
+                    seen_np = np.zeros((ne,), dtype=bool)
+                    inds_np = np.asarray(inds)
+                    for b in range(nb):
+                        seen_np[inds_np[b]] = True
+                        free_b = in_ram | mx.array(seen_np)
+                        pen2_b = mx.where(free_b, 0.0, pen)
+                        pen2_row = pos_scale[b : b + 1, None] * pen2_b[None, :] * (gate[b : b + 1] if gate is not None else 1.0)
+                        rows2.append(self._select_topk_with_rank0(logits_2d[b : b + 1], pen2_row, topk, r0_scale))
+                    inds = mx.concatenate(rows2, axis=0)
+                else:
+                    flat1 = inds.reshape(-1)
+                    picked = mx.zeros((ne,), dtype=mx.bool_).at[flat1].add(True)
+                    free_mask = in_ram | picked
+                    pen2 = mx.where(free_mask, 0.0, pen)
+                    pen2_2d = pos_scale[:, None] * pen2[None, :] * (gate if gate is not None else 1.0)
+                    inds = self._select_topk_with_rank0(logits_2d, pen2_2d, topk, r0_scale)
 
         w = mx.take_along_axis(probs_2d, inds, axis=-1)
         if norm_topk_prob:
@@ -524,6 +577,7 @@ class OmlxKernelsMixin:
         scores_2d = np.asarray(scores, dtype=np.float32).reshape(-1, ne)
         nb = int(scores_2d.shape[0])
         cache_arg = slot_table if slot_table is not None else in_ram
+        self._observe_cache_counters_cpu(lid, cache_arg, nb, topk)
         pen = self.cold_penalty_vec(lid, cache_arg, cache_ver=cache_ver, apply_shift=True)
 
         if pen is None:
@@ -607,7 +661,15 @@ class OmlxKernelsMixin:
         ne = int(base_bias.shape[0])
         scores_2d = scores.reshape(-1, ne)
         nb = int(scores_2d.shape[0])
+        bypass_thr = int(getattr(self.cfg, "prefill_bypass_threshold", 16))
+        if bypass_thr > 0 and nb > bypass_thr:
+            eff = scores_2d + base_bias[None, :]
+            idx = mx.argpartition(-eff, topk, axis=-1)[:, :topk]
+            w = mx.take_along_axis(scores_2d, idx, axis=-1)
+            w = w / (mx.sum(w, axis=-1, keepdims=True) + 1e-20) * route_scale
+            return idx.astype(mx.uint32), w.astype(mx.float32)
         cache_arg = slot_table if slot_table is not None else in_ram
+        self._observe_cache_counters_cpu(lid, cache_arg, nb, topk)
         pen = self.cold_penalty_vec(lid, cache_arg, cache_ver=cache_ver, apply_shift=True)
 
         # Fast fused Metal kernel path on Apple Silicon GPU (<10 us, zero global scratch)
@@ -703,6 +765,7 @@ class OmlxKernelsMixin:
                 nb=nb,
                 ne=ne,
                 topk=topk,
+                causal_batch_union=bool(getattr(self.cfg, "causal_batch_union", False)),
             )
 
         # Reference pure-MLX fallback (CPU unit tests or nb > 16)
