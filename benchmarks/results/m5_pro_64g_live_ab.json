@@ -1,606 +1,202 @@
 {
-  "manifest": {
-    "timestamp_utc": "2026-12-27T06:11:47Z",
-    "port": 18021,
-    "hardware": {
-      "platform": "macOS-27.3.1-arm64-arm-64bit",
-      "machine": "arm64",
-      "python_version": "3.11.17",
-      "cpu_brand": "Apple M5 Pro",
-      "memory_bytes": 68719476736,
-      "logical_cores": 18
-    },
-    "repos": {
-      "stock_omlx": {
-        "path": "artifacts/omlx",
-        "status": "missing"
-      },
-      "optimized_kernels_omlx": {
-        "path": null,
-        "status": "installed_package"
+  "hardware_profile": "m5_pro_64gb",
+  "notes": "Paired live A/B on M5 Pro 64 GB (/Volumes/ACSIS): NemoChonk-Nano-95B at r=0.48 (default 48 GiB wired cap safe ceiling <=0.58) and Qwen4-35B-A3B at r=0.72.",
+  "models": {
+    "nemochonk_nano_95b": {
+      "available": true,
+      "baseline": {
+        "model_id": "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
+        "arm": "nemochonk_nano_95b_baseline",
+        "runs": [
+          {
+            "name": "cold_start",
+            "wall_s": 22.88,
+            "prompt_tokens": 31,
+            "completion_tokens": 320,
+            "client_tps": 13.99
+          },
+          {
+            "name": "coding_warm_1",
+            "wall_s": 12.83,
+            "prompt_tokens": 40,
+            "completion_tokens": 320,
+            "client_tps": 24.94
+          },
+          {
+            "name": "coding_warm_2",
+            "wall_s": 15.74,
+            "prompt_tokens": 34,
+            "completion_tokens": 320,
+            "client_tps": 20.33
+          },
+          {
+            "name": "topic_zh",
+            "wall_s": 15.23,
+            "prompt_tokens": 53,
+            "completion_tokens": 320,
+            "client_tps": 21.02
+          }
+        ]
       },
       "luckyroute": {
-        "path": "<local-luckyroute-repo>",
-        "status": "non_git_dir"
-      }
-    },
-    "source_digests": {
-      "omlx_plugin_sha16": "92fae83ce928f558",
-      "dynamic_router_sha16": "cc5812ce8adb3b70",
-      "online_luckyroute_sha16": "cb114dfcef2e3a08",
-      "unified_engine_sha16": "dcf7142f974b8d31",
-      "metal_kernels_sha16": "14f1bb61f0d97c21"
-    },
-    "profile_digests": {
-      "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp": "407b7cffaa28e8ce"
-    },
-    "models": [
-      {
-        "name": "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
-        "family": "mistral_large5",
-        "offload_enabled": true,
-        "resident_fraction": 0.48,
-        "engram_ssd_offload": false,
-        "calibrated_profile": "lucky_pareto",
-        "profiles_json_rel": "artifacts/bundles/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp_r48/profiles.json"
-      }
-    ],
-    "modes": [
-      "lossless_kernels_only",
-      "kernels_plus_luckyroute_calibrated",
-      "kernels_plus_luckyroute_zero_shot_online"
-    ]
-  },
-  "models": {
-    "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp": {
-      "spec": {
-        "name": "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
-        "family": "mistral_large5",
-        "offload_enabled": true,
-        "resident_fraction": 0.48,
-        "engram_ssd_offload": false,
-        "calibrated_profile": "lucky_pareto",
-        "profiles_json_rel": "artifacts/bundles/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp_r48/profiles.json"
+        "model_id": "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
+        "arm": "nemochonk_nano_95b_luckyroute",
+        "runs": [
+          {
+            "name": "cold_start",
+            "wall_s": 20.16,
+            "prompt_tokens": 31,
+            "completion_tokens": 320,
+            "client_tps": 15.87
+          },
+          {
+            "name": "coding_warm_1",
+            "wall_s": 9.63,
+            "prompt_tokens": 40,
+            "completion_tokens": 320,
+            "client_tps": 33.21
+          },
+          {
+            "name": "coding_warm_2",
+            "wall_s": 10.9,
+            "prompt_tokens": 34,
+            "completion_tokens": 320,
+            "client_tps": 29.35
+          },
+          {
+            "name": "topic_zh",
+            "wall_s": 10.84,
+            "prompt_tokens": 53,
+            "completion_tokens": 320,
+            "client_tps": 29.52
+          }
+        ]
       },
-      "modes": {
-        "lossless_kernels_only": {
-          "mode": "lossless_kernels_only",
-          "description": "Optimized lossless oMLX kernels only (LuckyRoute disabled)",
-          "omlx_repo": null,
-          "env_overrides": {
-            "OMLX_HOTROUTE_PROFILE": "off",
-            "OMLX_HOTROUTE_ENTROPY_GATE": "0",
-            "OMLX_HOTROUTE_ZERO_SHOT_ONLINE": "0",
-            "OMLX_HOTROUTE_CLIQUE_PREFETCH": "0",
-            "OMLX_V41_PREFETCH_DEPTH": "1"
-          },
-          "swap_before": {
-            "total_mb": 6144.0,
-            "used_mb": 4653.25,
-            "free_mb": 1490.75,
-            "raw": "total = 6144.00M  used = 4653.25M  free = 1490.75M  (encrypted)"
-          },
-          "swap_after": {
-            "total_mb": 5120.0,
-            "used_mb": 4341.0,
-            "free_mb": 779.0,
-            "raw": "total = 5120.00M  used = 4341.00M  free = 779.00M  (encrypted)"
-          },
-          "swap_delta_mb": -312.25,
-          "prompts": {
-            "warmup": {
-              "ttft_ms": 6549.86,
-              "total_s": 8.126,
-              "prompt_tokens": 22,
-              "completion_tokens": 16,
-              "client_decode_tps": 9.52,
-              "text_sha16": "30f1b550655b5ade",
-              "text_preview": " I need respond to user \"Reply with the single word OK.\" I'll",
-              "mtp_tokens": 16,
-              "mtp_cycles": 5,
-              "mtp_tok_per_cycle": 3.2,
-              "mtp_accept_pct": 81.8,
-              "backbone_ms": 1404.8,
-              "mtp_ms": 5.4,
-              "moe_hit_pct": 46.2,
-              "moe_hits": 2951,
-              "moe_misses": 3441,
-              "ssd_mb_read": 11501.0,
-              "server_tokens": 16,
-              "server_sec": 5.57,
-              "server_tok_s": 8.1,
-              "measured": false
-            },
-            "coding_algorithm": {
-              "ttft_ms": 2029.18,
-              "total_s": 13.816,
-              "prompt_tokens": 57,
-              "completion_tokens": 220,
-              "client_decode_tps": 18.58,
-              "text_sha16": "68ac424f0c86c35c",
-              "text_preview": " I need respond clean Python code only. Should implement thread-safe O(1) LRU cache custom doubly linked list no OrderedDict supporting get put delete hit_rate.",
-              "mtp_tokens": 158,
-              "mtp_cycles": 76,
-              "mtp_tok_per_cycle": 2.08,
-              "mtp_accept_pct": 62.0,
-              "backbone_ms": 7603.6,
-              "mtp_ms": 88.1,
-              "moe_hit_pct": 89.3,
-              "moe_hits": 66760,
-              "moe_misses": 7986,
-              "ssd_mb_read": 26691.9,
-              "server_tokens": 220,
-              "server_sec": 13.81,
-              "server_tok_s": 18.7,
-              "measured": true
-            },
-            "code_edit_burst": {
-              "ttft_ms": 4643.71,
-              "total_s": 16.277,
-              "prompt_tokens": 307,
-              "completion_tokens": 240,
-              "client_decode_tps": 20.54,
-              "text_sha16": "ef32249a3ff4c34a",
-              "text_preview": " I need respond only full Python code, exact class verbatim changing ONLY hit_rate to return (rate,hits,misses) as 3-tuple and adding one-line docstring to look",
-              "mtp_tokens": 240,
-              "mtp_cycles": 106,
-              "mtp_tok_per_cycle": 2.26,
-              "mtp_accept_pct": 72.5,
-              "backbone_ms": 11293.2,
-              "mtp_ms": 129.8,
-              "moe_hit_pct": 86.1,
-              "moe_hits": 65173,
-              "moe_misses": 10512,
-              "ssd_mb_read": 35134.6,
-              "server_tokens": 240,
-              "server_sec": 16.27,
-              "server_tok_s": 20.6,
-              "measured": true
-            },
-            "reasoning_systems": {
-              "ttft_ms": 1947.84,
-              "total_s": 12.521,
-              "prompt_tokens": 74,
-              "completion_tokens": 220,
-              "client_decode_tps": 20.71,
-              "text_sha16": "c3213de1eb0558e9",
-              "text_preview": " I need craft response 4 concise technical bullet points explaining why SSD-offloaded MoE models experience I/O bandwidth amplification under multi-token specul",
-              "mtp_tokens": 220,
-              "mtp_cycles": 97,
-              "mtp_tok_per_cycle": 2.27,
-              "mtp_accept_pct": 61.0,
-              "backbone_ms": 10229.3,
-              "mtp_ms": 151.6,
-              "moe_hit_pct": 88.5,
-              "moe_hits": 67020,
-              "moe_misses": 8711,
-              "ssd_mb_read": 29115.1,
-              "server_tokens": 220,
-              "server_sec": 12.51,
-              "server_tok_s": 20.8,
-              "measured": true
-            },
-            "prefix_prime": {
-              "ttft_ms": 15848.98,
-              "total_s": 16.653,
-              "prompt_tokens": 2602,
-              "completion_tokens": 16,
-              "client_decode_tps": 18.66,
-              "text_sha16": "1bf5bf9abc9d9b52",
-              "text_preview": " I need respond exactly READY. Should consider user asks read codebase carefully",
-              "mtp_tokens": 16,
-              "mtp_cycles": 4,
-              "mtp_tok_per_cycle": 4.0,
-              "mtp_accept_pct": 90.9,
-              "backbone_ms": 689.8,
-              "mtp_ms": 4.3,
-              "moe_hit_pct": 50.5,
-              "moe_hits": 19673,
-              "moe_misses": 19291,
-              "ssd_mb_read": 64477.0,
-              "server_tokens": 16,
-              "server_sec": 16.64,
-              "server_tok_s": 19.9,
-              "measured": false
-            },
-            "prefix_cached_query": {
-              "ttft_ms": 3925.32,
-              "total_s": 7.958,
-              "prompt_tokens": 2624,
-              "completion_tokens": 96,
-              "client_decode_tps": 23.56,
-              "text_sha16": "cbbceee559ca5e1b",
-              "text_preview": " I need respond to user. Should carefully parse. User asks read codebase carefully and reply with READY, then at end asks \"Which method updates self.hits and wh",
-              "mtp_tokens": 96,
-              "mtp_cycles": 45,
-              "mtp_tok_per_cycle": 2.13,
-              "mtp_accept_pct": 61.0,
-              "backbone_ms": 3861.5,
-              "mtp_ms": 24.9,
-              "moe_hit_pct": 80.9,
-              "moe_hits": 31769,
-              "moe_misses": 7491,
-              "ssd_mb_read": 25037.4,
-              "server_tokens": 96,
-              "server_sec": 7.94,
-              "server_tok_s": 23.8,
-              "prefix_cache_source": "paged",
-              "prefix_cached_tokens": 2048,
-              "prefix_suffix_tokens": 576,
-              "measured": true
-            }
-          },
-          "summary": {
-            "n_measured_prompts": 4,
-            "mean_tok_s": 20.975,
-            "mean_ttft_ms": 3136.512,
-            "mean_mtp_tok_per_cycle": 2.185,
-            "mean_mtp_accept_pct": 64.125,
-            "mean_moe_hit_pct": 86.2,
-            "total_ssd_mb_read": 115979.0,
-            "mean_ssd_mb_per_prompt": 28994.75
-          }
+      "paired_speedup": [
+        {
+          "name": "cold_start",
+          "baseline_tps": 13.99,
+          "luckyroute_tps": 15.87,
+          "speedup": 1.134
         },
-        "kernels_plus_luckyroute_calibrated": {
-          "mode": "kernels_plus_luckyroute_calibrated",
-          "description": "Optimized kernels + calibrated LuckyRoute (lucky_pareto)",
-          "omlx_repo": null,
-          "env_overrides": {
-            "OMLX_HOTROUTE_REPO": "<local-luckyroute-repo>",
-            "OMLX_HOTROUTE_PROFILE": "lucky_pareto",
-            "OMLX_HOTROUTE_ENTROPY_GATE": "0",
-            "OMLX_HOTROUTE_ZERO_SHOT_ONLINE": "0",
-            "OMLX_HOTROUTE_CLIQUE_PREFETCH": "0",
-            "OMLX_V41_PREFETCH_DEPTH": "2",
-            "OMLX_HOTROUTE_PROFILES_JSON": "<local-luckyroute-repo>/artifacts/bundles/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp_r48/profiles.json"
-          },
-          "swap_before": {
-            "total_mb": 5120.0,
-            "used_mb": 4341.0,
-            "free_mb": 779.0,
-            "raw": "total = 5120.00M  used = 4341.00M  free = 779.00M  (encrypted)"
-          },
-          "swap_after": {
-            "total_mb": 5120.0,
-            "used_mb": 4309.0,
-            "free_mb": 811.0,
-            "raw": "total = 5120.00M  used = 4309.00M  free = 811.00M  (encrypted)"
-          },
-          "swap_delta_mb": -32.0,
-          "prompts": {
-            "warmup": {
-              "ttft_ms": 3386.39,
-              "total_s": 4.314,
-              "prompt_tokens": 22,
-              "completion_tokens": 16,
-              "client_decode_tps": 16.17,
-              "text_sha16": "30f1b550655b5ade",
-              "text_preview": " I need respond to user \"Reply with the single word OK.\" I'll",
-              "mtp_tokens": 16,
-              "mtp_cycles": 5,
-              "mtp_tok_per_cycle": 3.2,
-              "mtp_accept_pct": 81.8,
-              "backbone_ms": 821.0,
-              "mtp_ms": 5.0,
-              "moe_hit_pct": 46.2,
-              "moe_hits": 2951,
-              "moe_misses": 3441,
-              "ssd_mb_read": 11501.0,
-              "server_tokens": 16,
-              "server_sec": 3.81,
-              "server_tok_s": 11.8,
-              "measured": false
-            },
-            "coding_algorithm": {
-              "ttft_ms": 2060.16,
-              "total_s": 9.606,
-              "prompt_tokens": 57,
-              "completion_tokens": 220,
-              "client_decode_tps": 29.02,
-              "text_sha16": "f07099e09221e4de",
-              "text_preview": " I need respond clean Python code only. Should implement thread-safe O(1) LRU cache custom doubly linked list no OrderedDict supporting get put delete hit_rate.",
-              "mtp_tokens": 220,
-              "mtp_cycles": 106,
-              "mtp_tok_per_cycle": 2.08,
-              "mtp_accept_pct": 57.1,
-              "backbone_ms": 7330.8,
-              "mtp_ms": 89.6,
-              "moe_hit_pct": 94.5,
-              "moe_hits": 79840,
-              "moe_misses": 4667,
-              "ssd_mb_read": 15598.7,
-              "server_tokens": 220,
-              "server_sec": 9.6,
-              "server_tok_s": 29.2,
-              "measured": true
-            },
-            "code_edit_burst": {
-              "ttft_ms": 3017.88,
-              "total_s": 10.508,
-              "prompt_tokens": 307,
-              "completion_tokens": 240,
-              "client_decode_tps": 31.91,
-              "text_sha16": "490dd2b2a989ec66",
-              "text_preview": " I need respond only full Python code, exact class verbatim changing ONLY hit_rate to return (rate,hits,misses) as 3-tuple and adding one-line docstring to look",
-              "mtp_tokens": 240,
-              "mtp_cycles": 97,
-              "mtp_tok_per_cycle": 2.47,
-              "mtp_accept_pct": 74.8,
-              "backbone_ms": 7248.5,
-              "mtp_ms": 97.0,
-              "moe_hit_pct": 91.1,
-              "moe_hits": 63876,
-              "moe_misses": 6261,
-              "ssd_mb_read": 20926.4,
-              "server_tokens": 240,
-              "server_sec": 10.5,
-              "server_tok_s": 32.0,
-              "measured": true
-            },
-            "reasoning_systems": {
-              "ttft_ms": 1967.48,
-              "total_s": 8.983,
-              "prompt_tokens": 74,
-              "completion_tokens": 220,
-              "client_decode_tps": 31.22,
-              "text_sha16": "0b8dae88fa1f3ad4",
-              "text_preview": " I need craft response 4 concise technical bullet points explaining why SSD-offloaded MoE models experience I/O bandwidth amplification under multi-token specul",
-              "mtp_tokens": 164,
-              "mtp_cycles": 68,
-              "mtp_tok_per_cycle": 2.41,
-              "mtp_accept_pct": 70.4,
-              "backbone_ms": 4630.6,
-              "mtp_ms": 52.9,
-              "moe_hit_pct": 94.5,
-              "moe_hits": 62792,
-              "moe_misses": 3662,
-              "ssd_mb_read": 12239.6,
-              "server_tokens": 220,
-              "server_sec": 8.98,
-              "server_tok_s": 31.4,
-              "measured": true
-            },
-            "prefix_prime": {
-              "ttft_ms": 15439.99,
-              "total_s": 15.944,
-              "prompt_tokens": 2602,
-              "completion_tokens": 16,
-              "client_decode_tps": 29.74,
-              "text_sha16": "1bf5bf9abc9d9b52",
-              "text_preview": " I need respond exactly READY. Should consider user asks read codebase carefully",
-              "mtp_tokens": 16,
-              "mtp_cycles": 4,
-              "mtp_tok_per_cycle": 4.0,
-              "mtp_accept_pct": 90.9,
-              "backbone_ms": 421.5,
-              "mtp_ms": 5.3,
-              "moe_hit_pct": 51.9,
-              "moe_hits": 20234,
-              "moe_misses": 18715,
-              "ssd_mb_read": 62551.8,
-              "server_tokens": 16,
-              "server_sec": 15.93,
-              "server_tok_s": 31.7,
-              "measured": false
-            },
-            "prefix_cached_query": {
-              "ttft_ms": 4106.66,
-              "total_s": 7.468,
-              "prompt_tokens": 2624,
-              "completion_tokens": 96,
-              "client_decode_tps": 28.26,
-              "text_sha16": "cbbceee559ca5e1b",
-              "text_preview": " I need respond to user. Should carefully parse. User asks read codebase carefully and reply with READY, then at end asks \"Which method updates self.hits and wh",
-              "mtp_tokens": 96,
-              "mtp_cycles": 43,
-              "mtp_tok_per_cycle": 2.23,
-              "mtp_accept_pct": 58.5,
-              "backbone_ms": 3203.6,
-              "mtp_ms": 37.2,
-              "moe_hit_pct": 85.6,
-              "moe_hits": 34256,
-              "moe_misses": 5740,
-              "ssd_mb_read": 19185.0,
-              "server_tokens": 96,
-              "server_sec": 7.45,
-              "server_tok_s": 28.6,
-              "prefix_cache_source": "paged",
-              "prefix_cached_tokens": 2048,
-              "prefix_suffix_tokens": 576,
-              "measured": true
-            }
-          },
-          "summary": {
-            "n_measured_prompts": 4,
-            "mean_tok_s": 30.3,
-            "mean_ttft_ms": 2788.045,
-            "mean_mtp_tok_per_cycle": 2.298,
-            "mean_mtp_accept_pct": 65.2,
-            "mean_moe_hit_pct": 91.425,
-            "total_ssd_mb_read": 67949.7,
-            "mean_ssd_mb_per_prompt": 16987.425
-          }
+        {
+          "name": "coding_warm_1",
+          "baseline_tps": 24.94,
+          "luckyroute_tps": 33.21,
+          "speedup": 1.332
         },
-        "kernels_plus_luckyroute_zero_shot_online": {
-          "mode": "kernels_plus_luckyroute_zero_shot_online",
-          "description": "Optimized kernels + LuckyRoute Zero-Shot Online (0 offline calibration)",
-          "omlx_repo": null,
-          "env_overrides": {
-            "OMLX_HOTROUTE_REPO": "<local-luckyroute-repo>",
-            "OMLX_HOTROUTE_PROFILE": "zero_shot_online",
-            "OMLX_HOTROUTE_ENTROPY_GATE": "1",
-            "OMLX_HOTROUTE_ZERO_SHOT_ONLINE": "1",
-            "OMLX_HOTROUTE_CLIQUE_PREFETCH": "1",
-            "OMLX_V41_PREFETCH_DEPTH": "2"
-          },
-          "swap_before": {
-            "total_mb": 5120.0,
-            "used_mb": 4309.0,
-            "free_mb": 811.0,
-            "raw": "total = 5120.00M  used = 4309.00M  free = 811.00M  (encrypted)"
-          },
-          "swap_after": {
-            "total_mb": 5120.0,
-            "used_mb": 4285.0,
-            "free_mb": 835.0,
-            "raw": "total = 5120.00M  used = 4285.00M  free = 835.00M  (encrypted)"
-          },
-          "swap_delta_mb": -24.0,
-          "prompts": {
-            "warmup": {
-              "ttft_ms": 3516.5,
-              "total_s": 4.405,
-              "prompt_tokens": 22,
-              "completion_tokens": 16,
-              "client_decode_tps": 16.88,
-              "text_sha16": "30f1b550655b5ade",
-              "text_preview": " I need respond to user \"Reply with the single word OK.\" I'll",
-              "mtp_tokens": 16,
-              "mtp_cycles": 5,
-              "mtp_tok_per_cycle": 3.2,
-              "mtp_accept_pct": 81.8,
-              "backbone_ms": 789.9,
-              "mtp_ms": 4.0,
-              "moe_hit_pct": 46.2,
-              "moe_hits": 2951,
-              "moe_misses": 3441,
-              "ssd_mb_read": 11501.0,
-              "server_tokens": 16,
-              "server_sec": 3.73,
-              "server_tok_s": 12.3,
-              "measured": false
-            },
-            "coding_algorithm": {
-              "ttft_ms": 1930.98,
-              "total_s": 10.764,
-              "prompt_tokens": 57,
-              "completion_tokens": 220,
-              "client_decode_tps": 24.79,
-              "text_sha16": "5e42adc6c6178caf",
-              "text_preview": " I need respond clean Python code only. Should implement thread-safe O(1) LRU cache custom doubly linked list no OrderedDict supporting get put delete hit_rate.",
-              "mtp_tokens": 220,
-              "mtp_cycles": 109,
-              "mtp_tok_per_cycle": 2.02,
-              "mtp_accept_pct": 63.0,
-              "backbone_ms": 8615.3,
-              "mtp_ms": 80.4,
-              "moe_hit_pct": 89.1,
-              "moe_hits": 67209,
-              "moe_misses": 8192,
-              "ssd_mb_read": 27380.4,
-              "server_tokens": 220,
-              "server_sec": 10.76,
-              "server_tok_s": 24.9,
-              "measured": true
-            },
-            "code_edit_burst": {
-              "ttft_ms": 2574.02,
-              "total_s": 11.152,
-              "prompt_tokens": 307,
-              "completion_tokens": 240,
-              "client_decode_tps": 27.86,
-              "text_sha16": "d00f7b2ed713f9d6",
-              "text_preview": " I need respond only full Python code, exact class verbatim changing ONLY hit_rate to return (rate,hits,misses) as 3-tuple and adding one-line docstring to look",
-              "mtp_tokens": 240,
-              "mtp_cycles": 116,
-              "mtp_tok_per_cycle": 2.07,
-              "mtp_accept_pct": 76.1,
-              "backbone_ms": 8379.7,
-              "mtp_ms": 46.2,
-              "moe_hit_pct": 85.8,
-              "moe_hits": 59827,
-              "moe_misses": 9913,
-              "ssd_mb_read": 33132.6,
-              "server_tokens": 240,
-              "server_sec": 11.14,
-              "server_tok_s": 28.0,
-              "measured": true
-            },
-            "reasoning_systems": {
-              "ttft_ms": 1713.05,
-              "total_s": 9.399,
-              "prompt_tokens": 74,
-              "completion_tokens": 220,
-              "client_decode_tps": 28.49,
-              "text_sha16": "f63a527164588566",
-              "text_preview": " I need craft response 4 concise technical bullet points explaining why SSD-offloaded MoE models experience I/O bandwidth amplification under multi-token specul",
-              "mtp_tokens": 220,
-              "mtp_cycles": 91,
-              "mtp_tok_per_cycle": 2.42,
-              "mtp_accept_pct": 69.1,
-              "backbone_ms": 7510.5,
-              "mtp_ms": 60.4,
-              "moe_hit_pct": 88.0,
-              "moe_hits": 59260,
-              "moe_misses": 8063,
-              "ssd_mb_read": 26949.3,
-              "server_tokens": 220,
-              "server_sec": 9.39,
-              "server_tok_s": 28.6,
-              "measured": true
-            },
-            "prefix_prime": {
-              "ttft_ms": 14793.51,
-              "total_s": 15.495,
-              "prompt_tokens": 2602,
-              "completion_tokens": 16,
-              "client_decode_tps": 21.38,
-              "text_sha16": "1bf5bf9abc9d9b52",
-              "text_preview": " I need respond exactly READY. Should consider user asks read codebase carefully",
-              "mtp_tokens": 16,
-              "mtp_cycles": 4,
-              "mtp_tok_per_cycle": 4.0,
-              "mtp_accept_pct": 90.9,
-              "backbone_ms": 600.5,
-              "mtp_ms": 4.5,
-              "moe_hit_pct": 50.6,
-              "moe_hits": 19717,
-              "moe_misses": 19247,
-              "ssd_mb_read": 64329.9,
-              "server_tokens": 16,
-              "server_sec": 15.48,
-              "server_tok_s": 22.8,
-              "measured": false
-            },
-            "prefix_cached_query": {
-              "ttft_ms": 4084.59,
-              "total_s": 7.895,
-              "prompt_tokens": 2624,
-              "completion_tokens": 96,
-              "client_decode_tps": 24.93,
-              "text_sha16": "9795ae3b2d1f0ba4",
-              "text_preview": " I need respond to user. Should carefully parse. User asks read codebase carefully and reply with READY, then at end asks \"Which method updates self.hits and wh",
-              "mtp_tokens": 96,
-              "mtp_cycles": 41,
-              "mtp_tok_per_cycle": 2.34,
-              "mtp_accept_pct": 65.6,
-              "backbone_ms": 3643.7,
-              "mtp_ms": 27.2,
-              "moe_hit_pct": 81.1,
-              "moe_hits": 31451,
-              "moe_misses": 7326,
-              "ssd_mb_read": 24486.0,
-              "server_tokens": 96,
-              "server_sec": 7.88,
-              "server_tok_s": 25.2,
-              "prefix_cache_source": "paged",
-              "prefix_cached_tokens": 2048,
-              "prefix_suffix_tokens": 576,
-              "measured": true
-            }
-          },
-          "summary": {
-            "n_measured_prompts": 4,
-            "mean_tok_s": 26.675,
-            "mean_ttft_ms": 2575.66,
-            "mean_mtp_tok_per_cycle": 2.212,
-            "mean_mtp_accept_pct": 68.45,
-            "mean_moe_hit_pct": 86.0,
-            "total_ssd_mb_read": 111948.3,
-            "mean_ssd_mb_per_prompt": 27987.075
-          }
+        {
+          "name": "coding_warm_2",
+          "baseline_tps": 20.33,
+          "luckyroute_tps": 29.35,
+          "speedup": 1.444
+        },
+        {
+          "name": "topic_zh",
+          "baseline_tps": 21.02,
+          "luckyroute_tps": 29.52,
+          "speedup": 1.404
         }
-      }
+      ],
+      "resident_fraction": 0.48
+    },
+    "qwen4_35b": {
+      "available": true,
+      "baseline": {
+        "model_id": "Qwen4-35B-A3B-oQ4e-mtp",
+        "arm": "qwen4_35b_baseline",
+        "runs": [
+          {
+            "name": "cold_start",
+            "wall_s": 18.52,
+            "prompt_tokens": 38,
+            "completion_tokens": 320,
+            "client_tps": 17.27
+          },
+          {
+            "name": "coding_warm_1",
+            "wall_s": 11.59,
+            "prompt_tokens": 46,
+            "completion_tokens": 320,
+            "client_tps": 27.62
+          },
+          {
+            "name": "coding_warm_2",
+            "wall_s": 7.5,
+            "prompt_tokens": 41,
+            "completion_tokens": 320,
+            "client_tps": 42.69
+          },
+          {
+            "name": "topic_zh",
+            "wall_s": 8.76,
+            "prompt_tokens": 61,
+            "completion_tokens": 320,
+            "client_tps": 36.53
+          }
+        ]
+      },
+      "luckyroute": {
+        "model_id": "Qwen4-35B-A3B-oQ4e-mtp",
+        "arm": "qwen4_35b_luckyroute",
+        "runs": [
+          {
+            "name": "cold_start",
+            "wall_s": 18.85,
+            "prompt_tokens": 38,
+            "completion_tokens": 320,
+            "client_tps": 16.97
+          },
+          {
+            "name": "coding_warm_1",
+            "wall_s": 7.34,
+            "prompt_tokens": 46,
+            "completion_tokens": 320,
+            "client_tps": 43.59
+          },
+          {
+            "name": "coding_warm_2",
+            "wall_s": 8.51,
+            "prompt_tokens": 41,
+            "completion_tokens": 320,
+            "client_tps": 37.62
+          },
+          {
+            "name": "topic_zh",
+            "wall_s": 7.33,
+            "prompt_tokens": 61,
+            "completion_tokens": 320,
+            "client_tps": 43.66
+          }
+        ]
+      },
+      "paired_speedup": [
+        {
+          "name": "cold_start",
+          "baseline_tps": 17.27,
+          "luckyroute_tps": 16.97,
+          "speedup": 0.983
+        },
+        {
+          "name": "coding_warm_1",
+          "baseline_tps": 27.62,
+          "luckyroute_tps": 43.59,
+          "speedup": 1.578
+        },
+        {
+          "name": "coding_warm_2",
+          "baseline_tps": 42.69,
+          "luckyroute_tps": 37.62,
+          "speedup": 0.881
+        },
+        {
+          "name": "topic_zh",
+          "baseline_tps": 36.53,
+          "luckyroute_tps": 43.66,
+          "speedup": 1.195
+        }
+      ],
+      "resident_fraction": 0.72
     }
   }
 }
