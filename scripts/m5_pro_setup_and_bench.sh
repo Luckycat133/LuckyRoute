@@ -256,7 +256,7 @@ PY
 
 if [[ "${MODE}" == "live-ab" ]]; then
   OUT_DIR="${REPO_DIR}/benchmarks/results/m5pro"
-  SUMMARY_JSON="${REPO_DIR}/benchmarks/results/m5_pro_64g_live_ab.json"
+  SUMMARY_JSON="${REPO_DIR}/benchmarks/results/m5pro/m5_pro_64g_live_ab_paired.json"
   mkdir -p "${OUT_DIR}" "$(dirname "${SUMMARY_JSON}")"
 
   NANO_TAG="r48"
