@@ -189,3 +189,38 @@ def test_causal_batch_union_metal_compile_and_parity() -> None:
     mx.eval(s_idx_a, s_w_a, s_idx_b, s_w_b)
     assert np.array_equal(np.asarray(s_idx_a)[0], np.asarray(s_idx_b)[0])
     assert np.allclose(np.asarray(s_w_a)[0], np.asarray(s_w_b)[0], atol=1e-6, rtol=1e-6)
+
+
+def test_runtime_route_softmax_gpu_causal_invariance() -> None:
+    try:
+        import mlx.core as mx
+    except Exception:
+        return
+    if mx.default_device() != mx.gpu:
+        return
+
+    nb, ne, topk = 2, 16, 1
+    slot_table = mx.array(np.where(np.arange(ne) < 4, np.arange(ne), -1).astype(np.int32))
+    cfg = HotRouteConfig(
+        mode="calibrated",
+        deltas=[1.5],
+        batch_union=True,
+        causal_batch_union=True,
+        prefill_bypass_threshold=0,
+    )
+    rt = HotRouteRuntime(cfg, n_layers=1)
+
+    logits_a = np.full((nb, ne), -5.0, dtype=np.float32)
+    logits_a[0, 0] = 0.5
+    logits_a[0, 8] = 1.2
+    logits_a[1, 1] = 0.5
+    logits_a[1, 9] = 1.3
+    logits_b = logits_a.copy()
+    logits_b[1, 10] = 6.0
+
+    idx_a, w_a = rt.route_softmax(0, mx.array(logits_a), slot_table, topk=topk)
+    idx_b, w_b = rt.route_softmax(0, mx.array(logits_b), slot_table, topk=topk)
+    mx.eval(idx_a, w_a, idx_b, w_b)
+    assert np.array_equal(np.asarray(idx_a)[0], np.asarray(idx_b)[0])
+    assert np.allclose(np.asarray(w_a)[0], np.asarray(w_b)[0], atol=1e-6, rtol=1e-6)
+

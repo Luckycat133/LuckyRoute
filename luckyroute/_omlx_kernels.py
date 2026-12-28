@@ -517,6 +517,7 @@ class OmlxKernelsMixin:
                     topk=topk,
                     batch_union=bool(self.cfg.batch_union),
                     norm_topk_prob=bool(norm_topk_prob),
+                    causal_batch_union=bool(getattr(self.cfg, "causal_batch_union", False)),
                 )
             return inds_2d.reshape(*orig_prefix, topk), w_2d.reshape(*orig_prefix, topk)
 
