@@ -1,0 +1,202 @@
+{
+  "hardware_profile": "m5_pro_64gb",
+  "notes": "Paired live A/B on M5 Pro 64 GB: NemoChonk-Nano-95B at r=0.48 (default 48 GiB wired cap safe ceiling <=0.58) and Qwen4-35B-A3B at r=0.72.",
+  "models": {
+    "nemochonk_nano_95b": {
+      "available": true,
+      "baseline": {
+        "model_id": "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
+        "arm": "nemochonk_nano_95b_baseline",
+        "runs": [
+          {
+            "name": "cold_start",
+            "wall_s": 22.88,
+            "prompt_tokens": 31,
+            "completion_tokens": 320,
+            "client_tps": 13.99
+          },
+          {
+            "name": "coding_warm_1",
+            "wall_s": 12.83,
+            "prompt_tokens": 40,
+            "completion_tokens": 320,
+            "client_tps": 24.94
+          },
+          {
+            "name": "coding_warm_2",
+            "wall_s": 15.74,
+            "prompt_tokens": 34,
+            "completion_tokens": 320,
+            "client_tps": 20.33
+          },
+          {
+            "name": "topic_zh",
+            "wall_s": 15.23,
+            "prompt_tokens": 53,
+            "completion_tokens": 320,
+            "client_tps": 21.02
+          }
+        ]
+      },
+      "luckyroute": {
+        "model_id": "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
+        "arm": "nemochonk_nano_95b_luckyroute",
+        "runs": [
+          {
+            "name": "cold_start",
+            "wall_s": 20.16,
+            "prompt_tokens": 31,
+            "completion_tokens": 320,
+            "client_tps": 15.87
+          },
+          {
+            "name": "coding_warm_1",
+            "wall_s": 9.63,
+            "prompt_tokens": 40,
+            "completion_tokens": 320,
+            "client_tps": 33.21
+          },
+          {
+            "name": "coding_warm_2",
+            "wall_s": 10.9,
+            "prompt_tokens": 34,
+            "completion_tokens": 320,
+            "client_tps": 29.35
+          },
+          {
+            "name": "topic_zh",
+            "wall_s": 10.84,
+            "prompt_tokens": 53,
+            "completion_tokens": 320,
+            "client_tps": 29.52
+          }
+        ]
+      },
+      "paired_speedup": [
+        {
+          "name": "cold_start",
+          "baseline_tps": 13.99,
+          "luckyroute_tps": 15.87,
+          "speedup": 1.134
+        },
+        {
+          "name": "coding_warm_1",
+          "baseline_tps": 24.94,
+          "luckyroute_tps": 33.21,
+          "speedup": 1.332
+        },
+        {
+          "name": "coding_warm_2",
+          "baseline_tps": 20.33,
+          "luckyroute_tps": 29.35,
+          "speedup": 1.444
+        },
+        {
+          "name": "topic_zh",
+          "baseline_tps": 21.02,
+          "luckyroute_tps": 29.52,
+          "speedup": 1.404
+        }
+      ],
+      "resident_fraction": 0.48
+    },
+    "qwen4_35b": {
+      "available": true,
+      "baseline": {
+        "model_id": "Qwen4-35B-A3B-oQ4e-mtp",
+        "arm": "qwen4_35b_baseline",
+        "runs": [
+          {
+            "name": "cold_start",
+            "wall_s": 18.52,
+            "prompt_tokens": 38,
+            "completion_tokens": 320,
+            "client_tps": 17.27
+          },
+          {
+            "name": "coding_warm_1",
+            "wall_s": 11.59,
+            "prompt_tokens": 46,
+            "completion_tokens": 320,
+            "client_tps": 27.62
+          },
+          {
+            "name": "coding_warm_2",
+            "wall_s": 7.5,
+            "prompt_tokens": 41,
+            "completion_tokens": 320,
+            "client_tps": 42.69
+          },
+          {
+            "name": "topic_zh",
+            "wall_s": 8.76,
+            "prompt_tokens": 61,
+            "completion_tokens": 320,
+            "client_tps": 36.53
+          }
+        ]
+      },
+      "luckyroute": {
+        "model_id": "Qwen4-35B-A3B-oQ4e-mtp",
+        "arm": "qwen4_35b_luckyroute",
+        "runs": [
+          {
+            "name": "cold_start",
+            "wall_s": 18.85,
+            "prompt_tokens": 38,
+            "completion_tokens": 320,
+            "client_tps": 16.97
+          },
+          {
+            "name": "coding_warm_1",
+            "wall_s": 7.34,
+            "prompt_tokens": 46,
+            "completion_tokens": 320,
+            "client_tps": 43.59
+          },
+          {
+            "name": "coding_warm_2",
+            "wall_s": 8.51,
+            "prompt_tokens": 41,
+            "completion_tokens": 320,
+            "client_tps": 37.62
+          },
+          {
+            "name": "topic_zh",
+            "wall_s": 7.33,
+            "prompt_tokens": 61,
+            "completion_tokens": 320,
+            "client_tps": 43.66
+          }
+        ]
+      },
+      "paired_speedup": [
+        {
+          "name": "cold_start",
+          "baseline_tps": 17.27,
+          "luckyroute_tps": 16.97,
+          "speedup": 0.983
+        },
+        {
+          "name": "coding_warm_1",
+          "baseline_tps": 27.62,
+          "luckyroute_tps": 43.59,
+          "speedup": 1.578
+        },
+        {
+          "name": "coding_warm_2",
+          "baseline_tps": 42.69,
+          "luckyroute_tps": 37.62,
+          "speedup": 0.881
+        },
+        {
+          "name": "topic_zh",
+          "baseline_tps": 36.53,
+          "luckyroute_tps": 43.66,
+          "speedup": 1.195
+        }
+      ],
+      "resident_fraction": 0.72
+    }
+  }
+}
