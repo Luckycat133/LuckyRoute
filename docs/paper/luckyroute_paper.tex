@@ -3,7 +3,7 @@
 \usepackage{amsmath,amsthm}
 \usepackage{newtxtext,newtxmath}
 \usepackage[margin=0.75in,columnsep=0.25in]{geometry}
-\usepackage{booktabs,array,graphicx,algorithm,algorithmic,xcolor,textcomp,microtype,dblfloatfix}
+\usepackage{booktabs,array,graphicx,algorithm,algorithmic,xcolor,textcomp,microtype,dblfloatfix,placeins}
 \usepackage[font=small,labelfont=bf,skip=4pt]{caption}
 \usepackage{titlesec}
 \usepackage{enumitem}
@@ -440,6 +440,7 @@ Appendices~\ref{app:extensions_eval}--\ref{app:extensions_proofs} extend our fra
 
 \textbf{Conclusion.} \textsc{LuckyRoute} breaks the speculative verification I/O wall for memory-oversubscribed MoE serving without mutating or re-quantizing base weights. Coupling sensitivity-aware capacity allocation, spectral-redundancy-weighted two-stage batch-union routing, and bias-conditioned lookahead prefetching sustains interactive decoding across diverse MoE architectures, memory tiers, and $1\text{M}$-token contexts without statistically significant task-accuracy degradation.
 
+\FloatBarrier
 {\footnotesize
 \let\oldthebibliography\thebibliography
 \renewcommand{\thebibliography}[1]{\oldthebibliography{#1}\setlength{\itemsep}{1.2pt plus 0.3pt}\setlength{\parskip}{0pt}}

@@ -132,7 +132,7 @@ substitution grows with $s$, so concentrating substitution on the
 \textit{least} sensitive layers (smallest $a_L$) minimizes total KL for a
 fixed total substitution budget.
 
-To resolve small-sample fit concerns ($\text{df}{=}1$ above), we additionally ran a live 10-point ($\text{df}{=}8$) GPU sweep on \texttt{DeepSeek-V4.1} over 2{,}048 \texttt{WikiText-2} test tokens ($4\times512$ chunks, warmed $r{=}0.48$ cache, exact baseline $\text{PPL}{=}2.9953$, exact cold miss $= 10.712\%$, \texttt{benchmarks/results/live\_ppl\_convexity\_m2ultra.json}). Across a $17\times$ penalty range ($\delta \in [0.05, 0.85]$), substituted fractions stay in the warmed low-$s$ tail ($s \in [0.0361, 0.0926]$), yielding a sublinear plateau $\hat{\gamma}{=}0.3556$ (1{,}000-resample bootstrap 95\% CI $[0.2929, 0.4964]$, $\hat{a}{=}0.1732$, $R^2_{\log}{=}0.9355$) with perplexity stable within $+0.87\%$ to $+2.32\%$ (Table~\ref{tab:convexity_10pt}). Together, the two sweeps establish a two-regime law: mild warm-tail substitution incurs a flat perplexity plateau, whereas heavy substitution ($s > 0.20$) enters the super-quadratic convex regime where Head~0 shallow-layer protection is essential.
+To resolve small-sample fit concerns ($\text{df}{=}1$ above), we additionally ran a live 10-point ($\text{df}{=}8$) GPU sweep on \texttt{DeepSeek-V4.1} over 2{,}048 \texttt{WikiText-2} test tokens ($4\times512$ chunks, warmed $r{=}0.48$ cache, exact baseline $\text{PPL}{=}2.9953$, exact cold miss $= 10.712\%$, \texttt{benchmarks/\allowbreak results/\allowbreak live\_ppl\_convexity\_m2ultra.json}). Across a $17\times$ penalty range ($\delta \in [0.05, 0.85]$), substituted fractions stay in the warmed low-$s$ tail ($s \in [0.0361, 0.0926]$), yielding a sublinear plateau $\hat{\gamma}{=}0.3556$ (1{,}000-resample bootstrap 95\% CI $[0.2929, 0.4964]$, $\hat{a}{=}0.1732$, $R^2_{\log}{=}0.9355$) with perplexity stable within $+0.87\%$ to $+2.32\%$ (Table~\ref{tab:convexity_10pt}). Together, the two sweeps establish a two-regime law: mild warm-tail substitution incurs a flat perplexity plateau, whereas heavy substitution ($s > 0.20$) enters the super-quadratic convex regime where Head~0 shallow-layer protection is essential.
 
 \begin{table}[t]
 \centering\small
@@ -759,10 +759,10 @@ Calibrated DeepSeek-V4.1 profile bundle & \texttt{8d326e9dd308c918} \\
 \label{app:repro:purity}
 
 Every benchmark launches \textbf{stock \texttt{omlx serve} directly}, bypassing
-\texttt{omlx-steer/deploy/launch.py} and unsetting \texttt{OMLX\_STEER\_PROFILES}
-(\texttt{benchmarks/harness\_common.py}, \texttt{PristineServerSession}
+\texttt{omlx-steer/\allowbreak deploy/\allowbreak launch.py} and unsetting \texttt{OMLX\_STEER\_PROFILES}
+(\texttt{benchmarks/\allowbreak harness\_common.py}, \texttt{PristineServerSession}
 hard guard).  The server log is
-scanned for the string \texttt{"omlx-steer: deepseek\_v41 hooks installed"};
+scanned for the string \texttt{"omlx-steer:\ deepseek\_v41 hooks installed"};
 detection aborts the run as a \emph{purity violation}.  Hence:
 
 \begin{enumerate}
@@ -841,7 +841,7 @@ All benchmark runs use the \texttt{PristineServerSession} context manager
 (\texttt{benchmarks/harness\_common.py}), which launches the server,
 verifies readiness on the local OpenAI-compatible models endpoint, enforces the
 zero-steering guard, and tears the process down on exit.
-All pure-CPU extension evaluations (\S\ref{sec:extensions}) are reproduced deterministically without GPU execution via \texttt{scripts/eval\_unified\_vnext.py} and \texttt{pytest tests/test\_online\_luckyroute.py tests/test\_burst\_spec.py tests/test\_tiered\_precision.py}.
+All pure-CPU extension evaluations (\S\ref{sec:extensions}) are reproduced deterministically without GPU execution via \texttt{scripts/\allowbreak eval\_unified\_vnext.py} and \texttt{pytest tests/\allowbreak test\_online\_luckyroute.py tests/\allowbreak test\_burst\_spec.py tests/\allowbreak test\_tiered\_precision.py}.
 
 % ----------------------------------------------------------------------------
 \subsection{MLSys / NeurIPS reproducibility checklist}

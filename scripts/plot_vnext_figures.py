@@ -190,7 +190,7 @@ def plot_tiered_precision_pareto() -> Path:
     ax2.grid(True, axis="y", zorder=0)
 
     regimes = [
-        "Mistral-5-Nano\n(30.4 GiB, r=0.65)",
+        "NemoChonk-Nano-95B\n(30.4 GiB, r=0.65)",
         "Qwen4-35B Tight\n(8.5 GiB, r=0.48)",
         "Qwen4-35B Saturated\n(15.0 GiB, r=0.85)",
     ]
@@ -216,9 +216,9 @@ def plot_tiered_precision_pareto() -> Path:
     for bar, note in zip(b2, uni_notes):
         h = bar.get_height()
         ax2.text(
-            bar.get_x() + bar.get_width() / 2.0, h + 0.9,
+            bar.get_x() + bar.get_width() / 2.0 + 0.02, h + 1.8,
             f"{h:.1f}\n({note})", ha="center", va="bottom",
-            fontsize=6.5, fontweight="bold", color=OKABE["vermillion"]
+            fontsize=5.8, fontweight="bold", color=OKABE["vermillion"]
         )
 
     # Value labels on 3-Tier bars
@@ -226,7 +226,7 @@ def plot_tiered_precision_pareto() -> Path:
     for bar, note in zip(b4, t3_notes):
         h = bar.get_height()
         ax2.text(
-            bar.get_x() + bar.get_width() / 2.0 + 0.02, h + 0.9,
+            bar.get_x() + bar.get_width() / 2.0 + 0.02, h + 1.8,
             note, ha="center", va="bottom",
             fontsize=6.4, fontweight="bold", color="#046C4E"
         )
@@ -235,7 +235,7 @@ def plot_tiered_precision_pareto() -> Path:
     for bar in b1:
         h = bar.get_height()
         ax2.text(
-            bar.get_x() + bar.get_width() / 2.0 - 0.02, h + 0.9,
+            bar.get_x() + bar.get_width() / 2.0 - 0.02, h + 1.5,
             f"{h:.1f}", ha="center", va="bottom",
             fontsize=6.5, color="#4B5563"
         )
@@ -243,11 +243,11 @@ def plot_tiered_precision_pareto() -> Path:
     # KKT automatic back-off callout box cleanly positioned left of 49.4 and below legend
     ax2.annotate(
         "KKT Break-Even Back-Off:\nC₂ → 4.0 slots (0.2% 2-bit)\nAvoids −27% uniform 2-bit tax",
-        xy=(x[2] + 1.5 * w, 55.2), xytext=(-0.22, 52.0),
+        xy=(x[2] + 1.5 * w, 57.5), xytext=(-0.38, 52.0),
         fontsize=6.7, fontweight="bold", color="#046C4E",
         bbox=dict(boxstyle="round,pad=0.24", fc="#ECFDF5", ec=OKABE["green"], lw=0.85),
         arrowprops=dict(arrowstyle="->", color=OKABE["green"], lw=0.95, shrinkA=2, shrinkB=3,
-                        connectionstyle="arc3,rad=-0.06")
+                        connectionstyle="arc3,rad=-0.12")
     )
 
     ax2.set_xticks(x)
@@ -284,7 +284,7 @@ def plot_online_burst_multifamily() -> Path:
         ("DeepSeek-V4.1", "DeepSeek-V4.1\n(18.8 MB/E)"),
         ("GLM-5.3-Flash", "GLM-5.3-Flash\n(14.2 MB/E)"),
         ("Mistral-5-Flash", "Mistral-5-Flash\n(10.5 MB/E)"),
-        ("Mistral-5-Nano", "Mistral-5-Nano\n(3.3 MB/E)"),
+        ("Mistral-5-Nano", "NemoChonk-Nano\n(95B, 3.3 MB/E)"),
         ("Qwen4-35B", "Qwen4-35B\n(1.8 MB/E)"),
     ]
     regimes = [
@@ -328,7 +328,7 @@ def plot_online_burst_multifamily() -> Path:
     fig, (ax1, ax2) = plt.subplots(
         1, 2, figsize=(10.8, 4.35), gridspec_kw={"width_ratios": [1.08, 1.05]}
     )
-    fig.subplots_adjust(left=0.115, right=0.985, top=0.845, bottom=0.165, wspace=0.24)
+    fig.subplots_adjust(left=0.145, right=0.985, top=0.845, bottom=0.165, wspace=0.24)
 
     # ------------------------------------------------------------------
     # Panel (a): 5-Family x 4-Regime Speedup + Adaptive Draft Width Heatmap
@@ -417,7 +417,7 @@ def plot_online_burst_multifamily() -> Path:
     # 1.0x regression threshold line + non-overlapping pill label
     ax2.axhline(1.0, color="#111827", linestyle="--", linewidth=1.0, zorder=4)
     ax2.text(
-        1.64, 1.09, "1.0× Exact", ha="center", va="bottom", fontsize=6.6,
+        1.32, 1.16, "1.0× Exact", ha="center", va="bottom", fontsize=6.6,
         fontweight="bold", color="#374151",
         bbox=dict(boxstyle="round,pad=0.14", fc="#FAFAFB", ec="#D1D5DB", lw=0.5, alpha=0.92),
         zorder=5
