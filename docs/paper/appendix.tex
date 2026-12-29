@@ -58,13 +58,7 @@ constraint.  The Lagrangian is
     &\quad + \mu\Bigl(\sum_{L=0}^{N-1} C_L - C_{\mathrm{tot}}\Bigr).
 \end{align}
 
-Theorem~1 establishes KKT necessary and sufficient optimality on the
-\emph{continuous relaxation} of the capacity-allocation problem (with
-discrete integer slot rounding verified empirically via bisection and
-post-rounding parity checks).  Because the continuous relaxation is
-convex in $s_L$ for $\gamma>1$, a continuous optimum
-$\{C_L^\star,\delta_L^\star\}$ satisfies the KKT conditions with a common
-shadow price $\mu^\star$ for every layer $L$:
+On the \emph{continuous relaxation} of Eq.~(\ref{eq:opt}), assuming the effective substitution fraction $s_L(C_L,\delta_L)$ and surviving miss rate $M_L(C_L,\delta_L)$ are convex on the operating domain so that the composite objective $K_L(s_L(C_L,\delta_L)) + \lambda M_L(C_L,\delta_L)$ is jointly convex for $\gamma > 1$ (with discrete empirical curves solved in code via marginal-KL greedy lookahead and bisection parity checks in \texttt{hot\_router.py} and \texttt{joint\_allocator.py}), any continuous optimum $\{C_L^\star,\delta_L^\star\}$ satisfies the KKT conditions with a common shadow price $\mu^\star$ for every layer $L$:
 
 \begin{align}
     &
@@ -265,7 +259,7 @@ driven by the convex power-law structure ($a_L$, $\gamma$) and the
 deep/shallow sensitivity asymmetry, not by circular live-trace steering.
 
 % ============================================================================
-\section{Proof of Theorem~\ref{thm:monotonicity}: Monotonicity of 2-Stage Speculative Batch-Union Free-Ride}
+\section{Proof of Theorem~\ref{thm:monotonicity_main}: Monotonicity of 2-Stage Speculative Batch-Union Free-Ride}
 \label{app:theorem2}
 
 % ----------------------------------------------------------------------------
@@ -276,7 +270,7 @@ Fix a transformer layer $L$ with expert universe $\mathcal{E}_L$ ($|\mathcal{E}_
 and a resident set $R_L \subseteq \mathcal{E}_L$ of experts already in RAM
 (slot table $\ge 0$).  Consider a speculative verify batch of $n_b$ tokens
 $\{b = 0, \dots, n_b-1\}$ (token $0$ is the anchor; $b \ge 1$ are draft
-tokens).  Let $\mathrm{score}_b(e)$ be the unperturbed routing logit for expert
+tokens).  Let $\mathrm{score}_b(e) \equiv s_L(b,e) + b_L[e]$ denote the unperturbed routing score (including any static router bias $b_L[e]$, shifted non-negative after router activation when normalizing $\mathcal{S}_b$) for expert
 $e$ at token $b$, and let the per-token position scale be
 
 \begin{equation}
@@ -343,27 +337,16 @@ logic in a single threadgroup (\texttt{luckyroute/metal\_kernels.py}).
 \subsection{Theorem: cold-fetch monotonicity}
 \label{app:theorem2:monotonicity}
 
-\begin{theorem}[Cold-fetch monotonicity]
-    \label{thm:monotonicity}
-    For every layer $L$ and every verify batch,
-    \begin{equation}
-        U_2 \setminus R_L \;\subseteq\; U_1 \setminus R_L,
-    \end{equation}
-    and therefore
-    \begin{equation}
-        |U_2 \setminus R_L| \;\le\; |U_1 \setminus R_L|.
-    \end{equation}
-    Consequently Stage 2 performs \emph{zero extra SSD reads} relative to
-    Stage 1.
-\end{theorem}
+\noindent\textbf{Theorem~\ref{thm:monotonicity_main} (Restated).}
+\emph{For every layer $L$, verify batch, and non-decreasing rank scales $0 \le \rho_{L,0} \le \dots \le \rho_{L,k-1}$, Stage~2 satisfies $U_2 \setminus R_L \subseteq U_1 \setminus R_L$ ($|U_2 \setminus R_L| \le |U_1 \setminus R_L|$), issuing zero extra backing-tier reads relative to Stage~1.}
 
 \begin{proof}
     Fix a layer $L$ and a cold expert $e \notin R_L$.
     Two cases.
 
     \textbf{Case 1: $e \in \mathcal{F}_1$.}  Then $\mathrm{pen}^{(2)}_L(e) = 0$ by
-    (\ref{eq:pen2}), whereas $\mathrm{pen}^{(1)}_L(e) = p_L(e) \gamma_b > 0$ in
-    Stage 1.  Hence $u^{(2)}_b(e) > u^{(1)}_b(e)$ for every token $b$ for which
+    (\ref{eq:pen2}), whereas $\mathrm{pen}^{(1)}_L(e) = p_L(e) \gamma_b \ge 0$ in
+    Stage 1 (strictly $>0$ whenever $\delta_L > 0$).  Hence $u^{(2)}_b(e) \ge u^{(1)}_b(e)$ for every token $b$ for which
     $e$ is eligible, so $e$ can only gain (never lose) selection rank in Stage
     2.  If $e \in U_1 \setminus R_L$ then $e \in U_2 \setminus R_L$ as well.
 
@@ -413,10 +396,7 @@ $\mathrm{pen}^{(2)}_L(e) \le \mathrm{pen}^{(1)}_L(e)$ for every $e$ (equality
 off $R_L \cup \mathcal{F}_1$, strict decrease on $\mathcal{F}_1$), the Stage-2 effective values
 $u^{(2)}_b$ dominate $u^{(1)}_b$ coordinate-wise on the free-ridden set
 $\mathcal{F}_1 \setminus R_L \neq \emptyset$ whenever any Stage-1 cold fetch occurs.
-Whenever $\mathcal{F}_1 \setminus R_L \neq \emptyset$, at least one token's Stage-2
-selection replaces a penalized cold expert with an equivalent-scoring free
-expert, strictly increasing $\mathcal{S}_b$ while leaving the SSD-fetch set
-unchanged or smaller.  Hence Stage 2 achieves
+For every token $b$, $\mathcal{S}_b$ is weakly non-decreasing from Stage~1 to Stage~2; whenever Stage~2 replaces a resident substitute with a higher-unperturbed-score free-ridden cold expert in $\mathcal{F}_1$, $\mathcal{S}_b$ increases strictly while leaving the SSD-fetch set unchanged or smaller.  Hence Stage 2 achieves
 \emph{zero extra SSD I/O and strictly lower routing distortion} relative to
 Stage 1.  This is the ``free-ride'' property: once any token in the batch pays
 the SSD cost to warm expert $e$, every other token in the same batch uses $e$
@@ -447,7 +427,7 @@ Restricting Stage~2 penalty clearance to the causal prefix $\mathcal{F}_{1,\le b
 
 \texttt{hotroute\_spec\_batch\_union} is the fused single-threadgroup Apple
 Silicon Metal kernel that implements the 2-Stage Speculative Batch-Union
-Free-Ride routing (Theorem~\ref{thm:monotonicity}) together with Rank-Aware Top-1 protection and
+Free-Ride routing (Theorem~\ref{thm:monotonicity_main}) together with Rank-Aware Top-1 protection and
 live dynamic residency gating.  It is sourced from
 \texttt{luckyroute/metal\_kernels.py} and launched via
 \texttt{route\_batch\_union\_metal}.
@@ -490,7 +470,7 @@ device-global scratch is allocated.  The exact layout is:
 \toprule
 Symbol & Type & Meaning \\
 \midrule
-\texttt{picked[$E$]} & \texttt{threadgroup uint} & per-expert ``picked by any token in batch'' flag \\
+\texttt{picked[$E$]} / \texttt{first\_pos[$E$]} & \texttt{threadgroup uint} & batch-union flag (or atomic min token index in causal mode) \\
 \texttt{has\_cold} & \texttt{threadgroup uint} & fast-exit flag: any token picked a cold expert \\
 \bottomrule
 \end{tabular}}
@@ -594,7 +574,7 @@ where $M_c \equiv M_{\text{cold}}$. Because $km \ll M_c$ in $256$--$512$-expert 
 (3)~\texttt{TreeBatchUnionRouter} fuses all $n_b \le 16$ tree nodes into a single-threadgroup Metal kernel (supporting both score-plus-bias and logit-softmax routers), applying depth-weighted anchor protection $\gamma_{\text{depth}(b)}$, branch confidence $\omega_b$, Rank-0 protection, and entropy/concentration gating prior to Stage-2 batch-union sharing.
 
 \begin{theorem}[Tree Batch-Union Free-Ride Monotonicity \& 0.0-ULP Identity]\label{thm:tree_monotonicity}
-For any verify tree ($n_b \le 16$), non-negative base penalties, depth/branch/rank scales, and unperturbed entropy/concentration gates, Stage-2 re-selection over $R_L \cup U_1$ satisfies $U_2 \setminus R_L \subseteq U_1 \setminus R_L$ (strictly zero extra SSD reads); when penalties vanish or the Empty-Slot Exact Warmup Guard triggers ($|R_L|<C_L$), outputs match exact unperturbed top-$k$ routing at $0.0$-ULP maximum deviation (proof sketch in Appendix~\ref{app:theorem_tree}).
+For any verify tree ($n_b \le 16$), non-negative base penalties, depth/branch weights, non-decreasing rank scales $0 \le \rho_{L,0} \le \dots \le \rho_{L,k-1}$, and unperturbed entropy/concentration gates, Stage-2 re-selection over $R_L \cup U_1$ satisfies $U_2 \setminus R_L \subseteq U_1 \setminus R_L$ (strictly zero extra SSD reads); when penalties vanish or the Empty-Slot Exact Warmup Guard triggers ($|R_L|<C_L$), outputs match exact unperturbed top-$k$ routing at $0.0$-ULP maximum deviation (proof sketch in Appendix~\ref{app:theorem_tree}).
 \end{theorem}
 
 \begin{figure*}[t]
@@ -675,7 +655,7 @@ Theorem~\ref{thm:breakeven} produces three direct consequences without manual th
 Platform / Model (Exact RAM Budget) & Method & Active (T0 / T1 / SSD) & Est.\ $\Delta\text{PPL}$ & Deq.\ / SSD Stall & Throughput & Key Comparison \\
 \midrule
 Real 40L DeepSeek-V4.1 Val.\ Trace & Exact 4-bit / Uniform 2-bit & 96.4/0/3.61\% \textbar{} 0/99.6/0.39\% & $+0.00\%$ / $+5.39\%$ & 0/56.9 \textbar{} 29.9/3.6~ms & 27.9 / 33.6 & 2-bit: $+5.39\%$ PPL drift \\
-($256$ tok, $141.0$~GiB, $r{=}0.50$) & 2-Tier / \textbf{3-Tier \textsc{LuckyRoute}} & 97.7/0/2.27\% \textbar{} \textbf{86.5/12.7/0.80\%} & $+0.07\%$ / $\mathbf{+0.23\%}$ & 0/20.9 \textbar{} \textbf{1.9/7.4~ms} & 39.0 / $\mathbf{44.8}$ & $\mathbf{-64.8\%}$ SSD, $23\times$ less $\Delta$PPL vs 2b \\
+($256$ tok, $141.0$~GiB logical slab pool, $r{=}0.50$) & 2-Tier / \textbf{3-Tier \textsc{LuckyRoute}} & 97.7/0/2.27\% \textbar{} \textbf{86.5/12.7/0.80\%} & $+0.07\%$ / $\mathbf{+0.23\%}$ & 0/20.9 \textbar{} \textbf{1.9/7.4~ms} & 39.0 / $\mathbf{44.8}$ & $\mathbf{-64.8\%}$ SSD, $23\times$ less $\Delta$PPL vs 2b \\
 \midrule
 M2 Ultra: DeepSeek-V4.1 & Uniform 2-bit / 2-Tier & 0/95.6/4.35\% \textbar{} 94.2/0/5.77\% & $+5.18\%$ / $+4.06\%$ & 28.7/76.4 \textbar{} 0/118.0~ms & 19.7 / 18.4 & Exact 4-bit: $8.9$~tok/s \\
 ($141.0$~GiB, $r{=}0.50$) & \textbf{3-Tier Calib.\ / Zero-Shot} & \textbf{71.5/25.6/2.93\%} \textbar{} 71.2/26.0/2.76\% & $\mathbf{+3.41\%}^\star$ / $+3.53\%^\star$ & \textbf{3.8/36.8} \textbar{} 3.9/32.0~ms & $\mathbf{31.6}^\star$ / $\mathbf{33.0}^\star$ & $\mathbf{1.71\times}$ vs 2-Tier, $\mathbf{1.60\times}$ vs 2b \\
@@ -703,12 +683,12 @@ In Figure~\ref{fig:tiered_pareto} and Table~\ref{tab:tiered_precision}, on 40-la
 \subsection{Proof sketch of Theorem~\ref{thm:online_regret} (Online Primal-Dual Regret)}
 \label{app:theorem_online}
 Part~(1) follows from the KKT optimality of KL water-filling projection $c_L(\nu^\star) = \operatorname{clip}(\nu^\star \tilde{c}_L, c_{\min}, c_{\max})$ onto the box-constrained simplex $\mathcal{C}$ and the feasibility of Hamilton largest-remainder rounding on integer bounds $[c_{\min}, c_{\max}]$, yielding $\sum_{L=0}^{N-1} C_L(t) = C_{\mathrm{tot}}$ and $|C_L(t) - c_L(t)| < 1$ at every step $t$.
-Part~(2) applies the standard three-point Bregman mirror descent inequality for negative-entropy mirror map $\psi(x) = \sum_L x_L \log x_L$ ($1$-strongly convex w.r.t.\ $\|\cdot\|_1$ by Pinsker's inequality), telescoping $\sum_{t=0}^{T-1}\eta_t^{-1}\bigl(D_{\mathrm{KL}}(x^\star \| x^{(t)}) - D_{\mathrm{KL}}(x^\star \| x^{(t+1)})\bigr)$ with $D_{\mathrm{KL}}(x^\star \| x^{(0)}) \le \log N$ and $\sum_{t=1}^T t^{-1/2} \le 2\sqrt{T}$, giving average primal regret $\mathcal{O}(\sqrt{\log(N)/T})$ under full-information (or unbiased counterfactual-probed) gradient feedback.
+Part~(2) rescales capacities to the unit simplex $x = c / C_{\mathrm{tot}} \in \Delta^N$ and applies the standard three-point Bregman mirror descent inequality for negative-entropy mirror map $\psi(x) = \sum_L x_L \log x_L$ ($1$-strongly convex w.r.t.\ $\|\cdot\|_1$ by Pinsker's inequality), telescoping $\sum_{t=0}^{T-1}\eta_t^{-1}\bigl(D_{\mathrm{KL}}(x^\star \| x^{(t)}) - D_{\mathrm{KL}}(x^\star \| x^{(t+1)})\bigr)$ with $D_{\mathrm{KL}}(x^\star \| x^{(0)}) \le \log N$ and $\sum_{t=1}^T t^{-1/2} \le 2\sqrt{T}$, giving average primal regret $\mathcal{O}(\sqrt{\log(N)/T})$ under full-information (or unbiased counterfactual-probed) gradient feedback.
 Part~(3) assumes strict feasibility (Slater's condition: there exists $c^{\circ} \in \mathcal{C}$ with $M(c^{\circ}) < M_{\mathrm{target}}$) and applies online exponentiated gradient ascent on the dual potential $\log(\lambda_{\max}/\lambda_{\min})$ under bounded miss-rate residuals $|M_t - M_{\mathrm{target}}| \le 1$, yielding $\mathcal{O}(1/\sqrt{T})$ average miss-budget violation. \hfill$\square$
 
 \subsection{Proof sketch of Theorem~\ref{thm:tree_monotonicity} (Tree Batch-Union Free-Ride Monotonicity)}
 \label{app:theorem_tree}
-Because the entropy and concentration gates $g_{\mathrm{ent}}(x_b), g_{\mathrm{conc}}(x_b, e) \ge 0$ depend strictly on unperturbed router outputs, Stage~2 sets $p_L^{(2)}(b,e) = 0$ for $e \in F = R_L \cup U_1$ and preserves $p_L^{(2)}(b,e) = p_L^{(1)}(b,e)$ for all $e \notin F$. Suppose for contradiction that some verify-tree node $b$ selects $c \notin F$ at greedy rank $j$ in Stage~2. At every prior rank $r < j$, the available scores of all experts in $F$ are weakly higher in Stage~2 than in Stage~1 while all experts outside $F$ retain identical scores; by induction over ranks $0,\dots,k-1$, at least $k$ distinct experts in $I^{(1)}_b \subseteq F$ beat (or tie-break ahead of) $c$ in Stage~2, contradicting the selection of $c \notin F$. Hence $U_2 \setminus R_L \subseteq U_1 \setminus R_L$ (zero extra SSD reads). When $p_L \equiv 0$ or the Empty-Slot Exact Warmup Guard triggers, the penalty vanishes identically in FP32, giving exact $0.0$-ULP parity. \hfill$\square$
+Because the entropy and concentration gates $g_{\mathrm{ent}}(x_b), g_{\mathrm{conc}}(x_b, e) \ge 0$ depend strictly on unperturbed router outputs, Stage~2 sets $p_L^{(2)}(b,e) = 0$ for $e \in F = R_L \cup U_1$ and preserves $p_L^{(2)}(b,e) = p_L^{(1)}(b,e)$ for all $e \notin F$. Under non-decreasing rank scales $0 \le \rho_{L,0} \le \dots \le \rho_{L,k-1}$, suppose for contradiction that some verify-tree node $b$ selects $c \notin F$ at greedy rank $j$ in Stage~2. At every prior rank $r < j$, the available scores of all experts in $F$ are weakly higher in Stage~2 than in Stage~1 while all experts outside $F$ retain identical scores; by induction over ranks $0,\dots,k-1$, at least $k$ distinct experts in $I^{(1)}_b \subseteq F$ beat (or tie-break ahead of) $c$ in Stage~2, contradicting the selection of $c \notin F$. Hence $U_2 \setminus R_L \subseteq U_1 \setminus R_L$ (zero extra SSD reads). When $p_L \equiv 0$ or the Empty-Slot Exact Warmup Guard triggers, the penalty vanishes identically in FP32, giving exact $0.0$-ULP parity. \hfill$\square$
 
 \subsection{Proof sketch of Theorem~\ref{thm:breakeven} (3-Tier KKT Break-Even \& Corner Collapse)}
 \label{app:theorem_breakeven}
@@ -838,7 +818,7 @@ public repository CLI:
 
 \begin{scriptsize}
 \begin{verbatim}
-export OMLX_HOTROUTE_REPO=/Users/Shared/projects/LuckyRoute
+export OMLX_HOTROUTE_REPO=/path/to/LuckyRoute
 export OMLX_HOTROUTE_PROFILE=<canonical-profile>
 export OMLX_HOTROUTE_PROFILES_JSON=\
   $OMLX_HOTROUTE_REPO/artifacts/deepseek_v41_profiles.json
@@ -852,7 +832,7 @@ export OMLX_V41_PREFETCH_MAX=4
 export OMLX_V41_PREFETCH_L2_MAX=3
 export OMLX_V41_DIRECT_SLOT_MIN_SCORE=0.75
 unset OMLX_STEER_PROFILES
-omlx serve --model-dir /Volumes/Models/omlx-models \
+omlx serve --model-dir /path/to/omlx-models \
   --host 127.0.0.1 --port 8080
 \end{verbatim}
 \end{scriptsize}
@@ -886,9 +866,9 @@ Anti-circularity validated & Done & \S\ref{app:theorem1:anticircular} (pure-val 
 \section{Supplementary Microbenchmarks, Head-2 Prefetch Ablation, and Trace Studies}
 \label{app:supp_eval}
 
-To keep the main text focused on controlled, non-overlapping end-to-end evaluations, this appendix preserves the supplementary microbenchmarks referenced in \S\ref{sec:eval}: the 256-token Pareto probe (Table~\ref{tab:pareto}), the 20-task executable suite (Table~\ref{tab:twentytask}), the 10-request 3-head co-design profile (Table~\ref{tab:joint}), the pure 0.0-ULP lossless Head~2 prefetcher ablation (Table~\ref{tab:head2}), the 5-mode full-stack M2 Ultra sweep (Table~\ref{tab:live_fullstack}), and the deterministic 40-layer router trace ablations for temporal OOD transfer, speculative cache pollution, and Belady bounds (Table~\ref{tab:trace_ablations}).
+To keep the main text focused on controlled, non-overlapping end-to-end evaluations, this appendix preserves the supplementary microbenchmarks referenced in \S\ref{sec:eval}: the 256-token Pareto probe (Table~\ref{tab:pareto}), the 20-task executable suite (Table~\ref{tab:twentytask}), the 10-request 3-head co-design profile (Table~\ref{tab:joint}), the pure 0.0-ULP lossless Head~2 prefetcher ablation (Table~\ref{tab:head2}), the 5-mode full-stack M2 Ultra sweep (Table~\ref{tab:live_fullstack}), and the deterministic 40-layer router trace ablations for temporal OOD transfer, speculative cache pollution, and exact-trace unit-fetch Belady reference rates (Table~\ref{tab:trace_ablations}).
 
-\begin{table}[h]
+\begin{table}[!htbp]
 \centering\small
 \caption{Supplementary 256-token probe quality vs.\ fused $n_b{=}5$ throughput Pareto frontier on 475~GB DeepSeek-V4.1-Flash-1214 (small-sample probe variance produces minor negative $\Delta\text{PPL}$; see Table~\ref{tab:ppl_prior_art} for continuous 2{,}048-token \texttt{WikiText-2} perplexity across all four model families).}
 \label{tab:pareto}
@@ -907,7 +887,7 @@ Head 1+2 (Fast) & 8.292 ($-$2.8\%) & 0.142 & 87.0/99.3 & $\mathbf{61.8}$ & $\mat
 \end{tabular}}
 \end{table}
 
-\begin{table*}[h]
+\begin{table*}[!t]
 \centering\small
 \caption{Supplementary 20-task executable suite (10 Python, 5 Math, 5 JSON) + 18.4k-token long-context turn on DeepSeek-V4.1-Flash-1214 (Tier-1 workstation). Head~1+2 (Batch-Union) adds 2-stage speculative batch-union and Rank-0 protection.}
 \label{tab:twentytask}
@@ -923,9 +903,9 @@ Head 1+2 (Batch-Union) & $19/20$ & 53.38 & 99.28\% & 101.82 & 50.16 & 38.0 \\
 \end{tabular}
 \end{table*}
 
-\begin{table*}[h]
+\begin{table*}[!t]
 \centering\small
-\caption{Supplementary 3-head joint co-design on the 10-request multi-context suite, DeepSeek-V4.1-Flash-1214 (identical 128.87~GiB slot budget). Per-layer profiling on Turbo lowers misses/cycle from $11.18\to5.69$ ($-49.1\%$), I/O stall time from $29.49\to16.03$~ms/cycle, and raises zero-miss layers from $79.6\%\to87.9\%$.}
+\caption{Supplementary 3-head joint co-design on the 10-request multi-context suite, DeepSeek-V4.1-Flash-1214 (identical 128.87~GiB active tensor pool; 7{,}680 slots $\approx 141.0$~GiB logical slab footprint). Per-layer profiling on Turbo lowers misses/cycle from $11.18\to5.69$ ($-49.1\%$), I/O stall time from $29.49\to16.03$~ms/cycle, and raises zero-miss layers from $79.6\%\to87.9\%$.}
 \label{tab:joint}
 \begin{tabular}{@{}l c c c c c@{}}
 \toprule
@@ -938,7 +918,7 @@ LuckyRoute (Turbo) & $\mathbf{60.2}$ (5.9~GB) & 44.3--51.5 & 3/5 & 4{,}572--4{,}
 \end{tabular}
 \end{table*}
 
-\begin{table}[h]
+\begin{table}[!htbp]
 \centering\small
 \caption{Pure 0.0-ULP lossless live A/B (Head~2 Only): compact Rank-32 hidden residual (7.19~MB) vs.\ \texttt{DirectLogitRes} (28.53~MB) on \texttt{omlx serve}.}
 \label{tab:head2}
@@ -954,47 +934,7 @@ Chinese Switch & 6{,}388 & 4{,}782 ($\mathbf{-25.1\%}$) & 120.1 $\to$ 89.9 & 31.
 \end{tabular}}
 \end{table}
 
-\begin{table}[h]
-\centering\small
-\caption{Live 5-mode full-stack sweep on \texttt{DeepSeek-V4.1} (Tier-1 workstation, $r{=}0.48$, bounded synchronous hot-init $K{=}176$, prefill host-sync guards).}
-\label{tab:live_fullstack}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}l c c c c c@{}}
-\toprule
-Live Serving Mode & Mean tok/s & Speedup & TTFT (s) & Hit \% & SSD (GB) \\
-\midrule
-Lossless Kernels Only & 18.82 & $1.00\times$ & 17.46 & 90.05\% & 332.5 \\
-Calibrated \textsc{LuckyRoute} & \textbf{38.75} & $\mathbf{2.06\times}$ & 15.91 & \textbf{93.72\%} & \textbf{201.8} ($-39.3\%$) \\
-Elastic-K (Fetch/Sub/Drop) & 36.30 & $1.93\times$ & 16.00 & 92.80\% & 210.7 ($-36.6\%$) \\
-Zero-Shot Online (0 calib.) & 33.15 & $1.76\times$ & \textbf{15.65} & 93.12\% & 218.2 ($-34.4\%$) \\
-Entropy-Gated + Clique & 31.93 & $1.70\times$ & 16.98 & 93.22\% & 217.7 ($-34.5\%$) \\
-\bottomrule
-\end{tabular}}
-\end{table}
-
-\begin{table}[h]
-\centering\small
-\caption{40-layer \texttt{DeepSeek-V4.1} router trace ablations (temporal OOD transfer at $r{=}0.48$, speculative cache pollution at $n_b{=}1$, and Belady oracle sweeps).}
-\label{tab:trace_ablations}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}l l c c@{}}
-\toprule
-Ablation / Regime & Policy & Hit Rate & Secondary Metric \\
-\midrule
-OOD ($r{=}0.48$) & Transfer / In-Domain & 87.58\% / 87.58\% & 0.7454 / 0.7452 cold/step \\
-Pollution ($n_b{=}1$) & LRU (no prefetch) & 95.51\% & 0.2694 cold/step \\
-Pollution ($n_b{=}1$) & Spec-LRU ($p{=}0.50$) & 93.87\% & 0.0020 poll.-evict/step \\
-Pollution ($n_b{=}1$) & Spec-LRU ($p{=}0.75$) & 94.98\% & 0.0012 poll.-evict/step \\
-Pollution ($n_b{=}1$) & Pinned + Scratch ($p{=}0.75$) & \textbf{96.01\%} & 0.0000 core-evict/step \\
-Belady ($r{=}0.35$) & LFU / LRU / Belady & 89.73\% / 92.20\% / 96.26\% & 272 / 79 cold misses \\
-Belady ($r{=}0.48$) & LFU / LRU / Belady & 94.46\% / 95.51\% / 97.79\% & 198 / 65 cold misses \\
-Belady ($r{=}0.65$) & LFU / LRU / Belady & 97.54\% / 97.82\% / 98.64\% & 125 / 54 cold misses \\
-Belady ($r{=}0.80$) & LFU / LRU / Belady & 98.62\% / 98.68\% / 98.86\% & 94 / 47 cold misses \\
-\bottomrule
-\end{tabular}}
-\end{table}
-
-\begin{table*}[h]
+\begin{table*}[!t]
 \centering\small
 \caption{Supplementary local vs.\ cloud token economics snapshot per 1M tokens (FX $1\text{ USD}\approx\text{\textyen}7.20$ CNY, verified against \texttt{pricing\_snapshot\_20261226.json}).}
 \label{tab:econ}
@@ -1014,6 +954,46 @@ GLM-5.4 Official (754B flagship) & \textyen 8.00 & \textyen 2.00 & \textyen 28.0
 \bottomrule
 \end{tabular}
 \end{table*}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Live 5-mode full-stack sweep on \texttt{DeepSeek-V4.1} (Tier-1 workstation, $r{=}0.48$, bounded synchronous hot-init $K{=}176$, prefill host-sync guards; logical miss volume in binary GiB).}
+\label{tab:live_fullstack}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}l c c c c c r@{}}
+\toprule
+Live Serving Mode & tok/s & Spd & TTFT (s) & Hit \% & Miss (GiB) & Swap $\Delta$ \\
+\midrule
+Lossless Kernels Only & 18.82 & $1.00\times$ & 17.46 & 90.05\% & 324.7 & $+1{,}647$~MB \\
+Calibrated \textsc{LuckyRoute} & \textbf{38.75} & $\mathbf{2.06\times}$ & 15.91 & \textbf{93.72\%} & \textbf{197.1} ($-39.3\%$) & $\mathbf{-24}$~MB \\
+Elastic-K (Fetch/Sub/Drop) & 36.30 & $1.93\times$ & 16.00 & 92.80\% & 205.7 ($-36.6\%$) & $+731$~MB \\
+Zero-Shot Online (0 calib.) & 33.15 & $1.76\times$ & \textbf{15.65} & 93.12\% & 213.1 ($-34.4\%$) & $+1{,}616$~MB \\
+Entropy-Gated + Clique & 31.93 & $1.70\times$ & 16.98 & 93.22\% & 212.6 ($-34.5\%$) & $+1{,}697$~MB \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{40-layer \texttt{DeepSeek-V4.1} router trace ablations (temporal OOD transfer at $r{=}0.48$, speculative cache pollution at $n_b{=}1$, and exact-trace unit-fetch Belady MIN reference sweeps).}
+\label{tab:trace_ablations}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}l l c c@{}}
+\toprule
+Ablation / Regime & Policy & Hit Rate & Secondary Metric \\
+\midrule
+OOD ($r{=}0.48$) & Transfer / In-Domain & 87.58\% / 87.58\% & 0.7454 / 0.7452 cold/step \\
+Pollution ($n_b{=}1$) & LRU (no prefetch) & 95.51\% & 0.2694 cold/step \\
+Pollution ($n_b{=}1$) & Spec-LRU ($p{=}0.50$) & 93.87\% & 0.0020 poll.-evict/step \\
+Pollution ($n_b{=}1$) & Spec-LRU ($p{=}0.75$) & 94.98\% & 0.0012 poll.-evict/step \\
+Pollution ($n_b{=}1$) & Pinned + Scratch ($p{=}0.75$) & \textbf{96.01\%} & 0.0000 core-evict/step \\
+Unit-Fetch Belady ($r{=}0.35$) & LFU / LRU / MIN & 89.73\% / 92.20\% / 96.26\% & 272 / 79 cold misses \\
+Unit-Fetch Belady ($r{=}0.48$) & LFU / LRU / MIN & 94.46\% / 95.51\% / 97.79\% & 198 / 65 cold misses \\
+Unit-Fetch Belady ($r{=}0.65$) & LFU / LRU / MIN & 97.54\% / 97.82\% / 98.64\% & 125 / 54 cold misses \\
+Unit-Fetch Belady ($r{=}0.80$) & LFU / LRU / MIN & 98.62\% / 98.68\% / 98.86\% & 94 / 47 cold misses \\
+\bottomrule
+\end{tabular}}
+\end{table}
 
 % ------------------------------------------------------------------------------
 \endinput
