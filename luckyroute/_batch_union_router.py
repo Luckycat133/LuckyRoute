@@ -28,7 +28,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 from luckyroute._batch_affinity import AffinityBatchScheduler
 from luckyroute._batch_helpers import (
     AffinitySchedulerConfig, MultiTenantRouteOutput, MultiTenantRouterConfig,
-    SlotAccessStats, SlotGuardConfig,
+    PendingRequest, SlotAccessStats, SlotGuardConfig, bool_mask_to_bitset,
 )
 
 class MultiTenantBatchUnionRouter:

@@ -1,0 +1,855 @@
+{
+  "scope": "CPU fixed keys, each fee held constant. Each proposal source keeps its own purchase history. Checks include all prefixes. The shadow uses both limits. No model outputs or timing.",
+  "fee": {
+    "key": 0.21,
+    "augmented": 0.375
+  },
+  "development": {
+    "key": {
+      "competitive": 6.769665895961225,
+      "offline": "26055044631918992957/4503599627370496",
+      "blocks": 2560,
+      "policies": {
+        "minimum": {
+          "tested": 0,
+          "accepted": 0,
+          "cost": 6193.879666442872,
+          "lower": 3808.654774820541,
+          "loads": 22822,
+          "ratio": 1.0706085731895874
+        },
+        "native": {
+          "tested": 20480,
+          "accepted": 20425,
+          "cost": 7425.429970626831,
+          "lower": 3441.17740476572,
+          "loads": 35353,
+          "unguarded": 7435.050000000001,
+          "ratio": 1.2834813419514652,
+          "unguarded_ratio": 1.2851441585504138
+        },
+        "residents": {
+          "tested": 20480,
+          "accepted": 13809,
+          "cost": 21273.048656845094,
+          "lower": 4204.2287004458685,
+          "loads": 10890,
+          "unguarded": 42282.43317985535,
+          "ratio": 3.6770343462254047,
+          "unguarded_ratio": 7.308494497063139
+        },
+        "weakest_shortlist": {
+          "tested": 20480,
+          "accepted": 9413,
+          "cost": 21796.257354965208,
+          "lower": 3913.975076316866,
+          "loads": 20244,
+          "unguarded": 56796.86269508362,
+          "ratio": 3.7674706717500253,
+          "unguarded_ratio": 9.817305373410617
+        },
+        "value": {
+          "tested": 20480,
+          "accepted": 20480,
+          "cost": 6113.705916938781,
+          "lower": 3762.338905788356,
+          "loads": 24236,
+          "unguarded": 6113.705916938781,
+          "ratio": 1.056750586243398,
+          "unguarded_ratio": 1.056750586243398
+        },
+        "occurrence": {
+          "tested": 20480,
+          "accepted": 20480,
+          "cost": 6116.874158973694,
+          "lower": 3734.7798957761424,
+          "loads": 24947,
+          "unguarded": 6116.874158973694,
+          "ratio": 1.0572982150749513,
+          "unguarded_ratio": 1.0572982150749513
+        }
+      },
+      "shadow": {
+        "weakest_shortlist_1.0_1": {
+          "proposal": "weakest_shortlist",
+          "multiplier": 1.0,
+          "repair": true,
+          "cost": 6193.879666442872,
+          "loads": 22822,
+          "retained": 52476,
+          "rows": 20480,
+          "intact": 230,
+          "ratio": 1.0706085731895874,
+          "retained_fraction": 0.42705078125
+        },
+        "weakest_shortlist_1.05_0": {
+          "proposal": "weakest_shortlist",
+          "multiplier": 1.05,
+          "repair": false,
+          "cost": 6193.9590083313,
+          "loads": 22822,
+          "retained": 52477,
+          "rows": 20480,
+          "intact": 231,
+          "ratio": 1.0706222873898201,
+          "retained_fraction": 0.42705891927083334
+        },
+        "weakest_shortlist_1.05_1": {
+          "proposal": "weakest_shortlist",
+          "multiplier": 1.05,
+          "repair": true,
+          "cost": 6281.321810264588,
+          "loads": 22812,
+          "retained": 53788,
+          "rows": 20480,
+          "intact": 230,
+          "ratio": 1.0857228979545321,
+          "retained_fraction": 0.43772786458333335
+        },
+        "weakest_shortlist_1.25_1": {
+          "proposal": "weakest_shortlist",
+          "multiplier": 1.25,
+          "repair": true,
+          "cost": 7125.962830276491,
+          "loads": 21782,
+          "retained": 59997,
+          "rows": 20480,
+          "intact": 256,
+          "ratio": 1.2317186172759034,
+          "retained_fraction": 0.4882568359375
+        },
+        "value_1.0_1": {
+          "proposal": "value",
+          "multiplier": 1.0,
+          "repair": true,
+          "cost": 6193.879666442872,
+          "loads": 22822,
+          "retained": 119723,
+          "rows": 20480,
+          "intact": 17469,
+          "ratio": 1.0706085731895874,
+          "retained_fraction": 0.9743082682291667
+        },
+        "value_1.05_0": {
+          "proposal": "value",
+          "multiplier": 1.05,
+          "repair": false,
+          "cost": 6128.17195072174,
+          "loads": 24065,
+          "retained": 121773,
+          "rows": 20480,
+          "intact": 19452,
+          "ratio": 1.059251031944982,
+          "retained_fraction": 0.9909912109375
+        },
+        "value_1.05_1": {
+          "proposal": "value",
+          "multiplier": 1.05,
+          "repair": true,
+          "cost": 6125.133344306946,
+          "loads": 24109,
+          "retained": 121857,
+          "rows": 20480,
+          "intact": 19474,
+          "ratio": 1.0587258105565438,
+          "retained_fraction": 0.9916748046875
+        },
+        "value_1.25_1": {
+          "proposal": "value",
+          "multiplier": 1.25,
+          "repair": true,
+          "cost": 6115.145381889343,
+          "loads": 24226,
+          "retained": 122803,
+          "rows": 20480,
+          "intact": 20403,
+          "ratio": 1.0569993969403875,
+          "retained_fraction": 0.9993733723958333
+        },
+        "occurrence_1.0_1": {
+          "proposal": "occurrence",
+          "multiplier": 1.0,
+          "repair": true,
+          "cost": 6193.879666442872,
+          "loads": 22822,
+          "retained": 118863,
+          "rows": 20480,
+          "intact": 16763,
+          "ratio": 1.0706085731895874,
+          "retained_fraction": 0.9673095703125
+        },
+        "occurrence_1.05_0": {
+          "proposal": "occurrence",
+          "multiplier": 1.05,
+          "repair": false,
+          "cost": 6131.606520729065,
+          "loads": 24248,
+          "retained": 121146,
+          "rows": 20480,
+          "intact": 18945,
+          "ratio": 1.0598446954149041,
+          "retained_fraction": 0.985888671875
+        },
+        "occurrence_1.05_1": {
+          "proposal": "occurrence",
+          "multiplier": 1.05,
+          "repair": true,
+          "cost": 6125.679050827026,
+          "loads": 24340,
+          "retained": 121312,
+          "rows": 20480,
+          "intact": 18974,
+          "ratio": 1.0588201356177827,
+          "retained_fraction": 0.9872395833333333
+        },
+        "occurrence_1.25_1": {
+          "proposal": "occurrence",
+          "multiplier": 1.25,
+          "repair": true,
+          "cost": 6119.656100692749,
+          "loads": 24889,
+          "retained": 122688,
+          "rows": 20480,
+          "intact": 20296,
+          "ratio": 1.0577790721168907,
+          "retained_fraction": 0.9984375
+        }
+      }
+    },
+    "augmented": {
+      "competitive": 6.769665895961225,
+      "offline": "5728371203/524288",
+      "blocks": 2560,
+      "policies": {
+        "minimum": {
+          "tested": 0,
+          "accepted": 0,
+          "cost": 11895.667150497437,
+          "lower": 7360.6689361465615,
+          "loads": 22563,
+          "ratio": 1.088748497257607
+        },
+        "native": {
+          "tested": 20480,
+          "accepted": 20480,
+          "cost": 13276.875,
+          "lower": 6758.182132251978,
+          "loads": 35405,
+          "unguarded": 13276.875,
+          "ratio": 1.2151632625264421,
+          "unguarded_ratio": 1.2151632625264421
+        },
+        "residents": {
+          "tested": 20480,
+          "accepted": 16545,
+          "cost": 39847.42039299011,
+          "lower": 8420.851937621097,
+          "loads": 6654,
+          "unguarded": 55546.18492889404,
+          "ratio": 3.647026982479578,
+          "unguarded_ratio": 5.083853188276004
+        },
+        "weakest_shortlist": {
+          "tested": 20480,
+          "accepted": 12815,
+          "cost": 43590.28438568115,
+          "lower": 7774.424606578968,
+          "loads": 18740,
+          "unguarded": 74887.740442276,
+          "ratio": 3.9895918420983656,
+          "unguarded_ratio": 6.8540850914894875
+        },
+        "value": {
+          "tested": 20480,
+          "accepted": 20480,
+          "cost": 11678.33772945404,
+          "lower": 7247.164696922771,
+          "loads": 24559,
+          "unguarded": 11678.33772945404,
+          "ratio": 1.0688574665506012,
+          "unguarded_ratio": 1.0688574665506012
+        },
+        "occurrence": {
+          "tested": 20480,
+          "accepted": 20480,
+          "cost": 11675.684789657593,
+          "lower": 7190.766851446965,
+          "loads": 25370,
+          "unguarded": 11675.684789657593,
+          "ratio": 1.0686146567796018,
+          "unguarded_ratio": 1.0686146567796018
+        }
+      },
+      "shadow": {
+        "weakest_shortlist_1.0_1": {
+          "proposal": "weakest_shortlist",
+          "multiplier": 1.0,
+          "repair": true,
+          "cost": 11895.667150497437,
+          "loads": 22563,
+          "retained": 52585,
+          "rows": 20480,
+          "intact": 229,
+          "ratio": 1.088748497257607,
+          "retained_fraction": 0.4279378255208333
+        },
+        "weakest_shortlist_1.05_0": {
+          "proposal": "weakest_shortlist",
+          "multiplier": 1.05,
+          "repair": false,
+          "cost": 11895.667150497437,
+          "loads": 22563,
+          "retained": 52585,
+          "rows": 20480,
+          "intact": 229,
+          "ratio": 1.088748497257607,
+          "retained_fraction": 0.4279378255208333
+        },
+        "weakest_shortlist_1.05_1": {
+          "proposal": "weakest_shortlist",
+          "multiplier": 1.05,
+          "repair": true,
+          "cost": 12073.669897079468,
+          "loads": 22551,
+          "retained": 53629,
+          "rows": 20480,
+          "intact": 229,
+          "ratio": 1.1050401621467687,
+          "retained_fraction": 0.43643391927083336
+        },
+        "weakest_shortlist_1.25_1": {
+          "proposal": "weakest_shortlist",
+          "multiplier": 1.25,
+          "repair": true,
+          "cost": 13769.701794624329,
+          "loads": 21376,
+          "retained": 60698,
+          "rows": 20480,
+          "intact": 244,
+          "ratio": 1.2602691338716305,
+          "retained_fraction": 0.49396158854166666
+        },
+        "value_1.0_1": {
+          "proposal": "value",
+          "multiplier": 1.0,
+          "repair": true,
+          "cost": 11895.667150497437,
+          "loads": 22563,
+          "retained": 118652,
+          "rows": 20480,
+          "intact": 16613,
+          "ratio": 1.088748497257607,
+          "retained_fraction": 0.9655924479166667
+        },
+        "value_1.05_0": {
+          "proposal": "value",
+          "multiplier": 1.05,
+          "repair": false,
+          "cost": 11706.737390518188,
+          "loads": 24334,
+          "retained": 121629,
+          "rows": 20480,
+          "intact": 19384,
+          "ratio": 1.0714567397073762,
+          "retained_fraction": 0.9898193359375
+        },
+        "value_1.05_1": {
+          "proposal": "value",
+          "multiplier": 1.05,
+          "repair": true,
+          "cost": 11699.393907546997,
+          "loads": 24419,
+          "retained": 121767,
+          "rows": 20480,
+          "intact": 19396,
+          "ratio": 1.0707846289339011,
+          "retained_fraction": 0.9909423828125
+        },
+        "value_1.25_1": {
+          "proposal": "value",
+          "multiplier": 1.25,
+          "repair": true,
+          "cost": 11679.515350341797,
+          "loads": 24562,
+          "retained": 122862,
+          "rows": 20480,
+          "intact": 20462,
+          "ratio": 1.068965248060933,
+          "retained_fraction": 0.999853515625
+        },
+        "occurrence_1.0_1": {
+          "proposal": "occurrence",
+          "multiplier": 1.0,
+          "repair": true,
+          "cost": 11895.667150497437,
+          "loads": 22563,
+          "retained": 117773,
+          "rows": 20480,
+          "intact": 15924,
+          "ratio": 1.088748497257607,
+          "retained_fraction": 0.9584391276041667
+        },
+        "occurrence_1.05_0": {
+          "proposal": "occurrence",
+          "multiplier": 1.05,
+          "repair": false,
+          "cost": 11714.790514945984,
+          "loads": 24515,
+          "retained": 120956,
+          "rows": 20480,
+          "intact": 18852,
+          "ratio": 1.0721938002696856,
+          "retained_fraction": 0.9843424479166667
+        },
+        "occurrence_1.05_1": {
+          "proposal": "occurrence",
+          "multiplier": 1.05,
+          "repair": true,
+          "cost": 11700.039211273193,
+          "loads": 24667,
+          "retained": 121205,
+          "rows": 20480,
+          "intact": 18867,
+          "ratio": 1.0708436902251497,
+          "retained_fraction": 0.9863688151041666
+        },
+        "occurrence_1.25_1": {
+          "proposal": "occurrence",
+          "multiplier": 1.25,
+          "repair": true,
+          "cost": 11676.89508152008,
+          "loads": 25323,
+          "retained": 122769,
+          "rows": 20480,
+          "intact": 20370,
+          "ratio": 1.068725428494198,
+          "retained_fraction": 0.9990966796875
+        }
+      }
+    }
+  },
+  "confirmation": {
+    "key": {
+      "competitive": 6.769665895961225,
+      "offline": "393256989456929840521/36028797018963968",
+      "blocks": 5120,
+      "policies": {
+        "minimum": {
+          "tested": 0,
+          "accepted": 0,
+          "cost": 11732.99228881836,
+          "lower": 7295.465677562631,
+          "loads": 41869,
+          "ratio": 1.074934734618884
+        },
+        "native": {
+          "tested": 40960,
+          "accepted": 40692,
+          "cost": 14450.988979034424,
+          "lower": 6545.67630026396,
+          "loads": 68783,
+          "unguarded": 14494.619999999997,
+          "ratio": 1.3239478575267363,
+          "unguarded_ratio": 1.3279451754136216
+        },
+        "residents": {
+          "tested": 40960,
+          "accepted": 30549,
+          "cost": 39248.15395484924,
+          "lower": 8062.4066953957545,
+          "loads": 17466,
+          "unguarded": 69364.083070755,
+          "ratio": 3.5957753075439784,
+          "unguarded_ratio": 6.354888880205124
+        },
+        "weakest_shortlist": {
+          "tested": 40960,
+          "accepted": 21111,
+          "cost": 41348.08180526735,
+          "lower": 7435.933239505993,
+          "loads": 38799,
+          "unguarded": 96426.13062976838,
+          "ratio": 3.7881631768140545,
+          "unguarded_ratio": 8.834216761364187
+        },
+        "value": {
+          "tested": 40960,
+          "accepted": 40960,
+          "cost": 11563.014799499515,
+          "lower": 7192.080288616988,
+          "loads": 44840,
+          "unguarded": 11563.014799499515,
+          "ratio": 1.059362005780882,
+          "unguarded_ratio": 1.059362005780882
+        },
+        "occurrence": {
+          "tested": 40960,
+          "accepted": 40960,
+          "cost": 11598.123837203977,
+          "lower": 7136.826192704476,
+          "loads": 46407,
+          "unguarded": 11598.123837203977,
+          "ratio": 1.0625785700808124,
+          "unguarded_ratio": 1.0625785700808124
+        }
+      },
+      "shadow": {
+        "weakest_shortlist_1.0_1": {
+          "proposal": "weakest_shortlist",
+          "multiplier": 1.0,
+          "repair": true,
+          "cost": 11732.99228881836,
+          "loads": 41869,
+          "retained": 119561,
+          "rows": 40960,
+          "intact": 955,
+          "ratio": 1.074934734618884,
+          "retained_fraction": 0.48649495442708335
+        },
+        "weakest_shortlist_1.05_0": {
+          "proposal": "weakest_shortlist",
+          "multiplier": 1.05,
+          "repair": false,
+          "cost": 11734.125842323303,
+          "loads": 41869,
+          "retained": 119580,
+          "rows": 40960,
+          "intact": 972,
+          "ratio": 1.0750385867314582,
+          "retained_fraction": 0.486572265625
+        },
+        "weakest_shortlist_1.05_1": {
+          "proposal": "weakest_shortlist",
+          "multiplier": 1.05,
+          "repair": true,
+          "cost": 11889.180418624877,
+          "loads": 41859,
+          "retained": 121854,
+          "rows": 40960,
+          "intact": 964,
+          "ratio": 1.0892441317216326,
+          "retained_fraction": 0.4958251953125
+        },
+        "weakest_shortlist_1.25_1": {
+          "proposal": "weakest_shortlist",
+          "multiplier": 1.25,
+          "repair": true,
+          "cost": 13494.275536918642,
+          "loads": 40090,
+          "retained": 133686,
+          "rows": 40960,
+          "intact": 1075,
+          "ratio": 1.2362971981985846,
+          "retained_fraction": 0.5439697265625
+        },
+        "value_1.0_1": {
+          "proposal": "value",
+          "multiplier": 1.0,
+          "repair": true,
+          "cost": 11732.99228881836,
+          "loads": 41869,
+          "retained": 239075,
+          "rows": 40960,
+          "intact": 34670,
+          "ratio": 1.074934734618884,
+          "retained_fraction": 0.9727986653645834
+        },
+        "value_1.05_0": {
+          "proposal": "value",
+          "multiplier": 1.05,
+          "repair": false,
+          "cost": 11615.642858390811,
+          "loads": 44278,
+          "retained": 243024,
+          "rows": 40960,
+          "intact": 38442,
+          "ratio": 1.0641836000618001,
+          "retained_fraction": 0.9888671875
+        },
+        "value_1.05_1": {
+          "proposal": "value",
+          "multiplier": 1.05,
+          "repair": true,
+          "cost": 11609.02141418457,
+          "loads": 44365,
+          "retained": 243193,
+          "rows": 40960,
+          "intact": 38467,
+          "ratio": 1.06357696705673,
+          "retained_fraction": 0.9895548502604167
+        },
+        "value_1.25_1": {
+          "proposal": "value",
+          "multiplier": 1.25,
+          "repair": true,
+          "cost": 11568.113979377746,
+          "loads": 44774,
+          "retained": 245452,
+          "rows": 40960,
+          "intact": 40652,
+          "ratio": 1.0598291743798423,
+          "retained_fraction": 0.9987467447916667
+        },
+        "occurrence_1.0_1": {
+          "proposal": "occurrence",
+          "multiplier": 1.0,
+          "repair": true,
+          "cost": 11732.99228881836,
+          "loads": 41869,
+          "retained": 237176,
+          "rows": 40960,
+          "intact": 33058,
+          "ratio": 1.074934734618884,
+          "retained_fraction": 0.9650716145833333
+        },
+        "occurrence_1.05_0": {
+          "proposal": "occurrence",
+          "multiplier": 1.05,
+          "repair": false,
+          "cost": 11626.393089065548,
+          "loads": 44606,
+          "retained": 241488,
+          "rows": 40960,
+          "intact": 37146,
+          "ratio": 1.0651684976968605,
+          "retained_fraction": 0.9826171875
+        },
+        "occurrence_1.05_1": {
+          "proposal": "occurrence",
+          "multiplier": 1.05,
+          "repair": true,
+          "cost": 11614.91161296844,
+          "loads": 44788,
+          "retained": 241818,
+          "rows": 40960,
+          "intact": 37193,
+          "ratio": 1.0641166059749816,
+          "retained_fraction": 0.9839599609375
+        },
+        "occurrence_1.25_1": {
+          "proposal": "occurrence",
+          "multiplier": 1.25,
+          "repair": true,
+          "cost": 11598.112555236818,
+          "loads": 46132,
+          "retained": 245026,
+          "rows": 40960,
+          "intact": 40250,
+          "ratio": 1.0625775364673848,
+          "retained_fraction": 0.9970133463541667
+        }
+      }
+    },
+    "augmented": {
+      "competitive": 6.769665895961225,
+      "offline": "11054036801/524288",
+      "blocks": 5120,
+      "policies": {
+        "minimum": {
+          "tested": 0,
+          "accepted": 0,
+          "cost": 23113.589552879333,
+          "lower": 14385.007795548929,
+          "loads": 42175,
+          "ratio": 1.0962671698726145
+        },
+        "native": {
+          "tested": 40960,
+          "accepted": 40959,
+          "cost": 25883.298305511475,
+          "lower": 13195.959576237437,
+          "loads": 69022,
+          "unguarded": 25883.25,
+          "ratio": 1.2276332118572617,
+          "unguarded_ratio": 1.2276309207485512
+        },
+        "residents": {
+          "tested": 40960,
+          "accepted": 35355,
+          "cost": 72897.77638435364,
+          "lower": 16405.07435820411,
+          "loads": 9711,
+          "unguarded": 93599.3970823288,
+          "ratio": 3.457508788241278,
+          "unguarded_ratio": 4.439377358781782
+        },
+        "weakest_shortlist": {
+          "tested": 40960,
+          "accepted": 28163,
+          "cost": 83215.53786754608,
+          "lower": 15080.155979375746,
+          "loads": 36546,
+          "unguarded": 130204.28684520721,
+          "ratio": 3.9468755806524114,
+          "unguarded_ratio": 6.175530837324919
+        },
+        "value": {
+          "tested": 40960,
+          "accepted": 40960,
+          "cost": 22610.08945465088,
+          "lower": 14123.653158870296,
+          "loads": 46492,
+          "unguarded": 22610.08945465088,
+          "ratio": 1.0723863863857965,
+          "unguarded_ratio": 1.0723863863857965
+        },
+        "occurrence": {
+          "tested": 40960,
+          "accepted": 40960,
+          "cost": 22641.33208656311,
+          "lower": 14015.742955328604,
+          "loads": 48351,
+          "unguarded": 22641.33208656311,
+          "ratio": 1.0738682103832087,
+          "unguarded_ratio": 1.0738682103832087
+        }
+      },
+      "shadow": {
+        "weakest_shortlist_1.0_1": {
+          "proposal": "weakest_shortlist",
+          "multiplier": 1.0,
+          "repair": true,
+          "cost": 23113.589552879333,
+          "loads": 42175,
+          "retained": 119383,
+          "rows": 40960,
+          "intact": 927,
+          "ratio": 1.0962671698726145,
+          "retained_fraction": 0.4857706705729167
+        },
+        "weakest_shortlist_1.05_0": {
+          "proposal": "weakest_shortlist",
+          "multiplier": 1.05,
+          "repair": false,
+          "cost": 23114.063309669495,
+          "loads": 42175,
+          "retained": 119385,
+          "rows": 40960,
+          "intact": 929,
+          "ratio": 1.0962896399443605,
+          "retained_fraction": 0.48577880859375
+        },
+        "weakest_shortlist_1.05_1": {
+          "proposal": "weakest_shortlist",
+          "multiplier": 1.05,
+          "repair": true,
+          "cost": 23425.927512168884,
+          "loads": 42155,
+          "retained": 121172,
+          "rows": 40960,
+          "intact": 929,
+          "ratio": 1.1110812189795605,
+          "retained_fraction": 0.4930501302083333
+        },
+        "weakest_shortlist_1.25_1": {
+          "proposal": "weakest_shortlist",
+          "multiplier": 1.25,
+          "repair": true,
+          "cost": 26795.45767402649,
+          "loads": 40095,
+          "retained": 134950,
+          "rows": 40960,
+          "intact": 1032,
+          "ratio": 1.2708965209640974,
+          "retained_fraction": 0.5491129557291666
+        },
+        "value_1.0_1": {
+          "proposal": "value",
+          "multiplier": 1.0,
+          "repair": true,
+          "cost": 23113.589552879333,
+          "loads": 42175,
+          "retained": 236649,
+          "rows": 40960,
+          "intact": 32745,
+          "ratio": 1.0962671698726145,
+          "retained_fraction": 0.96292724609375
+        },
+        "value_1.05_0": {
+          "proposal": "value",
+          "multiplier": 1.05,
+          "repair": false,
+          "cost": 22738.22888278961,
+          "loads": 45791,
+          "retained": 242653,
+          "rows": 40960,
+          "intact": 38302,
+          "ratio": 1.0784639819022075,
+          "retained_fraction": 0.9873575846354167
+        },
+        "value_1.05_1": {
+          "proposal": "value",
+          "multiplier": 1.05,
+          "repair": true,
+          "cost": 22705.134053230286,
+          "loads": 46014,
+          "retained": 243052,
+          "rows": 40960,
+          "intact": 38341,
+          "ratio": 1.0768943090024004,
+          "retained_fraction": 0.9889811197916667
+        },
+        "value_1.25_1": {
+          "proposal": "value",
+          "multiplier": 1.25,
+          "repair": true,
+          "cost": 22614.261212348938,
+          "loads": 46485,
+          "retained": 245679,
+          "rows": 40960,
+          "intact": 40879,
+          "ratio": 1.0725842509794625,
+          "retained_fraction": 0.99967041015625
+        },
+        "occurrence_1.0_1": {
+          "proposal": "occurrence",
+          "multiplier": 1.0,
+          "repair": true,
+          "cost": 23113.589552879333,
+          "loads": 42175,
+          "retained": 234663,
+          "rows": 40960,
+          "intact": 31219,
+          "ratio": 1.0962671698726145,
+          "retained_fraction": 0.95484619140625
+        },
+        "occurrence_1.05_0": {
+          "proposal": "occurrence",
+          "multiplier": 1.05,
+          "repair": false,
+          "cost": 22759.496455192566,
+          "loads": 46194,
+          "retained": 241143,
+          "rows": 40960,
+          "intact": 37162,
+          "ratio": 1.0794726933078898,
+          "retained_fraction": 0.98121337890625
+        },
+        "occurrence_1.05_1": {
+          "proposal": "occurrence",
+          "multiplier": 1.05,
+          "repair": true,
+          "cost": 22706.642812728882,
+          "loads": 46573,
+          "retained": 241824,
+          "rows": 40960,
+          "intact": 37230,
+          "ratio": 1.0769658687876844,
+          "retained_fraction": 0.983984375
+        },
+        "occurrence_1.25_1": {
+          "proposal": "occurrence",
+          "multiplier": 1.25,
+          "repair": true,
+          "cost": 22640.692085266113,
+          "loads": 48197,
+          "retained": 245433,
+          "rows": 40960,
+          "intact": 40638,
+          "ratio": 1.0738378554091808,
+          "retained_fraction": 0.99866943359375
+        }
+      }
+    }
+  }
+}

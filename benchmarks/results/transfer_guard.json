@@ -1,0 +1,3502 @@
+{
+  "evidence": "CPU evaluation of fixed expert IDs with emulated residency",
+  "width": 8,
+  "model": "DeepSeek-V4.1",
+  "validation_chunk": 64,
+  "pilot_sizes": [
+    128,
+    512,
+    2048
+  ],
+  "test_positions": 6144,
+  "same_domain_source_positions": 2048,
+  "historical_source_positions": 10240,
+  "rule_design": "First two traces used to design the coverage gate. Only validation is held out for this gate.",
+  "route_sha256": {
+    "development": "21b05ec83448c2a1e2d20f4bd669c30f5d1019180667187b2dd42127d9660dad",
+    "comparison": "7006f913f47afb0a49a6c1bdcb4da82981070b11d9039c0e6f178c1d6ad2cfd2",
+    "validation": "748d3420465b8ec35447af38f5cb4c8408333dc9854a08ee71bbe6dbaf99517b"
+  },
+  "records": [
+    {
+      "split": "development",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 2844,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.06537725055699403,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 218242,
+        "source": 430449,
+        "pooled": 250834,
+        "vetted": 218242,
+        "tie_prior": 241375,
+        "tie_agreement": 226830,
+        "tie_signed": 225820,
+        "screened": 218242,
+        "screened_cv": 218242
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 3084,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.0036394291563798396,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 218242,
+        "source": 409389,
+        "pooled": 227750,
+        "vetted": 218242,
+        "tie_prior": 221683,
+        "tie_agreement": 219864,
+        "tie_signed": 220304,
+        "screened": 218242,
+        "screened_cv": 218242
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 128,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3855,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.0046211610667180126,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 282887,
+        "source": 548924,
+        "pooled": 282887,
+        "vetted": 282887,
+        "tie_prior": 293537,
+        "tie_agreement": 288089,
+        "tie_signed": 288932,
+        "screened": 282887,
+        "screened_cv": 282887
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 128,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3818,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.0017329354000192548,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 282887,
+        "source": 512388,
+        "pooled": 282887,
+        "vetted": 282887,
+        "tie_prior": 283330,
+        "tie_agreement": 282752,
+        "tie_signed": 282432,
+        "screened": 282887,
+        "screened_cv": 282887
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 2869,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.06155646242972518,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 218359,
+        "source": 440196,
+        "pooled": 245137,
+        "vetted": 218359,
+        "tie_prior": 239463,
+        "tie_agreement": 225988,
+        "tie_signed": 226071,
+        "screened": 218359,
+        "screened_cv": 218359
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 2990,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.025826888502040467,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 218359,
+        "source": 411899,
+        "pooled": 224131,
+        "vetted": 218359,
+        "tie_prior": 219814,
+        "tie_agreement": 218586,
+        "tie_signed": 219440,
+        "screened": 218359,
+        "screened_cv": 218359
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 128,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 1480,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.23779010063668105,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 148682,
+        "source": 273847,
+        "pooled": 167876,
+        "vetted": 148682,
+        "tie_prior": 167876,
+        "tie_agreement": 156739,
+        "tie_signed": 154356,
+        "screened": 148682,
+        "screened_cv": 148682
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 128,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 2098,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.019100431300061615,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 148682,
+        "source": 284278,
+        "pooled": 151337,
+        "vetted": 148682,
+        "tie_prior": 151337,
+        "tie_agreement": 148560,
+        "tie_signed": 149578,
+        "screened": 148682,
+        "screened_cv": 148682
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3814,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.03559324457664202,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 152901,
+        "source": 430449,
+        "pooled": 152901,
+        "vetted": 152901,
+        "tie_prior": 157469,
+        "tie_agreement": 152901,
+        "tie_signed": 152975,
+        "screened": 152901,
+        "screened_cv": 152901
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3740,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.0018655285425867017,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 152901,
+        "source": 409389,
+        "pooled": 152901,
+        "vetted": 152901,
+        "tie_prior": 153735,
+        "tie_agreement": 152643,
+        "tie_signed": 152919,
+        "screened": 152901,
+        "screened_cv": 152901
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 512,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4445,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.007463919797289853,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 229048,
+        "source": 548924,
+        "pooled": 229048,
+        "vetted": 229048,
+        "tie_prior": 233039,
+        "tie_agreement": 229048,
+        "tie_signed": 228912,
+        "screened": 229048,
+        "screened_cv": 229048
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 512,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4301,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.004516910873636664,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 229048,
+        "source": 512388,
+        "pooled": 229048,
+        "vetted": 229048,
+        "tie_prior": 230830,
+        "tie_agreement": 229194,
+        "tie_signed": 229238,
+        "screened": 229048,
+        "screened_cv": 229048
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3959,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.022331822080627374,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 148882,
+        "source": 440196,
+        "pooled": 148882,
+        "vetted": 148882,
+        "tie_prior": 151649,
+        "tie_agreement": 148882,
+        "tie_signed": 148082,
+        "screened": 148882,
+        "screened_cv": 148882
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3746,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.019268472000980273,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 148882,
+        "source": 411899,
+        "pooled": 148882,
+        "vetted": 148882,
+        "tie_prior": 149397,
+        "tie_agreement": 148766,
+        "tie_signed": 149225,
+        "screened": 148882,
+        "screened_cv": 148882
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 512,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 2615,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.14584025240783793,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 82322,
+        "source": 273847,
+        "pooled": 82322,
+        "vetted": 82322,
+        "tie_prior": 91368,
+        "tie_agreement": 82322,
+        "tie_signed": 81059,
+        "screened": 82322,
+        "screened_cv": 82322
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 512,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 2779,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.015194287612089007,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 82322,
+        "source": 284278,
+        "pooled": 82322,
+        "vetted": 82322,
+        "tie_prior": 84276,
+        "tie_agreement": 82557,
+        "tie_signed": 82710,
+        "screened": 82322,
+        "screened_cv": 82322
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4396,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.04771602348217787,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 114615,
+        "source": 430449,
+        "pooled": 114615,
+        "vetted": 114615,
+        "tie_prior": 115163,
+        "tie_agreement": 114615,
+        "tie_signed": 114487,
+        "screened": 114615,
+        "screened_cv": 114615
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3974,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.004714078372411311,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 114615,
+        "source": 409389,
+        "pooled": 114615,
+        "vetted": 114615,
+        "tie_prior": 114996,
+        "tie_agreement": 114669,
+        "tie_signed": 114660,
+        "screened": 114615,
+        "screened_cv": 114615
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 2048,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 5311,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.09172634541854006,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 183928,
+        "source": 548924,
+        "pooled": 183928,
+        "vetted": 183928,
+        "tie_prior": 184005,
+        "tie_agreement": 183928,
+        "tie_signed": 183791,
+        "screened": 183928,
+        "screened_cv": 183928
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 2048,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4593,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.005093970681645514,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 183928,
+        "source": 512388,
+        "pooled": 183928,
+        "vetted": 183928,
+        "tie_prior": 183755,
+        "tie_agreement": 183928,
+        "tie_signed": 183928,
+        "screened": 183928,
+        "screened_cv": 183928
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4524,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.053554124112795726,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 109267,
+        "source": 440196,
+        "pooled": 109267,
+        "vetted": 109267,
+        "tie_prior": 109969,
+        "tie_agreement": 109267,
+        "tie_signed": 109394,
+        "screened": 109267,
+        "screened_cv": 109267
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4016,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.0034226889957033745,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 109267,
+        "source": 411899,
+        "pooled": 109267,
+        "vetted": 109267,
+        "tie_prior": 109463,
+        "tie_agreement": 109255,
+        "tie_signed": 109276,
+        "screened": 109267,
+        "screened_cv": 109267
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 2048,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3055,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.06474374913662108,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 49620,
+        "source": 273847,
+        "pooled": 49620,
+        "vetted": 49620,
+        "tie_prior": 50733,
+        "tie_agreement": 49620,
+        "tie_signed": 48841,
+        "screened": 49620,
+        "screened_cv": 49620
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "development",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 2048,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3019,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.0012211631440806742,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 49620,
+        "source": 284278,
+        "pooled": 49620,
+        "vetted": 49620,
+        "tie_prior": 49792,
+        "tie_agreement": 49627,
+        "tie_signed": 49521,
+        "screened": 49620,
+        "screened_cv": 49620
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 2679,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.12593956202748682,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 279150,
+        "source": 427179,
+        "pooled": 307525,
+        "vetted": 279150,
+        "tie_prior": 303411,
+        "tie_agreement": 287180,
+        "tie_signed": 289290,
+        "screened": 279150,
+        "screened_cv": 279150
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 3125,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 4.128608586048703e-05,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 279150,
+        "source": 412714,
+        "pooled": 279424,
+        "vetted": 279150,
+        "tie_prior": 276876,
+        "tie_agreement": 278830,
+        "tie_signed": 276764,
+        "screened": 279150,
+        "screened_cv": 279150
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 316,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.6592586476135428,
+        "source_share": 0.9411764705882353
+      },
+      "test_union": {
+        "local": 279150,
+        "source": 118447,
+        "pooled": 143892,
+        "vetted": 279150,
+        "tie_prior": 148144,
+        "tie_agreement": 148144,
+        "tie_signed": 148144,
+        "screened": 117830,
+        "screened_cv": 143892
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3147,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.001590728602271706,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 279150,
+        "source": 408315,
+        "pooled": 279150,
+        "vetted": 279150,
+        "tie_prior": 276919,
+        "tie_agreement": 280258,
+        "tie_signed": 282230,
+        "screened": 279150,
+        "screened_cv": 279150
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 128,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3807,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.04433263717486235,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 348321,
+        "source": 548245,
+        "pooled": 348321,
+        "vetted": 348321,
+        "tie_prior": 363223,
+        "tie_agreement": 354210,
+        "tie_signed": 353399,
+        "screened": 348321,
+        "screened_cv": 348321
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 128,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3949,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.009682931460034174,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 348321,
+        "source": 516093,
+        "pooled": 348321,
+        "vetted": 348321,
+        "tie_prior": 348999,
+        "tie_agreement": 349718,
+        "tie_signed": 347132,
+        "screened": 348321,
+        "screened_cv": 348321
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 128,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 992,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.5591418264666793,
+        "source_share": 0.9411764705882353
+      },
+      "test_union": {
+        "local": 348321,
+        "source": 189460,
+        "pooled": 252101,
+        "vetted": 348321,
+        "tie_prior": 269995,
+        "tie_agreement": 269995,
+        "tie_signed": 269995,
+        "screened": 188548,
+        "screened_cv": 252101
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 128,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3863,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.011866337573571292,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 348321,
+        "source": 511303,
+        "pooled": 348321,
+        "vetted": 348321,
+        "tie_prior": 349178,
+        "tie_agreement": 349489,
+        "tie_signed": 349685,
+        "screened": 348321,
+        "screened_cv": 348321
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 2642,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.14748625859736972,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 279849,
+        "source": 435632,
+        "pooled": 279849,
+        "vetted": 279849,
+        "tie_prior": 305576,
+        "tie_agreement": 288488,
+        "tie_signed": 290579,
+        "screened": 279849,
+        "screened_cv": 279849
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3103,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.010734121845232956,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 279849,
+        "source": 414406,
+        "pooled": 279849,
+        "vetted": 279849,
+        "tie_prior": 279287,
+        "tie_agreement": 279901,
+        "tie_signed": 275843,
+        "screened": 279849,
+        "screened_cv": 279849
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 243,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.6801059023281245,
+        "source_share": 0.9411764705882353
+      },
+      "test_union": {
+        "local": 279849,
+        "source": 112590,
+        "pooled": 135844,
+        "vetted": 279849,
+        "tie_prior": 138843,
+        "tie_agreement": 138843,
+        "tie_signed": 138843,
+        "screened": 111108,
+        "screened_cv": 135844
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3228,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.014820570376125932,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 279849,
+        "source": 416821,
+        "pooled": 279849,
+        "vetted": 279849,
+        "tie_prior": 277094,
+        "tie_agreement": 279973,
+        "tie_signed": 280474,
+        "screened": 279849,
+        "screened_cv": 279849
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 128,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 1412,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.27788169763478404,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 191676,
+        "source": 269300,
+        "pooled": 212202,
+        "vetted": 191676,
+        "tie_prior": 212202,
+        "tie_agreement": 198875,
+        "tie_signed": 192400,
+        "screened": 191676,
+        "screened_cv": 191676
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 128,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 2185,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.0018705574261129816,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 191676,
+        "source": 285980,
+        "pooled": 191623,
+        "vetted": 191676,
+        "tie_prior": 191623,
+        "tie_agreement": 193040,
+        "tie_signed": 191241,
+        "screened": 191676,
+        "screened_cv": 191676
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 128,
+      "prior": "same_domain",
+      "passed": true,
+      "weight": 0.25,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": -252,
+      "chosen_worst_excess": -455,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.8051294841418298,
+        "source_share": 0.9411764705882353
+      },
+      "test_union": {
+        "local": 191676,
+        "source": 50069,
+        "pooled": 52519,
+        "vetted": 52519,
+        "tie_prior": 52519,
+        "tie_agreement": 52519,
+        "tie_signed": 52519,
+        "screened": 49420,
+        "screened_cv": 52519
+      },
+      "changed_vs_local": 2618
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 128,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 2242,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.017250696263041942,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 191676,
+        "source": 286574,
+        "pooled": 191676,
+        "vetted": 191676,
+        "tie_prior": 187850,
+        "tie_agreement": 191426,
+        "tie_signed": 192343,
+        "screened": 191676,
+        "screened_cv": 191676
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3440,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.09717367839218921,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 198602,
+        "source": 427179,
+        "pooled": 198602,
+        "vetted": 198602,
+        "tie_prior": 207518,
+        "tie_agreement": 199973,
+        "tie_signed": 198405,
+        "screened": 198602,
+        "screened_cv": 198602
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3886,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.005947438961953739,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 198602,
+        "source": 412714,
+        "pooled": 198602,
+        "vetted": 198602,
+        "tie_prior": 199854,
+        "tie_agreement": 199588,
+        "tie_signed": 199545,
+        "screened": 198602,
+        "screened_cv": 198602
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 998,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.763798169266239,
+        "source_share": 0.8
+      },
+      "test_union": {
+        "local": 198602,
+        "source": 118447,
+        "pooled": 138276,
+        "vetted": 198602,
+        "tie_prior": 169809,
+        "tie_agreement": 169809,
+        "tie_signed": 169809,
+        "screened": 117780,
+        "screened_cv": 138276
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3836,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.001564634945687797,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 198602,
+        "source": 408315,
+        "pooled": 198602,
+        "vetted": 198602,
+        "tie_prior": 199707,
+        "tie_agreement": 198845,
+        "tie_signed": 200547,
+        "screened": 198602,
+        "screened_cv": 198602
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 512,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4550,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.013644691871322364,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 277329,
+        "source": 548245,
+        "pooled": 277329,
+        "vetted": 277329,
+        "tie_prior": 281798,
+        "tie_agreement": 277559,
+        "tie_signed": 276715,
+        "screened": 277329,
+        "screened_cv": 277329
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 512,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4692,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.010165251400584899,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 277329,
+        "source": 516093,
+        "pooled": 277329,
+        "vetted": 277329,
+        "tie_prior": 280450,
+        "tie_agreement": 277911,
+        "tie_signed": 277865,
+        "screened": 277329,
+        "screened_cv": 277329
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 512,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 1642,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.694461083118988,
+        "source_share": 0.8
+      },
+      "test_union": {
+        "local": 277329,
+        "source": 189460,
+        "pooled": 277329,
+        "vetted": 277329,
+        "tie_prior": 264187,
+        "tie_agreement": 264187,
+        "tie_signed": 264187,
+        "screened": 189171,
+        "screened_cv": 277329
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 512,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4536,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.009786476868327402,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 277329,
+        "source": 511303,
+        "pooled": 277329,
+        "vetted": 277329,
+        "tie_prior": 278980,
+        "tie_agreement": 277468,
+        "tie_signed": 278516,
+        "screened": 277329,
+        "screened_cv": 277329
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3425,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.11289689365059676,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 197096,
+        "source": 435632,
+        "pooled": 197096,
+        "vetted": 197096,
+        "tie_prior": 203243,
+        "tie_agreement": 197218,
+        "tie_signed": 195837,
+        "screened": 197096,
+        "screened_cv": 197096
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3886,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.004771227871848221,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 197096,
+        "source": 414406,
+        "pooled": 197096,
+        "vetted": 197096,
+        "tie_prior": 198388,
+        "tie_agreement": 196739,
+        "tie_signed": 196024,
+        "screened": 197096,
+        "screened_cv": 197096
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 925,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.777549013464556,
+        "source_share": 0.8
+      },
+      "test_union": {
+        "local": 197096,
+        "source": 112590,
+        "pooled": 132525,
+        "vetted": 197096,
+        "tie_prior": 169563,
+        "tie_agreement": 169563,
+        "tie_signed": 169563,
+        "screened": 110962,
+        "screened_cv": 132525
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3977,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.019260108008015562,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 197096,
+        "source": 416821,
+        "pooled": 197096,
+        "vetted": 197096,
+        "tie_prior": 197029,
+        "tie_agreement": 197676,
+        "tie_signed": 197547,
+        "screened": 197096,
+        "screened_cv": 197096
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 512,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 1994,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.2639870077141697,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 125055,
+        "source": 269300,
+        "pooled": 125055,
+        "vetted": 125055,
+        "tie_prior": 143553,
+        "tie_agreement": 126658,
+        "tie_signed": 122948,
+        "screened": 125055,
+        "screened_cv": 125055
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 512,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 2767,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.0038814453917986195,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 125055,
+        "source": 285980,
+        "pooled": 125055,
+        "vetted": 125055,
+        "tie_prior": 124852,
+        "tie_agreement": 126126,
+        "tie_signed": 123662,
+        "screened": 125055,
+        "screened_cv": 125055
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 512,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 328,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.8581242387332522,
+        "source_share": 0.8
+      },
+      "test_union": {
+        "local": 125055,
+        "source": 50069,
+        "pooled": 58337,
+        "vetted": 125055,
+        "tie_prior": 62033,
+        "tie_agreement": 62033,
+        "tie_signed": 62033,
+        "screened": 49469,
+        "screened_cv": 58337
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 512,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 2824,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.019374746244417377,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 125055,
+        "source": 286574,
+        "pooled": 125055,
+        "vetted": 125055,
+        "tie_prior": 125392,
+        "tie_agreement": 126120,
+        "tie_signed": 127864,
+        "screened": 125055,
+        "screened_cv": 125055
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4143,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.004930136386029092,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 112654,
+        "source": 427179,
+        "pooled": 112654,
+        "vetted": 112654,
+        "tie_prior": 113045,
+        "tie_agreement": 112654,
+        "tie_signed": 112790,
+        "screened": 112654,
+        "screened_cv": 112654
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3846,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.004930136386029092,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 112654,
+        "source": 412714,
+        "pooled": 112654,
+        "vetted": 112654,
+        "tie_prior": 113079,
+        "tie_agreement": 112654,
+        "tie_signed": 112662,
+        "screened": 112654,
+        "screened_cv": 112654
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 532,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.9067026263637669,
+        "source_share": 0.5
+      },
+      "test_union": {
+        "local": 112654,
+        "source": 118447,
+        "pooled": 109209,
+        "vetted": 112654,
+        "tie_prior": 111999,
+        "tie_agreement": 111999,
+        "tie_signed": 111999,
+        "screened": 108758,
+        "screened_cv": 109209
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3772,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.012448367536143392,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 112654,
+        "source": 408315,
+        "pooled": 112654,
+        "vetted": 112654,
+        "tie_prior": 112811,
+        "tie_agreement": 112667,
+        "tie_signed": 112698,
+        "screened": 112654,
+        "screened_cv": 112654
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 2048,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4874,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.060015876946010724,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 184483,
+        "source": 548245,
+        "pooled": 184483,
+        "vetted": 184483,
+        "tie_prior": 184861,
+        "tie_agreement": 184483,
+        "tie_signed": 184467,
+        "screened": 184483,
+        "screened_cv": 184483
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 2048,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4348,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.008962051035957964,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 184483,
+        "source": 516093,
+        "pooled": 184483,
+        "vetted": 184483,
+        "tie_prior": 184497,
+        "tie_agreement": 184483,
+        "tie_signed": 184411,
+        "screened": 184483,
+        "screened_cv": 184483
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 2048,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 786,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.9000365016604427,
+        "source_share": 0.5
+      },
+      "test_union": {
+        "local": 184483,
+        "source": 189460,
+        "pooled": 179843,
+        "vetted": 184483,
+        "tie_prior": 183956,
+        "tie_agreement": 183956,
+        "tie_signed": 183956,
+        "screened": 178942,
+        "screened_cv": 179843
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 2048,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4250,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.011506957012275278,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 184483,
+        "source": 511303,
+        "pooled": 184483,
+        "vetted": 184483,
+        "tie_prior": 184593,
+        "tie_agreement": 184483,
+        "tie_signed": 184475,
+        "screened": 184483,
+        "screened_cv": 184483
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4279,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.009331794678324937,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 107543,
+        "source": 435632,
+        "pooled": 107543,
+        "vetted": 107543,
+        "tie_prior": 108204,
+        "tie_agreement": 107543,
+        "tie_signed": 107722,
+        "screened": 107543,
+        "screened_cv": 107543
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3921,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.004690863496149664,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 107543,
+        "source": 414406,
+        "pooled": 107543,
+        "vetted": 107543,
+        "tie_prior": 107592,
+        "tie_agreement": 107543,
+        "tie_signed": 107533,
+        "screened": 107543,
+        "screened_cv": 107543
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 550,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.9051785357626329,
+        "source_share": 0.5
+      },
+      "test_union": {
+        "local": 107543,
+        "source": 112590,
+        "pooled": 103571,
+        "vetted": 107543,
+        "tie_prior": 106879,
+        "tie_agreement": 106879,
+        "tie_signed": 106879,
+        "screened": 102197,
+        "screened_cv": 103571
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3851,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.00017753711635338764,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 107543,
+        "source": 416821,
+        "pooled": 107543,
+        "vetted": 107543,
+        "tie_prior": 107735,
+        "tie_agreement": 107545,
+        "tie_signed": 107488,
+        "screened": 107543,
+        "screened_cv": 107543
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 2048,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3208,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.11916882432966165,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 47467,
+        "source": 269300,
+        "pooled": 47467,
+        "vetted": 47467,
+        "tie_prior": 48238,
+        "tie_agreement": 47467,
+        "tie_signed": 47038,
+        "screened": 47467,
+        "screened_cv": 47467
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 2048,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 2939,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.008700136042480362,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 47467,
+        "source": 285980,
+        "pooled": 47467,
+        "vetted": 47467,
+        "tie_prior": 47239,
+        "tie_agreement": 47467,
+        "tie_signed": 47444,
+        "screened": 47467,
+        "screened_cv": 47467
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 2048,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 277,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.9215122657655681,
+        "source_share": 0.5
+      },
+      "test_union": {
+        "local": 47467,
+        "source": 50069,
+        "pooled": 43607,
+        "vetted": 47467,
+        "tie_prior": 46079,
+        "tie_agreement": 46079,
+        "tie_signed": 46079,
+        "screened": 43636,
+        "screened_cv": 43607
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "comparison",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 2048,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 2899,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.0034010620090402423,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 47467,
+        "source": 286574,
+        "pooled": 47467,
+        "vetted": 47467,
+        "tie_prior": 47679,
+        "tie_agreement": 47470,
+        "tie_signed": 47370,
+        "screened": 47467,
+        "screened_cv": 47467
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 2954,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.07097507548398556,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 198617,
+        "source": 429514,
+        "pooled": 219621,
+        "vetted": 198617,
+        "tie_prior": 213053,
+        "tie_agreement": 202570,
+        "tie_signed": 200095,
+        "screened": 198617,
+        "screened_cv": 198617
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 3123,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.011322005801906341,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 198617,
+        "source": 409680,
+        "pooled": 202200,
+        "vetted": 198617,
+        "tie_prior": 197267,
+        "tie_agreement": 196275,
+        "tie_signed": 195868,
+        "screened": 198617,
+        "screened_cv": 198617
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "same_domain",
+      "passed": true,
+      "weight": 0.75,
+      "pooled_weight": 0.75,
+      "prior_worst_excess": -643,
+      "chosen_worst_excess": -795,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.8058516369664318,
+        "source_share": 0.9411764705882353
+      },
+      "test_union": {
+        "local": 198617,
+        "source": 128778,
+        "pooled": 127461,
+        "vetted": 127461,
+        "tie_prior": 142336,
+        "tie_agreement": 142336,
+        "tie_signed": 142336,
+        "screened": 127196,
+        "screened_cv": 127461
+      },
+      "changed_vs_local": 1799
+    },
+    {
+      "split": "validation",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 2943,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.013003374578177728,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 198617,
+        "source": 404687,
+        "pooled": 203728,
+        "vetted": 198617,
+        "tie_prior": 197692,
+        "tie_agreement": 196729,
+        "tie_signed": 198135,
+        "screened": 198617,
+        "screened_cv": 198617
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 128,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3965,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.015244094488188977,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 258878,
+        "source": 548297,
+        "pooled": 258878,
+        "vetted": 258878,
+        "tie_prior": 264885,
+        "tie_agreement": 260195,
+        "tie_signed": 258422,
+        "screened": 258878,
+        "screened_cv": 258878
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 128,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3876,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.00988976377952756,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 258878,
+        "source": 511766,
+        "pooled": 258878,
+        "vetted": 258878,
+        "tie_prior": 257799,
+        "tie_agreement": 258821,
+        "tie_signed": 259068,
+        "screened": 258878,
+        "screened_cv": 258878
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 128,
+      "prior": "same_domain",
+      "passed": true,
+      "weight": 0.75,
+      "pooled_weight": 0.75,
+      "prior_worst_excess": -273,
+      "chosen_worst_excess": -538,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.7448818897637796,
+        "source_share": 0.9411764705882353
+      },
+      "test_union": {
+        "local": 258878,
+        "source": 201492,
+        "pooled": 199563,
+        "vetted": 199563,
+        "tie_prior": 235812,
+        "tie_agreement": 235812,
+        "tie_signed": 235812,
+        "screened": 199141,
+        "screened_cv": 199563
+      },
+      "changed_vs_local": 1306
+    },
+    {
+      "split": "validation",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 128,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3758,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.001952755905511811,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 258878,
+        "source": 508612,
+        "pooled": 258878,
+        "vetted": 258878,
+        "tie_prior": 258278,
+        "tie_agreement": 258899,
+        "tie_signed": 257731,
+        "screened": 258878,
+        "screened_cv": 258878
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 3077,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.0541127761355477,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 197848,
+        "source": 439850,
+        "pooled": 222185,
+        "vetted": 197848,
+        "tie_prior": 214263,
+        "tie_agreement": 201482,
+        "tie_signed": 199646,
+        "screened": 197848,
+        "screened_cv": 197848
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 3155,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.007655796864946521,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 197848,
+        "source": 411665,
+        "pooled": 202103,
+        "vetted": 197848,
+        "tie_prior": 197944,
+        "tie_agreement": 196556,
+        "tie_signed": 195360,
+        "screened": 197848,
+        "screened_cv": 197848
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "same_domain",
+      "passed": true,
+      "weight": 0.75,
+      "pooled_weight": 0.75,
+      "prior_worst_excess": -726,
+      "chosen_worst_excess": -849,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.8204011600257369,
+        "source_share": 0.9411764705882353
+      },
+      "test_union": {
+        "local": 197848,
+        "source": 123869,
+        "pooled": 122944,
+        "vetted": 122944,
+        "tie_prior": 134582,
+        "tie_agreement": 134582,
+        "tie_signed": 134582,
+        "screened": 122608,
+        "screened_cv": 122944
+      },
+      "changed_vs_local": 1834
+    },
+    {
+      "split": "validation",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 128,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 3089,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.004298809201876183,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 197848,
+        "source": 412711,
+        "pooled": 202116,
+        "vetted": 197848,
+        "tie_prior": 197689,
+        "tie_agreement": 197507,
+        "tie_signed": 198542,
+        "screened": 197848,
+        "screened_cv": 197848
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 128,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 1640,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.18259818731117824,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 135826,
+        "source": 274858,
+        "pooled": 149634,
+        "vetted": 135826,
+        "tie_prior": 149634,
+        "tie_agreement": 138763,
+        "tie_signed": 137724,
+        "screened": 135826,
+        "screened_cv": 135826
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 128,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 2183,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.0015709969788519637,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 135826,
+        "source": 283834,
+        "pooled": 134032,
+        "vetted": 135826,
+        "tie_prior": 134032,
+        "tie_agreement": 133519,
+        "tie_signed": 134167,
+        "screened": 135826,
+        "screened_cv": 135826
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 128,
+      "prior": "same_domain",
+      "passed": true,
+      "weight": 0.25,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": -703,
+      "chosen_worst_excess": -793,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.8896273917421954,
+        "source_share": 0.9411764705882353
+      },
+      "test_union": {
+        "local": 135826,
+        "source": 58865,
+        "pooled": 58773,
+        "vetted": 58773,
+        "tie_prior": 58773,
+        "tie_agreement": 58773,
+        "tie_signed": 58773,
+        "screened": 57189,
+        "screened_cv": 58773
+      },
+      "changed_vs_local": 2342
+    },
+    {
+      "split": "validation",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 128,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 2128,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.0008459214501510574,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 135826,
+        "source": 283830,
+        "pooled": 133742,
+        "vetted": 135826,
+        "tie_prior": 133742,
+        "tie_agreement": 134751,
+        "tie_signed": 136999,
+        "screened": 135826,
+        "screened_cv": 135826
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4024,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.0053172259173358575,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 154342,
+        "source": 429514,
+        "pooled": 154342,
+        "vetted": 154342,
+        "tie_prior": 156443,
+        "tie_agreement": 154285,
+        "tie_signed": 153206,
+        "screened": 154342,
+        "screened_cv": 154342
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3994,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.012648308457102277,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 154342,
+        "source": 409680,
+        "pooled": 154342,
+        "vetted": 154342,
+        "tie_prior": 154750,
+        "tie_agreement": 154031,
+        "tie_signed": 154549,
+        "screened": 154342,
+        "screened_cv": 154342
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 445,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.8370767437259505,
+        "source_share": 0.8
+      },
+      "test_union": {
+        "local": 154342,
+        "source": 128778,
+        "pooled": 132890,
+        "vetted": 154342,
+        "tie_prior": 144031,
+        "tie_agreement": 144031,
+        "tie_signed": 144031,
+        "screened": 125120,
+        "screened_cv": 132890
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3814,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.02304818627239328,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 154342,
+        "source": 404687,
+        "pooled": 154342,
+        "vetted": 154342,
+        "tie_prior": 153465,
+        "tie_agreement": 154325,
+        "tie_signed": 154568,
+        "screened": 154342,
+        "screened_cv": 154342
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 512,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4783,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.055284964260864065,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 230122,
+        "source": 548297,
+        "pooled": 230122,
+        "vetted": 230122,
+        "tie_prior": 231088,
+        "tie_agreement": 230388,
+        "tie_signed": 229517,
+        "screened": 230122,
+        "screened_cv": 230122
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 512,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4587,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.011503393184713951,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 230122,
+        "source": 511766,
+        "pooled": 230122,
+        "vetted": 230122,
+        "tie_prior": 228977,
+        "tie_agreement": 230083,
+        "tie_signed": 230084,
+        "screened": 230122,
+        "screened_cv": 230122
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 512,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 691,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.8107226444249659,
+        "source_share": 0.8
+      },
+      "test_union": {
+        "local": 230122,
+        "source": 201492,
+        "pooled": 209904,
+        "vetted": 230122,
+        "tie_prior": 223244,
+        "tie_agreement": 223244,
+        "tie_signed": 223244,
+        "screened": 197458,
+        "screened_cv": 209904
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 512,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4469,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.008205091132537524,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 230122,
+        "source": 508612,
+        "pooled": 230122,
+        "vetted": 230122,
+        "tie_prior": 228799,
+        "tie_agreement": 229679,
+        "tie_signed": 229892,
+        "screened": 230122,
+        "screened_cv": 230122
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4194,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.014383310813370544,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 150505,
+        "source": 439850,
+        "pooled": 150505,
+        "vetted": 150505,
+        "tie_prior": 153615,
+        "tie_agreement": 150512,
+        "tie_signed": 149839,
+        "screened": 150505,
+        "screened_cv": 150505
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4065,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.004836530326181666,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 150505,
+        "source": 411665,
+        "pooled": 150505,
+        "vetted": 150505,
+        "tie_prior": 151482,
+        "tie_agreement": 150499,
+        "tie_signed": 150225,
+        "screened": 150505,
+        "screened_cv": 150505
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 454,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.8430691131344,
+        "source_share": 0.8
+      },
+      "test_union": {
+        "local": 150505,
+        "source": 123869,
+        "pooled": 128288,
+        "vetted": 150505,
+        "tie_prior": 142597,
+        "tie_agreement": 142597,
+        "tie_signed": 142597,
+        "screened": 120324,
+        "screened_cv": 128288
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 512,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3999,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.005255780474560861,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 150505,
+        "source": 412711,
+        "pooled": 150505,
+        "vetted": 150505,
+        "tie_prior": 150586,
+        "tie_agreement": 150853,
+        "tie_signed": 150802,
+        "screened": 150505,
+        "screened_cv": 150505
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 512,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 2728,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.11592258654936095,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 87662,
+        "source": 274858,
+        "pooled": 87662,
+        "vetted": 87662,
+        "tie_prior": 96551,
+        "tie_agreement": 88345,
+        "tie_signed": 87311,
+        "screened": 87662,
+        "screened_cv": 87662
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 512,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 2914,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.0029430422529352425,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 87662,
+        "source": 283834,
+        "pooled": 87662,
+        "vetted": 87662,
+        "tie_prior": 88250,
+        "tie_agreement": 87618,
+        "tie_signed": 87802,
+        "screened": 87662,
+        "screened_cv": 87662
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 512,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.5,
+      "prior_worst_excess": 124,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.8871036512442934,
+        "source_share": 0.8
+      },
+      "test_union": {
+        "local": 87662,
+        "source": 58865,
+        "pooled": 57187,
+        "vetted": 87662,
+        "tie_prior": 62435,
+        "tie_agreement": 62435,
+        "tie_signed": 62435,
+        "screened": 55271,
+        "screened_cv": 57187
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 512,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 2859,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.015547166671866388,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 87662,
+        "source": 283830,
+        "pooled": 87662,
+        "vetted": 87662,
+        "tie_prior": 88754,
+        "tie_agreement": 88170,
+        "tie_signed": 88594,
+        "screened": 87662,
+        "screened_cv": 87662
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4452,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.058585486986112385,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 127014,
+        "source": 429514,
+        "pooled": 127014,
+        "vetted": 127014,
+        "tie_prior": 127514,
+        "tie_agreement": 127014,
+        "tie_signed": 126891,
+        "screened": 127014,
+        "screened_cv": 127014
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4035,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.0024163273496484203,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 127014,
+        "source": 409680,
+        "pooled": 127014,
+        "vetted": 127014,
+        "tie_prior": 127069,
+        "tie_agreement": 126968,
+        "tie_signed": 126968,
+        "screened": 127014,
+        "screened_cv": 127014
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 503,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.9228949106627761,
+        "source_share": 0.5
+      },
+      "test_union": {
+        "local": 127014,
+        "source": 128778,
+        "pooled": 121257,
+        "vetted": 127014,
+        "tie_prior": 126181,
+        "tie_agreement": 126181,
+        "tie_signed": 126181,
+        "screened": 121026,
+        "screened_cv": 121257
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "layered",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3923,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.018252050533849484,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 127014,
+        "source": 404687,
+        "pooled": 127014,
+        "vetted": 127014,
+        "tie_prior": 126495,
+        "tie_agreement": 126908,
+        "tie_signed": 126929,
+        "screened": 127014,
+        "screened_cv": 127014
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 2048,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 5293,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.1009875093809676,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 201004,
+        "source": 548297,
+        "pooled": 201004,
+        "vetted": 201004,
+        "tie_prior": 201422,
+        "tie_agreement": 201004,
+        "tie_signed": 200956,
+        "screened": 201004,
+        "screened_cv": 201004
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 2048,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4593,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.002184557998528767,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 201004,
+        "source": 511766,
+        "pooled": 201004,
+        "vetted": 201004,
+        "tie_prior": 201164,
+        "tie_agreement": 201100,
+        "tie_signed": 201091,
+        "screened": 201004,
+        "screened_cv": 201004
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 2048,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 576,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.9177818562798612,
+        "source_share": 0.5
+      },
+      "test_union": {
+        "local": 201004,
+        "source": 201492,
+        "pooled": 201004,
+        "vetted": 201004,
+        "tie_prior": 200633,
+        "tie_agreement": 200633,
+        "tie_signed": 200633,
+        "screened": 193420,
+        "screened_cv": 201004
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_128",
+      "slots": 5120,
+      "pilot": 2048,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4537,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.007794562382505703,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 201004,
+        "source": 508612,
+        "pooled": 201004,
+        "vetted": 201004,
+        "tie_prior": 201292,
+        "tie_agreement": 201080,
+        "tie_signed": 201005,
+        "screened": 201004,
+        "screened_cv": 201004
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4572,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": -0.06795386800383785,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 122237,
+        "source": 439850,
+        "pooled": 122237,
+        "vetted": 122237,
+        "tie_prior": 122646,
+        "tie_agreement": 122237,
+        "tie_signed": 122104,
+        "screened": 122237,
+        "screened_cv": 122237
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4079,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.0019793382886761986,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 122237,
+        "source": 411665,
+        "pooled": 122237,
+        "vetted": 122237,
+        "tie_prior": 122070,
+        "tie_agreement": 122279,
+        "tie_signed": 122220,
+        "screened": 122237,
+        "screened_cv": 122237
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 471,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.9239393439819618,
+        "source_share": 0.5
+      },
+      "test_union": {
+        "local": 122237,
+        "source": 123869,
+        "pooled": 117389,
+        "vetted": 122237,
+        "tie_prior": 121612,
+        "tie_agreement": 121612,
+        "tie_signed": 121612,
+        "screened": 116309,
+        "screened_cv": 117389
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_176",
+      "slots": 7040,
+      "pilot": 2048,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 4057,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.004567940044378956,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 122237,
+        "source": 412711,
+        "pooled": 122237,
+        "vetted": 122237,
+        "tie_prior": 122212,
+        "tie_agreement": 122368,
+        "tie_signed": 122366,
+        "screened": 122237,
+        "screened_cv": 122237
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 2048,
+      "prior": "historical",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3157,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.045346479697371135,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 59236,
+        "source": 274858,
+        "pooled": 59236,
+        "vetted": 59236,
+        "tie_prior": 60042,
+        "tie_agreement": 59236,
+        "tie_signed": 59036,
+        "screened": 59236,
+        "screened_cv": 59236
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 2048,
+      "prior": "rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 3016,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.006268311055878883,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 59236,
+        "source": 283834,
+        "pooled": 59236,
+        "vetted": 59236,
+        "tie_prior": 59096,
+        "tie_agreement": 59268,
+        "tie_signed": 59229,
+        "screened": 59236,
+        "screened_cv": 59236
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 2048,
+      "prior": "same_domain",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.25,
+      "prior_worst_excess": 240,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": true,
+        "excess_fraction": 0.9369368260882047,
+        "source_share": 0.5
+      },
+      "test_union": {
+        "local": 59236,
+        "source": 58865,
+        "pooled": 54777,
+        "vetted": 59236,
+        "tie_prior": 57787,
+        "tie_agreement": 57787,
+        "tie_signed": 57787,
+        "screened": 53514,
+        "screened_cv": 54777
+      },
+      "changed_vs_local": 0
+    },
+    {
+      "split": "validation",
+      "layout": "flat_240",
+      "slots": 9600,
+      "pilot": 2048,
+      "prior": "same_domain_rotated",
+      "passed": false,
+      "weight": 0.0,
+      "pooled_weight": 0.0,
+      "prior_worst_excess": 2994,
+      "chosen_worst_excess": 0,
+      "coverage_gate": {
+        "admitted": false,
+        "excess_fraction": 0.013049297498007402,
+        "source_share": 0.0
+      },
+      "test_union": {
+        "local": 59236,
+        "source": 283830,
+        "pooled": 59236,
+        "vetted": 59236,
+        "tie_prior": 59482,
+        "tie_agreement": 59293,
+        "tie_signed": 59286,
+        "screened": 59236,
+        "screened_cv": 59236
+      },
+      "changed_vs_local": 0
+    }
+  ]
+}

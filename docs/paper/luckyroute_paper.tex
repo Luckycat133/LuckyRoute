@@ -1,455 +1,1165 @@
-\documentclass[10pt,twocolumn]{article}
-\usepackage[T1]{fontenc}
-\usepackage{amsmath,amsthm}
-\usepackage{newtxtext,newtxmath}
-\usepackage[margin=0.75in,columnsep=0.25in]{geometry}
-\usepackage{booktabs,array,graphicx,algorithm,algorithmic,xcolor,textcomp,microtype,dblfloatfix,placeins}
-\usepackage[font=small,labelfont=bf,skip=4pt]{caption}
-\usepackage{titlesec}
-\usepackage{enumitem}
-\usepackage[hidelinks]{hyperref}
-
-\titlespacing*{\section}{0pt}{9pt plus 2pt minus 2pt}{3.5pt plus 1pt minus 1pt}
-\titlespacing*{\subsection}{0pt}{7pt plus 2pt minus 2pt}{2.5pt plus 1pt minus 1pt}
-\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
-\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
-
-\setlist[itemize]{leftmargin=1.2em,itemsep=1.5pt,topsep=2.5pt,parsep=0pt}
-\setlist[enumerate]{leftmargin=1.4em,itemsep=1.5pt,topsep=2.5pt,parsep=0pt}
-\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
-\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
-\setlength{\intextsep}{7pt plus 2pt minus 2pt}
-\emergencystretch=1.5em
-
-\newtheorem{theorem}{Theorem}
-\newtheorem{proposition}{Proposition}
-
-\title{\Large\bfseries LuckyRoute: Sensitivity-Aware Capacity Allocation, Routing, and Lookahead Prefetching for Offloaded MoE Inference}
-\author{The LuckyRoute Authors\\\small\url{https://github.com/Luckycat133/LuckyRoute}}
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\input{preamble}
+\input{evidence}
+\title{\LARGE\bfseries LuckyRoute for Speculative MoE Inference\\
+with Prefix-Constrained Expert Reuse}
+\author{Anonymous submission}
 \date{}
-
 \begin{document}
-
 \maketitle
-
 \begin{abstract}
-When a sparse Mixture-of-Experts (MoE) checkpoint exceeds fast resident memory capacity $C_{\text{fast}}$, inactive experts must be offloaded to a slower backing tier (host DRAM or NVMe storage). Under multi-token speculative decoding, verifying an $n_b$-token draft batch activates the union of cold experts across all positions, scaling per-cycle transfer volume past the compute window and rendering lossless prefetching I/O-bound. Across diverse sparse MoE architectures, routing KL sensitivity decays by $31\times$--$238\times$ with depth, avoidable cold misses concentrate in low-margin tails with resident functional substitutes, and cold experts committed by one draft token can be shared across the verify batch at zero marginal I/O. We present \textsc{LuckyRoute}, a weight-preserving runtime co-design coupling Lagrangian sensitivity-aware capacity allocation (Head~0), spectral-redundancy-weighted two-stage batch-union routing (Head~1), and bias-conditioned lookahead prefetching (Head~2). Evaluated across diverse open-weight MoE architectures and contexts up to $1\text{M}$ tokens, \textsc{LuckyRoute} accelerates decoding by up to $2.77\times$ and outperforms iso-memory 2-bit trellis quantization by $1.9\times$--$3.1\times$ with lower perplexity drift and no statistically significant task-accuracy degradation ($p \ge 0.45$ across $708$ paired evaluations).
+A rejected draft token can change which experts a mixture-of-experts (MoE) verifier uses for an earlier token. \LR{} uses two GPU passes to penalize nonresident experts and restrict reuse to causal prefixes. It can group requests across calls by committed position. In fixed-input replay of 248 \DS{} calls, dropping rejected suffixes changes a retained route in 63 calls with full-block sharing and none with prefix sharing. Under a frozen roster, shortening live drafts preserves 14/40 GSM8K fingerprints with per-call reset versus 40/40 with committed grouping. In width-eight CPU replay with fixed proposals and score floors, offline optimization saves 0.42\% of cold requests over prefix recovery. With a gate total-variation ceiling, crediting earlier requests before selection saves 9.45\% over parallel selection. Adding reuse to a uniform cold penalty lowers teacher-forced WikiText-2 perplexity by 2.56\%. Perplexity remains above that of the original model. Across 288 live GSM8K questions, per-call reuse changes throughput relative to that penalty alone by $-0.11$ correct answers per minute (95\% interval $[-0.37,0.13]$).
 \end{abstract}
 
-\section{Introduction}\label{sec:intro}
+\section{Introduction}
+\label{sec:intro}
 
-Offloading sparse Mixture-of-Experts (MoE) models whose parameter footprint $M$ exceeds fast resident memory $C_{\text{fast}}$ (discrete GPU HBM backed by PCIe host DRAM/NVMe, or unified DRAM backed by NVMe) exposes a structural I/O bottleneck under speculative decoding. Multi-token speculative verification (MTP) validates $n_b = 1 + d$ tokens per step, requiring the backing tier to materialize the \emph{union} of distinct cold experts across all $n_b$ positions. Transfer volume grows nearly linearly in $n_b$ and exceeds the accelerator compute window by $>3\times$, stalling execution even under oracle lossless prefetching. Conversely, ultra-low-bit nonlinear compression (e.g., 2-bit Hadamard--trellis coding) permanently degrades next-token distributions, still fails to fit frontier checkpoints fully resident once dense modules and mixed-bit protection are accounted for, and incurs non-amortizable decode-regime GEMV dequantization and rotation latency.
+Two consecutive verifier positions may prefer the same offloaded expert while a resident substitute scores nearly as well at the first position and poorly at the second. Loading the cold expert for the second lets the first share it, coupling early routing to a draft token the verifier may reject. In the worst case, eight multi-token prediction (MTP) positions per layer select six disjoint cold experts each (48 per layer, over 36~GB across 40 layers at 18.8~MB per expert on \DS{}).
 
-We eliminate this tradeoff without mutating or re-quantizing base weights. Analyzing sparse routing across distinct router formulations, expert granularities, and sequence-mixing backbones yields three structural invariants:
-(1)~layer-wise routing perturbation KL decays by one to two orders of magnitude from shallow to deep layers, while low-margin cold-tail substitution sits on a flat sublinear perplexity plateau;
-(2)~cold-tier misses are dominated by near-tied top-$k$ margins whose rejected experts admit high-cosine resident substitutes; and
-(3)~within any verification batch, any cold expert fetched for one position is reusable across sibling positions at zero marginal I/O.
+Prior verifiers constrain candidate sets~\cite{moespec,acceptmoe}. Prefetch-Steered Routing (PSR)~\cite{psr} shows that replacing rejected drafts with the true continuation can change committed routes in replay. We ask when deleting a suffix or splitting a draft preserves earlier routes. We give conditions for invariance, bound cold requests at fixed scores, and isolate the effects of penalties and reuse in live decoding.
 
-We exploit these invariants in \textsc{LuckyRoute}, a $<0.01\%$-overhead runtime sidecar coupling three mechanisms into a closed loop: sensitivity-aware capacity allocation (Head~0), redundancy-weighted two-stage batch-union routing (Head~1), and bias-conditioned lookahead prefetching trained strictly on Head~1's surviving misses (Head~2). When disabled, execution is $0.0$-ULP identical to exact offloading.
+\LR{} proposes cache-penalized routes in parallel and recovers prefix requests in a second GPU pass without adding cold IDs to the group set. Per-call reset loses eligibility across draft splits. Carry preserves cross-call eligibility by committed group under a frozen roster while physical misses remain possible. Across 40,960 fixed layer blocks, Prefix recovery makes 256,351 requests versus 255,282 offline and 255,303 causal minimum-cost (gap 21). On 288 live questions, uniform penalty raises throughput from 3.84 to 5.57 correct/min, and per-call reuse gives 5.46.
 
-Our contributions are:
-\begin{itemize}
-\item \textbf{Tiered-memory speculative I/O formulation (\S\ref{sec:background}).} We derive cold-union Roofline bounds, establish the $S_E(1-h_0)$ speedup scaling law, and measure depth-sensitivity decay ($31\times$--$238\times$), boundary predictability transitions, and a two-regime KL response across diverse MoE architectures.
-\item \textbf{Coupled three-head optimization (\S\ref{sec:method}).} We formulate Head~0's separable Lagrangian allocator with exact slot conservation, prove Stage-2 cold-fetch monotonicity and retained-score improvement (Theorem~\ref{thm:monotonicity_main}), and introduce bias-conditioned residual lookahead (Head~2), Entropy Gating, and three-action \texttt{Elastic-K}.
-\item \textbf{Low-overhead runtime prototype (\S\ref{sec:system}).} We implement single-threadgroup GPU batch-union routing ($<$10~$\mu$s/layer, \texttt{has\_cold} fast-exit), direct-I/O page-cache bypass, an exact-warmup invariant, and a reversible plugin bridge.
-\item \textbf{Controlled evaluation (\S\ref{sec:eval}).} Through a two-tier kernel-isolation protocol across diverse MoE architectures and two memory tiers, we separate routing gains from lossless kernels, sustain $1.87\times$--$2.55\times$ decode speedups across $16\text{k}$--$1\text{M}$ contexts, outperform iso-memory 2-bit trellis quantization in throughput and perplexity, and verify task and full-vocabulary distribution fidelity.
-\end{itemize}
+\section{What a Verification Block Costs}
+\label{sec:model}
 
-\section{Problem Formulation and Empirical Properties}\label{sec:background}
+\paragraph{Setting.}
+A target model verifies a linear block of $b$ tokens in parallel,
+including its anchor input, and may discard a suffix. We consider
+one ordered stream without cross-request sharing. At block entry in
+a routed layer (suppressing layer indices when clear), $\HH$ denotes
+resident expert IDs visible to the router, $E$ total routed experts,
+and $k$ selections per position, excluding shared experts and dense
+layers.
 
-\subsection{Tiered-Memory Speculative I/O Model}\label{sec:roofline}
-
-Let an $N$-layer MoE model have $E$ routed experts per layer, top-$k$ routing, and per-expert slab size $S_E$. For $M \le C_{\text{fast}}$, all experts reside in fast memory and offloading cost is zero. For $M > C_{\text{fast}}$, each layer partitions experts into a resident set $R_L \subseteq \{0,\dots,E-1\}$ of capacity $C_L$ ($r = C_L/E$, $\sum_{L=0}^{N-1} C_L = C_{\text{tot}}$) and a cold complement on a backing tier of effective random-slab bandwidth $B_{\text{slow}} \ll B_{\text{fast}}$ (modeling both GPU HBM$\leftrightarrow$PCIe DRAM/NVMe and unified DRAM$\leftrightarrow$NVMe).
-
-Validating an $n_b$-token speculative batch requires loading the cold expert union
+For a block of selections $S=(S_1,\ldots,S_b)$ the number of distinct
+cold requests is
 \begin{equation}
-\mathcal{U}_{\text{cold},L} = \Bigl(\bigcup_{b=0}^{n_b-1} I_{L,b}\Bigr) \setminus R_L.
-\label{eq:cold_union}
+ U(S;\HH)=\left|\left(\bigcup_{t=1}^{b} S_t\right)\setminus\HH\right|.
+ \label{eq:union}
 \end{equation}
-For cold expert $e \notin R_L$ with per-token selection probability $q_e \ll 1$, batch activation probability satisfies $1 - (1 - q_e)^{n_b} \approx n_b q_e$, so per-cycle transfer volume
-\begin{equation}
-V_{\text{read}}(n_b) = \sum_{L=0}^{N-1} \mathbb{E}\bigl[|\mathcal{U}_{\text{cold},L}|\bigr] \cdot S_E
-\end{equation}
-scales linearly in $n_b$. Under compute window $T_{\text{compute}}$ and backing bandwidth $B_{\text{slow}}$, even oracle lossless prefetching obeys
-\begin{equation}
-T_{\text{cycle}} \ge \max\!\Bigl(T_{\text{compute}},\; \frac{V_{\text{read}}(n_b)}{B_{\text{slow}}}\Bigr).
-\label{eq:roofline}
-\end{equation}
-For large-slab checkpoints over NVMe ($S_E \approx 21$~MB, $V_{\text{read}} \approx 1.5$--$1.9$~GB/cycle, $B_{\text{slow}} \approx 7$--$8$~GB/s), $V_{\text{read}}/B_{\text{slow}} \approx 190$~ms exceeds $T_{\text{compute}} \approx 60$~ms by $>3\times$; breaking the I/O wall requires reducing $V_{\text{read}}(n_b)$ directly. Equation~(\ref{eq:roofline}) further predicts that exposed I/O stall fraction increases monotonically with $S_E(1 - h_0)$ (\S\ref{sec:rq3}).
+The assignment count $M=\sum_t |S_t\setminus\HH|$ satisfies $U\le M\le bU$.
+With a physical entry mask, demand loading, and block retention, $U$
+counts block misses. For a frozen logical roster, $U$ counts logical
+requests, and an eligible ID can still miss physically. On the server
+we log engine slot-table misses at 18.8\,MB each, distinct from
+physical storage reads after OS page caching and transfer overlap.
 
-\begin{table*}[t]
-\centering\footnotesize
-\setlength{\tabcolsep}{5pt}
-\caption{Layer-wise routing KL sensitivity decay (max/min and shallow/deep ratios) and cold-tail margin skew across diverse sparse MoE architectures.}
-\label{tab:depth_decay}
-\begin{tabular}{@{}l c c c l@{}}
-\toprule
-Model Architecture (Eval Split) & max/min KL & shallow/deep & margin $p50$ & Router / Sequence Mixing \\
-\midrule
-DeepSeek-V4.1 (40L / 384E / top-6) & $\mathbf{238\times}$ & --- & 0.196 & $\sqrt{\cdot}\text{softplus}$, MLA+DSA \\
-Qwen4-35B-A3B (40L / 256E / top-8, ext-1024 / 256) & $35.2\times$ / $98.5\times$ & $5.10\times$ / $7.53\times$ & 0.133 & Softmax, DeltaNet+PLE \\
-NemoChonk-Nano-95B (28L / 512E / top-10, $r{=}0.48$ / $0.72$) & $31.4\times$ / $\mathbf{223.1\times}$ & $4.1\times$ / $10.7\times$ & $0.053$ / $0.036$ & Norm-Sigmoid, Hybrid Linear \\
-GLM-5.3-Flash (42L / 288E / top-8, $r{=}0.48$, ext-1024) & $\mathbf{42.4\times}$ & $8.44\times$ & 0.042 & Grouped Sigmoid, KDA+DSA \\
-\bottomrule
-\end{tabular}
-\end{table*}
+\paragraph{Selection and weighting.}
+Let $g_{te}\ge0$ be the unmodified gate score and $z_{te}=g_{te}+\beta_{te}$
+the selection key, including routing bias. Define the native list
+$X_t=\topk(z_t)$ and $V_t(A)=\sum_{e\in A}z_{te}$. We break ties by
+increasing expert ID. For a set $A$ with positive total score,
+the routed output before the model's common scale is
+\begin{equation}
+ y_t(A)=\sum_{e\in A}p_{te}(A)f_e(x_t),\qquad
+ p_{te}(A)=\frac{g_{te}}{\sum_{i\in A}g_{ti}}.
+ \label{eq:mix}
+\end{equation}
+Here $f_e$ is the expert function on the current layer input $x_t$.
+We take $p_{te}=0$ outside $A$. Routing penalties affect membership
+only. Even when $V_t$ increases, a different set can produce a less
+accurate output.
 
-\begin{figure*}[t]
+\paragraph{Two constraints.}
+A routing rule is \emph{prefix invariant} within a block if changing or
+deleting a suffix cannot affect selections for the retained positions,
+given identical prefix keys and mixing scores, resident mask, block start and policy state.
+We also require that a second pass introduce no cold expert outside
+the first-pass requests visible to that position. These conditions
+permit sharing within a prefix. They do not imply that splitting a block,
+changing a cache, or reordering a draft tree preserves the result.
+A rerouted verifier changes the target distribution, so the usual
+lossless speculative-sampling argument~\cite{spec} does not establish
+equivalence to the original model.
+
+\begin{figure}[t]
 \centering
-\includegraphics[width=0.92\textwidth]{../figures/fig1_depth_sensitivity_head2.pdf}
-\caption{Layer-wise routing KL depth-sensitivity decay ($238\times$ max/min) and Head~2 \texttt{DirectLogitRes} co-design synergy on DeepSeek-V4.1.}
-\label{fig:depth_head2}
-\end{figure*}
+\inputfig{verification_prefix}
+\caption{A future request changes an earlier decision. With $k=1$,
+resident $h$ scores 1 throughout, cold $a$ scores $(1.5,3,1.5)$,
+and the cold penalty is 1. Both rules can reuse $a$ at position 3.
+Only the full-block rule lets position 2 change position 1.}
+\label{fig:prefix}
+\end{figure}
 
-\subsection{Empirical Routing Properties}\label{sec:empirical}
+\section{Placement Before Routing}
+\label{sec:placement}
 
-\textbf{Depth-sensitivity decay and margin skew.} Under Pre-LN dynamics $x_{L+1} = x_L + F_L(\text{LN}(x_L))$, a routing perturbation $\Delta F_L$ yields output logit shift $\Delta z_N \approx \bigl(\prod_{j=L+1}^{N-1}(I + J_j)\bigr)\Delta F_L$ and second-order KL $D_{\text{KL}}(P\|Q) \approx \frac{1}{2}\Delta z_N^\top \mathrm{Cov}_P(e_y)\Delta z_N$. Downstream Jacobian amplification in shallow layers combined with residual-norm growth $\|x_L\|$ in deep layers induces sharp depth asymmetry. Across distinct routers and sequence-mixing backbones (Table~\ref{tab:depth_decay}), layer KL decays by $31.4\times$--$238\times$ from shallow to deep layers while cold-tail margins concentrate near zero ($p50 \in [0.036, 0.196]$).
-
-\textbf{Boundary predictability and two-regime KL scaling.} Zero-shot adjacent-layer expert predictability rises from shallow layers ($L00$--$L13$) to $77\%$--$87\%$ in deep layers ($L22$--$L39$, Figure~\ref{fig:depth_head2}), concentrating learned-prefetcher gains at attention/SSM transitions ($+4.6\%$ to $+16.3\%$ F1 across 5/6 boundary pairs on external-1024 \texttt{Qwen4-35B-A3B}; up to $+9.7\%$ on \texttt{NemoChonk-Nano-95B}). Sweeping substitution fraction $s$ reveals two distinct KL regimes (Figure~\ref{fig:convexity}):
-(i)~heavy substitution ($\delta \in \{0.20,0.40,0.70\}$, $s \in [0.215,0.354]$) follows super-quadratic convex growth $K(s) = 3.093\,s^{2.361}$ ($R^2{=}0.9989$);
-(ii)~warmed low-margin substitution (10-point $\text{df}{=}8$ \texttt{WikiText-2} sweep, $\delta \in [0.05,0.85]$, $2{,}048$ tokens, $1{,}000$-resample bootstrap; Appendix~\ref{app:theorem1:convexity}) stays within $s \in [0.036,0.093]$ on a flat sublinear plateau $K(s) = 0.173\,s^{0.356}$ ($95\%$ CI $[0.293,0.496]$, $R^2_{\log}{=}0.9355$, $\Delta\text{PPL} \in [+0.87\%,+2.32\%]$ across a $17\times$ penalty span).
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.92\textwidth]{../figures/fig6_kl_convexity_and_head2_qwen4.pdf}
-\caption{Two-regime KL convexity fit ($K(s)=3.093\,s^{2.361}$, $R^2{=}0.9989$) and external-1024 Qwen4-35B-A3B Head~2 predictability transition across attention/SSM boundaries.}
-\label{fig:convexity}
-\end{figure*}
-
-\section{Methodology: Three-Head Co-Design}\label{sec:method}
-
-\subsection{Coupled Architecture}
-
-\textsc{LuckyRoute} attaches as a $<0.01\%$ runtime sidecar ($28.53$~MB full 40-layer \texttt{DirectLogitRes} plus spectral embeddings; $7.19$~MB in Rank-32 mode) with $0.0$-ULP disabled parity. Its three heads are jointly coupled: Head~0 shifts resident slots from deep layers into KL-sensitive shallow layers; Head~1 suppresses redundant deep-layer cold misses via two-stage batch-union routing; and Head~2 predicts strictly the sparse cold misses surviving Head~1.
-
-\subsection{Head 0: Sensitivity-Aware Capacity Allocation}
-
-Head~0 solves the slot-conserved Lagrangian program over per-layer capacities $\{C_L\}$ and base penalties $\{\delta_L\}$:
-\begin{align}
-&\min_{\{C_L, \delta_L\}} \sum_{L=0}^{N-1} \Bigl( K_L(C_L, \delta_L) + \lambda\, M_L(C_L, \delta_L) \Bigr) \nonumber\\
-&\quad\text{s.t.}\quad \sum_{L=0}^{N-1} C_L = C_{\text{tot}}, \quad C_{\min} \le C_L \le C_{\max},
-\label{eq:lagrangian}
-\end{align}
-with convex KL surrogate $K_L(C_L,\delta_L) = a_L s_L^{\hat{\gamma}}$ ($\hat{\gamma}{=}2.361$), surviving cold-miss rate $M_L$, and trade-off multiplier $\lambda > 0$. Dualizing the capacity constraint with shadow price $\mu$ decouples Eq.~(\ref{eq:lagrangian}) across layers, yielding the interior KKT marginal equalization condition (Appendix~\ref{app:theorem1}):
+For placement, eight uses in one block count less than
+one use in each of eight blocks. If each block starts
+with the same roster, keeping the second expert resident
+avoids eight times as many loads. Let $c_{\ell e}$ count
+training blocks that use expert $e$ at layer $\ell$.
+For fixed routes the cost is
 \begin{equation}
-\frac{\partial K_L}{\partial C_L}(C_L^\star,\delta_L^\star) + \lambda\,\frac{\partial M_L}{\partial C_L}(C_L^\star,\delta_L^\star) = -\mu^\star.
-\label{eq:kkt_head0}
+ \sum_{\ell,B} U(S_{\ell B};\HH_\ell)
+ =\sum_{\ell,e} c_{\ell e}\bigl(1-\ind[e\in\HH_\ell]\bigr).
+ \label{eq:placement}
 \end{equation}
-Monotonicity of $\sum_L C_L^\star(\mu)$ admits exact bisection in $\mathcal{O}(N\log(1/\epsilon))$. Pure held-out validation without live-trace feedback matches live-feedback calibration within $0.18\%$ KL ($0.2832$ vs.\ $0.2827$, Appendix~\ref{app:theorem1:anticircular}).
+We allocate $C$ equal-sized slots across $L$ layers with
+lower and upper bounds. At each layer, an exchange puts
+the highest counts first. Fill the lower bounds and take
+the largest remaining counts up to the upper bounds.
+This minimizes Equation~\eqref{eq:placement} because
+marginal gains within a layer never increase. The same
+argument holds for feasible equal-sized quanta, summing
+counts within each quantum and breaking ties in favor of
+earlier quanta. A last-seen block number per ID suffices
+to count touches in one pass, with $O(LE)$ space.
 
-\subsection{Head 1: Redundancy-Weighted Two-Stage Batch-Union Routing}
-
-Given offline 32-dimensional unit spectral expert embeddings $\{u_e\}_{e=0}^{E-1}$ per layer, Head~1 scales each cold expert's penalty by its maximum cosine similarity to the live resident set $R_L$:
+\paragraph{When placement changes routing.}
+\label{sec:dp}
+With cache-aware proposals we use a calibration grid.
+Each layer's cost $J_\ell(c,d)$ combines its cold assignment
+fraction at capacity $c$ and penalty $d$ with a fitted
+cost for displacing native choices. Retain the cheapest
+penalty per capacity in $\mathcal G_\ell$ and compute
 \begin{equation}
-p_L(e) = \mathbb{I}[e \notin R_L]\,\delta_L \cdot \Bigl((1-\alpha) + \alpha \operatorname{clip}_{[0,1]}\!\bigl(\max_{r \in R_L}\langle u_e, u_r\rangle\bigr)\Bigr).
-\label{eq:head1}
+ F_\ell(u)=\min_{(c,d)\in\mathcal G_\ell}
+ \{F_{\ell-1}(u-c)+J_\ell(c,d)\}.
+ \label{eq:dp}
 \end{equation}
-Unique specialists incur discounted penalty $(1-\alpha)\delta_L$, whereas redundant cold experts incur full $\delta_L$. For verify position $b \in \{0,\dots,n_b-1\}$ and greedy rank $j \in \{0,\dots,k-1\}$, selection scores are
+Start at $F_0(0)=0$ with other states infinite. Backtracking
+from $F_L(C)$ controls the budget exactly. At 7,040 slots,
+pricing followed by repair exceeds this optimum by only
+0.061\%. The separable proxy omits interactions between
+layers. The supplement gives the fit and sensitivity tests.
+
+\section{Prefix-Constrained Reuse}
+\label{sec:reuse}
+\subsection{Propose in parallel, then restrict eligibility}
+Given a snapshot of $\HH$, assign a penalty $\pi_e\ge0$ to each
+absent expert and zero to residents. At position $t$, construct a
+proposal $A_t$ by choosing $k$ distinct experts in order. At rank $j$
+choose the remaining expert maximizing
 \begin{equation}
-\tilde{s}_L(b, e, j) = s_L(b, e) + b_L[e] - \gamma_b\,\rho_{L,j}\,p_L(e),
-\label{eq:head1_sel}
+ z_{te}-r_{\ell j}\pi_e .
+ \label{eq:first}
 \end{equation}
-with anchor schedule $\gamma_b = \gamma_0 + \beta b$ ($\gamma_0{=}0.85, \beta{=}0.15$) and shallow-layer Rank-0 protection ($\rho_{L,0} \in [0.50,0.65]$, $\rho_{L,j>0}{=}1.0$). Combination weights $W_{b,j}$ are normalized strictly from unperturbed scores $s_L(b,e)$.
-
-Algorithm~\ref{alg:batch_union} executes a two-stage pass. Stage~1 computes the committed cold union $\mathcal{F}_1$; if $\mathcal{F}_1 = \emptyset$, a \texttt{has\_cold} fast-exit bypasses Stage~2 ($>85\%$ of layers). Otherwise, Stage~2 clears penalties on $R_L \cup \mathcal{F}_1$ and re-selects per token.
-
-\begin{theorem}[Stage-2 Cold-Fetch Monotonicity \& Score Improvement]
-\label{thm:monotonicity_main}
-For any layer $L$, verify batch, and non-decreasing rank scales $0 \le \rho_{L,0} \le \dots \le \rho_{L,k-1}$, Stage~2 of Algorithm~\ref{alg:batch_union} satisfies $U_2 \setminus R_L \subseteq U_1 \setminus R_L$ (zero additional backing-tier reads relative to Stage~1) while weakly increasing per-token retained unperturbed score $\sum_{e\in I_b} (s_L(b,e)+b_L[e])$ (and strictly increasing it whenever Stage~2 alters token $b$'s selection).
-\end{theorem}
-\noindent\textit{Proof sketch.} Clearing penalties on $\mathcal{F}_1$ strictly preserves scores on all external cold experts $e' \notin R_L \cup \mathcal{F}_1$ while non-decreasing scores on $R_L \cup \mathcal{F}_1$; hence no $e' \notin R_L \cup \mathcal{F}_1$ can newly enter top-$k$, and every swap strictly increases unperturbed score mass under non-decreasing rank scales $0 \le \rho_{L,0} \le \dots \le \rho_{L,k-1}$ (Appendix~\ref{app:theorem2}).
-
-\begin{proposition}[Speculative Marginal Shift \& Causal Prefix Reuse]
-\label{prop:causal_union}
-Because full-batch Stage~2 exposes $\mathcal{F}_1(\mathbf{x}_{0..n_b-1})$ to position $b$, standard speculative rejection sampling accepts from the draft-marginalized mixture $p_{\text{acc}}(\cdot \mid x_{<b}) = \mathbb{E}_{\mathbf{x}_{>b}^{\text{draft}}}[\tilde{p}_b(\cdot \mid x_{<b}, \mathcal{F}_1, R_L)]$. Under the first-order additive layer-KL surrogate $\sum_{L=0}^{N-1} K_L(s_{L,b})$, this marginal shift obeys
+We use $0\le r_{\ell 1}\le1$ and $r_{\ell j}=1$ for $j>1$.
+Lowering $r_{\ell 1}$ favors a leading cold expert. This
+first pass is independent across positions. Let $d_e$ be the earliest
+position requesting $e$ in any proposal, with $d_e=\infty$ if absent.
+The second pass uses
 \begin{equation}
-\mathrm{TV}\bigl(p_{\text{acc}}(\cdot \mid x_{<b}),\, p_{\text{exact}}(\cdot \mid x_{<b})\bigr) \le \sqrt{\tfrac{1}{2}\sum_{L=0}^{N-1} K_L\bigl(s_{L,b}^{(1)}\bigr)}.
+ \PP_t=\HH\cup\{e:d_e\le t\},\qquad
+ S_t=\topk\{z_{te}:e\in\PP_t\}.
+ \label{eq:recover}
 \end{equation}
-Restricting Stage~2 reuse to the causal prefix $\mathcal{F}_{1,\le b} = \bigl(\bigcup_{t \le b} I_L^{(1)}(t)\bigr) \setminus R_L$ (implemented with zero extra shared memory via atomic minimum \texttt{first\_pos[e] <= b}) removes dependence on future suffix proposals $\mathbf{x}_{>b}^{\text{draft}}$ identically while preserving Theorem~\ref{thm:monotonicity_main} and $50\%$ of exchangeable batch reuse (Appendix~\ref{app:theorem2}).
+The set notation denotes IDs ordered by their keys. A full-block
+alternative replaces $t$ by $b$ in the eligibility test. It is useful
+as a lookahead diagnostic, but it violates prefix invariance in
+Figure~\ref{fig:prefix}.
+
+\begin{proposition}
+For frozen keys, policy state and residency, the prefix pass is prefix
+invariant. At every position $V_t(S_t)\ge V_t(A_t)$. For every prefix
+ending at $u$,
+\begin{equation}
+ \bigcup_{t\le u}(S_t\setminus\HH)
+ \subseteq \bigcup_{t\le u}(A_t\setminus\HH).
+ \label{eq:subset}
+\end{equation}
 \end{proposition}
+\begin{proof}
+Whether $d_e\le t$ depends only on proposals through $t$. The set
+$A_t$ is feasible, so maximizing the sum over $\PP_t$ cannot reduce it.
+Every selected cold ID has a requesting position no later than $t$.
+Taking the union gives Equation~\eqref{eq:subset}.
+\end{proof}
 
-\begin{algorithm}[t]
-\caption{Two-Stage Speculative Batch-Union Routing (Head~1)}
-\label{alg:batch_union}
-\begin{algorithmic}
-\STATE \textbf{Input:} verify scores $s_L \in \mathbb{R}^{n_b \times E}$, bias $b_L$, resident mask $R_L$, penalty $p_L$, scales $\gamma_b, \rho_{L,j}$
-\STATE \textbf{Output:} selected indices $I \in \mathbb{N}^{n_b \times k}$, normalized weights $W$
-\STATE \textbf{Stage 1 (parallel over $b \in \{0,\dots,n_b-1\}$):}
-\STATE Select greedy top-$k$ $I^{(1)}_b$ using $\tilde{s}_L(b,e,j) = s_L(b,e)+b_L[e]-\gamma_b\rho_{L,j}p_L(e)$
-\STATE Compute committed cold union $\mathcal{F}_1 \gets \bigl(\bigcup_b I^{(1)}_b\bigr) \setminus R_L$
-\IF{$\mathcal{F}_1 = \emptyset$ (\texttt{has\_cold} fast-exit)}
-  \STATE $I \gets I^{(1)}$ \quad \COMMENT{skips Stage 2 on 80--90\%+ of layers}
-\ELSE
-  \STATE \textbf{Stage 2 (Batch Reuse):} set $p_L^{(2)}(e) \gets 0$ for $e \in R_L \cup \mathcal{F}_1$
-  \STATE Re-select $I_b$ with $p_L^{(2)}$ (zero extra I/O, Theorem~\ref{thm:monotonicity_main})
-\ENDIF
-\STATE $W_{b,j} \gets \text{route\_scale} \cdot s_L(b, I_{b,j}) / \bigl(\sum_r s_L(b, I_{b,r}) + \epsilon\bigr)$
-\STATE \textbf{return} $(I, W)$
-\end{algorithmic}
-\end{algorithm}
+When all cold experts share one penalty under these nonnegative
+scales and one tie-breaking order, union equality holds in exact
+arithmetic. Within a rank,
+the subtraction is common and nonnegative across remaining cold
+experts while residents remain unpenalized, so a cold winner at
+rank $j$ leads all remaining IDs by native key including tie
+order. Only the $j-1$ earlier picks may outrank it, so it lies
+in $X_t$ and survives recovery, though reuse can still replace a
+resident. Downstream union shifts require new inputs or state.
 
-\textbf{Runtime fidelity refinements.} The router supports two drop-in variants: (1)~\emph{Entropy Gating}, modulating penalties by $g_{\text{ent}}(x_t) = g_{\min} + (1-g_{\min})(H(p_\tau(x_t))/\log E)^\eta$; and (2)~three-action \emph{Elastic-K} (\texttt{Fetch}/\texttt{Substitute}/\texttt{Drop}), which drops low-weight deep cold experts and renormalizes active weights when dropped mass falls below threshold.
+\paragraph{Which prefix?}
+For the uniform penalty we use restricted recovery, selecting the
+best $k$ from $A_t\cup(X_t\cap\PP_t)$. Every proposed cold expert
+lies in $X_t$, so recovery keeps it, replaces only resident substitutes,
+and preserves prefix unions. Ordered list $X_t$ identifies eligible
+originals to keep, and $A_t$ supplies remaining residents in order.
 
-\subsection{Head 2: Bias-Conditioned Lookahead Prefetching}
+Reset starts eligibility anew on each verifier call. Carry starts a
+group every eight committed inputs, routing the draft tentatively
+and saving only the retained final lists $S_t$ of an incomplete
+group. Splitting a group across calls moves earlier requests into
+those saved lists, leaving next-position eligibility unchanged when
+union equality holds. For this restricted recovery rule under $A_t \setminus \HH \subseteq
+X_t$, induction preserves $S_t$ given identical retained native and
+proposal lists, fixed roster, and initial state. For full recovery in
+Equation~\eqref{eq:recover}, fixing full key orders and saving
+retained proposal history suffices. An eligible expert may still
+need reloading in a later call.
 
-Because Head~1 suppresses $70\%$--$80\%$ of unperturbed cold misses, prefetchers trained on raw routing suffer severe label shift and pollute the resident cache. Head~2 predicts multi-horizon ($m \in \{1,2\}$) post-bias routing logits via a rank-64 residual bottleneck:
+\paragraph{Score guarantee.} Pair each excess first-pass choice
+$e\in A_t\setminus X_t$ with a distinct omitted expert
+$i\in X_t\setminus A_t$. When $e$ was selected at rank $j$, $i$
+was available. Equation~\eqref{eq:first} implies
+$z_{ti}-z_{te}\le r_{\ell j}(\pi_i-\pi_e)$. Summing these inequalities
+bounds $V_t(X_t)-V_t(A_t)$ and hence the residual gap after recovery.
+This local statement involves selection keys, which may include large
+biases. It gives no bound on the model's vocabulary distribution.
+
+A hard mask enforces eligibility for any rank schedule.
+Simply removing penalties on eligible experts also works for
+nondecreasing nonnegative rank scales. At rank $j$, at least one
+of the first $j$ proposals remains. Its original key beat all
+ineligible adjusted keys at its proposal rank, and their scores
+can only decrease. The supplement gives a counterexample for
+decreasing scales.
+
+\subsection{How much room is left to reduce loads?}
+\label{sec:certificate}
+Equation~\eqref{eq:subset} is an upper bound. To obtain a lower bound,
+fix the proposal sequence, hence each $\PP_t$, and require a score of
+at least $v_t=V_t(A_t)$ on every row. Write $B_t$ for the highest
+achievable sum in $\PP_t$ and $q_t$ for its $(k+1)$-st largest key,
+with $q_t=-\infty$ if only $k$ experts are eligible.
+
+\begin{proposition}
+For any cold expert $e$ in the top $k$ among $\PP_t$, every feasible
+$k$-set in $\PP_t$ meeting $v_t$ must include $e$ if
 \begin{equation}
-\hat{z}_{L+m} = z_L + W_{2,L,m}\,\sigma(W_{1,L,m}\,h_L),
-\label{eq:head2}
+ B_t-z_{te}+q_t < v_t .
+ \label{eq:witness}
 \end{equation}
-($W_1 \in \mathbb{R}^{64 \times d}$, $W_2 \in \mathbb{R}^{E \times 64}$), trained strictly on Head~1's surviving misses and exported sparsely only for source layers exceeding a validation F1-gain gate ($\ge 0.005$, e.g., $8/27$ active pairs / $4.39$~MB on NemoChonk-Nano-95B). Conditioning lifts $m{=}1$ surviving-miss F1 to $74.60\%$ across 40 layers (up to $+21.1\%$ at attention boundaries) and cuts $0.0$-ULP lossless cold misses by $21.2\%$--$25.1\%$ (Table~\ref{tab:head2}).
+The number of distinct IDs with at least one such witness is a
+lower bound on the block's cold union.
+\end{proposition}
+\begin{proof}
+Removing $e$ leaves the other $k-1$ best choices and the best spare.
+Their sum is the left side of Equation~\eqref{eq:witness}. If they
+cannot reach the floor, no other size-$k$ set excluding $e$ can.
+The same argument applies separately to every witness.
+\end{proof}
 
-\section{Prototype Implementation}\label{sec:system}
+This test needs one extra order statistic, and strict inequality
+avoids marking interchangeable ties mandatory. Unwitnessed IDs need
+not be jointly droppable, and the bound assumes fixed first passes,
+candidates inside $\PP_t$, and per-position floors.
 
-\begin{table*}[t]
-\centering\scriptsize
-\setlength{\tabcolsep}{4pt}
-\caption{Controlled 7-configuration $2\times2$ kernel--algorithm orthogonality matrix and Head-0 ablation ($n{=}3$ repeats, $df{=}2$ 95\% CIs, 475~GB \texttt{DeepSeek-V4.1}, Tier-1 testbed).}
-\label{tab:orthogonality}
-\begin{tabular}{@{}l c c c c c c c@{}}
-\toprule
-Configuration & Coding Warm tok/s (95\% CI) & ZH Switch & 16k Cached (SSD) & 50k Cached (SSD) & Mean Hit & GPU W & 24/7 Cost \\
-\midrule
-Stock Baseline & 24.9 [18.8, 31.1] & 13.3 & 17.2 (66.9~GiB) & 17.1 (66.1~GiB) & 94.43\% & 15.3 & \textyen 15.02 \\
-LuckyRoute (Stock Kernels) & 37.4 [31.4, 43.4] & 25.0 & 29.8 (1.9~GiB) & 28.5 (1.9~GiB) & 99.18\% & 24.7 & \textyen 10.03 \\
-Kernels Only & 24.7 [17.0, 32.4] & 14.3 & 17.9 (52.7~GiB) & 17.6 (56.0~GiB) & 95.43\% & 13.8 & \textyen 15.17 \\
-Head 0 Only & 23.9 [16.6, 31.3] & 12.7 & 17.4 (62.1~GiB) & 19.8 (64.2~GiB) & 94.80\% & 13.4 & \textyen 15.65 \\
-LuckyRoute (Base) & 54.0 [43.6, 64.5] & 30.8 & 41.7 (4.3~GiB) & $\mathbf{47.5}$ (2.2~GiB) & 99.18\% & 49.5 & \textyen 7.14 \\
-LuckyRoute (Balanced) & $\mathbf{60.4}$ [50.4, 70.4] & $\mathbf{30.9}$ & 42.6 (3.9~GiB) & 42.8 (6.5~GiB) & 99.17\% & $\mathbf{50.6}$ & $\mathbf{\text{\textyen}6.40}$ \\
-LuckyRoute (Speed) & 56.5 [48.4, 64.6] & 30.4 & $\mathbf{44.6}$ (2.3~GiB) & 45.5 ($\mathbf{2.0}$~GiB) & $\mathbf{99.40\%}$ & 50.0 & \textyen 6.84 \\
-\bottomrule
-\end{tabular}
-\end{table*}
+As a causal upper bound, initialize a paid set to $\HH$. At row $t$,
+test each count $j$ of new loads by merging the top $j$ unpaid IDs in
+$A_t$ with the top $k-j$ paid IDs, pick the smallest $j$ reaching $v_t$
+(breaking ties by key sum), and add the chosen IDs to the paid set.
+This minimizes immediate loads when new unpaid IDs come only from
+$A_t$. Two ablations either allow buying any earlier proposal at
+first use or carry prefix score surplus within a block to lower $v_t$,
+preserving prefix sums while relaxing individual floors.
 
-\begin{figure*}[b]
+
+\paragraph{Closing the gap.}
+We can also find the optimal union under prefix eligibility with
+full knowledge of the block. Collect every ID certified by
+Equation~\eqref{eq:witness} in $R$. Enumerate subsets $Q$ of the
+remaining proposed cold IDs in order of increasing cardinality.
+For each row, compute the best $k$-set in
+$\PP_t\cap(\HH\cup R\cup Q)$. A pass certifies a solution with
+\emph{at most} $|R|+|Q|$ loads. Conversely, every solution
+contains $R$ and its remaining cold IDs pass this test.
+The first passing size is therefore optimal. A feasible online solution caps the search. This oracle
+can use future demands to choose $Q$, although the IDs used at
+each row must already be eligible there. We only run it offline,
+and only where the feasible and certified counts differ.
+
+\paragraph{Can a causal rule always approach the optimum?}
+No. With $b=2n+1$ rows and a growing expert pool,
+even a uniform penalty at $k\ge2$ can force a deterministic rule
+to load $n+2$ experts when three suffice. Each successive
+row can require one of a shrinking set of alternatives.
+The supplement reduces online set cover to this problem
+and gives the converse formulation as online integer
+covering~\cite{onlineCip}. For fixed $k\ge 2$ with a growing expert pool and optimum $\ge 1$, the
+worst-case ratio is $\Theta(b)$ for deterministic rules. Against an
+oblivious fixed input, randomization reduces the expected upper bound
+to $O(\log^2(bk+1))$.
+These are bounds on a fixed sequence of keys.
+
+\section{Changing the First Pass}
+\label{sec:mass}
+A tight witness bound would leave little opportunity to reduce loads
+by reranking alone. It also exposes a mismatch in the objective.
+Preserving a biased selection key says little about the mass assigned
+to a substitute. We next give a policy with a different, measurable
+local guarantee. It uses the gate values already available to the
+router and requires no expert evaluations.
+
+\subsection{A bound on mixture change}
+Suppress $t$ and let $G_A=\sum_{e\in A}g_e$. For the original set
+$X$ and a candidate $Y$, let $I=G_{X\cap Y}$. With positive normalizers,
+\begin{equation}
+ \TV(p(X),p(Y)) = 1-\frac{I}{\max(G_X,G_Y)}.
+ \label{eq:tv}
+\end{equation}
+Indeed, total variation equals one minus the sum of pointwise minima.
+Only common experts contribute. Each contributes
+$\min(g_e/G_X,g_e/G_Y)=g_e/\max(G_X,G_Y)$.
+Fix a layer input and any single norm on expert outputs. Let
+$D=\max_{i,j\in X\cup Y}\lVert f_i(x)-f_j(x)\rVert$. Match the common
+probability mass expert by expert. The remaining mass on each side
+is $\TV$ and moving it can change the output by at most $D$ per unit.
+Thus
+\begin{equation}
+ \|y(X)-y(Y)\|\le D\,\TV(p(X),p(Y)).
+ \label{eq:diameter}
+\end{equation}
+Any common output scale multiplies the right-hand side as well.
+The router does not compute $D$. Neither this diameter nor the
+effect of later layers is assumed small.
+
+Let $c=|X\setminus\HH|$. For $0\le j\le c$, let $Y_j$ consist of
+the highest-key $j$ cold and $k-j$ resident experts. For a given $j$
+this representative maximizes key sum. For $G_X>0$ define $T_j$
+by Equation~\eqref{eq:tv} for positive-mass candidates, as one
+for a zero-mass candidate, and as infinity for an infeasible set.
+For $G_X=0$ we set $T_c=0$ and all earlier values to infinity.
+Select the
+smallest $j$ with $T_j\le\tau$, where $0\le\tau<1$. The choice always
+exists since $Y_c=X$. A different representative at the same cost
+could have lower TV when keys and mixing scores disagree. Our
+minimization ranges over these $c+1$ representatives only.
+
+\begin{proposition}
+The sequence $T_0,\ldots,T_c$ is nonincreasing for the fixed key order.
+After the first pass, restoring any previously requested expert in
+$X$ in place of a nonoriginal resident substitute cannot increase TV.
+\end{proposition}
+\begin{proof}
+The cold part of $X$ is exactly the first $c$ cold IDs in key order,
+and its resident part is the first $k-c$ resident IDs. Increasing $j$
+therefore inserts an original cold expert and removes a nonoriginal
+resident. Write $m=G_X-I$ for missing mass and $a=G_Y-I$ for added
+mass. For positive masses Equation~\eqref{eq:tv} becomes
+\begin{equation}
+ \max\left\{\frac{m}{G_X},\frac{a}{a+I}\right\}.
+\end{equation}
+Both $m$ and $a$ weakly decrease while $I$ weakly increases.
+If $G_Y=0$, then $I=0$ and all earlier feasible sets also have
+zero overlap, hence distance one. Infeasible sets form an initial
+segment. The case $G_X=0$ follows by construction. The same
+mass argument applies to each prefix restoration.
+\end{proof}
+
+We restrict recovery here to previously requested original experts.
+All newly requested cold IDs belong to $X$ and survive recovery.
+Consequently the recovered union equals the first-pass union, with
+the same TV ceiling. This policy uses the same causal visibility test as
+Equation~\eqref{eq:recover} with a more restrictive candidate set.
+
+\paragraph{Optimality within the candidate family.}
+Fix the resident set, keys and scores. Each row's smallest feasible
+$j$ defines a cold set contained in every feasible representative
+on that row. Taking unions preserves containment. Thus the rule
+minimizes the cold union simultaneously for \emph{every prefix}
+among first passes drawn from the $Y_j$ family under the same
+row-wise TV ceiling. Recovery preserves that union even when
+the restored set is no longer a representative. The restriction is
+material. At a fixed cold count a lower-key cold expert might share
+more mass with $X$, or have been paid for on an earlier row.
+
+\subsection{Calibrating an entire load curve}
+For a cold expert of one-based cold rank $r\le c$, its request is
+necessary under this selection rule exactly when $T_{r-1}>\tau$.
+Set the critical value to infinity if fewer than $k-r+1$ residents
+are available. An exact fallback on a zero-mass row likewise requires
+all its original cold IDs. Let $\theta_{Be}$ be the maximum critical
+value for expert $e$ across its original occurrences in block $B$,
+omitting absent IDs. Then the trace cost for this layer is
+\begin{equation}
+ U_{\rm trace}(\tau)=\sum_{B,e}\ind[\theta_{Be}>\tau].
+ \label{eq:curve}
+\end{equation}
+An ID appears in the union if any position requests it, which gives
+the maximum in the definition. Sorting the critical values once
+suffices to match any attainable transfer budget. At jumps we take
+the closest count and favor the smaller threshold on ties. Crucially,
+the curve assumes fixed input keys. In a full model, new routes alter
+downstream hidden states and hence subsequent critical values.
+
+\subsection{Crediting earlier loads before admission}
+\label{sec:paid}
+Consider two rows with equal mixing scores, $k=2$ and $\tau=0.51$.
+Both have two original cold choices. Their key orders on those
+choices are $(a,b)$ and $(c,a)$. Assume two residents are available.
+Each row can replace one cold expert at TV $1/2$. The parallel
+rule requests $a$ and $c$. Recovery gives the second row both
+original experts, but the block still costs two loads. The first row already pays for
+$a$. Keeping it in place of $c$ on the second would meet the
+same ceiling without another load.
+
+Let $D_{t-1}$ be the union of cold IDs actually selected up to
+position $t-1$, with $D_0=\varnothing$. Let $C_t(r)$ denote the
+first $r$ cold experts of $X_t$ in key order. We try
+\begin{equation}
+ F_t(r) = (D_{t-1}\cap X_t)\ \cup\ C_t(r).
+ \label{eq:paid}
+\end{equation}
+Complete $F_t(r)$ with the highest-key $k-|F_t(r)|$ residents.
+Choose the smallest $r$ whose completion is feasible and meets
+the TV ceiling. Charge only $F_t(r)\setminus D_{t-1}$ and update
+$D_t=D_{t-1}\cup F_t(r)$. We call this the \emph{sequential} rule.
+
+\begin{proposition}
+For fixed gate inputs, residents and ceiling, the sequential cold
+union is contained in the parallel cold union at every prefix.
+The inclusion can be strict.
+\end{proposition}
+\begin{proof}
+Let $j_t$ be the rank chosen independently by the parallel
+rule. For \emph{any} set of previously paid cold IDs,
+$C_t(j_t)\subseteq F_t(j_t)\subseteq X_t\setminus\HH$.
+Since $Y_{j_t}$ exists, there are at least $k-j_t$
+residents. Completing $F_t(j_t)$ needs at most that many
+and retains all original residents. Each extra original
+cold ID displaces a nonoriginal resident, so TV cannot
+increase.
+On a zero-mass row both rules require $X_t$. Hence $r\le j_t$ and
+$D_t\setminus D_{t-1}\subseteq C_t(j_t)$.
+Taking the union over any prefix gives the inclusion. The two-row
+example gives strict inclusion.
+\end{proof}
+
+The sequential rule minimizes \emph{new} loads among these
+completions given the actual paid prefix. An earlier choice
+influences which IDs will be free later. Neither global optimality
+over unrestricted selections nor equality of the final mixtures
+follows.
+
+\paragraph{A looser ceiling can cost more.}
+Skipping one purchase may remove a credit needed by
+many later positions. At fixed inputs the cold union can
+grow by as many as $(b-1)(k-1)$ IDs as $\tau$ increases.
+To calibrate this rule we split the threshold range whenever
+the first feasible rank changes, carrying the paid set
+forward on each interval. The supplement gives the tight
+bound and the exact sweep. Our full-model comparison
+retains its original grid calibration.
+
+\section{Implementation}
+\label{sec:impl}
+
+\paragraph{The verification path.}
+Before resolving misses, the router reads either the live
+slot table or a fixed mask. Only final IDs reach the loader.
+A proposal dropped by all positions incurs no load.
+
+For per-call Prefix, one Metal threadgroup assigns a 32-lane
+SIMD group to each position. Lane $i$ scans experts
+$i,i+32,\ldots$ and keeps selection flags and keys in
+registers. Each round reduces adjusted keys and IDs by
+shuffle. For a cold winner, lane zero uses atomic minima
+to record the earliest request both for that expert and
+for any cold ID. Two barriers separate initialization,
+proposal and recovery. The $E+1$ shared counters occupy
+1,540 bytes at $E=384$.
+
+Until the first cold request the proposal already contains
+the best $k$ residents. Starting at that request, groups
+mask ineligible IDs and repeat selection on original keys.
+All groups normalize the selected unmodified scores. Each pass examines
+$O(k\lceil E/32\rceil)$ entries per lane and uses $k$
+fixed-width reductions. The fused Prefix path accepts up
+to 16 positions. We bypass longer prefills. The wrapper
+separates explicit sequences. A flattened input must be
+a single ordered stream.
+
+\paragraph{Other kernels.}
+Parallel swaps the weakest cold originals for the strongest
+remaining residents while the TV ceiling permits.
+Sequential prepares the same shortlists, then commits
+in order with one barrier per position. Uniform + reuse
+shares the earliest-use array and normalizer. On 753
+generated cases (5,105 positions) each kernel matched
+its CPU reference in ordered IDs and the serving kernel
+in bitwise weights given those IDs. Reduction order can
+affect thresholds, and subtracting a penalty can introduce
+ties. The zero-penalty path can resolve ties differently.
+The witness and score-budget rules run offline.
+
+\paragraph{Cost of the router.}
+On 40 independent width-eight layer inputs, one
+synchronization per 40 calls gives median host times of 11.14
+and 12.82\,$\mu$s per call for Uniform and Uniform with reuse,
+with a $1.07\,\mu$s median paired difference (IQR 0.30--3.90).
+Synchronizing each call raises both medians above 240\,$\mu$s.
+Width-eight median paired Sequential minus Parallel times are
+$+47.15\,\mu$s when synchronized after each call and
+$+0.80\,\mu$s once every 40 calls. These isolated calls
+include dispatch, omit expert execution, and cannot measure
+decoder fetch overlap.
+
+\paragraph{Calibration.}
+We rank residents by token count on an archived 10,240-position local prefill trace and score 16,520 layer, capacity and penalty triples on 2,048 more. The collector packs local code and docs without retaining input file hashes, so corpus overlap cannot be audited. At 7,040 slots Equation~\eqref{eq:dp} allocates 112 to 256 per layer. Layered and Prefix reduce the leading rank's penalty on the first 24 layers. They also adjust penalties by similarity to resident embeddings. Only grid optimization of the separable proxy before similarity adjustment is exact.
+
+\section{Evaluation}
+\label{sec:eval}
+\subsection{Design and controls}
+Our primary checkpoint is \DS{}, with 40 routed layers, 384
+experts per layer, six selected experts and a vocabulary of 129,280.
+The checkpoint specifies FP4 routed experts and FP8 block
+quantization. Hardware runs use an Apple M2 Ultra with 192\,GiB
+of unified memory and MLX~0.32.5. The weight files
+occupy about 510 decimal GB. All live serving experiments ran on locally patched oMLX~0.8.6. The
+exact build is no longer available, though archived traces permit
+reanalysis. Only MATH-500 and MBPP+ teacher forcing uses oMLX~0.8.9. We distinguish three measurements.
+
+\textbf{CPU replay} freezes gate inputs, ranks residents by training
+frequency unless specified, and resets charges each block. \textbf{GPU
+teacher forcing} fixes the logical mask and input tokens as routing
+changes propagate downstream. The GPU fetches selected weights, and
+$U$ counts simulated logical requests. \textbf{Live serving} lets
+text, draft acceptance, and physical cache state evolve, logging
+client time, server rate, and accounted bytes for loader misses.
+
+\emph{Original} selects by the unpenalized keys.
+\emph{Uniform} subtracts 0.41 from cold keys unless specified.
+\emph{Uniform + reuse} also restores visible native IDs
+via $A_t\cup(X_t\cap\PP_t)$ as in Section~\ref{sec:reuse}. \emph{Layered} uses the calibrated proposal alone. \emph{Prefix}
+adds Equation~\eqref{eq:recover}. \emph{Lookahead} permits the entire
+block and serves only as a diagnostic. \emph{Parallel} uses the mixture
+ceiling and restricted recovery of Section~\ref{sec:mass}.
+At width eight the 2,048 calibration positions cost 3,865
+distinct cold requests under Layered, 3,883 under Uniform,
+and 3,865 under Parallel at $\tau=0.235078$. These settings
+target the same calibration cost. We test whether the match
+survives a change in inputs.
+
+\subsection{What should occupy a resident slot?}
+\label{sec:placer}
+\begin{figure}[t]
 \centering
-\includegraphics[width=0.88\textwidth]{../figures/fig7_orthogonality_2x2.pdf}
-\caption{Controlled $2\times2$ kernel--algorithm orthogonality matrix, Head~0 ablation, and three-head Pareto tiers with 95\% CIs.}
-\label{fig:ortho}
-\end{figure*}
+\inputfig{verification_placement}
+\caption{CPU replay on the 2,048-position calibration trace with
+7,680 resident slots. The upper panel compares against uniform
+capacity with token-frequency placement. The lower panel isolates
+the effect of changing the frequency statistic under global
+allocation. Counts are summed over layers and blocks.}
+\label{fig:placement}
+\end{figure}
 
-While \textsc{LuckyRoute} maps directly to any tiered-memory accelerator (e.g., CUDA warp reductions with async pinned PCIe H2D streams), we implement a reversible prototype atop the open-source Metal/MLX engine \texttt{oMLX} for DRAM-to-NVMe offloading:
-\begin{itemize}
-\item \textbf{Single-threadgroup GPU router ($<$10~$\mu$s/layer).} Stage~1 selection, 32-lane SIMD-group bitmask union reduction (or atomic \texttt{first\_pos[e] <= b} causal prefix mode via \texttt{OMLX\_HOTROUTE\_CAUSAL\_UNION}), \texttt{has\_cold} fast-exit, Stage~2 re-selection, and unperturbed weight normalization execute within one threadgroup ($n_b \le 16$) with zero global scratch buffers and zero host--device synchronization (Appendix~\ref{app:kernel}); prefill chunks ($n_b > 16$) bypass directly to exact native routing.
-\item \textbf{Direct-I/O discipline.} Expert file descriptors enforce \texttt{F\_RDAHEAD=0} and \texttt{F\_NOCACHE=1} to prevent OS read amplification and page-cache eviction; mmap embedding tables use \texttt{MADV\_RANDOM} with page-aligned \texttt{MADV\_WILLNEED} prefetching ($16.53\times$ speedup on $98.3$~GB cold lookups).
-\item \textbf{Exact-warmup invariant and reversible bridge.} Non-empty \texttt{cache.free} forces $0.0$-ULP exact routing during cold cache fill. A CLI bridge (\texttt{luckyroute install-omlx}) patches five call sites with SHA-256 backups and byte-exact uninstall; standalone $0.0$-ULP engine kernels remain isolated in evaluation (\S\ref{sec:rq1}).
-\end{itemize}
+We fix the routes and fit all placements on the same 10,240
+training positions. At width eight, 192 slots per layer give
+18,853 cold requests. Allocating the 7,680 slots globally
+(106--317 per layer) by token count gives 16,312. Counting
+blocks instead gives 15,877, a further 2.67\% reduction
+(Figure~\ref{fig:placement}). Cold assignments increase by
+31. At width 16, requests fall from 15,249 to 14,622 while
+assignments rise by 104. Counting assignments would reverse
+both rankings.
 
-\section{Experimental Evaluation}\label{sec:eval}
+On the independent \DS{} WikiText-2 trace~\cite{wikitext} at 7,680 slots, the
+width-eight advantage shrinks to 0.85\% and reverses sign at widths two and four.
+At 7,040 slots, width-eight gives 0.84\% (supplement).
 
-We evaluate five questions: (\textbf{RQ1}, \S\ref{sec:rq1}) kernel--algorithm orthogonality and head coupling; (\textbf{RQ2}, \S\ref{sec:rq2}) decode scaling across $16\text{k}$--$1\text{M}$ contexts; (\textbf{RQ3}, \S\ref{sec:rq3}) cross-architecture $S_E(1-h_0)$ scaling and comparison against iso-memory 2-bit trellis quantization; (\textbf{RQ4}, \S\ref{sec:rq4}) paired task accuracy and full-vocabulary distribution fidelity; and (\textbf{RQ5}, \S\ref{sec:rq5}) multi-turn sessions and tighter memory budgets.
+\subsection{Which loads are avoidable?}
+\label{sec:replay}
+We next freeze the keys and gate scores captured at all 40 layers
+of the unmodified model on the first set of 16 passages. We use the
+7,040-slot joint allocation with the source training ranks, keeping
+the same resident IDs at every block. For each method we compute
+the mean key loss $V_t(X_t)-V_t(S_t)$ and the fraction of layer
+positions for which $S_t=X_t$ as sets. These are local diagnostics.
 
-\subsection{Setup and Isolation Protocol}\label{sec:setup}
-
-\textbf{Testbeds.} Controlled same-host suites run on Tier-1 hardware (Apple M2 Ultra, $192$~GB RAM, 76 GPU cores, $172$~GiB wired GPU cap, internal NVMe SSD); tighter-budget portability runs on Tier-2 hardware (Apple M5 Pro, $64$~GB RAM, 20 GPU cores, $51.8$~GiB GPU working set, external PCIe NVMe SSD) under identical \texttt{oMLX 0.8.6 + MLX 0.32.5}. Power and swap are sampled via \texttt{IOReport}/\texttt{AppleSMC} and \texttt{vm.swapusage}.
-
-\textbf{Checkpoints.} We evaluate unmodified open-weight MoE architectures spanning distinct routers, expert granularities, and sequence-mixing layers:
-DeepSeek-V4.1-Flash ($475$~GB native FP4/FP8, 40L/384E/top-6, $21.2$~MB/E on-disk shard / $18.80$~MiB logical payload per expert miss, MLA+DSA);
-GLM-5.3-Flash ($180$~GB 4-bit \texttt{oQ4e-mtp}, 42L/288E/top-8, $14.1$~MB/E, KDA+DSA);
-NemoChonk-Nano-95B ($54.5$~GB 4-bit \texttt{oQ4e-mtp}, 28L/512E/top-10, $3.3$~MB/E, hybrid linear+full attention); and
-Qwen4-35B-A3B ($45.0$~GB 4-bit \texttt{oQ4e-mtp}, 40L/256E/top-8, $1.8$~MB/E, DeltaNet+full attention).
-The iso-memory quantization baseline is official 2-bit Hadamard--trellis DeepSeek-V4.1 (\texttt{oQ2h-mtp}, evaluated on stock \texttt{oMLX 0.8.9} for native trellis support, $r{=}0.80$, $\sim$146~GiB resident). All runs disable activation steering and pin SHA-256 code fingerprints (Appendix~\ref{app:repro}).
-
-\textbf{Isolation, telemetry, and statistics.} Within-model OFF/ON comparisons freeze engine kernels (\texttt{oMLX 0.8.6}, Tier-1 isolation); Tier-2 isolation evaluates a full $2\times2$ factorial matrix. Reported storage-read totals measure logical cold-miss payload volume ($N_{\text{miss}} \times S_{\text{payload}}$ in binary GiB prior to asynchronous prefetch coalescing) for deterministic cross-policy comparison. Repeated throughput tiers report $n{=}3$ means with Student-$t$ ($df{=}2$) 95\% CIs; paired accuracy suites report exact two-sided McNemar $p$-values.
-
-\subsection{RQ1: Kernel--Algorithm Orthogonality and Ablation}\label{sec:rq1}
-
-Table~\ref{tab:orthogonality} and Figure~\ref{fig:ortho} report the 7-configuration matrix on 475~GB DeepSeek-V4.1. Enabling all 20 lossless Metal/I/O kernels alone (\texttt{Stock Baseline} $\to$ \texttt{Kernels Only}) leaves 50k throughput flat ($17.1\to17.6$~tok/s, $1.03\times$), as $56$--$66$~GiB/turn of backing-tier traffic pins GPU power at $13.8$--$15.3$~W. \textsc{LuckyRoute} atop stock kernels cuts 50k storage reads $34.8\times$ ($66.1\to1.9$~GiB) for $1.50\times$--$2.13\times$ speedup; combining both raises GPU power $3.6\times$ ($13.8\to50.6$~W) and achieves $2.42\times$--$2.77\times$ speedup (up to $60.4$~tok/s warm coding). Head~0 without Head~1 lowers hit rate ($95.43\%\to94.80\%$), confirming necessary head coupling. Enabling strict causal prefix reuse (\texttt{OMLX\_HOTROUTE\_CAUSAL\_UNION=1}, Proposition~\ref{prop:causal_union}) on live 475~GB DeepSeek-V4.1 incurs no statistically significant throughput penalty relative to full-batch reuse ($61.4$ [$47.6,75.2$] vs.\ $57.5$ [$44.9,70.1$]~tok/s warm coding; $28.7$ vs.\ $29.9$~tok/s on \texttt{ZH Switch}; identical $39.83$~tok/s and $99.6\%$ hit rate on warm $16\text{k}$ decode, $n{=}3$). Supplementary 20-task ($20.73\to53.38$~tok/s, $2.58\times$), 10-request three-head ($-79.1\%$ misses), and five-mode ablations appear in Appendix~\ref{app:supp_eval}.
-
-\begin{table*}[t]
-\centering\scriptsize
-\setlength{\tabcolsep}{4pt}
-\caption{Live 7-tier power-of-2 long-context scaling ($16\text{k}\to1\text{M}$, strictly nested prefixes, $n{=}3$ repeats with $df{=}2$ 95\% CIs, persistent SSD KV cache) on 475~GB \texttt{DeepSeek-V4.1} (Tier-1 testbed).}
-\label{tab:long_context_1m}
-\begin{tabular}{@{}l r c c c c c c@{}}
-\toprule
-Tier & Prompt Tok & Exact Base tok/s (95\% CI) & \textsc{LuckyRoute} tok/s (95\% CI) & Speedup & Hit \% (Base $\to$ ON) & GPU W (Base $\to$ ON) & Swap $\Delta$ \\
-\midrule
-16k & 18{,}187 & 17.73 [9.87, 25.60] & \textbf{44.30} [32.59, 56.01] & $\mathbf{2.50\times}$ & 94.8\% $\to$ 99.5\% & 14.7 $\to$ 53.9 & $-16.0$~MB \\
-32k & 36{,}491 & 18.73 [15.05, 22.42] & \textbf{41.30} [31.15, 51.45] & $\mathbf{2.21\times}$ & 95.7\% $\to$ 99.7\% & 12.7 $\to$ 59.2 & $0.0$~MB \\
-64k & 75{,}140 & 17.63 [15.98, 19.29] & \textbf{44.97} [42.22, 47.71] & $\mathbf{2.55\times}$ & 96.1\% $\to$ 99.8\% & 15.2 $\to$ 63.2 & $0.0$~MB \\
-128k & 148{,}765 & 18.30 [15.01, 21.59] & \textbf{44.33} [42.57, 46.10] & $\mathbf{2.42\times}$ & 95.7\% $\to$ 99.7\% & 13.2 $\to$ 59.6 & $0.0$~MB \\
-256k & 305{,}768 & 22.27 [15.28, 29.25] & \textbf{43.67} [32.31, 55.02] & $\mathbf{1.96\times}$ & 96.6\% $\to$ 99.7\% & 17.1 $\to$ 59.0 & $0.0$~MB \\
-512k & 657{,}382 & 18.90 [11.94, 25.86] & \textbf{38.93} [34.42, 43.44] & $\mathbf{2.06\times}$ & 96.7\% $\to$ 99.9\% & 22.1 $\to$ 61.2 & $0.0$~MB \\
-\textbf{1M} & \textbf{973{,}188} & 19.73 [14.26, 25.21] & \textbf{36.83} [27.75, 45.92] & $\mathbf{1.87\times}$ & 97.1\% $\to$ \textbf{99.9\%} & 28.7 $\to$ \textbf{59.0} & $\mathbf{-16.0}$~MB \\
-\bottomrule
-\end{tabular}
-\end{table*}
-
-\begin{figure*}[b]
+\begin{table}[t]
 \centering
-\includegraphics[width=0.88\textwidth]{../figures/fig8_multimodel_live_ab.pdf}
-\caption{Controlled same-hardware live \texttt{omlx serve} A/B across distinct MoE architectures, confirming monotonic throughput scaling with $S_E \cdot (1 - h_0)$.}
-\label{fig:multimodel_live}
-\end{figure*}
-
-\subsection{RQ2: Long-Context Scaling up to 1M Tokens}\label{sec:rq2}
-
-Table~\ref{tab:long_context_1m} measures strictly nested prefixes from $16\text{k}$ ($18{,}187$ tokens) to $1\text{M}$ ($973{,}188$ tokens) on 475~GB DeepSeek-V4.1 with persistent SSD KV caching ($n{=}3$, unlimited timeout). \textsc{LuckyRoute} sustains $1.87\times$--$2.55\times$ speedup across two orders of magnitude, dropping only $16.9\%$ from $16\text{k}$ ($44.30$~tok/s) to $973\text{k}$ ($36.83$~tok/s) at $99.9\%$ hit rate, $\sim 60$~W GPU power, and zero swap growth. Cold $973\text{k}$ prefill takes $2{,}608$~s once; persisted KV restore takes $91.6$~s.
-
-\begin{table*}[t]
-\centering\scriptsize
-\setlength{\tabcolsep}{4pt}
-\caption{Controlled same-hardware live \texttt{omlx serve} A/B across distinct MoE architectures and the iso-memory 2-bit Trellis (\texttt{oQ2h}) baseline on Tier-1 hardware.}
-\label{tab:multimodel_live}
-\begin{tabular}{@{}l c c c c c c@{}}
+\caption{CPU replay with fixed keys, width eight. $U$ counts distinct
+cold requests, $M$ counts cold assignments, and agreement is with
+the original set of six experts.}
+\label{tab:fixed}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
 \toprule
-Model \& Configuration & Cold & Coding Warm (Speedup) & ZH Switch & 16k / 50k & Warm SSD Cut & 24/7 Cost \\
+Policy & $U$ & $M$ & Loss & Agree (\%)\\
 \midrule
-DeepSeek-V4.1: Kernels Only (FP4/FP8, $r{=}0.50$) & 17.8 & 24.2 ($1.00\times$) & 15.3 & 18.0 / 20.4 & $1.0\times$ & \textyen 15.52 \\
-DeepSeek-V4.1: 2-bit Trellis (\texttt{oQ2h}, $r{=}0.80$) & 14.8 & 29.6 ($1.22\times$) & 19.9 & 19.7 / 23.3 & $100\%$ warm hit & \textyen 12.70 \\
-DeepSeek-V4.1: \textsc{LuckyRoute} (FP4/FP8, $r{=}0.50$) & $\mathbf{45.5}$ & $\mathbf{56.9}$ ($\mathbf{2.35\times}$) & $\mathbf{32.3}$ & $\mathbf{37.6}$ / $\mathbf{48.2}$ & $\mathbf{14.8\times}$ & $\mathbf{\text{\textyen}6.78}$ \\
-\midrule
-GLM-5.3-Flash: Stock Baseline ($r{=}0.48$, 14.1~MB/E) & 5.1 & 6.0 ($1.00\times$) & 5.9 & 5.0 / --- & $1.0\times$ & \textyen 61.18 \\
-GLM-5.3-Flash: \textsc{LuckyRoute} (Balanced / Speed) & 8.0 / $\mathbf{9.9}$ & 13.5 / $\mathbf{15.9}$ ($\mathbf{2.65\times}$) & 12.1 / $\mathbf{14.1}$ & 10.1 / $\mathbf{12.2}$ & $3.3\times$ / $\mathbf{5.2\times}$ & \textyen 27.72 / $\mathbf{23.53}$ \\
-\midrule
-NemoChonk-Nano-95B: Base / \textsc{LuckyRoute} ($r{=}0.48$) & 21.5 / $\mathbf{33.2}$ & 33.5 / $\mathbf{41.1}$ ($\mathbf{1.23\times}$) & 32.2 / $\mathbf{39.8}$ & 30.0 / $\mathbf{36.7}$ & $\mathbf{5.2\times}$ & \textyen 11.16 / $\mathbf{9.13}$ \\
-NemoChonk-Nano-95B: Base / \textsc{LuckyRoute} ($r{=}0.72$) & 30.0 / $\mathbf{31.6}$ & 43.0 / $\mathbf{44.9}$ ($\mathbf{1.04\times}$) & 41.7 / 36.1 & 35.9 / $\mathbf{38.9}$ & $\mathbf{4.0\times}$ & \textyen 8.76 / $\mathbf{8.38}$ \\
-\midrule
-Qwen4-35B-A3B: Base / \textsc{LuckyRoute} ($r{=}0.48$) & 42.7 / 36.8 & 46.8 / $\mathbf{57.9}$ ($\mathbf{1.24\times}$) & 45.0 / $\mathbf{52.8}$ & 40.5 / $\mathbf{45.5}$ & $\mathbf{4.6\times}$ & \textyen 7.90 / $\mathbf{6.39}$ \\
+\ReplayRows
 \bottomrule
-\end{tabular}
-\end{table*}
-
-\subsection{RQ3: Cross-Architecture Scaling and Iso-Memory 2-Bit Quantization}\label{sec:rq3}
-
-Table~\ref{tab:multimodel_live} and Figure~\ref{fig:multimodel_live} confirm Eq.~(\ref{eq:roofline})'s scaling law: as slab size rises from $1.8$~MB/E (Qwen4-35B-A3B, $1.24\times$) to $3.3$~MB/E (NemoChonk-Nano-95B, $1.23\times$--$1.54\times$), $14.1$~MB/E (GLM-5.3-Flash, $2.25\times$--$2.65\times$), and $21.2$~MB/E (DeepSeek-V4.1, $2.35\times$--$2.77\times$), warm storage traffic drops $4.0\times$--$35\times$ with monotonic speedup growth. Conversely, when slabs are small ($1.8$~MB/E Qwen4 cold-fill, $42.7\to36.8$~tok/s) or caches are already saturated ($r{=}0.72$ NemoChonk \texttt{ZH Switch}, $41.7\to36.1$~tok/s), minimal exposed I/O stall cannot amortize topic-shift cache churn, motivating our adaptive KKT back-off extensions (\S\ref{sec:extensions}).
-
-At matched resident memory ($\sim$146--150~GiB), unmodified FP4/FP8 with \textsc{LuckyRoute} outperforms 2-bit trellis (\texttt{oQ2h}) by $3.07\times$ cold ($45.5$ vs.\ $14.8$~tok/s), $1.92\times$ warm ($56.9$ vs.\ $29.6$~tok/s), and $2.07\times$ at 50k context ($48.2$ vs.\ $23.3$~tok/s), lowering amortized token cost by $46.6\%$ (Table~\ref{tab:econ}). Two structural constraints explain this gap. First, excluding the $114.75$~GiB SSD-mmap Engram tables, \texttt{oQ2h} requires $2.69$ effective bpw across $566.6$B parameters ($166.30$~GiB routed experts plus $10.58$~GiB dense modules $= 176.88$~GiB), exceeding the $172$~GiB wired GPU cap and precluding $r{=}1.0$ residency; at $r{=}0.80$, cold turns still incur $102.5$~GB of SSD reads ($85.4\%$ hit, $14.8$ vs.\ $17.8$~tok/s for exact FP4/FP8). Second, while input Hadamard rotations are memoized across sibling projections, decode-regime GEMV ($n_b \le 16$) cannot amortize per-step trellis unpacking and output Hadamard rotations across tokens, nor can dequantized BF16 expert weights ($\sim 6\times$ memory expansion) be cached resident. Consequently, even at $100.0\%$ warm hit rate and $0.0$~MB SSD traffic ($44.9$~W GPU power), uniform \texttt{oQ2h} saturates at $29.6$~tok/s vs.\ $56.9$~tok/s for FP4/FP8 with \textsc{LuckyRoute} (retaining 4-bit hot experts while placing only cold-tail experts in resident 2-bit RAM, as in HOBBIT~\cite{hobbit2024}, avoids hot-path dequantization and is formalized by our three-tier KKT break-even model in \S\ref{sec:extensions}).
-
-\begin{table*}[b]
-\centering\scriptsize
-\setlength{\tabcolsep}{4pt}
-\caption{Zero-steering paired \texttt{QualityBench} across evaluated MoE architectures (including stratified \texttt{MATH-500}, EvalPlus \texttt{MBPP+}, and iso-memory 2-bit Trellis \texttt{oQ2h}). All exact McNemar $p \ge 0.45$ confirm no statistically significant degradation.}
-\label{tab:quality}
-\begin{tabular}{@{}l c c c c c c@{}}
-\toprule
-Model \& Benchmark & Exact Baseline & Base tok/s & \textsc{LuckyRoute} Score & ON tok/s & Speedup & McNemar $p$ \\
-\midrule
-DeepSeek-V4.1 HumanEval (164): Bal.\ / Full & 159/164 (96.95\%) & 20.63 & 157/164 / 157/164 (95.73\%) & 56.18 / 54.83 & $2.72\times$ & 0.727 \\
-DeepSeek-V4.1 GSM8K (100): Bal.\ / Full & 96/100 (96.00\%) & 22.20 & 97/100 / $\mathbf{98/100}$ ($\mathbf{98.0\%}$) & 53.84 / 53.61 & $2.43\times$ & 1.000 \\
-DeepSeek-V4.1 NIAH (5k--41k, 4 depths) & 4/4 (100\%) & 12.45 & 4/4 / 4/4 (100\%) & 46.28 / 42.48 & $3.72\times$ & 1.000 \\
-DeepSeek-V4.1 \textbf{MATH-500 (100, L1--L5)} & \textbf{85/100 (L5 15/20)} & 22.50 & \textbf{85/100 (L5 15/20)} & $\mathbf{54.11}$ & $\mathbf{2.40\times}$ & $\mathbf{1.000}$ \\
-\quad vs.\ 2-bit Trellis (\texttt{oQ2h}, stock 0.8.9) & 88/100 (L5 16/20) & 28.85 & 85/100 (L5 15/20) & $\mathbf{54.11}$ & $\mathbf{1.88\times}$ & 0.453 \\
-DeepSeek-V4.1 \textbf{MBPP+ (100, EvalPlus)} & 96/100 (96.0\%) & 18.91 & 94/100 (94.0\%) & $\mathbf{47.67}$ & $\mathbf{2.52\times}$ & 0.500 \\
-\quad vs.\ 2-bit Trellis (\texttt{oQ2h}, stock 0.8.9) & 95/100 (95.0\%) & 24.46 & 94/100 (94.0\%) & $\mathbf{47.67}$ & $\mathbf{1.95\times}$ & 1.000 \\
-\textbf{DeepSeek-V4.1 Pooled (468 tasks)} & \textbf{440/468 (94.02\%)} & --- & \textbf{438/468 (93.59\%)} & --- & $\mathbf{2.40\times\text{--}3.72\times}$ & \textbf{n.s.} \\
-\midrule
-GLM-5.3-Flash ($r{=}0.48$) HE-40 / GSM-40 & 37/40 / 39/40 & 6.21 / 7.52 & 36/40 / $\mathbf{39/40}$ (75/80) & $\mathbf{13.79}$ / $\mathbf{14.40}$ & $\mathbf{2.22\times}$ / $1.91\times$ & $\mathbf{1.000}$ \\
-NemoChonk-Nano-95B ($r{=}0.48$) HE-40 / GSM-40 & 37/40 / 39/40 & 41.0 / 42.1 & $\mathbf{37/40}$ / $\mathbf{39/40}$ (76/80) & 55.4 / 53.9 & $\mathbf{1.35\times}$ / $1.28\times$ & $\mathbf{1.000}$ \\
-Qwen4-35B-A3B ($r{=}0.48$) HE-40 / GSM-40 & 38/40 / 38/40 & 58.2 / 62.5 & $\mathbf{37/40}$ / $\mathbf{39/40}$ (76/80) & $\mathbf{87.9}$ / 72.3 & $\mathbf{1.51\times}$ / $1.16\times$ & $\mathbf{1.000}$ \\
-\bottomrule
-\end{tabular}
-\end{table*}
-
-\begin{table*}[t]
-\centering\scriptsize
-\setlength{\tabcolsep}{3.5pt}
-\caption{Live 2{,}048-token \texttt{WikiText-2} test Perplexity, full-vocabulary KL, Top-1 / Top-5 agreement, and cold-miss rate ($r{=}0.48$ decode/verify regime) alongside uniform-penalty, margin-only CECAR routing ablation (without dual-MLP eviction scoring or rank truncation), and 2-bit trellis baselines.}
-\label{tab:ppl_prior_art}
-\begin{tabular}{@{}l c c c c c@{}}
-\toprule
-Model \& Policy (2{,}048 WikiText-2 Test Tokens) & PPL ($\Delta$ vs.\ Exact) & Full-Vocab KL & Top-1 / Top-5 & Cold Miss & Weights \\
-\midrule
-\multicolumn{6}{l}{\textit{DeepSeek-V4.1 cold-tail validation-warmed regime (Exact PPL $= 2.9953$, $20.64\%$ miss) vs.\ 2-bit Trellis:}} \\
-2-bit Trellis (\texttt{oQ2h}, stock \texttt{oMLX 0.8.9}, $r{=}0.80$) & 3.1578 ($\mathbf{+5.43\%}$) & --- & --- / --- & --- & 2-bit \\
-Uniform Penalty ($\delta{=}0.40$, uniform slots)~\cite{skliar2024cachecond} & 3.0886 ($+3.12\%$) & 0.1038 & 92.43\% / 99.17\% & 6.48\% & Exact \\
-Margin-only (CECAR abl., $\tau{=}0.40$)~\cite{kim2026cecar} & 3.0785 ($+2.78\%$) & 0.1029 & 92.68\% / 99.02\% & 6.74\% & Exact \\
-\textsc{LuckyRoute} (Balanced, Head~0+1+Rank-0) & 3.0854 ($+3.01\%$) & $\mathbf{0.0829}$ & $\mathbf{93.16\%}$ / $\mathbf{99.41\%}$ & 8.41\% & Exact \\
-Entropy-Gated \textsc{LuckyRoute} & 3.0849 ($+2.99\%$) & 0.0896 & $\mathbf{93.16\%}$ / 99.27\% & 7.55\% & Exact \\
-\midrule
-\multicolumn{6}{l}{\textit{DeepSeek-V4.1 warmed full-stack GPU regime ($r{=}0.48$, Exact PPL $= 2.9953$, $10.71\%$ exact miss):}} \\
-\textbf{Elastic-K (Fetch / Sub / Drop)} & $\mathbf{2.9859}$ ($\mathbf{-0.31\%}$) & $\mathbf{0.0486}$ ($\mathbf{-27.3\%}$) & $\mathbf{94.73\%}$ / $\mathbf{99.80\%}$ & 8.23\% & Exact \\
-\textbf{Calibrated \textsc{LuckyRoute}} & $\mathbf{3.0329}$ ($\mathbf{+1.26\%}$) & $\mathbf{0.0549}$ ($\mathbf{-17.9\%}$) & 93.16\% / 99.71\% & 3.34\% & Exact \\
-Margin-only (CECAR abl., $\tau{=}0.40$)~\cite{kim2026cecar} & 3.0393 ($+1.47\%$) & 0.0668 & 93.07\% / 99.56\% & 2.59\% & Exact \\
-Uniform Penalty ($\delta{=}0.40$, sweep point) & 3.0498 ($+1.82\%$) & 0.0704 & --- / --- & 2.63\% & Exact \\
-Zero-Shot Online (0 offline calibration) & 3.1917 ($+6.56\%$) & 0.1104 & 92.38\% / 99.07\% & 3.68\% & Exact \\
-\midrule
-\multicolumn{6}{l}{\textit{Cross-architecture decode-step \texttt{WikiText-2} ($r{=}0.48$, 4-token verify steps, identical token IDs):}} \\
-NemoChonk-Nano-95B: Exact $\to$ \textbf{Calibrated} & 7.9002 $\to$ \textbf{7.9666} ($+0.84\%$) & $\mathbf{0.0111}$ & $\mathbf{96.39\%}$ / $\mathbf{99.95\%}$ & 6.51 $\to$ \textbf{1.47\%} & Exact \\
-Qwen4-35B-A3B: Exact $\to$ Calib.\ / \textbf{Online} & 7.3026 $\to$ 7.6874 / \textbf{7.3420} & 0.1120 / \textbf{0.0233} & T1: 88.2 / \textbf{92.6\%}; T5: 99.3 / \textbf{99.9\%} & 4.73 $\to$ \textbf{1.38\%} & Exact \\
-GLM-5.3-Flash: Exact $\to$ \textbf{Calibrated} & 3.0185 $\to$ 3.3343 ($+10.46\%$) & 0.1852 & 87.11\% / 98.78\% & 15.17 $\to$ \textbf{5.03\%} & Exact \\
-\bottomrule
-\end{tabular}
-\end{table*}
-
-\subsection{RQ4: Task Accuracy and Distribution Fidelity}\label{sec:rq4}
-
-Table~\ref{tab:quality} reports zero-steering paired accuracy over 708 tasks (HumanEval, GSM8K, NIAH, stratified \texttt{MATH-500}, EvalPlus \texttt{MBPP+}). Exact two-sided McNemar $p \ge 0.45$ across every benchmark. DeepSeek-V4.1 pools $438/468$ ($93.59\%$) vs.\ $440/468$ ($94.02\%$) exact (paired difference $-0.43\%$, 95\% Newcombe CI $[-1.9\%, +1.0\%]$; NIAH evaluated at $N{=}4$ depths), tying \texttt{MATH-500} level-by-level ($85/100$, L5 $15/20$, $p{=}1.000$) at $2.40\times$ speedup; GLM-5.3-Flash ($75/80$, $1.91\times$--$2.22\times$), NemoChonk-Nano-95B ($76/80$), and Qwen4-35B-A3B ($76/80$) all yield $p{=}1.000$.
-
-Table~\ref{tab:ppl_prior_art} evaluates live decode-step \texttt{WikiText-2} perplexity and full-vocabulary KL ($2{,}048$ tokens, $4\times512$ chunks). On DeepSeek-V4.1, \texttt{Elastic-K} achieves the lowest KL ($0.0486$, $\Delta\text{PPL}{=}{-}0.31\%$, Top-5 $99.80\%$), cutting KL by $27.3\%$ vs.\ the margin-only CECAR routing ablation~\cite{kim2026cecar} and $30.9\%$ vs.\ Uniform Penalty~\cite{skliar2024cachecond}; Calibrated \textsc{LuckyRoute} cuts cold misses $68.8\%$ at $+1.26\%~\Delta\text{PPL}$ (vs.\ $+5.43\%$ for 2-bit trellis). Notably, \texttt{Elastic-K}'s higher fidelity yields higher speculative acceptance ($3.18$ vs.\ $2.80$ tok/cyc in five-mode sweeps) yet $6.3\%$ lower throughput ($36.3$ vs.\ $38.8$~tok/s), because retaining \texttt{Fetch} on mid-margin cold experts increases per-cycle misses by $9.5\%$--$54.0\%$ and extends cycle latency by $16.6\%$--$37.4\%$. Across the other architectures, calibrated routing cuts cold misses $66.8\%$--$77.4\%$ while sustaining $98.78\%$--$99.95\%$ Top-5 agreement ($\text{KL}{=}0.0111$, $\Delta\text{PPL}{=}{+}0.84\%$ on NemoChonk-Nano-95B; $\text{KL}{=}0.0233$, $\Delta\text{PPL}{=}{+}0.54\%$ in Online mode on Qwen4-35B-A3B); GLM-5.3-Flash exhibits higher prose \texttt{WikiText-2} drift ($+10.46\%~\Delta\text{PPL}$) due to tight grouped-sigmoid margins ($p50{=}0.042$, Table~\ref{tab:depth_decay}) under code-calibrated profiles while retaining $75/80$ code/math accuracy.
-
-\begin{table*}[t]
-\centering\scriptsize
-\setlength{\tabcolsep}{3.5pt}
-\caption{Live 12-turn growing-context coding session E2E (\texttt{DeepSeek-V4.1}, $r{=}0.48$, peak 20{,}128 prompt tokens, 2{,}420 completion tokens, paged prefix cache). Logical miss volumes are reported in binary GiB ($\text{MiB}/1024$).}
-\label{tab:multiturn_agent}
-\begin{tabular}{@{}l c c c c c c c r@{}}
-\toprule
-Live 12-Turn Agent Mode & Mean Decode tok/s & Speedup & Wall Time (s) & Mean TTFT (s) & MTP t/cyc & Hit \% & Miss Vol.\ (GiB) & Swap $\Delta$ \\
-\midrule
-Lossless Kernels Only & 17.83 & $1.00\times$ & 700.1 & 45.68 & 2.46 & 87.68\% & 1{,}485.1 & $+554$~MB \\
-Uniform Penalty (same engine) & 35.22 & $1.98\times$ & 630.6 ($-9.9\%$) & 45.36 & \textbf{4.11} & 87.99\% & 1{,}318.1 ($-11.2\%$) & $-24$~MB \\
-\textbf{Calibrated \textsc{LuckyRoute}} & \textbf{44.32} & $\mathbf{2.49\times}$ & \textbf{599.2} ($\mathbf{-14.4\%}$) & 44.03 & 3.68 & 89.57\% & 1{,}142.3 ($-23.1\%$, $-342.8$~GiB) & $\mathbf{-46}$~MB \\
-Elastic-K (Fetch/Sub/Drop) & 31.75 & $1.78\times$ & 617.0 ($-11.9\%$) & \textbf{43.69} & 2.48 & \textbf{89.63\%} & \textbf{1{,}134.0} ($\mathbf{-23.6\%}$, $-351.0$~GiB) & $+1{,}849$~MB \\
-Zero-Shot Online (0 calib.) & 28.00 & $1.57\times$ & 647.3 ($-7.5\%$) & 45.40 & 2.56 & 89.60\% & 1{,}226.6 ($-17.4\%$) & $-24$~MB \\
-\bottomrule
-\end{tabular}
-\end{table*}
-
-\subsection{RQ5: Multi-Turn Workloads and Memory-Tier Portability}\label{sec:rq5}
-
-Table~\ref{tab:multiturn_agent} evaluates a 12-turn coding session ($1{,}021\to20{,}128$ prompt tokens, $2{,}420$ output tokens, paged prefix reuse). Calibrated \textsc{LuckyRoute} accelerates decoding $2.49\times$ over Lossless Kernels ($17.83\to44.32$~tok/s) and $+25.8\%$ over Uniform Penalty ($35.22$~tok/s), cutting logical miss volume by $342.8$~GiB ($-23.1\%$), avoiding swap growth ($-46$~MB vs.\ $+554$~MB lossless and $+1{,}849$~MB under fetch-heavy \texttt{Elastic-K}), and lowering wall time by $14.4\%$ ($700.1\to599.2$~s; suffix prefill occupies $78\%$--$88\%$ of turn time at $20\text{k}$).
-
-Table~\ref{tab:m5pro_live} validates portability on the 64~GB Tier-2 testbed ($r{=}0.48$, external NVMe, zero swap growth across all modes): Calibrated \textsc{LuckyRoute} accelerates NemoChonk-Nano-95B by $1.44\times$ ($20.98\to30.30$~tok/s, $-41.4\%$ miss volume) and Qwen4-35B-A3B by $1.21\times$ mean (peak $62.0$~tok/s / $1.44\times$, $-34.8\%$ miss volume; the $+16.8\%$ Qwen4 TTFT shift was recorded prior to adding the $n_b > 16$ native prefill bypass in \S\ref{sec:system}). Across $16\text{k}\to512\text{k}$ on 64~GB, Qwen4-35B-A3B maintains zero-swap speedups up to $256\text{k}$ ($16\text{k}$: $1.31\times$; $128\text{k}$: $1.48\times$; $256\text{k}$/$303\text{k}$ tok: $21.6\to25.5$~tok/s, $1.18\times$, $98.4\%$ hit) before saturating the 64~GB KV ceiling at $512\text{k}$ ($698{,}914$ tokens, $\sim 7$~tok/s).
-
-\begin{table}[b]
-\centering\footnotesize
-\setlength{\tabcolsep}{2.8pt}
-\caption{Tier-2 64~GB testbed live A/B ($r{=}0.48$, zero swap growth; logical miss volume in binary GiB).}
-\label{tab:m5pro_live}
-\begin{tabular}{@{}l c c c c c@{}}
-\toprule
-Model \& Mode & tok/s & Spd & TTFT (ms) & Hit \% & Miss (GiB) \\
-\midrule
-\multicolumn{6}{l}{\textit{NemoChonk-Nano-95B (54.5~GB, 3.3~MB/E):}} \\
-Lossless Kernels & 20.98 & $1.00\times$ & 3{,}136.5 & 86.20\% & 113.26 \\
-\textbf{Calibrated LR} & \textbf{30.30} & $\mathbf{1.44\times}$ & 2{,}788.0 & \textbf{91.42\%} & \textbf{66.36} \\
-Zero-Shot Online & 26.68 & $1.27\times$ & \textbf{2{,}575.7} & 86.00\% & 109.32 \\
-\midrule
-\multicolumn{6}{l}{\textit{Qwen4-35B-A3B (45.0~GB, 1.8~MB/E):}} \\
-Lossless Kernels & 41.68 & $1.00\times$ & \textbf{1{,}767.1} & 88.00\% & 48.46 \\
-\textbf{Calibrated LR} & \textbf{50.33} & $\mathbf{1.21\times}$ & 2{,}064.7 & \textbf{91.53\%} & \textbf{31.60} \\
-Zero-Shot Online & 42.03 & $1.01\times$ & 2{,}115.6 & 88.18\% & 48.77 \\
-\bottomrule
-\end{tabular}
+\end{tabular*}
 \end{table}
 
-\section{Analytical Extensions}\label{sec:extensions}
+\paragraph{Recovery changes assignments much more than loads.}
+At width eight, prefix recovery improves the key sum on
+82,285 of 327,680 layer positions and reduces it on none.
+Cold assignments rise by 95,925 while distinct cold requests
+fall by just 35 (Table~\ref{tab:fixed}). The lookahead control
+recovers additional score at the expense of prefix invariance.
+Even before recovery, uniform routing has lower key loss than
+layered routing despite much lower exact agreement. Changing
+one high-margin expert can cost more than several near ties.
 
-Appendices~\ref{app:extensions_eval}--\ref{app:extensions_proofs} extend our framework in three directions via proofs and hardware-calibrated traces:
-(1)~\textbf{Online Primal-Dual Slot Control:} zero-shot depth/susceptibility initialization ($\rho{=}0.9465$) with Entropic Mirror Descent and KL water-filling achieves $\mathcal{O}(\sqrt{\log(N)/T})$ regret under exact slot conservation (Theorem~\ref{thm:online_regret});
-(2)~\textbf{Adaptive Burst and Tree Speculation:} renewal-reward burst sizing with tree-generalized batch-union routing preserves Theorem~\ref{thm:monotonicity_main}'s zero-extra-I/O bound for arbitrary verify trees ($n_b \le 16$, Theorem~\ref{thm:tree_monotonicity}); and
-(3)~\textbf{Three-Tier Mixed-Precision Residency:} byte-budgeted 4-bit hot / 2-bit warm / 4-bit cold allocation yields the shadow-price-free KKT break-even condition $\tau_{\text{deq}} + q_L/\lambda_{\text{lat}} < (1 - b_2/b_4)\tau_{\text{ssd}}$ (Theorem~\ref{thm:breakeven}), retaining 4-bit weights in shallow layers and collapsing the 2-bit tier when dequantization cost outweighs storage savings.
+\begin{table}[t]
+\centering
+\caption{CPU reranking under individual key floors. Mandatory
+requests give a lower bound. The offline optimum respects
+eligibility and may plan ahead. Gap is the excess of the causal
+minimum-cost rule over this optimum.}
+\label{tab:bounds}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+$b$ & Prefix & Mandatory & Offline & Causal & Gap\\
+\midrule
+\CertificateRows
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{There is little room under a fixed score floor.}
+At width eight, the causal minimum-cost rule matches the witness
+lower bound on 40,870 of 40,960 layer blocks, and testing 115 subsets
+resolves the remaining 90 blocks. Conditioned on Layered's first-pass
+proposals and prefix eligibility, the offline optimum saves only
+1,069 requests over prefix recovery (0.42\%), and the causal rule
+adds 21 requests (Table~\ref{tab:bounds}). That 0.42\% margin does not carry across proposals, as Uniform (239,980 requests) and Layered's offline optimum (255,282, Table~\ref{tab:bounds}) use different proposals and score floors.
+Deferred purchases alter one block and save zero requests. Cross-position
+score credit saves 8,470 requests over prefix recovery and misses the
+per-row floor on 8,776 rows.
+
+\begin{table}[t]
+\centering
+\caption{CPU replay at a common gate TV ceiling of 0.235078.
+Savings compare the sequential union to the parallel union. The
+last two columns give mean gate TV after recovery.}
+\label{tab:paid}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+&\multicolumn{2}{c}{Cold requests} &&\multicolumn{2}{c}{Mean TV}\\
+\cmidrule(lr){2-3}\cmidrule(l){5-6}
+$b$ & Parallel & Sequential & Save (\%) & Par. & Seq.\\
+\midrule
+\PaidRows
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{The mixture ceiling leaves a different opportunity.}
+Crediting paid experts before admission saves 9.45\% of the
+parallel requests at width eight (Table~\ref{tab:paid}). The
+mean TV rises from 0.106 to 0.130, even though both obey the
+same maximum. Savings increase with width on this trace and
+vanish for singletons. On the second set of passages with a
+locally fitted block layout, the same comparison at width eight
+gives 42,834 versus 40,249 requests, a 6.04\% reduction.
+
+On the first trace, 14,739 of 40,960 layer blocks cost
+more at some looser ceiling. Across all blocks the total
+increases at 18,559 of 577,293 changes, but by at most
+six requests above any earlier minimum. The reversals
+matter for exact matching. Their aggregate size is small.
+
+How much cost is inherent to the TV ceiling? Any feasible set retains
+at least $1-\tau$ of original mass. Enumerating the at most $2^k$
+original-cold subsets meeting that condition with all original
+residents kept, a dynamic program minimizes their block union
+(forgetting IDs after last use) to lower-bound any offline router.
+Enforcing the exact TV test with the lightest available resident
+substitutes gives a feasible upper bound (supplement).
+
+At width eight, both bounds match on every block at 295,343 requests,
+rising to 295,386 with highest-key resident substitutes. A causal
+rule searching all feasible row subsets to minimize new requests
+(breaking ties by earlier key rank) costs 319,711, beating Sequential
+by 0.17\% (winning 570 blocks, losing 42). This gap is consistent
+with future demand visibility playing a major role.
+
+\subsection{Does local improvement survive a full forward pass?}
+\label{sec:quality}
+
+\paragraph{Protocol.}
+Each \DS{} schedule uses 16 disjoint WikiText-2 spans of
+512 targets, spaced 8,192 tokens apart. The four schedules
+share no positions. The first four spans of the first
+schedule serve as a pilot for later comparisons. We start
+each span with fresh state and check original ordered IDs
+and weights at every layer. Each policy then runs on groups
+of eight at every layer. We report perplexity (PPL),
+percentage change from the original ($\Delta$), vocabulary
+$\KL(p_{\rm orig}\Vert p_{\rm policy})$ in nats and top-one
+agreement. Intervals resample paired spans 10,000 times
+without multiplicity correction.
+
+
+
+\paragraph{Source calibration fails to match new costs.}
+Prefix recovery reduces PPL by 3.66\% relative to the layered
+proposal (paired 95\% interval $[-5.35,-1.90]\%$). Yet the
+result remains 47.71\% above the original. Uniform routing has
+lower PPL (5.43 versus 6.54) and a smaller union.
+Parallel lowers PPL to 4.67, but costs 49.4\% more requests
+than Uniform, reversing their order on the calibration trace.
+We therefore rematch costs on the pilot.
+
+\begin{table}[t]
+\centering
+\caption{GPU forwards on new spans with the source layout.
+The two groups target different pilot unions. Reuse restores
+eligible original experts under the same first pass.}
+\label{tab:matched}
+\setlength{\tabcolsep}{2.3pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Policy & $U$ & PPL & $\Delta$ (\%) & KL & Top-1 (\%)\\
+\midrule
+\MatchedRows
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Separating the first pass from reuse.}
+On 2,048 pilot positions we match budgets both ways. Uniform penalty
+0.41 and looser ceiling 0.391181 each cost 57,775 requests, and the
+original ceiling costs 85,644 versus 85,579 for milder penalty 0.194.
+We pair each uniform policy with restricted restoration of prefix
+native IDs.
+
+At the lower budget, reuse lowers Uniform PPL by 2.56\% (paired
+interval $[-3.96,-1.12]\%$) as $U$ grows 0.09\%
+(Table~\ref{tab:matched}), closely matching the loose ceiling's PPL
+while remaining above Original. At the higher budget, reuse lowers
+milder-penalty PPL by 1.11\% ($[-2.05,-0.16]\%$), and Parallel
+changes PPL by $-0.50\%$ further ($[-1.79,0.89]\%$). Both
+uniform-reuse controls still hit maximum gate TV one despite similar
+mean losses. Recovery can shift later layers' keys via hidden states while preserving each fixed-input block's cold union.
+
+
+\paragraph{Change the layout, keep the policy.}
+The largest change comes from using the pilot to rerank
+expert IDs within each layer's original capacity. We count
+either token activations or appearances in blocks of eight.
+With penalties disabled, simply rescoring the original routes on
+the second schedule gives 569,104 logical cold requests under
+the source layout, 149,901 under local token ranks and 150,373
+under local block ranks. The original model distribution is
+identical in this comparison.
+
+\begin{table}[t]
+\centering
+\caption{GPU forwards with alternative fixed layouts, same
+second schedule. The first two columns specify which experts
+are treated as resident and how the other experts are penalized.
+Changes in PPL and top-1 agreement are in percent.}
+\label{tab:local}
+\setlength{\tabcolsep}{1.9pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrrrrr@{}}
+\toprule
+Layout & Policy & $U$ & PPL & $\Delta$ & KL & Top-1\\
+\midrule
+\LocalRows
+\bottomrule
+\end{tabular*}
+\end{table}
+
+When we enable the parallel rule under local token ranks,
+its simulated request count falls by 88.5\% relative to the
+same policy under source ranks (Table~\ref{tab:local}).
+The PPL change relative to the original model is now
+$+0.05\%$ with a paired interval of $[-1.53,1.65]\%$.
+The model still changes its most probable token at 8.6\%
+of positions. Local block ranks are slightly worse on both
+PPL and requests. In this setting the choice of data for
+placement matters more than the distinction between the two
+frequency statistics. Neither layout forces the serving
+cache to hold these IDs. On local-block ranks, Uniform
+requests rise from 34,867 to 34,882 with reuse, as PPL
+drops from 4.295 to 4.288 (+0.93\% vs Original). Layered
+and Prefix record 39,948 (PPL 4.498) and 39,834 (4.500).
+
+\paragraph{Cache-conditional controls.}
+For the third schedule we adapt Max Rank and Cache-Prior
+from cache-conditional routing~\cite{cachecond} to the same
+fixed source masks and biased selection keys. Both protect
+the leading expert. Max Rank gives priority to residents
+among the first ten candidates. Cache-Prior adds one bonus
+of 0.0967 times the layer mean pilot key range, excluding
+disabled keys, to each expert in the resident and top-key union.
+We tune the rank and bonus on the pilot, aiming for the
+parallel union of 85,644. The closest counts are 86,504
+and 85,638. With the original ceiling, sequential admission
+costs 77,526. A tighter ceiling of 0.197 gives 85,627.
+We compare both settings on the new passages.
+
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/verification_effects.pdf}
+\caption{Paired changes on two disjoint WikiText-2 schedules.
+Each dot compares the first policy with the second on the same 16 spans.
+Left of zero is better on both axes. Bars show unadjusted 95\% paired
+bootstrap intervals. Cold requests use simulated residency. Each
+reuse control restores earlier original IDs after applying the indicated
+uniform penalty. Tighter denotes the sequential policy at $\tau=0.197$.}
+\label{fig:effects}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{GPU forwards on the reference schedule. All policies
+except the original and the untightened sequential policy target
+the same pilot cost.}
+\label{tab:reference}
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Policy & $U$ & PPL & $\Delta$ (\%) & KL & Top-1 (\%)\\
+\midrule
+\ReferenceRows
+\bottomrule
+\end{tabular*}
+\end{table}
+
+On these passages the parallel rule has the lowest PPL and KL
+among the modified policies (Table~\ref{tab:reference}). Max Rank and
+Cache-Prior are single-pass static-mask controls, whereas Parallel
+includes restricted recovery, so their differences combine stages.
+Mild with reuse holds recovery fixed and varies only the first pass.
+Parallel uses 0.27\% more requests than Max Rank and reduces PPL
+by 7.32\% ($[-9.28,-5.37]\%$). The comparison with Cache-Prior
+is closer. The parallel rule uses 0.61\% more requests, with
+a PPL change of $-1.01\%$ ($[-2.71,0.68]\%$).
+Figure~\ref{fig:effects} also shows the stronger uniform control
+with reuse. The parallel rule yields a small PPL improvement on
+this schedule and an inconclusive difference on the matched
+schedule.
+
+\paragraph{The cost of using more of the TV budget.}
+At the same ceiling the sequential rule saves 9.30\% of
+the parallel rule's requests. Its PPL rises by 2.17\%
+($[0.98,3.41]\%$). Tightening the ceiling brings its request count
+within 0.19\% of parallel, with a PPL difference of $+1.32\%$
+($[-0.30,3.12]\%$). Even a smaller worst-case gate change can
+coexist with a larger average vocabulary loss.
+
+\paragraph{Does order explain the improvement?}
+A uniform penalty changes both membership and the order
+of the selected experts. Even for a fixed set, floating-point
+reductions can depend on that order. On 16 new passages,
+sorting the first pass by original key changes PPL by
+$+0.11\%$ ($[-0.50,0.69]\%$). With both arms now in
+original key order, enabling recovery lowers PPL by
+$4.43\%$ ($[-5.73,-3.24]\%$) and changes $U$ by
+$-0.01\%$. Recovery also reduces KL for Cache-Prior
+by 0.019 nats per token, though its PPL interval includes
+zero. The supplement gives the full comparison.
+
+We used teacher forcing on MATH-500~\cite{math,math500} and MBPP+~\cite{mbpp,evalplus} with oMLX~0.8.9. We scored 24 groups of 512 target tokens per corpus, including prompts and reference answers. We did not grade solutions. With experts in original key order, restricted recovery lowers PPL relative to Uniform by 2.37\% (95\% CI $[-3.73,-0.86]\%$) on MATH-500 and 1.49\% ($[-2.22,-0.74]\%$) on MBPP+. PPL remains above Original by 6.86\% and 2.51\%, respectively.
+
+\paragraph{Can a discarded suffix affect its own verification?}
+Fixing input shape, we alter only the final seven tokens in each
+of 64 new passages, where the first position of the final eight-token
+block predicts the next token. Under full-block visibility, all
+three proposal rules alter that position's logits on all 64 passages,
+flipping the top token on nine passages for Lookahead, seven for
+full-visibility Uniform, and eight for full-visibility Parallel.
+Every initial routing difference enters during recovery from
+identical proposals. Original and all three prefix rules leave
+logits unchanged. Replacing only the final four inputs yields 29,
+21, and 16 top-token flips across 256 retained positions, and zero
+for causal rules. These fixed-width edits test dependence without
+estimating draft proposal rates.
+
+Do real rejected drafts create such exposure? We log 646 live greedy
+calls (2,085 inputs) under per-call Uniform + reuse and run two
+fixed-input replays at the recorded layer inputs and entry resident
+masks. First, replaying all 646 full calls including 357 discarded
+suffix inputs, prefix replay matches all $2{,}085\times40=83{,}400$
+logged layer decisions. Second, replaying the 248 shortened calls
+after removing discarded suffixes tests $452\times40=18{,}080$
+retained layer decisions. Suffix removal alters a full-visibility
+route in 63 of the 248 calls (108 of 18,080 retained decisions,
+hitting the final retained input in 54 calls) and alters zero of
+those 18,080 retained decisions under prefix replay. Holding layer
+inputs and resident masks fixed counts affected routes without
+estimating how another policy would change acceptance.
+
+\paragraph{Does changing the draft limit matter?}
+Under a frozen logical roster with Uniform + reuse, lowering the
+draft cap from seven to one changes all eight capped-prompt response
+fingerprints under Reset. Carry takes 666 usual or 980 short calls
+and matches all 69,120 retained layer decisions across schedules.
+Replaying Reset on those identical lists alters 4,919 decisions,
+and offline partition optimization at the observed per-prompt call
+counts and width caps still leaves at least 902 differences.
+
+On 40 additional GSM8K questions under this frozen logical roster,
+we compare streamed and visible text hashes, length, and stop
+status. Reset matches 14 fingerprints and Carry all 40, a 65-point
+gain (paired 95\% interval $[35.7,81.0]$ assuming independent
+questions). Both rules match numeric answers on 38 normally stopping
+pairs, and Carry also reproduces both truncations, isolating
+repeatability.
+
+\subsection{Does the effect depend on the gate?}
+\label{sec:family}
+
+\begin{table*}[t]
+\centering
+\caption{Paired changes (\%) on three more checkpoints. Each
+comparison gives the change in simulated cold requests $U$
+and perplexity (PPL), with a paired 95\% span interval for
+PPL. The first two comparisons add prefix recovery to a fixed
+admission rule. The third changes when the verifier credits
+earlier requests, holding the local TV ceiling fixed.
+All results use teacher forcing.}
+\label{tab:families}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Uniform recovery}
+& \multicolumn{2}{c}{Parallel recovery}
+& \multicolumn{2}{c}{Sequential vs.\ parallel}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Checkpoint & $U$ & PPL [95\%] & $U$ & PPL [95\%] & $U$ & PPL [95\%]\\
+\midrule
+\FamilyRows
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+We retain the same TV limit and block width on a softmax
+gate and two bias-corrected sigmoid gates. For each model
+we fit a new resident set and a uniform penalty on separate
+1,024-position pilots. We score 3,072 further WikiText-2
+targets in twelve equal spans. With the intervention disabled,
+the instrumented forward must match all native vocabulary
+logits on every pilot and test span. We use each checkpoint's
+tokenizer and compare policies only within a checkpoint.
+Table~\ref{tab:families} isolates the effect of recovery
+from that of sequential admission.
+
+Recovery under the mixture ceiling lowers perplexity on
+all three checkpoints, with intervals excluding zero on
+NemoChonk-Nano-95B and GLM-5.3-Flash. The latter falls from
+6.126 to 5.969, still above the original 5.581. Each request
+count changes by less than 0.5\%. For the uniform penalty
+all three PPL intervals include zero. Thus the strong
+uniform result on \DS{} does not transfer reliably.
+Compared with Parallel, Sequential saves 3.44--6.99\% of requests, with
+higher PPL point estimates and intervals spanning zero.
+Uniform and Parallel each have lower PPL point estimates than Original on Qwen4-35B-A3B and NemoChonk-Nano-95B on these inputs. The small samples do not establish quality equivalence.
+
+\subsection{What survives live decoding?}
+\label{sec:live}
+We measure decoder rates and repeatability on a fixed prompt
+suite, then score arithmetic answers and generated programs.
+Each arm starts a fresh oMLX process with a private copy
+of the same training-based expert ranking. We disable
+write-back and exclude one warm-up prompt. The physical
+cache evolves across prompts. Hardware, model,
+slot capacities, prefetch setting (off), greedy decoding and
+draft configuration are fixed. Draft depth is seven. Context copies
+can be longer (see the supplement).
+
+\paragraph{Which cache does the router see?}
+By default, the router reads the evolving physical resident table and
+applies per-call \emph{Reset}, covering the repeated-prompt runs, the
+128 and 288 GSM8K questions, and the 164 HumanEval problems. In
+fixed-mask runs, the router instead consults a frozen per-layer
+logical list as the engine fetches and evicts physical weights
+normally. Cross-call \emph{Carry} uses this frozen logical list
+exclusively for the cross-call draft-limit comparison, the 40 GSM8K
+questions, and the fixed-mask Cache-Prior study (supplement). A
+separate synchronized observer (excluded from timings) builds the
+frozen lists from 3,511 batched-gate positions of the unpenalized
+model on 24 GSM8K training questions~\cite{gsm}. Token- and block-count
+lists differ in 117 of 7,040 slots.
+
+\paragraph{Repeated prompts.}
+The eight prompts cover computer systems, programming, and arithmetic.
+We cap responses at 192--240 tokens and repeat
+the suite with reversed arm order and fixed prompt order. Summary tables report unweighted arithmetic means
+of per-response server decode rates, and aggregate client rates
+divide total output tokens by summed request time including time to
+first token (TTFT). Pairwise server comparisons use paired geometric
+mean ratios, clustering both rounds by prompt in the bootstrap. The
+loader charges 18.80064 decimal MB per physical slot-table miss,
+including prefill, though OS memory caching may satisfy a read
+without storage traffic.
+
+\begin{table*}[t]
+\centering
+\caption{Live greedy decoding on the Apple M2 Ultra. The mask
+comes from the evolving cache (Live) or the arithmetic training
+probe (Blocks or Tokens). Srv.\ is mean server decode rate.
+Client includes prompt processing. Both use tokens/s. MB is loader-accounted slot-miss volume in decimal MB per output token, including prefill, not measured I/O or logical requests. Same counts matching stream digests across eight prompt pairs. For GSM8K, OK counts correct answers,
+Cut counts truncations, and Miss counts responses lacking a
+parseable answer. Cut and Miss can overlap. Time is total request
+time in seconds. OK/min charges all request time. Lookahead is
+a diagnostic with access to later requests.}
+\label{tab:live}
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrrrrrrr@{}}
+\toprule
+& & \multicolumn{4}{c}{Repeated prompts (16 requests)}
+  & \multicolumn{7}{c}{GSM8K (128 questions)} \\
+\cmidrule(lr){3-6}\cmidrule(l){7-13}
+Mask & Policy & Srv. & Client & MB & Same & OK & Cut & Miss & Time & Srv. & Client & OK/min\\
+\midrule
+\LiveRows
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\paragraph{Speed and miss accounting.}
+In paired geometric-mean server ratios, Uniform decodes $2.01\times$ as
+fast as Original (paired 95\% interval $[1.85,2.22]$). Uniform +
+reuse reaches $2.07\times$ Original ($[1.94,2.23]$) and $1.028\times$
+Uniform ($[0.971,1.090]$), moving aggregate client rate from 17.49
+to 17.89 tokens/s. Prefix over the calibrated penalty gives a server
+ratio of $0.989$ ($[0.921,1.055]$).
+
+\paragraph{Engine cache misses on a fixed logical list.}
+With Uniform, routing against a frozen block-ranked list raises
+loader-accounted miss volume (18.8\,MB per slot-table miss including
+prefill) from 195 to 296\,MB per output token and lowers mean decode
+rate from 31.23 to 21.16 tokens/s. Parallel shows the same pattern,
+as an expert on the logical list may have left the physical cache.
+
+All eight stream digests repeat within each policy. Each prompt
+produces eleven different digests across policies. All 176 streams
+reach the cap during reasoning, before any visible answer.
+
+\paragraph{Scored requests.}
+We sample 128 GSM8K test questions from indices 256--1318,
+beyond those used in earlier runs. Each policy sees two
+halves of 64 questions in the same order. We reverse
+the policy order for the second half. A response must
+stop before the 448-token cap and give the exact numeric
+answer in the requested format. We divide correct answers by
+all request minutes, including failures, from submission
+to the end of the stream. The paired accuracy intervals
+condition on the observed serving order. Shared cache
+state and varying memory pressure can induce dependence.
+
+Uniform reduces total request time from 1,711 to 1,132\,s and
+raises correct answers per minute from 4.24 to 6.52. Adding
+reuse brings this rate to 6.32, a $-0.20$ change (paired 95\%
+interval $[-0.45,0.01]$). Two answers switch from correct to
+truncated, one per half, with no gains. The $-1.56$
+percentage-point accuracy difference has a wide interval
+$[-6.20,3.23]$.
+
+The savings in Table~\ref{tab:paid} also do not carry over
+directly. As detailed in the supplement, live GSM8K
+loader-accounted traffic including prefill is 238\,MB per
+output token for Sequential and 232\,MB for Parallel. The time ratio
+is 0.993 ($[0.968,1.017]$). Draft acceptance, subsequent gate
+inputs, and the cache can all change during decoding.
+
+\begin{table*}[t]
+\centering
+\caption{Counterbalanced live generation. OK counts correct
+numeric answers or programs passing all original tests.
+Miss counts responses without a numeric answer or programs
+skipped due to truncation or empty output. Time is total
+request time in seconds, length is mean output tokens, and
+TTFT is mean time to first token in seconds. The remaining
+columns follow Table~\ref{tab:live}.}
+\label{tab:balanced}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrrr@{}}
+\toprule
+Policy & OK & Cut & Miss & Time & Length & TTFT & Srv. & Client & MB & OK/min \\
+\midrule
+\multicolumn{11}{l}{\emph{GSM8K, 288 additional questions}} \\
+\BalancedRows
+\midrule
+\multicolumn{11}{l}{\emph{HumanEval, 164 tasks}} \\
+\CodeRows
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\paragraph{A separate test of reuse.}
+We reserve 288 further GSM8K questions
+in twelve groups of 24 and shuffle two copies
+of the six orders of Original, Uniform and Uniform + reuse.
+Each group uses a fresh server per policy. We test the change
+in correct answers per minute from adding reuse to Uniform.
+Fixing Original's slot in each group leaves 216 assignments
+preserving the order counts. The two-sided randomization
+test assumes that swapping the other policies affects neither
+current nor subsequent outcomes under the sharp null.
+
+Under per-call Reset, Uniform answers 5.57 questions correctly
+per minute and Uniform + reuse answers 5.46
+(Table~\ref{tab:balanced}), a $-0.11$ difference. Resampling
+the 12 question groups gives a 95\% bootstrap interval of
+$[-0.37,0.13]$ for across-group sampling variation. Holding
+those groups fixed, an exact two-sided conditional
+randomization permutes run slots across all 216 balanced
+schedules, yielding 96 contrasts at least as extreme
+($p=0.444$) under a no-carryover sharp null. Reuse shows 1
+gain and 6 losses versus Uniform. Across those 7 discordant
+pairs, every wrong answer hits the 448-token limit. Overall, 8
+Uniform and 7 Uniform + reuse responses are wrong without
+truncation, and we do not observe answers beyond 448 tokens.
+With fixed keys and residents, restricted recovery leaves a
+block's cold union unchanged. Downstream changes can still
+arise through later gates, acceptance, or answer length.
+
+\paragraph{Code generation.}
+We repeat the six orders on all 164 HumanEval
+tasks~\cite{humaneval}, grading one greedy answer per task
+in a separate process. Uniform passes 150 original test
+suites and Uniform + reuse passes 151, with four gains
+and three losses. All 38 failures across the three policies
+hit the cap. Adding reuse changes passes per minute by
+$+0.03$ ($[-0.13,0.19]$, $p=0.685$). These tasks had been
+used previously, so the comparison is exploratory.
+
+\paragraph{A different first pass.}
+On 192 new GSM8K questions, all three arms share a frozen
+logical roster and first-pass Cache-Prior. Per-call reuse
+(Reset) gets 176 correct at 4.36/min, Cache-Prior alone gets
+178 at 4.48/min, and committed reuse (Carry) gets 179 at
+4.59/min. The primary contrast, Carry minus Cache-Prior alone, gives a $+0.11$ rate difference ($[-0.08,0.25]$,
+$p=0.259$). All five correctness changes involve a cutoff,
+and the 180 normally stopping pairs agree numerically. Across
+the three rate tests, the minimum Holm-adjusted $p$ value is
+$0.778$.
+
+\section{Scope and Limitations}
+\label{sec:scope}
+
+A rejected draft can still leave a weight in memory. The
+grouping argument assumes a fixed logical roster and
+unchanged native and proposal lists. A different batch
+shape can alter the operations producing those lists.
+The live comparisons use one greedy stream at a time.
+Verification trees would also need to isolate siblings
+that share an ancestor but have different histories.
+
+Our controlled serving comparisons use one machine and
+one checkpoint. Frequency ranks and penalty grids depend
+on the calibration trace. Text prediction, formatted arithmetic and unit tests
+cover only part of model quality. Repeated comparisons on these
+inputs may select for their peculiarities.
 
 \input{related_work}
 
-\section{Limitations and Conclusion}\label{sec:concl}
+\section{Conclusion}
+A verifier can share the cost of a past expert request
+without letting a later draft change an earlier route.
+Tying eligibility to committed positions also preserves
+that decision across draft splits, conditional on unchanged
+inputs, fixed native and proposal lists, and a fixed logical
+roster. With fixed proposals and per-row floors, our traces leave
+little room to reduce requests further. On \DS{} WikiText-2, reuse under Uniform lowers perplexity, though no live test showed an incremental statistically significant gain in correct answers per minute.
 
-\textbf{Limitations.} (i)~Live measurements cover DRAM-to-NVMe workstations; discrete PCIe GPU/host-RAM servers and Linux NVMe stacks remain future work. (ii)~Dynamic slot resizing, tree-verify kernels, and on-disk 2-bit warm shards in \S\ref{sec:extensions} are evaluated on calibrated traces rather than live hardware. (iii)~\texttt{Zero-Shot Online} incurs higher transient perplexity drift than calibrated or \texttt{Elastic-K} modes, and prefill-dominated multi-turn latency remains bounded by suffix prefill.
+\paragraph{Use of AI tools.}
+OpenAI Codex and Google Gemini, including Gemini sessions
+orchestrated through Claude subagent tools, contributed to
+algorithm design, implementation, tests, experiment execution,
+literature review, analysis, figure code, and substantial
+drafting and editing of this paper and its supplement.
+Reported measurements come from the experimental programs.
 
-\textbf{Conclusion.} \textsc{LuckyRoute} breaks the speculative verification I/O wall for memory-oversubscribed MoE serving without mutating or re-quantizing base weights. Coupling sensitivity-aware capacity allocation, spectral-redundancy-weighted two-stage batch-union routing, and bias-conditioned lookahead prefetching sustains interactive decoding across diverse MoE architectures, memory tiers, and $1\text{M}$-token contexts without statistically significant task-accuracy degradation.
-
-\FloatBarrier
-{\footnotesize
-\let\oldthebibliography\thebibliography
-\renewcommand{\thebibliography}[1]{\oldthebibliography{#1}\setlength{\itemsep}{1.2pt plus 0.3pt}\setlength{\parskip}{0pt}}
-\bibliographystyle{plain}
+\bibliographystyle{plainnat}
 \bibliography{references}
-}
-
-\clearpage
-\appendix
-\input{appendix}
-
 \end{document}

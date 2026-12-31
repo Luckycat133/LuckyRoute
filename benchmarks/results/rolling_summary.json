@@ -1,0 +1,2202 @@
+{
+  "evidence": "GPU teacher forcing, fixed simulated residency, no live decode or acceptance",
+  "plan": "430b8dcfca736d1632b1e14a0d6c78adc169c4949fe63a62e84dc5b42eff30cf",
+  "grid": {
+    "start": 149760,
+    "stride": 8192,
+    "spans": 16,
+    "length": 512,
+    "width": 8,
+    "choices": 6,
+    "modes": [
+      "exact",
+      "uniform_first",
+      "uniform_group",
+      "uniform_seven",
+      "uniform_capacity",
+      "uniform_all",
+      "tv_first",
+      "tv_group",
+      "tv_seven",
+      "tv_capacity",
+      "tv_all"
+    ],
+    "horizons": [
+      32,
+      34,
+      29,
+      28,
+      28,
+      30,
+      25,
+      29,
+      22,
+      25,
+      25,
+      22,
+      20,
+      25,
+      17,
+      29,
+      24,
+      22,
+      17,
+      28,
+      17,
+      20,
+      20,
+      24,
+      17,
+      13,
+      18,
+      20,
+      16,
+      16,
+      17,
+      20,
+      17,
+      13,
+      14,
+      18,
+      13,
+      12,
+      16,
+      10
+    ],
+    "mask_sha256": "1eddbf18a302156acc558920b8f550f43a44e271267706800823581757cb1f3f",
+    "penalty": 0.41,
+    "threshold": 0.2350778579711914,
+    "primary_pair": [
+      "uniform_capacity",
+      "uniform_group"
+    ],
+    "primary_metric": "paired relative perplexity change",
+    "secondary": "Replacement loads on each trajectory. Initial mask reset before each span."
+  },
+  "positions": 8192,
+  "native_checks": 640,
+  "bootstrap": {
+    "unit": "span",
+    "replicates": 10000,
+    "seed": 702
+  },
+  "metrics": {
+    "exact": {
+      "tokens": 8192,
+      "ppl": 4.102596131170416,
+      "kl": 0.0,
+      "relative_ppl_pct": 0.0,
+      "ppl_change_span_bootstrap_pct": [
+        0.0,
+        0.0
+      ],
+      "kl_span_bootstrap": [
+        0.0,
+        0.0
+      ],
+      "top1_agreement": 1.0,
+      "cold_union": 586413,
+      "cold_assignments": 1233065,
+      "gate_tv": 0.0,
+      "max_gate_tv": 0.0
+    },
+    "uniform_first": {
+      "tokens": 8192,
+      "ppl": 4.891731241307676,
+      "kl": 0.25786409773987706,
+      "relative_ppl_pct": 19.235018142332482,
+      "ppl_change_span_bootstrap_pct": [
+        14.256701792201573,
+        25.18716866157888
+      ],
+      "kl_span_bootstrap": [
+        0.22802322017501198,
+        0.2873514024873479
+      ],
+      "top1_agreement": 0.8245849609375,
+      "cold_union": 241327,
+      "cold_assignments": 475995,
+      "gate_tv": 0.2831381843658164,
+      "max_gate_tv": 1.0
+    },
+    "uniform_group": {
+      "tokens": 8192,
+      "ppl": 4.740743805637647,
+      "kl": 0.2115051734159194,
+      "relative_ppl_pct": 15.554728129799514,
+      "ppl_change_span_bootstrap_pct": [
+        11.90550074121509,
+        19.64267664077189
+      ],
+      "kl_span_bootstrap": [
+        0.18850443779742862,
+        0.23278529558214328
+      ],
+      "top1_agreement": 0.84375,
+      "cold_union": 240861,
+      "cold_assignments": 617616,
+      "gate_tv": 0.22695561806904152,
+      "max_gate_tv": 1.0
+    },
+    "uniform_seven": {
+      "tokens": 8192,
+      "ppl": 4.581429813514834,
+      "kl": 0.17831750684919778,
+      "relative_ppl_pct": 11.671479888219293,
+      "ppl_change_span_bootstrap_pct": [
+        9.301237112286927,
+        14.158614911321422
+      ],
+      "kl_span_bootstrap": [
+        0.1603537649656011,
+        0.19502673553402178
+      ],
+      "top1_agreement": 0.8582763671875,
+      "cold_union": 276820,
+      "cold_assignments": 753024,
+      "gate_tv": 0.1736072260362562,
+      "max_gate_tv": 1.0
+    },
+    "uniform_capacity": {
+      "tokens": 8192,
+      "ppl": 4.472147041733043,
+      "kl": 0.15718560337455792,
+      "relative_ppl_pct": 9.007733121836669,
+      "ppl_change_span_bootstrap_pct": [
+        6.573534287796636,
+        11.552016844139807
+      ],
+      "kl_span_bootstrap": [
+        0.14160121394578165,
+        0.17131306468033916
+      ],
+      "top1_agreement": 0.873291015625,
+      "cold_union": 324054,
+      "cold_assignments": 841636,
+      "gate_tv": 0.1388692817883566,
+      "max_gate_tv": 1.0
+    },
+    "uniform_all": {
+      "tokens": 8192,
+      "ppl": 4.368327734609924,
+      "kl": 0.135478038821062,
+      "relative_ppl_pct": 6.4771572668474775,
+      "ppl_change_span_bootstrap_pct": [
+        4.310709241657788,
+        8.831925306414028
+      ],
+      "kl_span_bootstrap": [
+        0.12305121049925417,
+        0.1469001607634949
+      ],
+      "top1_agreement": 0.8876953125,
+      "cold_union": 414420,
+      "cold_assignments": 974585,
+      "gate_tv": 0.09210322961735073,
+      "max_gate_tv": 1.0
+    },
+    "tv_first": {
+      "tokens": 8192,
+      "ppl": 4.357728317170767,
+      "kl": 0.1296737915071594,
+      "relative_ppl_pct": 6.218798483768009,
+      "ppl_change_span_bootstrap_pct": [
+        4.6945508391770066,
+        7.799073088452088
+      ],
+      "kl_span_bootstrap": [
+        0.11503514386946474,
+        0.14511989587285212
+      ],
+      "top1_agreement": 0.8829345703125,
+      "cold_union": 370860,
+      "cold_assignments": 746628,
+      "gate_tv": 0.1523865218274295,
+      "max_gate_tv": 0.235076904296875
+    },
+    "tv_group": {
+      "tokens": 8192,
+      "ppl": 4.266487343645347,
+      "kl": 0.10141282355476691,
+      "relative_ppl_pct": 3.9948171166479294,
+      "ppl_change_span_bootstrap_pct": [
+        2.2688446338000294,
+        5.796842543191351
+      ],
+      "kl_span_bootstrap": [
+        0.08975715747881635,
+        0.11337387304755914
+      ],
+      "top1_agreement": 0.898681640625,
+      "cold_union": 369480,
+      "cold_assignments": 883154,
+      "gate_tv": 0.10609023636206986,
+      "max_gate_tv": 0.23507732152938843
+    },
+    "tv_seven": {
+      "tokens": 8192,
+      "ppl": 4.244241446068606,
+      "kl": 0.0902663426186304,
+      "relative_ppl_pct": 3.452577596464036,
+      "ppl_change_span_bootstrap_pct": [
+        2.3322850749449664,
+        4.6060497254360975
+      ],
+      "kl_span_bootstrap": [
+        0.07942416370326794,
+        0.10189438819777895
+      ],
+      "top1_agreement": 0.902099609375,
+      "cold_union": 396144,
+      "cold_assignments": 970131,
+      "gate_tv": 0.07822568393312394,
+      "max_gate_tv": 0.23507565259933472
+    },
+    "tv_capacity": {
+      "tokens": 8192,
+      "ppl": 4.216701041182521,
+      "kl": 0.08394024879007836,
+      "relative_ppl_pct": 2.7812854681250943,
+      "ppl_change_span_bootstrap_pct": [
+        1.6054899552988537,
+        3.9243669626923405
+      ],
+      "kl_span_bootstrap": [
+        0.07385099740676533,
+        0.09508348558248696
+      ],
+      "top1_agreement": 0.9068603515625,
+      "cold_union": 434766,
+      "cold_assignments": 1033525,
+      "gate_tv": 0.058056872332235804,
+      "max_gate_tv": 0.23507565259933472
+    },
+    "tv_all": {
+      "tokens": 8192,
+      "ppl": 4.169788338404048,
+      "kl": 0.07302826638480664,
+      "relative_ppl_pct": 1.6377972650811174,
+      "ppl_change_span_bootstrap_pct": [
+        0.784680383379875,
+        2.4192170930244887
+      ],
+      "kl_span_bootstrap": [
+        0.06308963090927394,
+        0.08465734061584104
+      ],
+      "top1_agreement": 0.914306640625,
+      "cold_union": 513297,
+      "cold_assignments": 1140807,
+      "gate_tv": 0.02612712242989801,
+      "max_gate_tv": 0.23506861925125122
+    }
+  },
+  "comparisons": {
+    "uniform_capacity_vs_uniform_group": {
+      "candidate": "uniform_capacity",
+      "control": "uniform_group",
+      "rel_ppl_pct": -5.665709325722078,
+      "rel_ppl_pct_ci95": [
+        -8.109736128022586,
+        -3.3973559894313627
+      ],
+      "kl_diff": -0.05431957004136148,
+      "kl_diff_ci95": [
+        -0.06430586021578841,
+        -0.044600032070933986
+      ],
+      "cold_union_ratio": 1.3453983832999115,
+      "cold_union_ratio_ci95": [
+        1.33301249059566,
+        1.3576386339162054
+      ],
+      "simulated": {
+        "demands": {
+          "ratio": 0.9667129227433826,
+          "ci95": [
+            0.9635779627997194,
+            0.9700779590401741
+          ]
+        },
+        "initial": {
+          "ratio": 1.3453983832999115,
+          "ci95": [
+            1.33301249059566,
+            1.3576386339162054
+          ]
+        },
+        "lru": {
+          "ratio": 0.9303902656180442,
+          "ci95": [
+            0.9237049790381895,
+            0.9367956301127497
+          ]
+        },
+        "lfu": {
+          "ratio": 0.9346109122759328,
+          "ci95": [
+            0.9287774177260139,
+            0.9404704344145004
+          ]
+        },
+        "offline": {
+          "ratio": 0.9767298463848154,
+          "ci95": [
+            0.9713540450935015,
+            0.9814638687324305
+          ]
+        }
+      }
+    },
+    "uniform_group_vs_uniform_first": {
+      "candidate": "uniform_group",
+      "control": "uniform_first",
+      "rel_ppl_pct": -3.0865848555830753,
+      "rel_ppl_pct_ci95": [
+        -5.301274096496248,
+        -0.8823106715620348
+      ],
+      "kl_diff": -0.04635892432395769,
+      "kl_diff_ci95": [
+        -0.061121743174343005,
+        -0.0359999768248545
+      ],
+      "cold_union_ratio": 0.9980690100983313,
+      "cold_union_ratio_ci95": [
+        0.9942455615215581,
+        1.0021134330294685
+      ],
+      "simulated": {
+        "demands": {
+          "ratio": 0.9359907748712386,
+          "ci95": [
+            0.934109563427408,
+            0.9380527227019582
+          ]
+        },
+        "initial": {
+          "ratio": 0.9980690100983313,
+          "ci95": [
+            0.9942455615215581,
+            1.0021134330294685
+          ]
+        },
+        "lru": {
+          "ratio": 0.9532229090343296,
+          "ci95": [
+            0.9468417334209749,
+            0.9597329678586958
+          ]
+        },
+        "lfu": {
+          "ratio": 0.959459263659678,
+          "ci95": [
+            0.9538598380264771,
+            0.9648048837410383
+          ]
+        },
+        "offline": {
+          "ratio": 0.9769518870642466,
+          "ci95": [
+            0.9724213994864104,
+            0.9814790498923142
+          ]
+        }
+      }
+    },
+    "uniform_seven_vs_uniform_group": {
+      "candidate": "uniform_seven",
+      "control": "uniform_group",
+      "rel_ppl_pct": -3.3605273487539806,
+      "rel_ppl_pct_ci95": [
+        -5.210512175953524,
+        -1.6569750358333009
+      ],
+      "kl_diff": -0.033187666566721626,
+      "kl_diff_ci95": [
+        -0.039752358894872955,
+        -0.026611915920742125
+      ],
+      "cold_union_ratio": 1.1492935759628997,
+      "cold_union_ratio_ci95": [
+        1.140259810328051,
+        1.1588127351910649
+      ],
+      "simulated": {
+        "demands": {
+          "ratio": 0.9676085736471058,
+          "ci95": [
+            0.9649646447470643,
+            0.970230538681598
+          ]
+        },
+        "initial": {
+          "ratio": 1.1492935759628997,
+          "ci95": [
+            1.140259810328051,
+            1.1588127351910649
+          ]
+        },
+        "lru": {
+          "ratio": 0.9605727852797151,
+          "ci95": [
+            0.9551394895673412,
+            0.9657289106165218
+          ]
+        },
+        "lfu": {
+          "ratio": 0.9613404007913137,
+          "ci95": [
+            0.9560537077275116,
+            0.966243651628136
+          ]
+        },
+        "offline": {
+          "ratio": 0.9872657569502158,
+          "ci95": [
+            0.983316912080219,
+            0.9909437767406619
+          ]
+        }
+      }
+    },
+    "uniform_capacity_vs_uniform_seven": {
+      "candidate": "uniform_capacity",
+      "control": "uniform_seven",
+      "rel_ppl_pct": -2.38534204888211,
+      "rel_ppl_pct_ci95": [
+        -3.823916651917124,
+        -1.1249968635510128
+      ],
+      "kl_diff": -0.02113190347463985,
+      "kl_diff_ci95": [
+        -0.027592567905443004,
+        -0.015745534682188204
+      ],
+      "cold_union_ratio": 1.170630734773499,
+      "cold_union_ratio_ci95": [
+        1.165812298187519,
+        1.1751890387165151
+      ],
+      "simulated": {
+        "demands": {
+          "ratio": 0.9990743665071637,
+          "ci95": [
+            0.997881682263084,
+            1.000322710183837
+          ]
+        },
+        "initial": {
+          "ratio": 1.170630734773499,
+          "ci95": [
+            1.165812298187519,
+            1.1751890387165151
+          ]
+        },
+        "lru": {
+          "ratio": 0.9685786229589236,
+          "ci95": [
+            0.963324036021146,
+            0.9731362960959231
+          ]
+        },
+        "lfu": {
+          "ratio": 0.9721956047063259,
+          "ci95": [
+            0.968015579877978,
+            0.9762466176070803
+          ]
+        },
+        "offline": {
+          "ratio": 0.9893281920382339,
+          "ci95": [
+            0.9861645251678988,
+            0.9923827489659091
+          ]
+        }
+      }
+    },
+    "uniform_all_vs_uniform_capacity": {
+      "candidate": "uniform_all",
+      "control": "uniform_capacity",
+      "rel_ppl_pct": -2.321464525971564,
+      "rel_ppl_pct_ci95": [
+        -3.1849018801801114,
+        -1.4565033757749444
+      ],
+      "kl_diff": -0.02170756455349593,
+      "kl_diff_ci95": [
+        -0.026179311982460415,
+        -0.017287052824104768
+      ],
+      "cold_union_ratio": 1.278860930585643,
+      "cold_union_ratio_ci95": [
+        1.269217981944368,
+        1.2877475569026344
+      ],
+      "simulated": {
+        "demands": {
+          "ratio": 1.0152284516266281,
+          "ci95": [
+            1.0138770300003694,
+            1.0165012755307166
+          ]
+        },
+        "initial": {
+          "ratio": 1.278860930585643,
+          "ci95": [
+            1.269217981944368,
+            1.2877475569026344
+          ]
+        },
+        "lru": {
+          "ratio": 0.935947941753457,
+          "ci95": [
+            0.9291425258779625,
+            0.9428350092998197
+          ]
+        },
+        "lfu": {
+          "ratio": 0.9443843009258511,
+          "ci95": [
+            0.9367925371107299,
+            0.9515901865132543
+          ]
+        },
+        "offline": {
+          "ratio": 0.9878955891636703,
+          "ci95": [
+            0.983843030797273,
+            0.9920129607635879
+          ]
+        }
+      }
+    },
+    "tv_group_vs_tv_first": {
+      "candidate": "tv_group",
+      "control": "tv_first",
+      "rel_ppl_pct": -2.0937737941555996,
+      "rel_ppl_pct_ci95": [
+        -3.484066377248272,
+        -0.6415607908835403
+      ],
+      "kl_diff": -0.028260967952392465,
+      "kl_diff_ci95": [
+        -0.035950773893293486,
+        -0.02091947563246878
+      ],
+      "cold_union_ratio": 0.9962789192687267,
+      "cold_union_ratio_ci95": [
+        0.9944262466748154,
+        0.9978053207876401
+      ],
+      "simulated": {
+        "demands": {
+          "ratio": 0.9343028190634425,
+          "ci95": [
+            0.9323585994568885,
+            0.9363321450583146
+          ]
+        },
+        "initial": {
+          "ratio": 0.9962789192687267,
+          "ci95": [
+            0.9944262466748154,
+            0.9978053207876401
+          ]
+        },
+        "lru": {
+          "ratio": 0.9516042504900444,
+          "ci95": [
+            0.947289316202113,
+            0.9557214794779149
+          ]
+        },
+        "lfu": {
+          "ratio": 0.9563523982896575,
+          "ci95": [
+            0.9524263168036882,
+            0.9602850396593082
+          ]
+        },
+        "offline": {
+          "ratio": 0.9779593672689108,
+          "ci95": [
+            0.9744134983023448,
+            0.9814419454488033
+          ]
+        }
+      }
+    },
+    "tv_seven_vs_tv_group": {
+      "candidate": "tv_seven",
+      "control": "tv_group",
+      "rel_ppl_pct": -0.5214101387145852,
+      "rel_ppl_pct_ci95": [
+        -1.8050290302505576,
+        0.5145495891489833
+      ],
+      "kl_diff": -0.011146480936136528,
+      "kl_diff_ci95": [
+        -0.01397579851990193,
+        -0.00831819840219428
+      ],
+      "cold_union_ratio": 1.072166287755765,
+      "cold_union_ratio_ci95": [
+        1.0695603890349221,
+        1.0747940821857256
+      ],
+      "simulated": {
+        "demands": {
+          "ratio": 0.979394086998878,
+          "ci95": [
+            0.9777967681299033,
+            0.9808391017134048
+          ]
+        },
+        "initial": {
+          "ratio": 1.072166287755765,
+          "ci95": [
+            1.0695603890349221,
+            1.0747940821857256
+          ]
+        },
+        "lru": {
+          "ratio": 0.9611227355023363,
+          "ci95": [
+            0.957070044468387,
+            0.9651441425402083
+          ]
+        },
+        "lfu": {
+          "ratio": 0.9673749446657813,
+          "ci95": [
+            0.9632723979038856,
+            0.9714867459808326
+          ]
+        },
+        "offline": {
+          "ratio": 0.9862016098121886,
+          "ci95": [
+            0.9821531719323588,
+            0.9902753076154887
+          ]
+        }
+      }
+    },
+    "tv_capacity_vs_tv_seven": {
+      "candidate": "tv_capacity",
+      "control": "tv_seven",
+      "rel_ppl_pct": -0.6488887410398235,
+      "rel_ppl_pct_ci95": [
+        -1.4701622545796913,
+        0.2516348877292614
+      ],
+      "kl_diff": -0.006326093828552037,
+      "kl_diff_ci95": [
+        -0.008560070408351063,
+        -0.004195288654647176
+      ],
+      "cold_union_ratio": 1.0974948503574458,
+      "cold_union_ratio_ci95": [
+        1.0950304482184763,
+        1.1000551671174652
+      ],
+      "simulated": {
+        "demands": {
+          "ratio": 1.0018275438087514,
+          "ci95": [
+            1.0008779396580534,
+            1.0027962197496878
+          ]
+        },
+        "initial": {
+          "ratio": 1.0974948503574458,
+          "ci95": [
+            1.0950304482184763,
+            1.1000551671174652
+          ]
+        },
+        "lru": {
+          "ratio": 0.9738869525001974,
+          "ci95": [
+            0.9699252650893627,
+            0.978089371257656
+          ]
+        },
+        "lfu": {
+          "ratio": 0.9757584770969661,
+          "ci95": [
+            0.9711190783716988,
+            0.9803616436555714
+          ]
+        },
+        "offline": {
+          "ratio": 0.9924601632335794,
+          "ci95": [
+            0.9887612624829359,
+            0.9963784478334903
+          ]
+        }
+      }
+    },
+    "tv_all_vs_tv_capacity": {
+      "candidate": "tv_all",
+      "control": "tv_capacity",
+      "rel_ppl_pct": -1.1125451465564709,
+      "rel_ppl_pct_ci95": [
+        -2.0509871883064767,
+        -0.19327467980326174
+      ],
+      "kl_diff": -0.010911982405271702,
+      "kl_diff_ci95": [
+        -0.013473563324668413,
+        -0.008430964881765118
+      ],
+      "cold_union_ratio": 1.18062819999724,
+      "cold_union_ratio_ci95": [
+        1.1751158718566443,
+        1.1863075201884452
+      ],
+      "simulated": {
+        "demands": {
+          "ratio": 1.0134757110183465,
+          "ci95": [
+            1.0127631849234282,
+            1.0142784242659284
+          ]
+        },
+        "initial": {
+          "ratio": 1.18062819999724,
+          "ci95": [
+            1.1751158718566443,
+            1.1863075201884452
+          ]
+        },
+        "lru": {
+          "ratio": 0.9489448446802103,
+          "ci95": [
+            0.9444083799949315,
+            0.9532472438240754
+          ]
+        },
+        "lfu": {
+          "ratio": 0.9545331973315513,
+          "ci95": [
+            0.9491829766050364,
+            0.9597633949166119
+          ]
+        },
+        "offline": {
+          "ratio": 0.9924812030075187,
+          "ci95": [
+            0.9888322095084273,
+            0.9960512214819491
+          ]
+        }
+      }
+    },
+    "tv_capacity_vs_tv_group": {
+      "candidate": "tv_capacity",
+      "control": "tv_group",
+      "rel_ppl_pct": -1.1669155080696496,
+      "rel_ppl_pct_ci95": [
+        -2.193049378648472,
+        -0.1709123022061746
+      ],
+      "kl_diff": -0.017472574764688567,
+      "kl_diff_ci95": [
+        -0.02116479354429044,
+        -0.013568210660938112
+      ],
+      "cold_union_ratio": 1.1766969795388114,
+      "cold_union_ratio_ci95": [
+        1.1726119840963358,
+        1.1807016230837464
+      ],
+      "simulated": {
+        "demands": {
+          "ratio": 0.9811839725989003,
+          "ci95": [
+            0.9790159863532694,
+            0.983109126160695
+          ]
+        },
+        "initial": {
+          "ratio": 1.1766969795388114,
+          "ci95": [
+            1.1726119840963358,
+            1.1807016230837464
+          ]
+        },
+        "lru": {
+          "ratio": 0.9360248918570236,
+          "ci95": [
+            0.932170288160489,
+            0.9398598399156501
+          ]
+        },
+        "lfu": {
+          "ratio": 0.9439243027888446,
+          "ci95": [
+            0.9396261280069121,
+            0.9477857545696499
+          ]
+        },
+        "offline": {
+          "ratio": 0.9787658106554236,
+          "ci95": [
+            0.9743229553642103,
+            0.9832587248551454
+          ]
+        }
+      }
+    }
+  },
+  "replacement": {
+    "exact": {
+      "demands": 1044381,
+      "initial": 586413,
+      "lru": 117681,
+      "lfu": 115653,
+      "offline": 73398
+    },
+    "uniform_first": {
+      "demands": 1111746,
+      "initial": 241327,
+      "lru": 70697,
+      "lfu": 69017,
+      "offline": 38181
+    },
+    "uniform_group": {
+      "demands": 1040584,
+      "initial": 240861,
+      "lru": 67390,
+      "lfu": 66219,
+      "offline": 37301
+    },
+    "uniform_seven": {
+      "demands": 1006878,
+      "initial": 276820,
+      "lru": 64733,
+      "lfu": 63659,
+      "offline": 36826
+    },
+    "uniform_capacity": {
+      "demands": 1005946,
+      "initial": 324054,
+      "lru": 62699,
+      "lfu": 61889,
+      "offline": 36433
+    },
+    "uniform_all": {
+      "demands": 1021265,
+      "initial": 414420,
+      "lru": 58683,
+      "lfu": 58447,
+      "offline": 35992
+    },
+    "tv_first": {
+      "demands": 1107460,
+      "initial": 370860,
+      "lru": 96930,
+      "lfu": 94484,
+      "offline": 53356
+    },
+    "tv_group": {
+      "demands": 1034703,
+      "initial": 369480,
+      "lru": 92239,
+      "lfu": 90360,
+      "offline": 52180
+    },
+    "tv_seven": {
+      "demands": 1013382,
+      "initial": 396144,
+      "lru": 88653,
+      "lfu": 87412,
+      "offline": 51460
+    },
+    "tv_capacity": {
+      "demands": 1015234,
+      "initial": 434766,
+      "lru": 86338,
+      "lfu": 85293,
+      "offline": 51072
+    },
+    "tv_all": {
+      "demands": 1028915,
+      "initial": 513297,
+      "lru": 81930,
+      "lfu": 81415,
+      "offline": 50688
+    }
+  },
+  "per_span": [
+    {
+      "exact": {
+        "demands": 66378,
+        "initial": 37063,
+        "lru": 7327,
+        "lfu": 7220,
+        "offline": 4610
+      },
+      "uniform_first": {
+        "demands": 69464,
+        "initial": 15599,
+        "lru": 4597,
+        "lfu": 4499,
+        "offline": 2467
+      },
+      "uniform_group": {
+        "demands": 65208,
+        "initial": 15367,
+        "lru": 4270,
+        "lfu": 4226,
+        "offline": 2370
+      },
+      "uniform_seven": {
+        "demands": 63201,
+        "initial": 17266,
+        "lru": 4161,
+        "lfu": 4096,
+        "offline": 2360
+      },
+      "uniform_capacity": {
+        "demands": 63399,
+        "initial": 20384,
+        "lru": 4036,
+        "lfu": 3974,
+        "offline": 2332
+      },
+      "uniform_all": {
+        "demands": 64479,
+        "initial": 26755,
+        "lru": 3725,
+        "lfu": 3736,
+        "offline": 2295
+      },
+      "tv_first": {
+        "demands": 69505,
+        "initial": 23208,
+        "lru": 6182,
+        "lfu": 6056,
+        "offline": 3434
+      },
+      "tv_group": {
+        "demands": 65365,
+        "initial": 23123,
+        "lru": 5846,
+        "lfu": 5732,
+        "offline": 3343
+      },
+      "tv_seven": {
+        "demands": 64121,
+        "initial": 24697,
+        "lru": 5532,
+        "lfu": 5514,
+        "offline": 3255
+      },
+      "tv_capacity": {
+        "demands": 64247,
+        "initial": 27051,
+        "lru": 5474,
+        "lfu": 5445,
+        "offline": 3270
+      },
+      "tv_all": {
+        "demands": 65350,
+        "initial": 32374,
+        "lru": 5126,
+        "lfu": 5140,
+        "offline": 3206
+      }
+    },
+    {
+      "exact": {
+        "demands": 66214,
+        "initial": 37132,
+        "lru": 6826,
+        "lfu": 6749,
+        "offline": 4392
+      },
+      "uniform_first": {
+        "demands": 70740,
+        "initial": 15458,
+        "lru": 4278,
+        "lfu": 4197,
+        "offline": 2348
+      },
+      "uniform_group": {
+        "demands": 66080,
+        "initial": 15344,
+        "lru": 3988,
+        "lfu": 3947,
+        "offline": 2258
+      },
+      "uniform_seven": {
+        "demands": 63710,
+        "initial": 17417,
+        "lru": 3851,
+        "lfu": 3806,
+        "offline": 2227
+      },
+      "uniform_capacity": {
+        "demands": 63684,
+        "initial": 20597,
+        "lru": 3738,
+        "lfu": 3722,
+        "offline": 2213
+      },
+      "uniform_all": {
+        "demands": 64641,
+        "initial": 26527,
+        "lru": 3406,
+        "lfu": 3405,
+        "offline": 2153
+      },
+      "tv_first": {
+        "demands": 70100,
+        "initial": 23270,
+        "lru": 5674,
+        "lfu": 5546,
+        "offline": 3237
+      },
+      "tv_group": {
+        "demands": 65345,
+        "initial": 23183,
+        "lru": 5446,
+        "lfu": 5374,
+        "offline": 3183
+      },
+      "tv_seven": {
+        "demands": 64251,
+        "initial": 24984,
+        "lru": 5264,
+        "lfu": 5205,
+        "offline": 3151
+      },
+      "tv_capacity": {
+        "demands": 64388,
+        "initial": 27511,
+        "lru": 5105,
+        "lfu": 5071,
+        "offline": 3110
+      },
+      "tv_all": {
+        "demands": 65366,
+        "initial": 32864,
+        "lru": 4844,
+        "lfu": 4853,
+        "offline": 3101
+      }
+    },
+    {
+      "exact": {
+        "demands": 65231,
+        "initial": 37219,
+        "lru": 7382,
+        "lfu": 7292,
+        "offline": 4609
+      },
+      "uniform_first": {
+        "demands": 69584,
+        "initial": 14310,
+        "lru": 4240,
+        "lfu": 4203,
+        "offline": 2330
+      },
+      "uniform_group": {
+        "demands": 65322,
+        "initial": 14446,
+        "lru": 4153,
+        "lfu": 4078,
+        "offline": 2326
+      },
+      "uniform_seven": {
+        "demands": 62904,
+        "initial": 16979,
+        "lru": 3965,
+        "lfu": 3941,
+        "offline": 2311
+      },
+      "uniform_capacity": {
+        "demands": 62778,
+        "initial": 19981,
+        "lru": 3809,
+        "lfu": 3811,
+        "offline": 2275
+      },
+      "uniform_all": {
+        "demands": 63879,
+        "initial": 25872,
+        "lru": 3651,
+        "lfu": 3639,
+        "offline": 2272
+      },
+      "tv_first": {
+        "demands": 69456,
+        "initial": 23873,
+        "lru": 6230,
+        "lfu": 6089,
+        "offline": 3433
+      },
+      "tv_group": {
+        "demands": 64793,
+        "initial": 23746,
+        "lru": 5976,
+        "lfu": 5891,
+        "offline": 3379
+      },
+      "tv_seven": {
+        "demands": 63433,
+        "initial": 25491,
+        "lru": 5821,
+        "lfu": 5783,
+        "offline": 3385
+      },
+      "tv_capacity": {
+        "demands": 63584,
+        "initial": 28063,
+        "lru": 5655,
+        "lfu": 5619,
+        "offline": 3359
+      },
+      "tv_all": {
+        "demands": 64373,
+        "initial": 32992,
+        "lru": 5392,
+        "lfu": 5411,
+        "offline": 3347
+      }
+    },
+    {
+      "exact": {
+        "demands": 66405,
+        "initial": 39621,
+        "lru": 7313,
+        "lfu": 7175,
+        "offline": 4603
+      },
+      "uniform_first": {
+        "demands": 70553,
+        "initial": 16765,
+        "lru": 4687,
+        "lfu": 4493,
+        "offline": 2501
+      },
+      "uniform_group": {
+        "demands": 65894,
+        "initial": 16825,
+        "lru": 4496,
+        "lfu": 4351,
+        "offline": 2417
+      },
+      "uniform_seven": {
+        "demands": 64123,
+        "initial": 19124,
+        "lru": 4306,
+        "lfu": 4176,
+        "offline": 2359
+      },
+      "uniform_capacity": {
+        "demands": 64106,
+        "initial": 22495,
+        "lru": 4055,
+        "lfu": 3982,
+        "offline": 2301
+      },
+      "uniform_all": {
+        "demands": 65136,
+        "initial": 29013,
+        "lru": 3724,
+        "lfu": 3705,
+        "offline": 2278
+      },
+      "tv_first": {
+        "demands": 70620,
+        "initial": 25634,
+        "lru": 6233,
+        "lfu": 6032,
+        "offline": 3392
+      },
+      "tv_group": {
+        "demands": 66149,
+        "initial": 25568,
+        "lru": 5853,
+        "lfu": 5721,
+        "offline": 3295
+      },
+      "tv_seven": {
+        "demands": 64860,
+        "initial": 27212,
+        "lru": 5625,
+        "lfu": 5525,
+        "offline": 3205
+      },
+      "tv_capacity": {
+        "demands": 65037,
+        "initial": 29851,
+        "lru": 5426,
+        "lfu": 5316,
+        "offline": 3172
+      },
+      "tv_all": {
+        "demands": 65813,
+        "initial": 35082,
+        "lru": 5099,
+        "lfu": 5030,
+        "offline": 3134
+      }
+    },
+    {
+      "exact": {
+        "demands": 69221,
+        "initial": 39427,
+        "lru": 7558,
+        "lfu": 7429,
+        "offline": 4624
+      },
+      "uniform_first": {
+        "demands": 71513,
+        "initial": 16353,
+        "lru": 4556,
+        "lfu": 4437,
+        "offline": 2445
+      },
+      "uniform_group": {
+        "demands": 67518,
+        "initial": 16415,
+        "lru": 4327,
+        "lfu": 4286,
+        "offline": 2393
+      },
+      "uniform_seven": {
+        "demands": 65964,
+        "initial": 18786,
+        "lru": 4221,
+        "lfu": 4142,
+        "offline": 2396
+      },
+      "uniform_capacity": {
+        "demands": 66040,
+        "initial": 21823,
+        "lru": 4048,
+        "lfu": 3993,
+        "offline": 2350
+      },
+      "uniform_all": {
+        "demands": 67190,
+        "initial": 28025,
+        "lru": 3769,
+        "lfu": 3743,
+        "offline": 2317
+      },
+      "tv_first": {
+        "demands": 72474,
+        "initial": 25760,
+        "lru": 6374,
+        "lfu": 6165,
+        "offline": 3434
+      },
+      "tv_group": {
+        "demands": 68294,
+        "initial": 25760,
+        "lru": 6033,
+        "lfu": 5891,
+        "offline": 3365
+      },
+      "tv_seven": {
+        "demands": 66996,
+        "initial": 27393,
+        "lru": 5815,
+        "lfu": 5720,
+        "offline": 3319
+      },
+      "tv_capacity": {
+        "demands": 67248,
+        "initial": 29921,
+        "lru": 5625,
+        "lfu": 5561,
+        "offline": 3272
+      },
+      "tv_all": {
+        "demands": 68199,
+        "initial": 35028,
+        "lru": 5323,
+        "lfu": 5291,
+        "offline": 3270
+      }
+    },
+    {
+      "exact": {
+        "demands": 63417,
+        "initial": 33337,
+        "lru": 6033,
+        "lfu": 5948,
+        "offline": 4003
+      },
+      "uniform_first": {
+        "demands": 67289,
+        "initial": 13850,
+        "lru": 3156,
+        "lfu": 3109,
+        "offline": 1847
+      },
+      "uniform_group": {
+        "demands": 62996,
+        "initial": 13670,
+        "lru": 3068,
+        "lfu": 3001,
+        "offline": 1821
+      },
+      "uniform_seven": {
+        "demands": 61121,
+        "initial": 15586,
+        "lru": 2966,
+        "lfu": 2921,
+        "offline": 1805
+      },
+      "uniform_capacity": {
+        "demands": 60962,
+        "initial": 18187,
+        "lru": 2886,
+        "lfu": 2839,
+        "offline": 1792
+      },
+      "uniform_all": {
+        "demands": 61820,
+        "initial": 23303,
+        "lru": 2716,
+        "lfu": 2707,
+        "offline": 1802
+      },
+      "tv_first": {
+        "demands": 66994,
+        "initial": 20611,
+        "lru": 4503,
+        "lfu": 4424,
+        "offline": 2713
+      },
+      "tv_group": {
+        "demands": 62576,
+        "initial": 20323,
+        "lru": 4335,
+        "lfu": 4250,
+        "offline": 2668
+      },
+      "tv_seven": {
+        "demands": 61401,
+        "initial": 21857,
+        "lru": 4255,
+        "lfu": 4203,
+        "offline": 2673
+      },
+      "tv_capacity": {
+        "demands": 61441,
+        "initial": 24107,
+        "lru": 4102,
+        "lfu": 4049,
+        "offline": 2643
+      },
+      "tv_all": {
+        "demands": 62188,
+        "initial": 28760,
+        "lru": 3920,
+        "lfu": 3885,
+        "offline": 2620
+      }
+    },
+    {
+      "exact": {
+        "demands": 62905,
+        "initial": 35137,
+        "lru": 7301,
+        "lfu": 7199,
+        "offline": 4594
+      },
+      "uniform_first": {
+        "demands": 67732,
+        "initial": 14417,
+        "lru": 4199,
+        "lfu": 4106,
+        "offline": 2302
+      },
+      "uniform_group": {
+        "demands": 63157,
+        "initial": 14299,
+        "lru": 3976,
+        "lfu": 3912,
+        "offline": 2244
+      },
+      "uniform_seven": {
+        "demands": 60926,
+        "initial": 16471,
+        "lru": 3877,
+        "lfu": 3823,
+        "offline": 2226
+      },
+      "uniform_capacity": {
+        "demands": 60619,
+        "initial": 19226,
+        "lru": 3771,
+        "lfu": 3724,
+        "offline": 2213
+      },
+      "uniform_all": {
+        "demands": 61619,
+        "initial": 24495,
+        "lru": 3622,
+        "lfu": 3613,
+        "offline": 2196
+      },
+      "tv_first": {
+        "demands": 66982,
+        "initial": 21608,
+        "lru": 5728,
+        "lfu": 5618,
+        "offline": 3230
+      },
+      "tv_group": {
+        "demands": 62240,
+        "initial": 21408,
+        "lru": 5519,
+        "lfu": 5424,
+        "offline": 3158
+      },
+      "tv_seven": {
+        "demands": 60807,
+        "initial": 23075,
+        "lru": 5341,
+        "lfu": 5286,
+        "offline": 3142
+      },
+      "tv_capacity": {
+        "demands": 60790,
+        "initial": 25385,
+        "lru": 5219,
+        "lfu": 5179,
+        "offline": 3110
+      },
+      "tv_all": {
+        "demands": 61686,
+        "initial": 30236,
+        "lru": 5015,
+        "lfu": 4968,
+        "offline": 3077
+      }
+    },
+    {
+      "exact": {
+        "demands": 65732,
+        "initial": 37552,
+        "lru": 7538,
+        "lfu": 7287,
+        "offline": 4632
+      },
+      "uniform_first": {
+        "demands": 69663,
+        "initial": 15610,
+        "lru": 4244,
+        "lfu": 4109,
+        "offline": 2305
+      },
+      "uniform_group": {
+        "demands": 64935,
+        "initial": 15485,
+        "lru": 4027,
+        "lfu": 3888,
+        "offline": 2257
+      },
+      "uniform_seven": {
+        "demands": 62991,
+        "initial": 17611,
+        "lru": 3867,
+        "lfu": 3776,
+        "offline": 2234
+      },
+      "uniform_capacity": {
+        "demands": 62859,
+        "initial": 20671,
+        "lru": 3799,
+        "lfu": 3687,
+        "offline": 2215
+      },
+      "uniform_all": {
+        "demands": 64101,
+        "initial": 26363,
+        "lru": 3605,
+        "lfu": 3543,
+        "offline": 2213
+      },
+      "tv_first": {
+        "demands": 69036,
+        "initial": 23465,
+        "lru": 6006,
+        "lfu": 5764,
+        "offline": 3263
+      },
+      "tv_group": {
+        "demands": 64579,
+        "initial": 23370,
+        "lru": 5746,
+        "lfu": 5565,
+        "offline": 3204
+      },
+      "tv_seven": {
+        "demands": 63299,
+        "initial": 24963,
+        "lru": 5506,
+        "lfu": 5351,
+        "offline": 3154
+      },
+      "tv_capacity": {
+        "demands": 63712,
+        "initial": 27578,
+        "lru": 5386,
+        "lfu": 5261,
+        "offline": 3180
+      },
+      "tv_all": {
+        "demands": 64639,
+        "initial": 32713,
+        "lru": 5079,
+        "lfu": 4972,
+        "offline": 3142
+      }
+    },
+    {
+      "exact": {
+        "demands": 63271,
+        "initial": 35491,
+        "lru": 6920,
+        "lfu": 6822,
+        "offline": 4413
+      },
+      "uniform_first": {
+        "demands": 68672,
+        "initial": 13758,
+        "lru": 4043,
+        "lfu": 3951,
+        "offline": 2173
+      },
+      "uniform_group": {
+        "demands": 63972,
+        "initial": 13692,
+        "lru": 3869,
+        "lfu": 3780,
+        "offline": 2117
+      },
+      "uniform_seven": {
+        "demands": 61873,
+        "initial": 15934,
+        "lru": 3639,
+        "lfu": 3598,
+        "offline": 2094
+      },
+      "uniform_capacity": {
+        "demands": 61715,
+        "initial": 18882,
+        "lru": 3557,
+        "lfu": 3508,
+        "offline": 2080
+      },
+      "uniform_all": {
+        "demands": 62425,
+        "initial": 24146,
+        "lru": 3370,
+        "lfu": 3343,
+        "offline": 2073
+      },
+      "tv_first": {
+        "demands": 68121,
+        "initial": 22079,
+        "lru": 5563,
+        "lfu": 5432,
+        "offline": 3050
+      },
+      "tv_group": {
+        "demands": 63303,
+        "initial": 21982,
+        "lru": 5329,
+        "lfu": 5202,
+        "offline": 3027
+      },
+      "tv_seven": {
+        "demands": 61613,
+        "initial": 23589,
+        "lru": 5102,
+        "lfu": 5021,
+        "offline": 3006
+      },
+      "tv_capacity": {
+        "demands": 61807,
+        "initial": 26112,
+        "lru": 4967,
+        "lfu": 4897,
+        "offline": 2976
+      },
+      "tv_all": {
+        "demands": 62580,
+        "initial": 30812,
+        "lru": 4767,
+        "lfu": 4713,
+        "offline": 2982
+      }
+    },
+    {
+      "exact": {
+        "demands": 66568,
+        "initial": 36967,
+        "lru": 7170,
+        "lfu": 7128,
+        "offline": 4510
+      },
+      "uniform_first": {
+        "demands": 71494,
+        "initial": 15501,
+        "lru": 4475,
+        "lfu": 4409,
+        "offline": 2422
+      },
+      "uniform_group": {
+        "demands": 66650,
+        "initial": 15388,
+        "lru": 4226,
+        "lfu": 4202,
+        "offline": 2349
+      },
+      "uniform_seven": {
+        "demands": 64686,
+        "initial": 17458,
+        "lru": 3984,
+        "lfu": 3954,
+        "offline": 2280
+      },
+      "uniform_capacity": {
+        "demands": 64435,
+        "initial": 20412,
+        "lru": 3892,
+        "lfu": 3884,
+        "offline": 2271
+      },
+      "uniform_all": {
+        "demands": 65467,
+        "initial": 26558,
+        "lru": 3632,
+        "lfu": 3641,
+        "offline": 2233
+      },
+      "tv_first": {
+        "demands": 71209,
+        "initial": 23011,
+        "lru": 5928,
+        "lfu": 5817,
+        "offline": 3265
+      },
+      "tv_group": {
+        "demands": 66091,
+        "initial": 22828,
+        "lru": 5555,
+        "lfu": 5470,
+        "offline": 3134
+      },
+      "tv_seven": {
+        "demands": 64665,
+        "initial": 24563,
+        "lru": 5310,
+        "lfu": 5278,
+        "offline": 3088
+      },
+      "tv_capacity": {
+        "demands": 64679,
+        "initial": 26923,
+        "lru": 5201,
+        "lfu": 5178,
+        "offline": 3079
+      },
+      "tv_all": {
+        "demands": 65560,
+        "initial": 32286,
+        "lru": 4902,
+        "lfu": 4883,
+        "offline": 3072
+      }
+    },
+    {
+      "exact": {
+        "demands": 65022,
+        "initial": 37056,
+        "lru": 7301,
+        "lfu": 7134,
+        "offline": 4553
+      },
+      "uniform_first": {
+        "demands": 69385,
+        "initial": 15600,
+        "lru": 4665,
+        "lfu": 4500,
+        "offline": 2454
+      },
+      "uniform_group": {
+        "demands": 65035,
+        "initial": 15638,
+        "lru": 4456,
+        "lfu": 4372,
+        "offline": 2397
+      },
+      "uniform_seven": {
+        "demands": 62655,
+        "initial": 18236,
+        "lru": 4217,
+        "lfu": 4119,
+        "offline": 2338
+      },
+      "uniform_capacity": {
+        "demands": 62639,
+        "initial": 21089,
+        "lru": 4078,
+        "lfu": 4007,
+        "offline": 2298
+      },
+      "uniform_all": {
+        "demands": 63494,
+        "initial": 26740,
+        "lru": 3723,
+        "lfu": 3671,
+        "offline": 2269
+      },
+      "tv_first": {
+        "demands": 68559,
+        "initial": 23507,
+        "lru": 6157,
+        "lfu": 5924,
+        "offline": 3324
+      },
+      "tv_group": {
+        "demands": 64029,
+        "initial": 23508,
+        "lru": 5764,
+        "lfu": 5614,
+        "offline": 3227
+      },
+      "tv_seven": {
+        "demands": 62972,
+        "initial": 25336,
+        "lru": 5512,
+        "lfu": 5406,
+        "offline": 3178
+      },
+      "tv_capacity": {
+        "demands": 63073,
+        "initial": 27608,
+        "lru": 5365,
+        "lfu": 5285,
+        "offline": 3132
+      },
+      "tv_all": {
+        "demands": 63973,
+        "initial": 32350,
+        "lru": 4989,
+        "lfu": 4927,
+        "offline": 3080
+      }
+    },
+    {
+      "exact": {
+        "demands": 62771,
+        "initial": 35105,
+        "lru": 7476,
+        "lfu": 7353,
+        "offline": 4609
+      },
+      "uniform_first": {
+        "demands": 69019,
+        "initial": 13567,
+        "lru": 4486,
+        "lfu": 4380,
+        "offline": 2332
+      },
+      "uniform_group": {
+        "demands": 64298,
+        "initial": 13524,
+        "lru": 4255,
+        "lfu": 4207,
+        "offline": 2278
+      },
+      "uniform_seven": {
+        "demands": 61405,
+        "initial": 16052,
+        "lru": 4058,
+        "lfu": 3992,
+        "offline": 2244
+      },
+      "uniform_capacity": {
+        "demands": 61273,
+        "initial": 18772,
+        "lru": 3938,
+        "lfu": 3887,
+        "offline": 2215
+      },
+      "uniform_all": {
+        "demands": 61853,
+        "initial": 24270,
+        "lru": 3681,
+        "lfu": 3694,
+        "offline": 2180
+      },
+      "tv_first": {
+        "demands": 67935,
+        "initial": 21565,
+        "lru": 6074,
+        "lfu": 5942,
+        "offline": 3223
+      },
+      "tv_group": {
+        "demands": 63130,
+        "initial": 21523,
+        "lru": 5813,
+        "lfu": 5709,
+        "offline": 3176
+      },
+      "tv_seven": {
+        "demands": 61411,
+        "initial": 23309,
+        "lru": 5561,
+        "lfu": 5515,
+        "offline": 3117
+      },
+      "tv_capacity": {
+        "demands": 61253,
+        "initial": 25440,
+        "lru": 5329,
+        "lfu": 5266,
+        "offline": 3052
+      },
+      "tv_all": {
+        "demands": 61951,
+        "initial": 30226,
+        "lru": 5104,
+        "lfu": 5123,
+        "offline": 3049
+      }
+    },
+    {
+      "exact": {
+        "demands": 66185,
+        "initial": 37617,
+        "lru": 8203,
+        "lfu": 7982,
+        "offline": 4918
+      },
+      "uniform_first": {
+        "demands": 69089,
+        "initial": 17125,
+        "lru": 5336,
+        "lfu": 5179,
+        "offline": 2833
+      },
+      "uniform_group": {
+        "demands": 65154,
+        "initial": 17059,
+        "lru": 5135,
+        "lfu": 5010,
+        "offline": 2784
+      },
+      "uniform_seven": {
+        "demands": 63621,
+        "initial": 19067,
+        "lru": 4960,
+        "lfu": 4839,
+        "offline": 2741
+      },
+      "uniform_capacity": {
+        "demands": 63898,
+        "initial": 22020,
+        "lru": 4857,
+        "lfu": 4778,
+        "offline": 2723
+      },
+      "uniform_all": {
+        "demands": 64899,
+        "initial": 27403,
+        "lru": 4543,
+        "lfu": 4512,
+        "offline": 2685
+      },
+      "tv_first": {
+        "demands": 69609,
+        "initial": 24316,
+        "lru": 7089,
+        "lfu": 6858,
+        "offline": 3779
+      },
+      "tv_group": {
+        "demands": 65364,
+        "initial": 24283,
+        "lru": 6797,
+        "lfu": 6593,
+        "offline": 3716
+      },
+      "tv_seven": {
+        "demands": 64239,
+        "initial": 25942,
+        "lru": 6544,
+        "lfu": 6416,
+        "offline": 3678
+      },
+      "tv_capacity": {
+        "demands": 64325,
+        "initial": 28301,
+        "lru": 6350,
+        "lfu": 6254,
+        "offline": 3617
+      },
+      "tv_all": {
+        "demands": 65297,
+        "initial": 33279,
+        "lru": 6026,
+        "lfu": 5960,
+        "offline": 3564
+      }
+    },
+    {
+      "exact": {
+        "demands": 64464,
+        "initial": 35034,
+        "lru": 7915,
+        "lfu": 7833,
+        "offline": 4877
+      },
+      "uniform_first": {
+        "demands": 68618,
+        "initial": 14220,
+        "lru": 4754,
+        "lfu": 4704,
+        "offline": 2583
+      },
+      "uniform_group": {
+        "demands": 64289,
+        "initial": 14297,
+        "lru": 4510,
+        "lfu": 4496,
+        "offline": 2522
+      },
+      "uniform_seven": {
+        "demands": 61976,
+        "initial": 16799,
+        "lru": 4380,
+        "lfu": 4341,
+        "offline": 2496
+      },
+      "uniform_capacity": {
+        "demands": 62051,
+        "initial": 19410,
+        "lru": 4229,
+        "lfu": 4218,
+        "offline": 2463
+      },
+      "uniform_all": {
+        "demands": 62757,
+        "initial": 24018,
+        "lru": 3957,
+        "lfu": 3947,
+        "offline": 2392
+      },
+      "tv_first": {
+        "demands": 68670,
+        "initial": 22117,
+        "lru": 6597,
+        "lfu": 6495,
+        "offline": 3629
+      },
+      "tv_group": {
+        "demands": 64172,
+        "initial": 22083,
+        "lru": 6258,
+        "lfu": 6184,
+        "offline": 3536
+      },
+      "tv_seven": {
+        "demands": 62609,
+        "initial": 23695,
+        "lru": 6048,
+        "lfu": 5963,
+        "offline": 3472
+      },
+      "tv_capacity": {
+        "demands": 62603,
+        "initial": 26133,
+        "lru": 5937,
+        "lfu": 5877,
+        "offline": 3470
+      },
+      "tv_all": {
+        "demands": 63367,
+        "initial": 30492,
+        "lru": 5608,
+        "lfu": 5581,
+        "offline": 3411
+      }
+    },
+    {
+      "exact": {
+        "demands": 65997,
+        "initial": 36675,
+        "lru": 7835,
+        "lfu": 7684,
+        "offline": 4728
+      },
+      "uniform_first": {
+        "demands": 69846,
+        "initial": 13999,
+        "lru": 4424,
+        "lfu": 4310,
+        "offline": 2388
+      },
+      "uniform_group": {
+        "demands": 65686,
+        "initial": 14247,
+        "lru": 4320,
+        "lfu": 4223,
+        "offline": 2357
+      },
+      "uniform_seven": {
+        "demands": 63526,
+        "initial": 16584,
+        "lru": 4153,
+        "lfu": 4078,
+        "offline": 2338
+      },
+      "uniform_capacity": {
+        "demands": 63273,
+        "initial": 19562,
+        "lru": 3986,
+        "lfu": 3917,
+        "offline": 2342
+      },
+      "uniform_all": {
+        "demands": 64462,
+        "initial": 25049,
+        "lru": 3758,
+        "lfu": 3764,
+        "offline": 2309
+      },
+      "tv_first": {
+        "demands": 69684,
+        "initial": 23742,
+        "lru": 6469,
+        "lfu": 6334,
+        "offline": 3524
+      },
+      "tv_group": {
+        "demands": 65254,
+        "initial": 23719,
+        "lru": 6125,
+        "lfu": 6020,
+        "offline": 3430
+      },
+      "tv_seven": {
+        "demands": 63876,
+        "initial": 25384,
+        "lru": 5886,
+        "lfu": 5802,
+        "offline": 3379
+      },
+      "tv_capacity": {
+        "demands": 64086,
+        "initial": 27755,
+        "lru": 5722,
+        "lfu": 5645,
+        "offline": 3371
+      },
+      "tv_all": {
+        "demands": 64840,
+        "initial": 32250,
+        "lru": 5496,
+        "lfu": 5486,
+        "offline": 3389
+      }
+    },
+    {
+      "exact": {
+        "demands": 64600,
+        "initial": 35980,
+        "lru": 7583,
+        "lfu": 7418,
+        "offline": 4723
+      },
+      "uniform_first": {
+        "demands": 69085,
+        "initial": 15195,
+        "lru": 4557,
+        "lfu": 4431,
+        "offline": 2451
+      },
+      "uniform_group": {
+        "demands": 64390,
+        "initial": 15165,
+        "lru": 4314,
+        "lfu": 4240,
+        "offline": 2411
+      },
+      "uniform_seven": {
+        "demands": 62196,
+        "initial": 17450,
+        "lru": 4128,
+        "lfu": 4057,
+        "offline": 2377
+      },
+      "uniform_capacity": {
+        "demands": 62215,
+        "initial": 20543,
+        "lru": 4020,
+        "lfu": 3958,
+        "offline": 2350
+      },
+      "uniform_all": {
+        "demands": 63043,
+        "initial": 25883,
+        "lru": 3801,
+        "lfu": 3784,
+        "offline": 2325
+      },
+      "tv_first": {
+        "demands": 68506,
+        "initial": 23094,
+        "lru": 6123,
+        "lfu": 5988,
+        "offline": 3426
+      },
+      "tv_group": {
+        "demands": 64019,
+        "initial": 23073,
+        "lru": 5844,
+        "lfu": 5720,
+        "offline": 3339
+      },
+      "tv_seven": {
+        "demands": 62829,
+        "initial": 24654,
+        "lru": 5531,
+        "lfu": 5424,
+        "offline": 3258
+      },
+      "tv_capacity": {
+        "demands": 62961,
+        "initial": 27027,
+        "lru": 5475,
+        "lfu": 5390,
+        "offline": 3259
+      },
+      "tv_all": {
+        "demands": 63733,
+        "initial": 31553,
+        "lru": 5240,
+        "lfu": 5192,
+        "offline": 3244
+      }
+    }
+  ],
+  "caveat": "CPU cache simulation on actual layer demands, no prefill or rejected rows. Reset at each span. Initial placement free. Offline has future access."
+}

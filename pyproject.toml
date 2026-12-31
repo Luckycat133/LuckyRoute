@@ -23,5 +23,6 @@ where = ["."]
 include = ["luckyroute*", "moe_hotroute*"]
 
 [tool.pytest.ini_options]
+markers = ["gpu: requires a Metal device and MLX"]
 pythonpath = ["."]
 testpaths = ["tests"]

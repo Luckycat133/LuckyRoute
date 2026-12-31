@@ -1,0 +1,322 @@
+{
+  "model": "DeepSeek-V4.1",
+  "hardware": "Apple M2 Ultra",
+  "schedule": {
+    "start": 147456,
+    "stride": 2048,
+    "spans": 64,
+    "length": 64,
+    "width": 8,
+    "retained": [
+      1,
+      4
+    ],
+    "modes": [
+      "native",
+      "prefix",
+      "whole",
+      "uniform",
+      "whole_uniform",
+      "parallel",
+      "whole_parallel"
+    ],
+    "donor_shift": 64,
+    "tau": 0.2350778579711914,
+    "uniform": 0.41
+  },
+  "native_checks": 7680,
+  "forwards": 1344,
+  "scope": "GPU teacher forcing on equal-length pairs with identical retained tokens. A different suffix is not necessarily a rejected draft. No acceptance or timing.",
+  "boundary": "Score the same original next token at the final retained input in both runs. NLL difference is donor minus original. KL runs from original to donor.",
+  "bootstrap": {
+    "unit": "passage",
+    "seed": 73521,
+    "draws": 10000
+  },
+  "effects": {
+    "1": {
+      "native": {
+        "positions": 64,
+        "layer_positions": 2560,
+        "pre_block_route_changes": 0,
+        "pre_block_max": 0.0,
+        "passages_with_route_change": 0,
+        "first_change_in_recovery": 0,
+        "changed_layer_positions": 0,
+        "changed_proposals": 0,
+        "changed_logits": 0,
+        "changed_top1": 0,
+        "max_logit_difference": 0.0,
+        "max_kl": 0.0,
+        "mean_kl": 0.0,
+        "boundary_nll_difference": 0.0,
+        "boundary_nll_ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "prefix": {
+        "positions": 64,
+        "layer_positions": 2560,
+        "pre_block_route_changes": 0,
+        "pre_block_max": 0.0,
+        "passages_with_route_change": 0,
+        "first_change_in_recovery": 0,
+        "changed_layer_positions": 0,
+        "changed_proposals": 0,
+        "changed_logits": 0,
+        "changed_top1": 0,
+        "max_logit_difference": 0.0,
+        "max_kl": 0.0,
+        "mean_kl": 0.0,
+        "boundary_nll_difference": 0.0,
+        "boundary_nll_ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "whole": {
+        "positions": 64,
+        "layer_positions": 2560,
+        "pre_block_route_changes": 0,
+        "pre_block_max": 0.0,
+        "passages_with_route_change": 64,
+        "first_change_in_recovery": 64,
+        "changed_layer_positions": 1894,
+        "changed_proposals": 1752,
+        "changed_logits": 64,
+        "changed_top1": 9,
+        "max_logit_difference": 10.548648834228516,
+        "max_kl": 1.0274146795272827,
+        "mean_kl": 0.16937404680274426,
+        "boundary_nll_difference": -0.009950075856977492,
+        "boundary_nll_ci95": [
+          -0.18119799135333778,
+          0.13152251985220573
+        ]
+      },
+      "uniform": {
+        "positions": 64,
+        "layer_positions": 2560,
+        "pre_block_route_changes": 0,
+        "pre_block_max": 0.0,
+        "passages_with_route_change": 0,
+        "first_change_in_recovery": 0,
+        "changed_layer_positions": 0,
+        "changed_proposals": 0,
+        "changed_logits": 0,
+        "changed_top1": 0,
+        "max_logit_difference": 0.0,
+        "max_kl": 0.0,
+        "mean_kl": 0.0,
+        "boundary_nll_difference": 0.0,
+        "boundary_nll_ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "whole_uniform": {
+        "positions": 64,
+        "layer_positions": 2560,
+        "pre_block_route_changes": 0,
+        "pre_block_max": 0.0,
+        "passages_with_route_change": 64,
+        "first_change_in_recovery": 64,
+        "changed_layer_positions": 1953,
+        "changed_proposals": 1841,
+        "changed_logits": 64,
+        "changed_top1": 7,
+        "max_logit_difference": 6.904695510864258,
+        "max_kl": 0.20626525580883026,
+        "mean_kl": 0.034866909334823504,
+        "boundary_nll_difference": 0.04271629338529692,
+        "boundary_nll_ci95": [
+          -0.06025335159456517,
+          0.16678242175561023
+        ]
+      },
+      "parallel": {
+        "positions": 64,
+        "layer_positions": 2560,
+        "pre_block_route_changes": 0,
+        "pre_block_max": 0.0,
+        "passages_with_route_change": 0,
+        "first_change_in_recovery": 0,
+        "changed_layer_positions": 0,
+        "changed_proposals": 0,
+        "changed_logits": 0,
+        "changed_top1": 0,
+        "max_logit_difference": 0.0,
+        "max_kl": 0.0,
+        "mean_kl": 0.0,
+        "boundary_nll_difference": 0.0,
+        "boundary_nll_ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "whole_parallel": {
+        "positions": 64,
+        "layer_positions": 2560,
+        "pre_block_route_changes": 0,
+        "pre_block_max": 0.0,
+        "passages_with_route_change": 64,
+        "first_change_in_recovery": 64,
+        "changed_layer_positions": 1890,
+        "changed_proposals": 1540,
+        "changed_logits": 64,
+        "changed_top1": 8,
+        "max_logit_difference": 14.295097351074219,
+        "max_kl": 0.1832500696182251,
+        "mean_kl": 0.03228303429030177,
+        "boundary_nll_difference": 0.08775140621287392,
+        "boundary_nll_ci95": [
+          0.023164201524059538,
+          0.15829231296910393
+        ]
+      }
+    },
+    "4": {
+      "native": {
+        "positions": 256,
+        "layer_positions": 10240,
+        "pre_block_route_changes": 0,
+        "pre_block_max": 0.0,
+        "passages_with_route_change": 0,
+        "first_change_in_recovery": 0,
+        "changed_layer_positions": 0,
+        "changed_proposals": 0,
+        "changed_logits": 0,
+        "changed_top1": 0,
+        "max_logit_difference": 0.0,
+        "max_kl": 0.0,
+        "mean_kl": 0.0,
+        "boundary_nll_difference": 0.0,
+        "boundary_nll_ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "prefix": {
+        "positions": 256,
+        "layer_positions": 10240,
+        "pre_block_route_changes": 0,
+        "pre_block_max": 0.0,
+        "passages_with_route_change": 0,
+        "first_change_in_recovery": 0,
+        "changed_layer_positions": 0,
+        "changed_proposals": 0,
+        "changed_logits": 0,
+        "changed_top1": 0,
+        "max_logit_difference": 0.0,
+        "max_kl": 0.0,
+        "mean_kl": 0.0,
+        "boundary_nll_difference": 0.0,
+        "boundary_nll_ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "whole": {
+        "positions": 256,
+        "layer_positions": 10240,
+        "pre_block_route_changes": 0,
+        "pre_block_max": 0.0,
+        "passages_with_route_change": 64,
+        "first_change_in_recovery": 64,
+        "changed_layer_positions": 7125,
+        "changed_proposals": 6862,
+        "changed_logits": 255,
+        "changed_top1": 29,
+        "max_logit_difference": 15.245162963867188,
+        "max_kl": 1.7181780338287354,
+        "mean_kl": 0.1235463921475457,
+        "boundary_nll_difference": 0.009823768287333223,
+        "boundary_nll_ci95": [
+          -0.21492204028266995,
+          0.22598881437252194
+        ]
+      },
+      "uniform": {
+        "positions": 256,
+        "layer_positions": 10240,
+        "pre_block_route_changes": 0,
+        "pre_block_max": 0.0,
+        "passages_with_route_change": 0,
+        "first_change_in_recovery": 0,
+        "changed_layer_positions": 0,
+        "changed_proposals": 0,
+        "changed_logits": 0,
+        "changed_top1": 0,
+        "max_logit_difference": 0.0,
+        "max_kl": 0.0,
+        "mean_kl": 0.0,
+        "boundary_nll_difference": 0.0,
+        "boundary_nll_ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "whole_uniform": {
+        "positions": 256,
+        "layer_positions": 10240,
+        "pre_block_route_changes": 0,
+        "pre_block_max": 0.0,
+        "passages_with_route_change": 64,
+        "first_change_in_recovery": 64,
+        "changed_layer_positions": 7136,
+        "changed_proposals": 7041,
+        "changed_logits": 255,
+        "changed_top1": 21,
+        "max_logit_difference": 13.005599975585938,
+        "max_kl": 0.5451865792274475,
+        "mean_kl": 0.03151304310267733,
+        "boundary_nll_difference": -0.04787515279522836,
+        "boundary_nll_ci95": [
+          -0.15759314933636687,
+          0.029641724384833878
+        ]
+      },
+      "parallel": {
+        "positions": 256,
+        "layer_positions": 10240,
+        "pre_block_route_changes": 0,
+        "pre_block_max": 0.0,
+        "passages_with_route_change": 0,
+        "first_change_in_recovery": 0,
+        "changed_layer_positions": 0,
+        "changed_proposals": 0,
+        "changed_logits": 0,
+        "changed_top1": 0,
+        "max_logit_difference": 0.0,
+        "max_kl": 0.0,
+        "mean_kl": 0.0,
+        "boundary_nll_difference": 0.0,
+        "boundary_nll_ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "whole_parallel": {
+        "positions": 256,
+        "layer_positions": 10240,
+        "pre_block_route_changes": 0,
+        "pre_block_max": 0.0,
+        "passages_with_route_change": 64,
+        "first_change_in_recovery": 64,
+        "changed_layer_positions": 6842,
+        "changed_proposals": 5883,
+        "changed_logits": 256,
+        "changed_top1": 16,
+        "max_logit_difference": 9.19775390625,
+        "max_kl": 0.7574764490127563,
+        "mean_kl": 0.026855226319867143,
+        "boundary_nll_difference": -5.4135359036422415e-05,
+        "boundary_nll_ci95": [
+          -0.06993854351128377,
+          0.08798618306601895
+        ]
+      }
+    }
+  }
+}

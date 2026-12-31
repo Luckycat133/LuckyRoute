@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
-from luckyroute._omlx_config import _OFF_PROFILES
 from typing import Any, Dict, Optional
 
 from luckyroute._omlx_runtime import HotRouteRuntime
@@ -15,8 +15,19 @@ from luckyroute._omlx_config import (
     ENV_ZERO_SHOT_ONLINE,
     HotRouteConfig,
     PREFILL_BATCH_THRESHOLD,
+    _OFF_PROFILES,
     _env_flag,
 )
+
+
+def _prefill_threshold(override: Optional[int]) -> int:
+    if override is not None:
+        return int(override)
+    raw = os.environ.get(ENV_PREFILL_BYPASS_NB, "").strip()
+    try:
+        return int(raw) if raw else PREFILL_BATCH_THRESHOLD
+    except ValueError as exc:
+        raise ValueError(f"{ENV_PREFILL_BYPASS_NB} must be an integer, got {raw!r}") from exc
 
 
 def build_zero_shot_online_runtime(
@@ -34,6 +45,9 @@ def build_zero_shot_online_runtime(
     lam_miss_init: float = 0.15,
     rebalance_interval: int = 4,
     batch_union: bool = True,
+    *,
+    causal_batch_union: Optional[bool] = None,
+    prefill_bypass_threshold: Optional[int] = None,
 ) -> HotRouteRuntime:
     """Create a Zero-Calibration Online Self-Calibrating HotRouteRuntime with ZERO offline artifacts."""
     cfg = HotRouteConfig(
@@ -41,6 +55,8 @@ def build_zero_shot_online_runtime(
         deltas=[0.0] * int(n_layers),
         use_head2=False,
         batch_union=bool(batch_union),
+        causal_batch_union=_env_flag(ENV_CAUSAL_UNION) if causal_batch_union is None else causal_batch_union,
+        prefill_bypass_threshold=_prefill_threshold(prefill_bypass_threshold),
         caps_resident_fraction=float(resident_fraction),
         model_type=str(model_type),
         model_name=str(model_name),
@@ -153,7 +169,7 @@ def load_profile_runtime(
         head2_weights_path=None if want_zero_shot else resolved_h2,
         batch_union=bool(prof.get("batch_union", want_zero_shot)),
         causal_batch_union=bool(prof.get("causal_batch_union", _env_flag(ENV_CAUSAL_UNION, False))),
-        prefill_bypass_threshold=int(prof.get("prefill_bypass_threshold", int(__import__("os").environ.get(ENV_PREFILL_BYPASS_NB, "16")))),
+        prefill_bypass_threshold=_prefill_threshold(prof.get("prefill_bypass_threshold")),
         spec_anchor_scale=float(prof.get("spec_anchor_scale", 0.85)),
         spec_pos_slope=float(prof.get("spec_pos_slope", 0.15)),
         rank_scales=prof.get("rank_scales"),
@@ -173,5 +189,29 @@ def load_profile_runtime(
         entropy_gate=cfg_entropy_gate,
         zero_shot_online=cfg_zero_shot,
         clique_prefetch=cfg_clique,
+        elastic_k=prof.get("elastic_k"),
+        elastic_k_min_deep=int(prof.get("elastic_k_min_deep", 4)),
+        elastic_shallow_protected_layers=int(prof.get("elastic_shallow_protected_layers", 10)),
+        elastic_lam_ssd=float(prof.get("elastic_lam_ssd", 0.08)),
+        elastic_lam_ram=float(prof.get("elastic_lam_ram", 0.015)),
+        elastic_max_drop_weight=float(prof.get("elastic_max_drop_weight", 0.14)),
     )
+    mass = "max_gate_tv" in prof and mode not in ("off", "prefetch")
+    uniform = "reuse_uniform_delta" in prof and mode not in ("off", "prefetch")
+    if uniform and mass:
+        raise ValueError("reuse_uniform_delta and max_gate_tv are mutually exclusive")
+    if uniform or mass:
+        limit = prof["reuse_uniform_delta" if uniform else "max_gate_tv"]
+    paid = prof.get("credit_paid", False)
+    if type(paid) is not bool or (paid and not mass):
+        raise ValueError("credit_paid must be boolean and requires an active max_gate_tv")
+    if prof.get("logical_residents") is not None:
+        from .logical_routing import FrozenHotRuntime, FrozenMassRuntime
+        ids = prof["logical_residents"]
+        if mass or uniform:
+            return FrozenMassRuntime(cfg, eff_n_layers, ids, threshold=limit, paid=paid, uniform=uniform)
+        return FrozenHotRuntime(cfg, eff_n_layers, ids)
+    if mass or uniform:
+        from .mass_runtime import MassGuardRuntime
+        return MassGuardRuntime(cfg, eff_n_layers, limit, paid=paid, uniform=uniform)
     return HotRouteRuntime(cfg, n_layers=eff_n_layers)

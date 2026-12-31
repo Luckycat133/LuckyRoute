@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from luckyroute.deterministic_cache import (
     DeterministicCacheConfig,
@@ -85,3 +86,101 @@ def test_bit_identical_routing_across_heterogeneous_ssd_speeds() -> None:
     for (i1, w1), (i2, w2), (i3, w3) in zip(hist_gen5, hist_m2u, hist_usb4):
         assert np.array_equal(i1, i2) and np.array_equal(i2, i3)
         assert np.array_equal(w1, w2) and np.array_equal(w2, w3)
+
+
+def test_config_validation_and_numpy_int_support() -> None:
+    cfg = DeterministicCacheConfig(
+        n_layers=np.int64(2),
+        n_experts=np.int64(8),
+        capacities=(np.int64(4), np.int64(3)),
+        max_logical_prefetch_admit=np.int64(1),
+        decay=np.float32(0.9),
+        eviction_policy="lru",
+    )
+    cache = DeterministicLogicalSlotCache(cfg)
+    assert cache.n_layers == 2 and cache.n_experts == 8
+
+    with pytest.raises(ValueError):
+        DeterministicCacheConfig(n_layers=0, n_experts=4, capacities=())
+    with pytest.raises(ValueError):
+        DeterministicCacheConfig(n_layers=2, n_experts=4, capacities=(5, 2))
+    with pytest.raises(ValueError):
+        DeterministicCacheConfig(n_layers=1, n_experts=4, capacities=(0,))
+    with pytest.raises(ValueError):
+        DeterministicCacheConfig(n_layers=1, n_experts=4, capacities=(2,), decay=0.0)
+    with pytest.raises(ValueError):
+        DeterministicCacheConfig(n_layers=1, n_experts=4, capacities=(2,), decay=1.5)
+    with pytest.raises(ValueError):
+        DeterministicCacheConfig(n_layers=1, n_experts=4, capacities=(2,), eviction_policy="fifo")
+    with pytest.raises(ValueError):
+        DeterministicCacheConfig(n_layers=1, n_experts=4, capacities=(True,))
+
+
+def test_initial_hot_validation_and_partial_fill() -> None:
+    cfg = DeterministicCacheConfig(n_layers=1, n_experts=8, capacities=(4,))
+    cache = DeterministicLogicalSlotCache(cfg, initial_hot=[[np.int64(6), np.int32(2)]])
+    assert cache.logical_resident[0][6]
+    assert cache.logical_resident[0][2]
+    assert cache.state_digest() == ((0, 1, 2, 6),)
+
+    with pytest.raises(ValueError):
+        DeterministicLogicalSlotCache(cfg, initial_hot=[[1, 1]])
+    with pytest.raises(ValueError):
+        DeterministicLogicalSlotCache(cfg, initial_hot=[[-1]])
+    with pytest.raises(ValueError):
+        DeterministicLogicalSlotCache(cfg, initial_hot=[[8]])
+    with pytest.raises(ValueError):
+        DeterministicLogicalSlotCache(cfg, initial_hot=[[0, 1, 2, 3, 4]])
+
+
+def test_atomic_rejection_and_stall_completion_semantics() -> None:
+    cfg = DeterministicCacheConfig(
+        n_layers=1,
+        n_experts=8,
+        capacities=(3,),
+        max_logical_prefetch_admit=2,
+    )
+    cache = DeterministicLogicalSlotCache(cfg, initial_hot=[[0, 1, 2]])
+    before_digest = cache.state_digest()
+    before_step = cache.step
+
+    # Oversized unique demand (> capacity) must fail atomically without state mutation
+    with pytest.raises(ValueError):
+        cache.execute_layer_access(0, [0, 1, 2, 3], now_ms=10.0, ssd_fetch_ms=5.0)
+    assert cache.state_digest() == before_digest
+    assert cache.step == before_step
+
+    # Invalid candidate score (NaN) must raise without mutating state
+    with pytest.raises(ValueError):
+        cache.commit_deterministic_prefetch(0, [(float("nan"), 4)], now_ms=10.0, ssd_fetch_ms=5.0)
+
+    # Prefetch sets future completion timestamp; serial miss sum governs stall
+    admitted = cache.commit_deterministic_prefetch(
+        0, [(1.0, 5), (0.9, 4)], now_ms=0.0, ssd_fetch_ms=2.0
+    )
+    assert admitted == [5, 4]
+    misses, stall = cache.execute_layer_access(0, [4, 5, 6], now_ms=0.0, ssd_fetch_ms=3.0)
+    assert misses == 1
+    assert stall == 3.0
+    assert cache.physical_ready_at_ms[0][6] == 3.0
+
+
+@pytest.mark.parametrize("inflight", [0, 7])
+def test_overlapping_prefetch_independent_of_id_and_serial_demand_times(inflight):
+    cfg = DeterministicCacheConfig(1, 8, (4,))
+    cache = DeterministicLogicalSlotCache(cfg, initial_hot=[[1, 2, 3, 4]])
+    cache.commit_deterministic_prefetch(0, [(0.9, inflight)], now_ms=0., ssd_fetch_ms=9.)
+    assert cache.execute_layer_access(0, [inflight, 5, 6, 5], now_ms=1., ssd_fetch_ms=3.) == (2, 8.)
+    assert cache.physical_ready_at_ms[0][5] == 4.
+    assert cache.physical_ready_at_ms[0][6] == 7.
+
+
+@pytest.mark.parametrize("invalid", [-1, True, 8, 1.25])
+def test_bad_expert_in_batch_cannot_mutate_simulation(invalid):
+    cache = DeterministicLogicalSlotCache(DeterministicCacheConfig(1, 8, (4,)))
+    for call, args in ((cache.commit_deterministic_prefetch, [(1., 7), (0., invalid)]),
+                       (cache.execute_layer_access, [5, invalid])):
+        with pytest.raises(ValueError):
+            call(0, args)
+        assert cache.state_digest() == ((0, 1, 2, 3),)
+        assert cache.step == cache.stats.logical_misses == cache.stats.prefetch_admitted == 0

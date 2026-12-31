@@ -1,0 +1,1725 @@
+{
+  "calls": 1033,
+  "contrasts": {
+    "discount": {
+      "change": 12,
+      "fewer": 6,
+      "groups": [
+        8,
+        4,
+        0
+      ],
+      "more": 13,
+      "tied": 2
+    },
+    "free": {
+      "change": 40,
+      "fewer": 7,
+      "groups": [
+        24,
+        2,
+        14
+      ],
+      "more": 12,
+      "tied": 2
+    },
+    "head": {
+      "change": 6,
+      "fewer": 8,
+      "groups": [
+        2,
+        5,
+        -1
+      ],
+      "more": 10,
+      "tied": 3
+    },
+    "reverse": {
+      "change": 18,
+      "fewer": 6,
+      "groups": [
+        14,
+        -3,
+        7
+      ],
+      "more": 9,
+      "tied": 6
+    }
+  },
+  "flags": [
+    35972,
+    0,
+    5348
+  ],
+  "frozen": "c62788ab59b2661b397d1f65a8e66eac38a4333902fcfa88a9b37e0c7375cd74",
+  "limit": 16,
+  "per_request": {
+    "1056": {
+      "calls": 56,
+      "flags": [
+        1957,
+        0,
+        283
+      ],
+      "policies": {
+        "discount": {
+          "area": 871,
+          "favorable": 13,
+          "misses": 691,
+          "opened": 97,
+          "peak": 16,
+          "released": 78,
+          "remaining": 15,
+          "saved": 9,
+          "unfavorable": 4,
+          "within_two": 35,
+          "worst_interval": 1
+        },
+        "fixed": {
+          "area": 878,
+          "favorable": 14,
+          "misses": 687,
+          "opened": 26,
+          "peak": 16,
+          "released": 9,
+          "remaining": 16,
+          "saved": 13,
+          "unfavorable": 1,
+          "within_two": 1,
+          "worst_interval": 1
+        },
+        "free": {
+          "area": 886,
+          "favorable": 15,
+          "misses": 686,
+          "opened": 50,
+          "peak": 16,
+          "released": 33,
+          "remaining": 16,
+          "saved": 14,
+          "unfavorable": 1,
+          "within_two": 9,
+          "worst_interval": 1
+        },
+        "head": {
+          "area": 874,
+          "favorable": 13,
+          "misses": 690,
+          "opened": 68,
+          "peak": 16,
+          "released": 50,
+          "remaining": 15,
+          "saved": 10,
+          "unfavorable": 3,
+          "within_two": 27,
+          "worst_interval": 1
+        },
+        "reverse": {
+          "area": 882,
+          "favorable": 19,
+          "misses": 683,
+          "opened": 61,
+          "peak": 16,
+          "released": 43,
+          "remaining": 16,
+          "saved": 17,
+          "unfavorable": 2,
+          "within_two": 7,
+          "worst_interval": 1
+        }
+      },
+      "reference": 700
+    },
+    "1067": {
+      "calls": 86,
+      "flags": [
+        3436,
+        0,
+        4
+      ],
+      "policies": {
+        "discount": {
+          "area": 1376,
+          "favorable": 36,
+          "misses": 2743,
+          "opened": 97,
+          "peak": 16,
+          "released": 81,
+          "remaining": 16,
+          "saved": 36,
+          "unfavorable": 0,
+          "within_two": 54,
+          "worst_interval": 0
+        },
+        "fixed": {
+          "area": 1376,
+          "favorable": 36,
+          "misses": 2743,
+          "opened": 22,
+          "peak": 16,
+          "released": 6,
+          "remaining": 16,
+          "saved": 36,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        },
+        "free": {
+          "area": 1376,
+          "favorable": 34,
+          "misses": 2745,
+          "opened": 22,
+          "peak": 16,
+          "released": 6,
+          "remaining": 16,
+          "saved": 34,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        },
+        "head": {
+          "area": 1376,
+          "favorable": 35,
+          "misses": 2744,
+          "opened": 49,
+          "peak": 16,
+          "released": 33,
+          "remaining": 16,
+          "saved": 35,
+          "unfavorable": 0,
+          "within_two": 18,
+          "worst_interval": 0
+        },
+        "reverse": {
+          "area": 1376,
+          "favorable": 36,
+          "misses": 2743,
+          "opened": 68,
+          "peak": 16,
+          "released": 52,
+          "remaining": 16,
+          "saved": 36,
+          "unfavorable": 0,
+          "within_two": 16,
+          "worst_interval": 0
+        }
+      },
+      "reference": 2779
+    },
+    "1092": {
+      "calls": 48,
+      "flags": [
+        1894,
+        0,
+        26
+      ],
+      "policies": {
+        "discount": {
+          "area": 756,
+          "favorable": 15,
+          "misses": 1278,
+          "opened": 226,
+          "peak": 16,
+          "released": 209,
+          "remaining": 15,
+          "saved": 13,
+          "unfavorable": 2,
+          "within_two": 122,
+          "worst_interval": 2
+        },
+        "fixed": {
+          "area": 763,
+          "favorable": 16,
+          "misses": 1277,
+          "opened": 41,
+          "peak": 16,
+          "released": 23,
+          "remaining": 16,
+          "saved": 14,
+          "unfavorable": 2,
+          "within_two": 3,
+          "worst_interval": 1
+        },
+        "free": {
+          "area": 768,
+          "favorable": 13,
+          "misses": 1278,
+          "opened": 34,
+          "peak": 16,
+          "released": 18,
+          "remaining": 16,
+          "saved": 13,
+          "unfavorable": 0,
+          "within_two": 2,
+          "worst_interval": 0
+        },
+        "head": {
+          "area": 762,
+          "favorable": 15,
+          "misses": 1277,
+          "opened": 111,
+          "peak": 16,
+          "released": 94,
+          "remaining": 16,
+          "saved": 14,
+          "unfavorable": 1,
+          "within_two": 51,
+          "worst_interval": 1
+        },
+        "reverse": {
+          "area": 766,
+          "favorable": 15,
+          "misses": 1277,
+          "opened": 107,
+          "peak": 16,
+          "released": 90,
+          "remaining": 16,
+          "saved": 14,
+          "unfavorable": 1,
+          "within_two": 11,
+          "worst_interval": 1
+        }
+      },
+      "reference": 1291
+    },
+    "1128": {
+      "calls": 32,
+      "flags": [
+        1245,
+        0,
+        35
+      ],
+      "policies": {
+        "discount": {
+          "area": 505,
+          "favorable": 14,
+          "misses": 606,
+          "opened": 125,
+          "peak": 16,
+          "released": 107,
+          "remaining": 16,
+          "saved": 12,
+          "unfavorable": 2,
+          "within_two": 63,
+          "worst_interval": 2
+        },
+        "fixed": {
+          "area": 508,
+          "favorable": 13,
+          "misses": 605,
+          "opened": 30,
+          "peak": 16,
+          "released": 14,
+          "remaining": 16,
+          "saved": 13,
+          "unfavorable": 0,
+          "within_two": 4,
+          "worst_interval": 0
+        },
+        "free": {
+          "area": 512,
+          "favorable": 7,
+          "misses": 611,
+          "opened": 24,
+          "peak": 16,
+          "released": 8,
+          "remaining": 16,
+          "saved": 7,
+          "unfavorable": 0,
+          "within_two": 2,
+          "worst_interval": 0
+        },
+        "head": {
+          "area": 507,
+          "favorable": 13,
+          "misses": 607,
+          "opened": 93,
+          "peak": 16,
+          "released": 75,
+          "remaining": 16,
+          "saved": 11,
+          "unfavorable": 2,
+          "within_two": 44,
+          "worst_interval": 2
+        },
+        "reverse": {
+          "area": 501,
+          "favorable": 13,
+          "misses": 608,
+          "opened": 68,
+          "peak": 16,
+          "released": 50,
+          "remaining": 15,
+          "saved": 10,
+          "unfavorable": 3,
+          "within_two": 18,
+          "worst_interval": 1
+        }
+      },
+      "reference": 618
+    },
+    "1222": {
+      "calls": 26,
+      "flags": [
+        944,
+        0,
+        96
+      ],
+      "policies": {
+        "discount": {
+          "area": 378,
+          "favorable": 7,
+          "misses": 282,
+          "opened": 51,
+          "peak": 16,
+          "released": 35,
+          "remaining": 16,
+          "saved": 7,
+          "unfavorable": 0,
+          "within_two": 10,
+          "worst_interval": 0
+        },
+        "fixed": {
+          "area": 372,
+          "favorable": 8,
+          "misses": 281,
+          "opened": 17,
+          "peak": 16,
+          "released": 1,
+          "remaining": 16,
+          "saved": 8,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        },
+        "free": {
+          "area": 412,
+          "favorable": 4,
+          "misses": 286,
+          "opened": 24,
+          "peak": 16,
+          "released": 7,
+          "remaining": 16,
+          "saved": 3,
+          "unfavorable": 1,
+          "within_two": 0,
+          "worst_interval": 1
+        },
+        "head": {
+          "area": 378,
+          "favorable": 7,
+          "misses": 282,
+          "opened": 43,
+          "peak": 16,
+          "released": 27,
+          "remaining": 16,
+          "saved": 7,
+          "unfavorable": 0,
+          "within_two": 9,
+          "worst_interval": 0
+        },
+        "reverse": {
+          "area": 383,
+          "favorable": 7,
+          "misses": 284,
+          "opened": 36,
+          "peak": 16,
+          "released": 18,
+          "remaining": 16,
+          "saved": 5,
+          "unfavorable": 2,
+          "within_two": 1,
+          "worst_interval": 1
+        }
+      },
+      "reference": 289
+    },
+    "1264": {
+      "calls": 78,
+      "flags": [
+        2100,
+        0,
+        1020
+      ],
+      "policies": {
+        "discount": {
+          "area": 1225,
+          "favorable": 24,
+          "misses": 954,
+          "opened": 103,
+          "peak": 16,
+          "released": 87,
+          "remaining": 16,
+          "saved": 24,
+          "unfavorable": 0,
+          "within_two": 35,
+          "worst_interval": 0
+        },
+        "fixed": {
+          "area": 1214,
+          "favorable": 17,
+          "misses": 962,
+          "opened": 34,
+          "peak": 16,
+          "released": 17,
+          "remaining": 16,
+          "saved": 16,
+          "unfavorable": 1,
+          "within_two": 0,
+          "worst_interval": 1
+        },
+        "free": {
+          "area": 1233,
+          "favorable": 18,
+          "misses": 962,
+          "opened": 74,
+          "peak": 16,
+          "released": 56,
+          "remaining": 16,
+          "saved": 16,
+          "unfavorable": 2,
+          "within_two": 10,
+          "worst_interval": 1
+        },
+        "head": {
+          "area": 1224,
+          "favorable": 24,
+          "misses": 954,
+          "opened": 96,
+          "peak": 16,
+          "released": 80,
+          "remaining": 16,
+          "saved": 24,
+          "unfavorable": 0,
+          "within_two": 33,
+          "worst_interval": 0
+        },
+        "reverse": {
+          "area": 1221,
+          "favorable": 18,
+          "misses": 961,
+          "opened": 60,
+          "peak": 16,
+          "released": 43,
+          "remaining": 16,
+          "saved": 17,
+          "unfavorable": 1,
+          "within_two": 6,
+          "worst_interval": 1
+        }
+      },
+      "reference": 978
+    },
+    "1296": {
+      "calls": 22,
+      "flags": [
+        851,
+        0,
+        29
+      ],
+      "policies": {
+        "discount": {
+          "area": 325,
+          "favorable": 3,
+          "misses": 301,
+          "opened": 69,
+          "peak": 16,
+          "released": 52,
+          "remaining": 16,
+          "saved": 2,
+          "unfavorable": 1,
+          "within_two": 25,
+          "worst_interval": 1
+        },
+        "fixed": {
+          "area": 327,
+          "favorable": 5,
+          "misses": 298,
+          "opened": 16,
+          "peak": 16,
+          "released": 0,
+          "remaining": 16,
+          "saved": 5,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        },
+        "free": {
+          "area": 348,
+          "favorable": 2,
+          "misses": 302,
+          "opened": 25,
+          "peak": 16,
+          "released": 8,
+          "remaining": 16,
+          "saved": 1,
+          "unfavorable": 1,
+          "within_two": 0,
+          "worst_interval": 1
+        },
+        "head": {
+          "area": 325,
+          "favorable": 4,
+          "misses": 300,
+          "opened": 58,
+          "peak": 16,
+          "released": 41,
+          "remaining": 16,
+          "saved": 3,
+          "unfavorable": 1,
+          "within_two": 23,
+          "worst_interval": 1
+        },
+        "reverse": {
+          "area": 330,
+          "favorable": 5,
+          "misses": 298,
+          "opened": 36,
+          "peak": 16,
+          "released": 20,
+          "remaining": 16,
+          "saved": 5,
+          "unfavorable": 0,
+          "within_two": 3,
+          "worst_interval": 0
+        }
+      },
+      "reference": 303
+    },
+    "327": {
+      "calls": 30,
+      "flags": [
+        1156,
+        0,
+        44
+      ],
+      "policies": {
+        "discount": {
+          "area": 465,
+          "favorable": 10,
+          "misses": 718,
+          "opened": 133,
+          "peak": 16,
+          "released": 115,
+          "remaining": 16,
+          "saved": 8,
+          "unfavorable": 2,
+          "within_two": 67,
+          "worst_interval": 1
+        },
+        "fixed": {
+          "area": 448,
+          "favorable": 13,
+          "misses": 714,
+          "opened": 31,
+          "peak": 16,
+          "released": 14,
+          "remaining": 16,
+          "saved": 12,
+          "unfavorable": 1,
+          "within_two": 1,
+          "worst_interval": 1
+        },
+        "free": {
+          "area": 480,
+          "favorable": 8,
+          "misses": 718,
+          "opened": 25,
+          "peak": 16,
+          "released": 9,
+          "remaining": 16,
+          "saved": 8,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        },
+        "head": {
+          "area": 465,
+          "favorable": 9,
+          "misses": 719,
+          "opened": 103,
+          "peak": 16,
+          "released": 85,
+          "remaining": 16,
+          "saved": 7,
+          "unfavorable": 2,
+          "within_two": 56,
+          "worst_interval": 1
+        },
+        "reverse": {
+          "area": 466,
+          "favorable": 11,
+          "misses": 717,
+          "opened": 64,
+          "peak": 16,
+          "released": 46,
+          "remaining": 16,
+          "saved": 9,
+          "unfavorable": 2,
+          "within_two": 8,
+          "worst_interval": 2
+        }
+      },
+      "reference": 726
+    },
+    "347": {
+      "calls": 22,
+      "flags": [
+        862,
+        0,
+        18
+      ],
+      "policies": {
+        "discount": {
+          "area": 349,
+          "favorable": 6,
+          "misses": 704,
+          "opened": 123,
+          "peak": 16,
+          "released": 107,
+          "remaining": 16,
+          "saved": 6,
+          "unfavorable": 0,
+          "within_two": 67,
+          "worst_interval": 0
+        },
+        "fixed": {
+          "area": 352,
+          "favorable": 9,
+          "misses": 701,
+          "opened": 18,
+          "peak": 16,
+          "released": 2,
+          "remaining": 16,
+          "saved": 9,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        },
+        "free": {
+          "area": 352,
+          "favorable": 6,
+          "misses": 704,
+          "opened": 19,
+          "peak": 16,
+          "released": 3,
+          "remaining": 16,
+          "saved": 6,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        },
+        "head": {
+          "area": 349,
+          "favorable": 6,
+          "misses": 704,
+          "opened": 84,
+          "peak": 16,
+          "released": 68,
+          "remaining": 16,
+          "saved": 6,
+          "unfavorable": 0,
+          "within_two": 49,
+          "worst_interval": 0
+        },
+        "reverse": {
+          "area": 352,
+          "favorable": 7,
+          "misses": 703,
+          "opened": 63,
+          "peak": 16,
+          "released": 47,
+          "remaining": 16,
+          "saved": 7,
+          "unfavorable": 0,
+          "within_two": 8,
+          "worst_interval": 0
+        }
+      },
+      "reference": 710
+    },
+    "348": {
+      "calls": 40,
+      "flags": [
+        1501,
+        0,
+        99
+      ],
+      "policies": {
+        "discount": {
+          "area": 630,
+          "favorable": 8,
+          "misses": 601,
+          "opened": 90,
+          "peak": 16,
+          "released": 73,
+          "remaining": 16,
+          "saved": 7,
+          "unfavorable": 1,
+          "within_two": 36,
+          "worst_interval": 1
+        },
+        "fixed": {
+          "area": 627,
+          "favorable": 10,
+          "misses": 598,
+          "opened": 19,
+          "peak": 16,
+          "released": 3,
+          "remaining": 16,
+          "saved": 10,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        },
+        "free": {
+          "area": 634,
+          "favorable": 3,
+          "misses": 606,
+          "opened": 26,
+          "peak": 16,
+          "released": 9,
+          "remaining": 16,
+          "saved": 2,
+          "unfavorable": 1,
+          "within_two": 0,
+          "worst_interval": 1
+        },
+        "head": {
+          "area": 631,
+          "favorable": 11,
+          "misses": 597,
+          "opened": 49,
+          "peak": 16,
+          "released": 33,
+          "remaining": 16,
+          "saved": 11,
+          "unfavorable": 0,
+          "within_two": 19,
+          "worst_interval": 0
+        },
+        "reverse": {
+          "area": 628,
+          "favorable": 5,
+          "misses": 605,
+          "opened": 57,
+          "peak": 16,
+          "released": 39,
+          "remaining": 16,
+          "saved": 3,
+          "unfavorable": 2,
+          "within_two": 3,
+          "worst_interval": 1
+        }
+      },
+      "reference": 608
+    },
+    "380": {
+      "calls": 159,
+      "flags": [
+        5315,
+        0,
+        1045
+      ],
+      "policies": {
+        "discount": {
+          "area": 2495,
+          "favorable": 28,
+          "misses": 1556,
+          "opened": 151,
+          "peak": 16,
+          "released": 131,
+          "remaining": 16,
+          "saved": 24,
+          "unfavorable": 4,
+          "within_two": 43,
+          "worst_interval": 1
+        },
+        "fixed": {
+          "area": 2466,
+          "favorable": 23,
+          "misses": 1560,
+          "opened": 45,
+          "peak": 16,
+          "released": 26,
+          "remaining": 16,
+          "saved": 20,
+          "unfavorable": 3,
+          "within_two": 1,
+          "worst_interval": 1
+        },
+        "free": {
+          "area": 2499,
+          "favorable": 26,
+          "misses": 1558,
+          "opened": 82,
+          "peak": 16,
+          "released": 63,
+          "remaining": 15,
+          "saved": 22,
+          "unfavorable": 4,
+          "within_two": 9,
+          "worst_interval": 2
+        },
+        "head": {
+          "area": 2509,
+          "favorable": 28,
+          "misses": 1555,
+          "opened": 109,
+          "peak": 16,
+          "released": 90,
+          "remaining": 16,
+          "saved": 25,
+          "unfavorable": 3,
+          "within_two": 33,
+          "worst_interval": 1
+        },
+        "reverse": {
+          "area": 2514,
+          "favorable": 24,
+          "misses": 1559,
+          "opened": 91,
+          "peak": 16,
+          "released": 72,
+          "remaining": 16,
+          "saved": 21,
+          "unfavorable": 3,
+          "within_two": 7,
+          "worst_interval": 2
+        }
+      },
+      "reference": 1580
+    },
+    "424": {
+      "calls": 22,
+      "flags": [
+        778,
+        0,
+        102
+      ],
+      "policies": {
+        "discount": {
+          "area": 339,
+          "favorable": 4,
+          "misses": 300,
+          "opened": 73,
+          "peak": 16,
+          "released": 58,
+          "remaining": 15,
+          "saved": 4,
+          "unfavorable": 0,
+          "within_two": 31,
+          "worst_interval": 0
+        },
+        "fixed": {
+          "area": 328,
+          "favorable": 3,
+          "misses": 301,
+          "opened": 20,
+          "peak": 16,
+          "released": 4,
+          "remaining": 16,
+          "saved": 3,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        },
+        "free": {
+          "area": 349,
+          "favorable": 5,
+          "misses": 299,
+          "opened": 27,
+          "peak": 16,
+          "released": 11,
+          "remaining": 16,
+          "saved": 5,
+          "unfavorable": 0,
+          "within_two": 1,
+          "worst_interval": 0
+        },
+        "head": {
+          "area": 339,
+          "favorable": 4,
+          "misses": 300,
+          "opened": 65,
+          "peak": 16,
+          "released": 50,
+          "remaining": 15,
+          "saved": 4,
+          "unfavorable": 0,
+          "within_two": 28,
+          "worst_interval": 0
+        },
+        "reverse": {
+          "area": 334,
+          "favorable": 4,
+          "misses": 300,
+          "opened": 34,
+          "peak": 16,
+          "released": 18,
+          "remaining": 16,
+          "saved": 4,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        }
+      },
+      "reference": 304
+    },
+    "467": {
+      "calls": 38,
+      "flags": [
+        1005,
+        0,
+        515
+      ],
+      "policies": {
+        "discount": {
+          "area": 597,
+          "favorable": 12,
+          "misses": 589,
+          "opened": 118,
+          "peak": 16,
+          "released": 101,
+          "remaining": 16,
+          "saved": 11,
+          "unfavorable": 1,
+          "within_two": 56,
+          "worst_interval": 1
+        },
+        "fixed": {
+          "area": 591,
+          "favorable": 7,
+          "misses": 593,
+          "opened": 28,
+          "peak": 16,
+          "released": 12,
+          "remaining": 16,
+          "saved": 7,
+          "unfavorable": 0,
+          "within_two": 2,
+          "worst_interval": 0
+        },
+        "free": {
+          "area": 608,
+          "favorable": 13,
+          "misses": 587,
+          "opened": 42,
+          "peak": 16,
+          "released": 26,
+          "remaining": 16,
+          "saved": 13,
+          "unfavorable": 0,
+          "within_two": 2,
+          "worst_interval": 0
+        },
+        "head": {
+          "area": 594,
+          "favorable": 11,
+          "misses": 589,
+          "opened": 73,
+          "peak": 16,
+          "released": 57,
+          "remaining": 16,
+          "saved": 11,
+          "unfavorable": 0,
+          "within_two": 32,
+          "worst_interval": 0
+        },
+        "reverse": {
+          "area": 596,
+          "favorable": 14,
+          "misses": 588,
+          "opened": 56,
+          "peak": 16,
+          "released": 38,
+          "remaining": 16,
+          "saved": 12,
+          "unfavorable": 2,
+          "within_two": 3,
+          "worst_interval": 1
+        }
+      },
+      "reference": 600
+    },
+    "522": {
+      "calls": 36,
+      "flags": [
+        1440,
+        0,
+        0
+      ],
+      "policies": {
+        "discount": {
+          "area": 576,
+          "favorable": 19,
+          "misses": 2047,
+          "opened": 64,
+          "peak": 16,
+          "released": 48,
+          "remaining": 16,
+          "saved": 19,
+          "unfavorable": 0,
+          "within_two": 32,
+          "worst_interval": 0
+        },
+        "fixed": {
+          "area": 576,
+          "favorable": 20,
+          "misses": 2046,
+          "opened": 21,
+          "peak": 16,
+          "released": 5,
+          "remaining": 16,
+          "saved": 20,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        },
+        "free": {
+          "area": 576,
+          "favorable": 20,
+          "misses": 2046,
+          "opened": 20,
+          "peak": 16,
+          "released": 4,
+          "remaining": 16,
+          "saved": 20,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        },
+        "head": {
+          "area": 576,
+          "favorable": 20,
+          "misses": 2046,
+          "opened": 36,
+          "peak": 16,
+          "released": 20,
+          "remaining": 16,
+          "saved": 20,
+          "unfavorable": 0,
+          "within_two": 13,
+          "worst_interval": 0
+        },
+        "reverse": {
+          "area": 576,
+          "favorable": 20,
+          "misses": 2046,
+          "opened": 50,
+          "peak": 16,
+          "released": 34,
+          "remaining": 16,
+          "saved": 20,
+          "unfavorable": 0,
+          "within_two": 11,
+          "worst_interval": 0
+        }
+      },
+      "reference": 2066
+    },
+    "801": {
+      "calls": 33,
+      "flags": [
+        957,
+        0,
+        363
+      ],
+      "policies": {
+        "discount": {
+          "area": 509,
+          "favorable": 8,
+          "misses": 383,
+          "opened": 60,
+          "peak": 16,
+          "released": 44,
+          "remaining": 16,
+          "saved": 8,
+          "unfavorable": 0,
+          "within_two": 17,
+          "worst_interval": 0
+        },
+        "fixed": {
+          "area": 490,
+          "favorable": 7,
+          "misses": 385,
+          "opened": 23,
+          "peak": 16,
+          "released": 6,
+          "remaining": 16,
+          "saved": 6,
+          "unfavorable": 1,
+          "within_two": 0,
+          "worst_interval": 1
+        },
+        "free": {
+          "area": 523,
+          "favorable": 7,
+          "misses": 384,
+          "opened": 27,
+          "peak": 16,
+          "released": 11,
+          "remaining": 16,
+          "saved": 7,
+          "unfavorable": 0,
+          "within_two": 2,
+          "worst_interval": 0
+        },
+        "head": {
+          "area": 509,
+          "favorable": 8,
+          "misses": 383,
+          "opened": 58,
+          "peak": 16,
+          "released": 42,
+          "remaining": 16,
+          "saved": 8,
+          "unfavorable": 0,
+          "within_two": 17,
+          "worst_interval": 0
+        },
+        "reverse": {
+          "area": 510,
+          "favorable": 8,
+          "misses": 383,
+          "opened": 38,
+          "peak": 16,
+          "released": 22,
+          "remaining": 16,
+          "saved": 8,
+          "unfavorable": 0,
+          "within_two": 1,
+          "worst_interval": 0
+        }
+      },
+      "reference": 391
+    },
+    "814": {
+      "calls": 88,
+      "flags": [
+        2908,
+        0,
+        612
+      ],
+      "policies": {
+        "discount": {
+          "area": 1394,
+          "favorable": 27,
+          "misses": 1138,
+          "opened": 201,
+          "peak": 16,
+          "released": 182,
+          "remaining": 16,
+          "saved": 24,
+          "unfavorable": 3,
+          "within_two": 75,
+          "worst_interval": 1
+        },
+        "fixed": {
+          "area": 1387,
+          "favorable": 29,
+          "misses": 1134,
+          "opened": 30,
+          "peak": 16,
+          "released": 13,
+          "remaining": 16,
+          "saved": 28,
+          "unfavorable": 1,
+          "within_two": 3,
+          "worst_interval": 1
+        },
+        "free": {
+          "area": 1403,
+          "favorable": 16,
+          "misses": 1148,
+          "opened": 49,
+          "peak": 16,
+          "released": 32,
+          "remaining": 15,
+          "saved": 14,
+          "unfavorable": 2,
+          "within_two": 4,
+          "worst_interval": 1
+        },
+        "head": {
+          "area": 1394,
+          "favorable": 20,
+          "misses": 1144,
+          "opened": 137,
+          "peak": 16,
+          "released": 119,
+          "remaining": 16,
+          "saved": 18,
+          "unfavorable": 2,
+          "within_two": 50,
+          "worst_interval": 1
+        },
+        "reverse": {
+          "area": 1397,
+          "favorable": 21,
+          "misses": 1142,
+          "opened": 78,
+          "peak": 16,
+          "released": 61,
+          "remaining": 16,
+          "saved": 20,
+          "unfavorable": 1,
+          "within_two": 7,
+          "worst_interval": 1
+        }
+      },
+      "reference": 1162
+    },
+    "840": {
+      "calls": 47,
+      "flags": [
+        1735,
+        0,
+        145
+      ],
+      "policies": {
+        "discount": {
+          "area": 722,
+          "favorable": 11,
+          "misses": 635,
+          "opened": 87,
+          "peak": 16,
+          "released": 71,
+          "remaining": 16,
+          "saved": 11,
+          "unfavorable": 0,
+          "within_two": 36,
+          "worst_interval": 0
+        },
+        "fixed": {
+          "area": 712,
+          "favorable": 10,
+          "misses": 636,
+          "opened": 21,
+          "peak": 16,
+          "released": 5,
+          "remaining": 16,
+          "saved": 10,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        },
+        "free": {
+          "area": 746,
+          "favorable": 12,
+          "misses": 634,
+          "opened": 36,
+          "peak": 16,
+          "released": 20,
+          "remaining": 16,
+          "saved": 12,
+          "unfavorable": 0,
+          "within_two": 2,
+          "worst_interval": 0
+        },
+        "head": {
+          "area": 721,
+          "favorable": 11,
+          "misses": 635,
+          "opened": 59,
+          "peak": 16,
+          "released": 43,
+          "remaining": 16,
+          "saved": 11,
+          "unfavorable": 0,
+          "within_two": 25,
+          "worst_interval": 0
+        },
+        "reverse": {
+          "area": 718,
+          "favorable": 11,
+          "misses": 636,
+          "opened": 50,
+          "peak": 16,
+          "released": 33,
+          "remaining": 16,
+          "saved": 10,
+          "unfavorable": 1,
+          "within_two": 6,
+          "worst_interval": 1
+        }
+      },
+      "reference": 646
+    },
+    "863": {
+      "calls": 33,
+      "flags": [
+        1036,
+        0,
+        284
+      ],
+      "policies": {
+        "discount": {
+          "area": 517,
+          "favorable": 13,
+          "misses": 542,
+          "opened": 92,
+          "peak": 16,
+          "released": 74,
+          "remaining": 16,
+          "saved": 11,
+          "unfavorable": 2,
+          "within_two": 50,
+          "worst_interval": 1
+        },
+        "fixed": {
+          "area": 517,
+          "favorable": 11,
+          "misses": 542,
+          "opened": 20,
+          "peak": 16,
+          "released": 4,
+          "remaining": 16,
+          "saved": 11,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        },
+        "free": {
+          "area": 528,
+          "favorable": 9,
+          "misses": 544,
+          "opened": 33,
+          "peak": 16,
+          "released": 17,
+          "remaining": 16,
+          "saved": 9,
+          "unfavorable": 0,
+          "within_two": 4,
+          "worst_interval": 0
+        },
+        "head": {
+          "area": 523,
+          "favorable": 12,
+          "misses": 542,
+          "opened": 86,
+          "peak": 16,
+          "released": 69,
+          "remaining": 16,
+          "saved": 11,
+          "unfavorable": 1,
+          "within_two": 44,
+          "worst_interval": 0
+        },
+        "reverse": {
+          "area": 522,
+          "favorable": 10,
+          "misses": 543,
+          "opened": 45,
+          "peak": 16,
+          "released": 29,
+          "remaining": 16,
+          "saved": 10,
+          "unfavorable": 0,
+          "within_two": 7,
+          "worst_interval": 0
+        }
+      },
+      "reference": 553
+    },
+    "913": {
+      "calls": 28,
+      "flags": [
+        1004,
+        0,
+        116
+      ],
+      "policies": {
+        "discount": {
+          "area": 423,
+          "favorable": 5,
+          "misses": 477,
+          "opened": 87,
+          "peak": 16,
+          "released": 72,
+          "remaining": 15,
+          "saved": 5,
+          "unfavorable": 0,
+          "within_two": 38,
+          "worst_interval": 0
+        },
+        "fixed": {
+          "area": 392,
+          "favorable": 7,
+          "misses": 475,
+          "opened": 19,
+          "peak": 16,
+          "released": 3,
+          "remaining": 16,
+          "saved": 7,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        },
+        "free": {
+          "area": 443,
+          "favorable": 2,
+          "misses": 480,
+          "opened": 21,
+          "peak": 16,
+          "released": 5,
+          "remaining": 16,
+          "saved": 2,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        },
+        "head": {
+          "area": 423,
+          "favorable": 5,
+          "misses": 477,
+          "opened": 72,
+          "peak": 16,
+          "released": 57,
+          "remaining": 15,
+          "saved": 5,
+          "unfavorable": 0,
+          "within_two": 35,
+          "worst_interval": 0
+        },
+        "reverse": {
+          "area": 417,
+          "favorable": 6,
+          "misses": 477,
+          "opened": 45,
+          "peak": 16,
+          "released": 29,
+          "remaining": 15,
+          "saved": 5,
+          "unfavorable": 1,
+          "within_two": 2,
+          "worst_interval": 1
+        }
+      },
+      "reference": 482
+    },
+    "956": {
+      "calls": 65,
+      "flags": [
+        2088,
+        0,
+        512
+      ],
+      "policies": {
+        "discount": {
+          "area": 1004,
+          "favorable": 11,
+          "misses": 852,
+          "opened": 139,
+          "peak": 16,
+          "released": 123,
+          "remaining": 14,
+          "saved": 9,
+          "unfavorable": 2,
+          "within_two": 62,
+          "worst_interval": 2
+        },
+        "fixed": {
+          "area": 1012,
+          "favorable": 10,
+          "misses": 851,
+          "opened": 30,
+          "peak": 16,
+          "released": 14,
+          "remaining": 16,
+          "saved": 10,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        },
+        "free": {
+          "area": 1018,
+          "favorable": 11,
+          "misses": 853,
+          "opened": 59,
+          "peak": 16,
+          "released": 42,
+          "remaining": 14,
+          "saved": 8,
+          "unfavorable": 3,
+          "within_two": 8,
+          "worst_interval": 2
+        },
+        "head": {
+          "area": 1018,
+          "favorable": 14,
+          "misses": 849,
+          "opened": 108,
+          "peak": 16,
+          "released": 91,
+          "remaining": 15,
+          "saved": 12,
+          "unfavorable": 2,
+          "within_two": 40,
+          "worst_interval": 1
+        },
+        "reverse": {
+          "area": 1013,
+          "favorable": 12,
+          "misses": 851,
+          "opened": 73,
+          "peak": 16,
+          "released": 55,
+          "remaining": 16,
+          "saved": 10,
+          "unfavorable": 2,
+          "within_two": 7,
+          "worst_interval": 1
+        }
+      },
+      "reference": 861
+    },
+    "961": {
+      "calls": 44,
+      "flags": [
+        1760,
+        0,
+        0
+      ],
+      "policies": {
+        "discount": {
+          "area": 704,
+          "favorable": 31,
+          "misses": 2502,
+          "opened": 78,
+          "peak": 16,
+          "released": 61,
+          "remaining": 16,
+          "saved": 30,
+          "unfavorable": 1,
+          "within_two": 39,
+          "worst_interval": 1
+        },
+        "fixed": {
+          "area": 704,
+          "favorable": 34,
+          "misses": 2498,
+          "opened": 23,
+          "peak": 16,
+          "released": 7,
+          "remaining": 16,
+          "saved": 34,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        },
+        "free": {
+          "area": 704,
+          "favorable": 36,
+          "misses": 2496,
+          "opened": 22,
+          "peak": 16,
+          "released": 6,
+          "remaining": 16,
+          "saved": 36,
+          "unfavorable": 0,
+          "within_two": 0,
+          "worst_interval": 0
+        },
+        "head": {
+          "area": 704,
+          "favorable": 33,
+          "misses": 2499,
+          "opened": 41,
+          "peak": 16,
+          "released": 25,
+          "remaining": 16,
+          "saved": 33,
+          "unfavorable": 0,
+          "within_two": 15,
+          "worst_interval": 0
+        },
+        "reverse": {
+          "area": 704,
+          "favorable": 32,
+          "misses": 2501,
+          "opened": 67,
+          "peak": 16,
+          "released": 50,
+          "remaining": 16,
+          "saved": 31,
+          "unfavorable": 1,
+          "within_two": 15,
+          "worst_interval": 1
+        }
+      },
+      "reference": 2532
+    }
+  },
+  "pilot": false,
+  "primary": "CPU replay on one measured ordinary trajectory per question. Verifier misses under a rank discount minus fixed, including rejected work. Limit 16 per question. No timing, prefill, accuracy or end-to-end inference.",
+  "questions": 21,
+  "reference": 20179,
+  "totals": {
+    "discount": {
+      "area": 16160,
+      "favorable": 305,
+      "misses": 19899,
+      "opened": 2264,
+      "peak": 16,
+      "released": 1909,
+      "remaining": 330,
+      "saved": 280,
+      "unfavorable": 25,
+      "within_two": 993,
+      "worst_interval": 2
+    },
+    "fixed": {
+      "area": 16040,
+      "favorable": 302,
+      "misses": 19887,
+      "opened": 534,
+      "peak": 16,
+      "released": 188,
+      "remaining": 336,
+      "saved": 292,
+      "unfavorable": 10,
+      "within_two": 15,
+      "worst_interval": 1
+    },
+    "free": {
+      "area": 16398,
+      "favorable": 267,
+      "misses": 19927,
+      "opened": 741,
+      "peak": 16,
+      "released": 394,
+      "remaining": 332,
+      "saved": 252,
+      "unfavorable": 15,
+      "within_two": 55,
+      "worst_interval": 2
+    },
+    "head": {
+      "area": 16201,
+      "favorable": 303,
+      "misses": 19893,
+      "opened": 1598,
+      "peak": 16,
+      "released": 1249,
+      "remaining": 332,
+      "saved": 286,
+      "unfavorable": 17,
+      "within_two": 661,
+      "worst_interval": 2
+    },
+    "reverse": {
+      "area": 16206,
+      "favorable": 298,
+      "misses": 19905,
+      "opened": 1247,
+      "peak": 16,
+      "released": 889,
+      "remaining": 334,
+      "saved": 274,
+      "unfavorable": 24,
+      "within_two": 147,
+      "worst_interval": 2
+    }
+  }
+}

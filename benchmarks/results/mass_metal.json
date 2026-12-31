@@ -1,0 +1,13 @@
+{
+  "credit_paid": false,
+  "uniform_reuse": false,
+  "device": "Apple M2 Ultra",
+  "seed": 910,
+  "cases": 753,
+  "positions": 5105,
+  "ids_equal_numpy": true,
+  "weights_bitwise_equal_on_matched_ids": true,
+  "reference": "existing fused kernel with only oracle IDs eligible",
+  "peak_mlx_bytes": 140136,
+  "module_sha256": "c59d26426444382fa02f5f47044fba724c08305522c530fbd18189511d10247e"
+}

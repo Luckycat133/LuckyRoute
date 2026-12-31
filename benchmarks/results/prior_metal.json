@@ -1,0 +1,24 @@
+{
+  "device": "Apple M2 Ultra",
+  "seed": 4603,
+  "cases": 13824,
+  "positions": 62208,
+  "commits": 25344,
+  "strided": 2016,
+  "changed_positions": 1936,
+  "different_from_reset": 996,
+  "peak_mlx_bytes": 143000,
+  "ordered_ids_match_numpy": true,
+  "proposals_match_numpy": true,
+  "weights_bitwise_match_serving_kernel": true,
+  "sha256": {
+    "prior_metal.py": "0a75c61106fdb751b1277a0c6397ceff3921215dee2c2b858adfde77f86b7486",
+    "epoch_metal.py": "3466b737c03e9c202ce912862cd091d168693d59d361f756f1e14f5d4d5f7671",
+    "mass_guard.py": "9e29fe70066a9c86522a2d2b4d314e282cbb144ba99a1baaf93bd4db80dcd50a",
+    "mass_metal.py": "c59d26426444382fa02f5f47044fba724c08305522c530fbd18189511d10247e",
+    "metal_kernels.py": "6dadd15cd2cfb4d2f9185ccfb14581d9a6c60e899a84f53afb94f8f26317f750",
+    "cache_reference.py": "6b789ac22aa077b8be1a64650a15064d12664b480f53b4e35c1a710b2f7c926e",
+    "check_epoch_metal.py": "1c8b51d65f73a1c69902ba258e507cb2f7331996069d5e6ebbf0af01e9066e5c",
+    "check_prior_metal.py": "176b4a0eaf6fdfd4d2b28651737991c77e819f0f94824e1e9910d6cf371d630e"
+  }
+}

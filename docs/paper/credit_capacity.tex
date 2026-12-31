@@ -1,0 +1,1363 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amsthm,newtxtext,newtxmath}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{booktabs,microtype}
+\usepackage[hidelinks,pdfauthor={},pdfcreator={LaTeX}]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newcommand{\opt}{\operatorname{OPT}}
+\newcommand{\A}{\mathcal A}
+\title{How Many Past Expert Requests Are Worth Keeping?\\
+\large Capacity curves for reuse across a speculative prefix}
+\author{LuckyRoute technical note}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+Suppose a proposal pays for a cold expert. A later position might
+prefer that same expert but decline to pay for it. A retained
+reference lets the second position restore its original choice.
+How many references should each layer keep? We compute the exact
+number of missed restorations for every capacity in one pass for
+a class of online policies. A second curve uses minimum-cost flow
+to find the optimum with future knowledge. On fixed lists from
+eight verifier traces, retaining the most recent cold experts
+recovers 90\% of the available restorations with fourteen slots
+per layer. With hindsight six suffice. The curves also let us
+move protection between layers while keeping their total budget
+fixed. For fixed selections, we also characterize exactly when an
+eviction policy can limit extra loads on every interval relative
+to a given reference policy. We construct evictions for
+a specified set of saved loads, prove a matching bound by
+weighted inequalities and give an exact dynamic program
+for one unit of slack. On 168 measured reference traces
+and four limits we certify all 672 offline optima.
+\end{abstract}
+
+\section{A credit can only begin at a purchase}
+
+Fix one sequence, one layer, and the set of experts classed as
+resident by the router. At retained input $t$, let $X_t$ be the
+ordered list of cold experts among the native top $k$. A proposal
+includes all native residents, buys $B_t\subseteq X_t$, and fills
+the remaining slots with resident substitutes. A purchase here
+means a logical request, even if the weights are already in memory.
+All lists use the original ranking with deterministic tie breaking.
+
+Before input $t$ the router holds credits $A_{t-1}$. It starts with
+$A_0=\varnothing$. It serves the cold natives
+$B_t\cup(X_t\cap A_{t-1})$ and fills from the same ordered substitutes.
+At capacity $p$ it can retain
+\[
+  A_t\subseteq A_{t-1}\cup B_t,\qquad |A_t|\le p .
+\]
+An unpurchased miss cannot create a credit. Read the entire row
+before replacing any credits. Thus the router can serve one expert
+and immediately reuse its slot for a different purchase. This rule
+also applies for $p<k$. The objective counts omitted native IDs,
+\[
+ M(p)=\sum_t |X_t\setminus(B_t\cup A_{t-1})|.
+\]
+Equivalently the reward $M(0)-M(p)$ counts restorations. Purchases
+themselves earn no reward.
+
+For a verifier call, simulate all tentative rows and publish only
+the state after the anchor and accepted inputs. A rejected suffix
+contributes neither purchases nor priority updates to the next
+call. With the same retained lists, the same priorities and the same
+initial state, induction on inputs gives the same decisions for every
+partition into calls. A change in the lists themselves is outside
+this guarantee.
+
+\paragraph{Physical interpretation.}
+If the layer has $C$ physical slots and a call has width at most $w$,
+then $p+wk\le C$ suffices to keep every incoming credit and serve
+the union of the proposals, even for rejected rows. Every recovered
+cold ID comes from those pins or a proposal in the call. Every
+possible retained state is a subset of the same union. None of this
+requires that the fixed \emph{logical} resident set be permanently
+present. The physical cache can evict its members. Pinning can change
+which other requests miss.
+
+\section{A stack for simultaneous reads}
+
+A policy orders the previously retained IDs and new purchases by
+a common priority, then takes the first $p$. The order can use the
+entire native and proposal history up to and including the current
+row. It must restrict consistently to the available IDs for each
+capacity. For recency, put cold natives in their current native
+order first, followed by the previous order of the remaining IDs.
+An inactive ID that appears without a purchase stays inactive.
+
+We specialize the inclusion principle of Mattson et
+al.~\cite{mattson}. Maintain a threshold $r_i$ for each ID ever
+purchased. The thresholds form a permutation of $1,\ldots,d$, where
+$d$ is the number of distinct purchases to date. The active IDs
+for capacity $p$ will be exactly those with $r_i\le p$. The
+threshold order need not be the priority order. For example,
+buy $a,b$ together in that order, then encounter $b$ without
+a purchase. The priority order now starts with $b$, but at
+capacity one only $a$ is active. Moving $b$ to the front of a
+single ordinary recency list would admit it without payment.
+
+\begin{theorem}
+Set a lower bound $b_i=1$ for each new or repeated purchase and
+$b_i=r_i$ for every other previously purchased ID. In the current
+common priority order, give each ID the least unused positive rank
+at least $b_i$. The new ranks represent the priority policy at
+\emph{every} capacity.
+\end{theorem}
+
+\begin{proof}
+Induct from the empty state. For a fixed $p$, the previous active
+IDs together with the purchases are precisely the candidates with
+$b_i\le p$. Only the lower bound one can be repeated. An ID with
+$b_i>p$ cannot occupy a rank in $[1,p]$.
+
+Consider a candidate with $b_i\le p$ while some rank in $[1,p]$
+is still free. Suppose it cannot find a free rank in $[b_i,p]$.
+Let $h$ be the largest free rank at most $p$, so $h<b_i$.
+All $p-h$ occupied ranks above $h$ through $p$ must have been given
+to IDs with lower bounds in $[h+1,p]$, since $h$ was available
+throughout. Those bounds are distinct, and the present ID still
+needs its turn with one of them. There are at most $p-h-1$
+such earlier IDs, a contradiction.
+
+Thus the first $p$ candidates, or all if fewer, receive the ranks
+at most $p$. Taking $p=d$ also proves that the ranks form a
+permutation. Restricting the common order to the chosen IDs
+recovers the policy's order for the next row.
+\end{proof}
+
+For an unpaid appearance of $i$ record its \emph{entry} threshold,
+or infinity if it has never been bought. If $N_j$ counts finite
+thresholds equal to $j$, then $M(p)=M(0)-\sum_{j=1}^p N_j$.
+One traversal suffices. The reference implementation uses a bit
+set of free ranks. Recency takes a linear scan of the ordered
+IDs per row plus the bit operations. A general score can require a
+sort. This is an analysis algorithm. At serving time one selected
+capacity suffices.
+
+\paragraph{Processing just the selected capacity.}
+Store rank zero for absence, positive ranks in recency order.
+A cold ID touched by the row takes its position among the touched
+cold IDs, starting at one. Each untouched active ID shifts back by
+the number of touches that were absent or behind it. Drop ranks
+above $p$. The device implementation evaluates rank changes only
+for candidates in later tentative rows. Each layer logs at most
+$wk$ pairs of ID and previous rank, one 32-bit word per pair.
+After acceptance a second kernel applies the retained updates to
+the full rank table in parallel over layers and experts. At
+40 layers, $w=8$, $k=6$ and 384 experts per layer, the move logs
+occupy 7,680 bytes and one 32-bit rank snapshot occupies 61,440
+bytes. The counts exclude the gate arrays, previous snapshots,
+scratch space and allocator overhead.
+
+\clearpage
+\section{An offline bound using purchase intervals}
+
+Between two purchases of an ID, an oracle can decide when to
+drop the credit but cannot regain it. Split at each purchase.
+For a purchase at $s$, let $t_1<\cdots<t_m$ be the unpaid
+appearances strictly after $s$ and before the next purchase
+or the end. To save $j$ appearances, it suffices to hold a
+credit on the half-open interval $[s,t_j)$. These boundaries
+lie \emph{between} rows. A pin held up to row $t_j$ is still
+readable at that row.
+
+\begin{theorem}
+At a budget of $p$ credits, the maximum number of restorations
+equals the negative cost of the following minimum-cost flow of
+value $p$. Connect consecutive times by forward arcs of cost zero
+and capacity at least $p$. For each purchase with $m>0$ create a
+private node $v_s$ and one unit-capacity entry from $s$ to $v_s$
+at cost zero. For $j=1,\ldots,m$ add an arc from $v_s$ to $t_j$
+of capacity one and cost $-j$. Send flow from the first to the
+last time.
+\end{theorem}
+
+\begin{proof}
+Every legal schedule can discard a credit just after its last
+use before the next purchase. The resulting intervals overlap
+at most $p$ deep. Assign them in start order to $p$ tracks,
+releasing a track before taking a new interval at the same time.
+Each track is one path using time arcs while idle and a private
+node for each chosen interval. Conversely an integral flow splits
+into such paths. The unit entry prohibits collecting two rewards
+for one purchase. Time increases along each path, so each pin is
+used by at most one interval at a boundary. Following the paths
+realizes exactly the stated reward. Integral capacities admit an
+integral optimum.
+\end{proof}
+
+Minimum-cost flow has a history in offline cache analysis,
+including work on variable object sizes~\cite{berger}. Here slots
+are identical. The private node expresses the choice of how
+\emph{many} future hits to preserve from a single purchase.
+We augment by one unit at a time. The first shortest distances
+come from the acyclic graph. After each augmentation, residual
+reverse arcs permit earlier assignments to change. Updating
+potentials by shortest distances keeps reduced costs nonnegative.
+Each path yields the optimum for the next capacity. Marginal
+reward cannot increase, since adding residual arcs along a
+shortest path introduces only zero reduced costs on its reverse.
+Stop at zero marginal reward. The first capacity reaching
+unlimited reward is also the peak overlap of the intervals
+ending at the \emph{last} unpaid appearance of each purchase.
+
+\section{A worst-case comparison for online credit}
+
+\begin{theorem}
+Fix a nonadaptive sequence of lists with $d>0$ distinct purchases.
+Among randomized online policies with $p\ge1$ pins the best worst-case
+fraction of offline reward is $\min(1,p/d)$. For deterministic
+policies it is zero when $p<d$.
+\end{theorem}
+
+\begin{proof}
+Assign a uniform random ordering to the IDs at initialization.
+Keep the first $p$ among those bought so far. An ID that loses
+its place can never improve its position as new IDs join. This is
+a valid streaming policy. For an unpaid request that could be
+restored with unlimited memory, let $d_t$ count distinct purchases
+strictly before the row. The restoration probability is exactly
+$\min(1,p/d_t)$. Summing gives the claimed lower bound even
+relative to unlimited reward.
+
+Buy $d$ distinct IDs in sequence with no unpaid appearances.
+Now issue a single unpaid request for one of those IDs. For
+$1\le p<d$ the offline policy earns one. Some ID has probability
+of retention at most $p/d$, and a deterministic policy omits at
+least one ID with certainty. The input can be fixed using these
+probabilities before drawing any random bits. For $p\ge d$ all
+restorations are feasible.
+\end{proof}
+
+The fraction compares rewards on inputs with a positive offline
+reward and at least one slot. Counting omissions instead can make
+a ratio undefined even with positive capacity. In the final
+example the oracle misses nothing.
+
+
+\clearpage
+\section{Fixed-list experiments}
+
+\paragraph{Inputs.}
+The first replay uses 1,728 retained verifier inputs from eight
+greedy generations with DeepSeek-V4.1. We verify that the
+ordered lists match in both recorded schedules. Each prompt
+starts empty. We count this common trajectory once. A second
+replay uses the first 64 positions of each of 16 archived
+WikiText-2 passages, starting empty on each passage. The first
+replay uses recorded proposals. The second reconstructs them
+from the native and resident shortlists. Both use the uniform
+penalty 0.41 and $k=6$ across 40 layers. Logical placement is
+fixed within a run. No replay generates new tokens.
+
+\begin{table}[ht]
+\centering
+\caption{Omitted native IDs on the retained verifier lists.
+The last column clips each layer's capacity at its physical
+slot count minus 48. Recency misses two recoverable appearances under this limit.}
+\label{tab:capacity}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Pins per layer & 0 & 6 & 12 & 24 & 32 & 48 & Layer limit\\
+\midrule
+Recency & 90,276 & 57,331 & 49,076 & 44,415 & 43,539 & 43,171 & 43,133\\
+Offline & 90,276 & 47,467 & 43,753 & 43,131 & 43,131 & 43,131 & 43,131\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{How much can be recovered?}
+Of 90,276 originally omitted native IDs, 47,145 have a purchase
+strictly before the unpaid appearance. Even unlimited retention
+cannot restore the other 43,131. For recency the minimum common
+budgets reaching 90\%, 95\% and 99\% of possible restorations
+are 14, 20 and 32. The offline counterparts are 6, 8 and 13.
+A common cap of 24 suffices for every possible restoration
+offline. Two prompt--layer pairs require more pins under recency
+than their physical limits permit. At 12 pins random priority
+gives 57,769 expected omissions, rounded to the nearest integer.
+The worst-case guarantee does not capture locality.
+
+\paragraph{Which credits should survive?}
+An expert that is always bought needs no credit to serve its
+next appearance. We try giving more priority to IDs that the
+proposal tends to omit. Let $a_i,b_i$ count paid and unpaid
+native appearances in the last 32 retained rows including the
+present one, whether served or missed. Use $a_i+2b_i$ as the
+score, breaking ties by recency and then by order within a row.
+This example belongs to a sweep that also uses eight rows,
+equal weights, and unpaid appearances alone. All are exploratory.
+Each score is independent of the capacity, so the same threshold
+algorithm applies.
+
+\begin{table}[ht]
+\centering
+\caption{Equal total protection budgets. Each entry counts
+omissions, summed across groups. Flat assigns the same capacity
+to each layer. Fitted uses the other seven prompts or fifteen
+passages for each held-out group. Native and proposal inputs
+are fixed throughout.}
+\label{tab:allocation}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+&&\multicolumn{2}{c}{240 pins}&\multicolumn{2}{c}{480 pins}&\multicolumn{2}{c}{960 pins}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(l){7-8}
+Lists&Priority&Flat&Fitted&Flat&Fitted&Flat&Fitted\\
+\midrule
+Verifier & Recency & 57,331 & 56,478 & 49,076 & 48,198 & 44,415 & 43,726\\
+ & Weighted & 55,533 & 54,746 & 48,352 & 47,467 & 44,300 & 43,706\\
+\addlinespace
+Passages & Recency & 62,422 & 61,499 & 57,547 & 56,476 & 54,818 & 54,388\\
+ & Weighted & 61,697 & 60,836 & 57,204 & 56,250 & 54,753 & 54,380\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Which layers should get the pins?}
+A shared budget limits total protected slots. The size of
+each layer's physical cache stays unchanged. For every held-out
+group we sum the remaining omission curves per layer. An integer
+dynamic program minimizes the sum of these training costs over
+layer capacities $0$ through 48 with the specified total. All
+choices satisfy the physical slack condition. For the offline
+curves we independently check the allocation objective by
+taking the largest marginal savings across layers. Diminishing
+returns justify that check for the flow solution. The online
+curves need not have diminishing returns.
+
+At 480 pins, moving from flat to fitted recency helps on all
+eight prompts and all sixteen passages. With the weighted
+score, allocating the same budget saves a further 731 and 226
+omissions on the respective sets compared with fitted recency.
+The gains depend on capacity. At 960 pins changing that score
+saves only 20 and eight. The groups share calibration inputs
+across folds. These are sensitivity checks on two small samples.
+
+\paragraph{Physical replay.}
+On the usual schedule, we then simulate the actual sets of
+experts required by the proposed routes, now including all
+rejected inputs. Going from 48 credits to the per-layer limit
+avoids 38 more omissions on retained inputs. The number of
+distinct logical cold requests per layer and call, summed over
+calls and layers, rises from 78,382 to 78,420. Under the
+protected-cache coupling with least-recently-used replacement,
+admissions rise from 11,520 to 11,557. With decayed frequency
+replacement the corresponding counts are 11,509 and 11,563.
+Cache hits can hide extra requests, while protecting more
+entries can displace useful weights. Neither objective fixes the
+other. Acceptance, hidden states and subsequent gate scores are
+held fixed, so these results cannot predict end-to-end speed
+or model quality.
+
+\paragraph{Checks.}
+The stack and flow algorithms agree with independent simulations
+and exhaustive subset retention respectively on all 27,000
+three-row streams over three IDs with one or two ordered natives
+per row and every paid subset. The larger replay compares the
+stack counts to layered rank updates on both verifier schedules.
+We additionally enumerate all priority permutations on a small
+stream to check the expected random curve.
+
+On an Apple M2 Ultra the device implementation matches the
+reference ordered IDs on 2,020 layer calls and 10,504 positions.
+The 808 calls with strided inputs are included. Testing each
+possible retained length including zero produces 12,524 matching
+layer rank vectors. Given the same IDs, the existing serving
+kernel returns bitwise identical weights. These synthetic checks
+cover recency under two proposal rules. They provide no latency
+or throughput measurement.
+
+\section{What does physical protection cost?}
+\label{sec:physical}
+
+Now freeze the \emph{selected} experts. The next two results concern
+loads, holding the router fixed. One visit serves the union $D_t$ of
+a layer's selected experts across the entire call, including rejected
+inputs. The cache has $C$ slots and a given initial occupancy. Each
+absent expert costs one load. All demands must coexist, empty slots
+are used first, and only absent demands can cause a load or eviction.
+Layers have separate caches.
+
+\begin{lemma}
+Let $P_t$ be the credits protected from entry through service of
+visit $t$ to a given layer. Assume
+\[
+ P_1=\varnothing,\quad P_{t+1}\subseteq U_t=D_t\cup P_t,
+ \qquad |U_t|\le C .
+\]
+The minimum load count with compulsory protection is the ordinary
+offline minimum for the simultaneous sets $U_t$. For the recency
+rule with fixed selected lists we can protect any prefix of its
+rank order. The minimum is nondecreasing in this prefix length.
+\end{lemma}
+
+\begin{proof}
+Serving $U_t$ leaves every incoming pin for visit $t+1$ in memory.
+By induction these extra demands are hits, so the ordinary solution
+on the unions is physically feasible at the same cost. Conversely
+a protected schedule already serves these unions. For a prefix of
+the recency list, an old ID can only move up by being requested.
+The same inclusion therefore holds at every shorter prefix.
+A longer prefix adds constraints.
+
+To compute the ordinary minimum, list each bundle twice in the
+same order. Run farthest-in-future replacement~\cite{belady} on
+the resulting single-ID requests. During the first copy every
+resident bundle member has another use by the end of the second
+copy. If an eviction is needed, some resident outside the bundle
+exists and has a later next use. Thus no bundle member leaves,
+the second copy costs nothing and we recover block replacement.
+Every admissible block schedule can serve the doubled stream at
+its original cost. Optimality on that stream proves the claim.
+\end{proof}
+
+Even one pin can have unbounded cost relative to ordinary
+replacement. Start with hot IDs $x,y$ in two slots. Request cold
+$a$ once, then alternate $x,y$ for $n\ge2$ visits. With no further
+cold touches the credit for $a$ persists. Keeping it costs at least
+$n$ loads including the initial purchase. Without this obligation
+two loads suffice, evicting $y$ and then $a$. In both cases the
+router makes exactly the same selections.
+
+\paragraph{A controlled test in a live server.}
+We keep up to 48 recency credits per layer in a single greedy
+stream. Both arms restore selections from these credits.
+Only the protected arm prevents eviction of their weights.
+The smallest layer holds 112 experts, so even 48 additional
+demands fit alongside all pins. A third arm uses protection
+but shortens the draft limit from seven to one.
+
+We sample 96 GSM8K questions, separate from two pilot questions.
+Each group of eight runs on a fresh server per arm on the same
+M2 Ultra. We initialize the loader from a private training-only
+ranking, run an excluded warm-up, then preserve the physical state
+between questions. Credits restart on each question.
+The primary endpoint is the difference in total verifier misses,
+protected minus ordinary, on the usual schedule. This includes
+rejected work and excludes prefill. The observer records incoming
+residency, selections and evictions for each visit. We use these
+data to check the loader's miss counters. We draw no conclusions
+about storage bandwidth or latency.
+
+We shuffle two copies of each of the six arm orders.
+Stratifying by the short arm's position gives four groups per
+stratum. In two of the four the protected arm runs later than
+the ordinary arm. Under a sharp null of no effect on current or
+later outcomes, we can reassign these two labels in
+$\binom{4}{2}^3=216$ ways. The two-sided test counts the fraction
+with absolute total difference at least as large as observed.
+Assignments come in opposite pairs. The minimum possible
+$p$-value is $2/216$.
+
+\subsection{When is an optional pin safe?}
+
+Keep routing credits even when their weights leave memory. A
+later selection then incurs a miss as usual. Prior work on robust
+paging budgets the use of predictions relative to a reference
+algorithm~\cite{chen}. Here the reference can be any lazy policy.
+We require a bound on every interval of visits to all layers.
+
+Let $A_i,B_i$ be the current physical and reference sets in layer
+$i$. They start equal, have the same capacity $C$ within
+each layer and admit only the demanded IDs. Each visit demands
+a set of at most $C$ IDs simultaneously. Both caches retain
+the entire set and evict only as many other IDs as needed
+to fit. No other pins or background transfers are present.
+The two occupancies therefore stay equal in each layer.
+Before filling, a layer has the same contents in both caches.
+Once full, both copies stay full.
+
+Write $e_t$ for cumulative physical minus
+reference loads after visit $t$, $e_0=0$, and define
+\[
+ s_t=e_t-\min_{0\le j\le t} e_j,\qquad
+ h_t=\sum_i |B_i\setminus A_i| .
+\]
+Thus $s_t$ is the largest excess on a suffix, including the empty
+suffix. The reference announces its evictions for the current
+demand before we choose ours.
+
+\begin{theorem}
+Fix a nonnegative integer $L$. Suppose every completed interval
+has excess at most $L$.
+The exact condition for maintaining this bound against all
+continuations with arbitrary admissible bundles and layer order is
+$s_t+h_t\le L$. Sufficiency also holds for constrained schedules.
+\end{theorem}
+
+\begin{proof}
+An adversary can request the missing reference IDs in each layer
+without causing any reference misses. This forces at least $h_t$
+loads. Appending these visits to a suffix witnessing $s_t$ proves
+necessity. A layer with a missing ID is full in both caches,
+since lazy policies cannot diverge before the first eviction.
+To meet a minimum bundle size, pad with reference hits.
+
+For sufficiency, let $A,B$ be the current sets of the visited
+layer and $B'$ its updated reference. Write $D$ for its demand,
+$m=(|A\cup D|-C)_+$ for the required evictions and
+$r=|D\cap(B\setminus A)|$. The new suffix excess is
+$s'=\max(0,s_t+|D\setminus A|-|D\setminus B|)\le s_t+r$.
+Before choosing victims, the missing count is
+\[
+ h^0=h_t-|B\setminus A|+|B'\setminus(A\cup D)|\le h_t-r .
+\]
+Hence $\ell=L-s'-h^0\ge0$. Evicting an ID from $B'$ adds exactly
+one to $h^0$. All other evictions are free in this accounting.
+There are at least $m$ candidates outside $B'$, since
+$|(A\cup D)\setminus B'|\ge (|A\cup D|-C)_+$
+and $D\subseteq B'$. We can always restore the invariant. Precisely
+the choices with at most $\ell$ victims in $B'$ are safe.
+\end{proof}
+
+For any assigned eviction costs, keep the $m$ cheapest candidates
+outside $B'$ and the $\min(m,\ell)$ cheapest eligible ones inside
+(or all if fewer). Take the cheapest $m$ from this union.
+Substituting a cheaper victim of the same class proves optimality
+for this visit. This argument makes no claim about future savings.
+
+\subsection{When should we depart from the reference?}
+An incoming credit may have little value if its expert is never
+requested again. We therefore let \emph{any} resident compete for
+protection. Bacon et al.~\cite{bacon} study learned eviction
+of offloaded experts and the value of a short lookahead. We
+instead predict a binary event and price each deviation from a
+separate reference. The interval guarantee requires no accuracy
+assumption.
+
+Define $p_i$ as the conditional probability that ID $i$ appears
+in at least one of the next eight calls of this request at this
+layer. Hold the demand process fixed across the actions being
+compared. Given predictions $q_i$, choose an admissible victim
+set $V$ minimizing
+\[
+   \sum_{i\in V}q_i+\lambda |V\cap B'|,\qquad \lambda\ge0.
+\]
+Prefer fewer displacements on ties. Within a class, break ties
+by least recent demand and then smaller ID. The fallback $F$
+takes the $m$ cheapest candidates outside $B'$. It creates
+no new holes. Existing holes may still remain.
+
+\begin{lemma}
+If $|p_i-q_i|\le\epsilon$ for each eligible ID, then the expected
+number of victims requested again in this horizon is at least
+$|V\cap B'|(\lambda-2\epsilon)$ lower than under $F$.
+\end{lemma}
+\begin{proof}
+For $j$ inside victims, take the cheapest $j$ inside and the
+cheapest $m-j$ outside. Increasing $j$ by one compares the
+next cheapest inside ID with the most expensive remaining
+outside victim. Stop at the first nonpositive predicted saving
+after the premium, or when the cap or candidates run out.
+Successive savings cannot increase. This solves the stated
+minimum. Each exchange lowers the sum of $q_i$ by more than
+$\lambda$ and the sum of $p_i$ by at least $\lambda-2\epsilon$.
+Linearity of expectation proves the bound without independence.
+\end{proof}
+
+This result concerns one decision. A saved ID can be evicted
+again before its next use. Consequently the local comparison
+does not imply fewer loads across the request. The only
+unconditional guarantee on that quantity is the interval bound.
+
+\paragraph{Fitting the scores.}
+On eight separate prompt sequences, label every ID outside
+the current demand by whether it occurs within the horizon.
+Count all verifier inputs, including rejected work. Group
+observations by logical residency, training frequency octile
+within a layer, time since last demand and number of previous
+calls using the ID. Age bins are unseen, 1, 2, 3--4, 5--8,
+9--16 and older. Count bins are 0, 1, 2--3, 4--7 and higher.
+In each of the 560 cells add 32 observations at the rate
+pooled over octiles with one positive and one negative
+pseudocount. Round to the nearest multiple of $1/1024$.
+The main setting uses $\lambda=1/16$ and $L=16$.
+These are design choices. We do not assume the error bound
+holds on the measured sequences.
+
+\subsection{How many loads could a safe policy save?}
+An unconstrained optimum can be too ambitious for a policy
+that has to protect every interval. We derive a second bound
+from the actual evictions of the reference.
+
+Use one clock for all layer visits and one common bound on
+the sum of missing reference residents over all layers.
+For each reference eviction at visit $i$, find the first later
+demand at visit $j$ for the same ID in the same layer. If one
+exists, add $[i,j)$ to a multiset. Let $K(L)$ be the maximum
+number we can keep with at most $L$ overlapping at any point.
+This is the classical interval coloring problem with a fixed
+number of colors~\cite{carlisle}. The reduction here counts
+possible improvements on a specified reference.
+
+\begin{theorem}
+For a reference with $R$ loads, any lazy policy with $h_t\le L$
+at every visit saves at most
+$\min\{R-\mathrm{OPT},K(L)\}$ loads. Here $\mathrm{OPT}$ is
+the ordinary simultaneous-demand minimum. In particular the
+bound applies to the universal interval guard.
+\end{theorem}
+\begin{proof}
+Consider a reference miss that hits under the other policy.
+Equal initial contents and demand-only admissions imply an
+earlier reference eviction of that ID. From the eviction until
+the hit, the other cache must keep the ID continuously. Every
+such hit therefore selects a different interval. At any cut the
+selected intervals crossing it require distinct IDs present only
+in the other cache. The two policies have equal occupancy in
+each layer, so these IDs number at most $h_t$. This bounds
+the number of favorable misses. Subtracting unfavorable ones
+can only reduce the net saving. The ordinary lower bound holds
+independently.
+\end{proof}
+
+Sweep starts from left to right. Close intervals ending at a
+point before opening new ones there. On overflow discard the
+active interval ending last. Some optimum avoids all earlier
+discards by induction. It must omit at least one of the $L+1$
+active intervals. If it keeps our discard, exchange it for that
+omission. The earlier surviving prefix was feasible and the
+replacement ends no later. Thus the exchange works on both sides
+of the cut. A heap implementation takes $O(n\log n)$ time and
+$O(n)$ space for $n$ intervals.
+
+The bound can be strict even when the selected intervals are
+disjoint. Take two layers of capacity two, each starting with
+$x,y$. In the first layer request $z$ then $x$. Do the same in
+the second layer. Evict $x$ then $z$ in each reference cache.
+Both $K(1)$ and $R-\mathrm{OPT}$ equal two. Saving the first
+return leaves $y$ missing in that layer, as the hit on $x$
+cannot trigger an admission. Saving the second would therefore
+require two missing residents at once. One saving is attainable.
+
+\section{Turning an interval packing into cache decisions}
+\label{sec:attain}
+
+The two-layer example scales to $m$ layers and any positive
+limit $L\le m$. Every return can be packed even at depth one.
+Each saved return leaves one reference resident missing forever.
+The attainable saving is exactly $L$. We now test attainability
+using the \emph{actual} reference eviction times. All the methods
+in this section use hindsight on one fixed sequence.
+
+\subsection{A specified set of required hits}
+
+Reserve some of the return intervals, denoting this set by $Y$.
+A reservation requires a hit at the right endpoint. It also
+requires keeping the ID continuously from its last demand
+(or initialization) until that endpoint, including the time
+\emph{before} the reference eviction. We may additionally
+specify a set $F$ of individual reference hits that we are
+willing to lose. All other reference hits remain compulsory.
+A demand missing at entry with no earlier resident copy in
+either cache cannot be converted to a hit.
+
+We work on one layer at a time. At a cut just after visit $t$
+let $u_t$ be the number of reserved intervals in this layer
+that contain the cut. The reference lacks their IDs, so the
+other cache needs at least $u_t$ holes in this layer. A hole
+is a missing reference resident. Once opened, it persists to
+the next demand or reference eviction of its ID. We call this
+time its expiry and use infinity if neither event occurs.
+
+A possible hole at $t$ must be a reference resident outside
+the current demand. If the next event is a demand, that hit
+must be in $F$. If the next event is an eviction, the return
+it starts must be absent from $Y$. A resident with no further
+events is eligible. Let $P_t$ contain these possible
+holes, including those already open. Close the holes that
+expire now. If fewer than $u_t$ remain, open additional holes
+in order of earliest expiry in $P_t$ until reaching $u_t$.
+Reject the requirements if there are too few candidates.
+
+\begin{theorem}
+The procedure rejects exactly the impossible hit requirements
+when no interval limit is imposed. Otherwise it attains the
+smallest possible number of holes at every cut simultaneously.
+\end{theorem}
+
+\begin{proof}
+An open hole persists unless it expires, and every open
+hole belongs to $P_t$. If $|P_t|<u_t$, no cache can meet the
+requirements. For each later cut $r\ge t$ let $g_t(r)$ count
+the holes open at $t$ that expire strictly after $r$. For
+the preceding visit $t^-$ in this layer, the greedy rule gives
+\[
+ g_t(r)=\max\big\{g_{t^-}(r),\
+          u_t-|\{x\in P_t:\mathrm{expiry}(x)\le r\}|\big\}.
+\]
+Take the initial value to be zero. The first term cannot
+be removed. The second accounts for all candidates that
+could expire by $r$. Choosing the earliest expiries attains
+the larger term for \emph{each} $r$. Every feasible cache
+satisfies the same lower bounds with its own previous
+counts. Induction gives dominance, in particular at $r=t$.
+
+It remains to show that the holes are physically realizable.
+After admitting the demand but before eviction, let $h^0$
+be the surviving hole count in this layer. There are exactly
+$m+h^0$ actual IDs outside the updated reference. Indeed, if
+$A$ is the previous actual set, $D$ the demand and $B'$ the
+new reference, then $|A\cup D|=|B'|+m$ where $m$ counts
+the necessary physical evictions. The intersection of $A\cup D$
+with $B'$ has size $|B'|-h^0$. All $u_t$ reserved
+IDs are among these outsiders. Previously reserved ones
+persist by induction. Newly reserved ones could not have
+been displaced before their reference eviction. Evict
+$\min(m,m+h^0-u_t)$ unreserved outsiders and open exactly
+$(u_t-h^0)_+$ new holes. Every new hole is still resident
+and outside the demand. This gives legal victims and keeps
+all required hits. Between visits the same holes persist.
+Summing the per-layer minima at each global cut proves the
+claim for the shared budget.
+\end{proof}
+
+\paragraph{Exact characterization with a conservative test.}
+Let $a^+_t$ and $a^-_t$ count reserved returns and permitted lost
+hits due at global visit $t$. Compute
+\[
+ \bar s_0=0,\qquad
+ \bar s_t=\max(0,\bar s_{t-1}+a^-_t-a^+_t).
+\]
+Write $h^*_t$ for the minimum total number of holes from
+the theorem. Reject impossible requirements. If
+$\max_t(\bar s_t+h^*_t)\le L$, the constructed schedule
+saves at least $|Y|-|F|$ loads and satisfies the invariant.
+Extra hits and unused permissions only decrease the excess.
+When $F$ is empty the test is necessary as well.
+For arbitrary $F$, this particular test can overcharge
+unused permissions. Nevertheless
+\[
+ \max_{\text{safe schedules}}\ \text{net saving}=
+ \max_{\text{requirements passing the test}} (|Y|-|F|).
+\]
+Indeed, take the precise favorable and unfavorable events
+of an optimal schedule. Its suffix excess then equals
+$\bar s_t$ and its hole count dominates $h^*_t$, so these
+requirements pass. The search over all subsets may be
+exponential.
+
+\paragraph{A fast feasible schedule.}
+Start with no reservations and $F=\varnothing$. Try adding
+each return in order of increasing end, preferring later
+starts on ties. Only the affected layer needs a new profile.
+Accept an insertion if the test still passes. When this
+misses the packing bound, also try decreasing starts,
+preferring earlier ends. Use the better witness. Both
+orders break remaining ties by expert ID.
+Neither order solves the full problem. With capacity three,
+initial IDs $(0,1,2)$ and seven single-ID demands
+$(3,4,1,0,3,4,2)$, let the reference evict
+$(1,0,4,3,0,2,4)$. At $L=1$ both orders save two.
+Reserving returns at visits three, six and seven saves three.
+
+Even the best choice with $F=\varnothing$ can fall far short.
+Start with $x,y$ at capacity two, alternate demands for $z$
+and $x$ for $n\ge2$ visits and finish by requesting $y$.
+The reference retains $y$. Preserving that hit prevents
+all savings. Evicting $y$ first saves $n-1$ loads, then
+loses one at the end. The interval limit remains one.
+
+\subsection{Certifying the maximum saving}
+
+Here is a linear description of the test for arbitrary $Y,F$.
+Number visits $1,\ldots,T$. Give each possible return $j$ a
+variable $x_j=\mathbf1_{j\in Y}$. Let $p_j$ be the previous
+demand time (zero for initial occupancy), $a_j$ the reference
+eviction and $q_j$ the return. For a reference hit $f$ at
+$d_f$, let $p_f$ denote its previous demand time with the
+same convention. Use $y_f=\mathbf1_{f\in F}$ for permission
+to lose this hit.
+
+Choose a visit $t$ to layer $i$ and a global cut $r\ge t$.
+Let $e_i(t,r)$ count nondemanded reference residents at $t$
+whose next event is a reference eviction by $r$. At the
+sentinel $r=T+1$ also count residents never touched again.
+Define the following expression, with both sums restricted
+to this layer,
+\[
+ B_i(t,r)=
+ \sum_{\substack{j:\ p_j<t<q_j\\ a_j\le r}} x_j
+ -e_i(t,r)
+ -\sum_{f:\ p_f<t<d_f\le r} y_f .
+\]
+The first sum counts reservations active at $t$ and reservations
+whose reference eviction is still to come by $r$. The latter
+cancel potential releases in $e_i$. The last sum adds release
+opportunities through permitted lost hits. Thus $B_i$ is
+precisely the second term of the earlier recurrence for $g_t(r)$.
+
+First require $B_i(t,T+1)\le0$ at each visit. This rules
+out insufficient local capacity. Then for each $1\le r\le T$,
+choose at most one visit $t_i\le r$ in each layer and a
+suffix starting at $1\le v\le r+1$. Omitted layers contribute
+zero and $v=r+1$ gives an empty suffix. Require
+\[
+ \sum_i B_i(t_i,r)
+ +\sum_{f:\ v\le d_f\le r} y_f
+ -\sum_{j:\ v\le q_j\le r} x_j \le L .
+\]
+Maximizing over the visits unrolls the recurrence in each
+layer, giving $h^*_r$. Maximizing over $v$ independently
+gives $\bar s_r$. For binary variables these inequalities
+therefore describe exactly the conservative test. Maximizing
+$\sum_j x_j-\sum_f y_f$ gives the true optimum by the
+argument above.
+
+\paragraph{Finding a violated inequality.}
+Relax the variables to $[0,1]$. There is no need to enumerate
+combinations of visits. Each summand in $B_i$ adds a constant
+on a rectangle of the $(t,r)$ grid. For instance, a return
+adds $x_j$ for $p_j<t<q_j$ and $r\ge a_j$. Four corner
+updates followed by two cumulative sums fill each layer's
+grid in time quadratic in its own visit count plus linear
+in the number of events. Take the largest entry with $t\le r$
+or zero for each column. Between layer visits this value
+persists. The maximum suffix term follows by subtracting
+the minimum prefix sum so far from the current prefix sum.
+This separates the inequalities even at fractional points.
+
+\paragraph{Checking the result without a numerical optimizer.}
+When neither insertion order reaches $K(L)$ we search for
+a matching upper bound and schedule. Write $z=(x,y)$,
+$c=(\mathbf1,-\mathbf1)$ and let $Az\le b$ be any subset
+of the inequalities. For integer $S>0$ and any nonnegative
+integer multipliers $w$, every binary solution satisfies
+\[
+ c^\top z \le
+ \left\lfloor
+ \frac{w^\top b+\sum_j \max\{0,Sc_j-(A^\top w)_j\}}{S}
+ \right\rfloor .
+\]
+This follows by adding the weighted inequalities and
+maximizing the residual separately on each unit interval.
+The sum includes \emph{every} variable, even loss permissions
+omitted by the optimizer. We round numerical dual multipliers
+to propose weights, reconstruct every row from the reference
+trace and evaluate the bound with integers. A separate
+replay checks every eviction and the actual interval constraint.
+We report an optimum only when the witnessed saving matches
+the bound. Neither integrality of the relaxation nor success
+of this search on arbitrary traces is assumed.
+
+\paragraph{Why rounding once can lose arbitrarily much.}
+With $L=1$ let two layers $A,B$ each start with $x,y$ in
+two slots. Each entry below gives the layer, the requested
+ID and the reference victim.
+\[
+ (A,z,x),\quad (B,z,x),\quad (B,x,y),\quad
+ (A,x,z),\quad (B,y,z).
+\]
+There are three returns and no reference hits. The $A$
+interval $[1,4)$ overlaps both $B$ intervals $[2,3)$ and
+$[3,5)$, so neither can be taken with it. Saving both $B$
+returns would require $x,y,z$ simultaneously at visit two.
+Thus the three pairwise sums are at most one. These are
+the empty-suffix inequalities at visits two and three and
+the local capacity test at visit two. Keeping $x$ in $A$
+saves one, which is optimal. But setting each reservation
+to $1/2$ is feasible in the relaxation. Each layer needs
+at most half a hole at every cut. In $B$ the first half
+can be released at visit three by the unreserved half
+of the eviction of $y$. The local tests hold and there
+is no positive suffix excess. Summing the three pairwise
+inequalities with weight $1/2$ proves the fractional
+optimum is $3/2$.
+
+Repeat with fresh IDs, first requesting the next pair
+$x,y$ together in each layer to reset both caches. No old
+ID returns across this boundary. With $n$ copies the
+integer optimum is $n$ and the relaxation gives $3n/2$.
+
+\paragraph{Rounding by component.}
+First subtract the integer parts of $w/S$ times the rows
+from the objective and add their contributions to the
+bound. The remaining objective has integer coefficients.
+Connect any two rows with nonzero fractional multipliers
+that share a variable with nonzero coefficient. Different
+components have disjoint supports. More precisely, write
+$w=Su+v$ with $0\le v_i<S$ and $d=c-A^\top u$. For a
+component of rows $I$ with variable support $J$,
+\[
+ d_J^\top z_J\le
+ \left\lfloor
+ \frac{v_I^\top b_I+
+ \sum_{j\in J}(Sd_j-(A_{I,J}^\top v_I)_j)_+}{S}
+ \right\rfloor .
+\]
+The same box argument applies, since $d$ is integral.
+Add these bounds, $u^\top b$ and the positive parts of $d$
+outside the union of the supports. Each bound holds on
+\emph{every} feasible binary point, even if rows with zero
+residual multiplier still couple the components. No independent
+choice of assignments is required. The sum of floors can
+only tighten the single floor. It recovers $n$ in the example.
+
+\subsection{An exact algorithm for one unit of slack}
+
+With $L=1$ only three types of state are reachable.
+The caches can be equal with suffix excess zero, or equal
+with suffix excess one. In the second state equal caches
+give equal miss counts on the next demand. Thus the excess
+remains one before choosing victims, and a hole would violate
+the limit. The state is absorbing by induction. Otherwise the suffix
+excess is zero, and exactly one layer differs by a pair
+$(p,q)$. ID $p$ is in the reference only and $q$ in the
+actual cache only. Other layers must copy their reference
+evictions while this pair persists.
+
+Keep the greatest net saving reaching each state. Consider
+a visit to the differing layer with demand $D$ and reference
+victims $V$. Add $\mathbf{1}_{q\in D}-\mathbf{1}_{p\in D}$
+to the score. The available outsiders are exactly
+\[
+ O=(V\setminus\{p\})\cup(\{q\}\setminus D).
+\]
+If $p$ persists, keep one ID from $O$ as the spare.
+If $p$ expires, the caches may coincide. With zero new
+suffix excess, a new pair is also possible by keeping an
+ID in $O$ and dropping any nondemanded updated reference
+resident. Starting from equal caches with zero excess
+uses this latter rule with $O=V$. These cases exhaust the
+legal evictions by equal occupancy. Maximizing over the
+final states, including open pairs, gives the optimum.
+
+For capacity $C$ and $E$ experts there are at most
+$C(E-C)$ pairs in a full layer. We compress the state
+further. A spare matters only at its next demand, if any.
+Holes that end at demands with the same date are equivalent.
+If a hole ends by reference eviction we retain its ID, since
+that victim cannot become a spare at expiry. Use a separate
+tag for no future event. These tags preserve all transitions.
+Before a demand-tagged hole closes, that ID cannot occur in
+$D$ or $V$. At its closing visit it must be admitted, so it
+cannot be dropped again. A spare can only be kept, discarded,
+or demanded on its tagged date. Until then it lies outside
+the reference and cannot coincide with any of its victims.
+Consequently equal tags give the same scores and possible
+successor tags, including when several victims leave together.
+Intervening visits to other layers copy the reference, with
+zero score. This justifies retaining a single best predecessor
+per tag pair. Even explicit enumeration of the states and
+at most $1+(C+1)^2$ successor choices per state takes
+polynomial time. We recover and replay the concrete evictions
+on both caches.
+
+\section{Which opportunities survive on recorded demands?}
+\paragraph{Measured in the loader.}
+On an Apple M2 Ultra, 96 GSM8K questions each run in three
+configurations. Each of twelve groups of eight questions
+starts a fresh server per configuration, with a common
+initial expert list and warm-up. The six orders each occur
+twice. Two configurations use the ordinary draft schedule
+and the same routing rule with 48 credits per layer. One
+records the credits and one prevents the loader from
+evicting them. A third protects them with at most one draft.
+
+Count a distinct expert absent on entry to a verifier call
+once per layer, including work later rejected. Ordinary
+replacement misses 90,414 times. Protecting credits eliminates
+1,072 credit misses but adds 1,122 other misses. Conditioning
+on the third configuration's positions leaves 216 balanced
+assignments. Under the sharp null of no effect of swapping
+the first two policies on any outcome, 136 give an absolute
+difference at least as large as 50. The short schedule
+records 86,536 misses in 8,647 calls, versus 4,960 calls
+for the other schedules. All three agree on response
+fingerprints and retained expert selections for all 96
+questions. These counters do not measure latency or
+physical storage reads.
+
+\paragraph{Simulated on fixed demands.}
+The first question in each group begins verification with
+the same resident sets in both usual-schedule workers. None
+of the later questions does. We therefore hold the ordinary
+worker's measured post-prefill occupancy, demands and reference
+evictions fixed within each question. With these inputs the
+ordinary offline minimum is 74,487. Requiring all 48 credits
+to remain resident raises it to 74,602. The increase is small
+in aggregate despite the unbounded examples above.
+
+\paragraph{Forecasts and prices.}
+Table~\ref{tab:savings} uses the same fixed ordinary traces.
+Fixed uses the original premium $64/1024$.
+High uses $100/1024$, the largest fitted score for a previously
+unused ID. An exploratory switch uses High while the number of
+reference evictions so far in this question is below $L$ or
+at least half the victims are on the logical roster. It counts
+evictions through the current layer visit and uses Fixed
+otherwise. Two excluded questions informed this rule.
+Hindsight uses the actual next-eight-call labels as scores
+with the original premium.
+
+
+\begin{table}[ht]
+\centering
+\caption{CPU replay on the fixed demands of the ordinary arm.
+Entries count loads saved over that arm, summed across questions.
+Packing is $K(L)$. Ceiling also applies the ordinary offline bound
+inside each question. Only Hindsight uses future labels to
+select victims.}
+\label{tab:savings}
+\begin{tabular}{rrrrrrr}
+\toprule
+$L$ & Packing & Ceiling & Fixed & High & Switch & Hindsight\\
+\midrule
+1 & 1,194 & 1,194 & 78 & 122 & 98 & 137\\
+4 & 3,408 & 3,408 & 328 & 347 & 342 & 786\\
+16 & 7,568 & 7,568 & 1,205 & 812 & 1,291 & 2,944\\
+64 & 12,745 & 12,744 & 4,400 & 1,506 & 3,877 & 5,355\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At $L=16$, Fixed saves 1,205 loads, improving 95 questions
+with one tie. The maximum excess on any interval is two.
+Switch saves another 86 loads at this limit but loses 523
+relative to Fixed at $L=64$. True labels give 2,944 savings
+at 16. Even perfect eight-call labels leave the policy with
+only 39\% of the 7,540 savings certified in
+Table~\ref{tab:realized}. A future label for each expert
+does not tell us how to spend a shared limit over time.
+
+Ranking eligible victims by forecast, then oldest demand and
+ID, without the reference saves 12,114 loads on these inputs.
+Its greatest observed interval excess is ten. This observation
+gives no worst-case guarantee. In particular, the packing bound
+at $L=16$ need not apply to it.
+
+\section{Testing the replacement rule on different questions}
+
+\begin{table}[ht]
+\centering
+\caption{Live verifier counters on 72 additional questions.
+Other misses include prefill. Whole counts all misses reported
+by the engine. Each worker uses the same credit rule for routing.}
+\label{tab:ranked}
+\begin{tabular}{lrrrrrr}
+\toprule
+Rule & Correct & Calls & Lookups & Misses & Other & Whole\\
+\midrule
+Ordinary & 69 & 3,029 & 1,913,974 & 66,603 & 139,676 & 206,279\\
+Roster & 69 & 3,017 & 1,913,041 & 56,031 & 141,625 & 197,656\\
+Forecast & 69 & 3,017 & 1,913,308 & 54,109 & 139,892 & 194,001\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Protocol.}
+On a new sample we change only how the verifier ranks
+eligible victims. Ordinary delegates to the loader. Roster
+evicts outside the logical roster first. Forecast uses the
+fitted probability of reuse, with neither a reference policy nor
+an interval guard. Both ranked policies resolve ties by oldest
+use within the question, then smaller ID. The loader still
+makes the physical changes. All use the ordinary policy at
+prefill. Each group of six starts a fresh process per rule.
+Six orders occur twice each. A separate two-question pilot
+tests compatibility. The resulting times include online
+instrumentation and are excluded from analysis.
+
+\paragraph{Fewer misses, even with rejected work.}
+Forecast saves 12,494 verifier misses (18.8\%) in
+Table~\ref{tab:ranked}. It improves 71 questions and all
+twelve groups. We condition on Roster's position in each group
+and the counts of the six orders. Under a sharp null of no
+effect on any current or subsequent measurement, two of the
+216 equally likely assignments are at least as extreme in
+absolute difference. All rules give the same visible response
+hashes and retained expert sequences. All cut off the same
+three answers. Forecast and Ordinary agree on the complete
+call boundaries and ordered IDs for only 60 questions.
+
+\paragraph{Why the reduction shrinks.}
+On the CPU we switch one input at a time from Ordinary to
+Forecast, starting from Ordinary's post-prefill state and
+demands for every question. The victim ranking alone saves
+9,372 misses. Substituting the post-prefill state saves another
+3,223. Substituting demands adds 101. This accounting depends
+on the order of substitution. The starting sets differ even on
+the first question, which follows a policy-specific warmup.
+
+Across entire requests the gain falls to 6.0\%. An exploratory
+split locates the difference. On the first two questions in
+each group Forecast saves 9,168 verifier misses and 15,379
+engine misses in aggregate. On the remaining four it saves
+3,326 verifier misses but adds 3,101 engine misses. A loader
+comparison restricted to verification misses this reversal.
+
+\subsection{Live timing on 216 tasks}
+
+A separate 216-task sample tests wall-clock timing across twelve groups of eighteen tasks using six orders twice with fresh processes.
+Forecast cuts 12.2\% of verifier misses and 0.31\% of whole-request misses.
+The sharp null assumes no direct or carryover swap effect on paired outcomes, conditioning on Roster slot and order counts ($p = 48/216$).
+Time ratio is 0.9844 (95\% bootstrap CI $[0.9657, 1.0035]$).
+All 216 response hashes match, with 201 correct and 9 capped completions.
+Route checksums match on 202 tasks; the 14 differing digests all vary in widths or retained counts over calls.
+These figures do not support extrapolating faster serving.
+
+\begin{table}[ht]
+\centering\small
+\caption{Forecast minus Ordinary on the 216-task timing sample.}
+\label{tab:timing216}
+\begin{tabular}{lrrr}
+\toprule
+Segment & Tasks & $\Delta$ Time (ms) & $\Delta$ Whole misses\\
+\midrule
+Positions 1--2 & 24 & $-45{,}666$ & $-15{,}979$\\
+Positions 3--18 & 192 & $+3{,}506$ & $+14{,}321$\\
+All tasks & 216 & $-42{,}160$ & $-1{,}658$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Accounting for the lifetime of a missing expert}
+
+Write $B$ for the reference set. A hole opens when the actual
+cache evicts an ID that remains in $B$. Its lifetime is fixed
+by the reference stream. Indeed, until its first demand or
+reference eviction the ID cannot be read and remains in $B$.
+A demand ends the hole with an unfavorable miss. A reference
+eviction ends it without a miss. There is a bijection between
+holes closed by demand and misses on reference hits.
+
+Count each hole at the end of each complete verifier call,
+from its opening through the call before it closes or through
+the last call. Summing over calls or holes gives the same
+area. We check this identity per question. The interval guard
+still applies after every layer visit.
+
+\begin{table}[ht]
+\centering\small
+\caption{CPU simulation on Ordinary's measured demands.
+Saved counts reference misses avoided, net of extra misses.
+Favorable and adverse count both sides separately. Opened
+counts all displacements, Area sums holes at call ends,
+and Worst is maximum excess within any interval. All rules
+use the same limit of 16.}
+\label{tab:prices}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Rule & Misses & Saved & Favorable & Adverse & Opened & Area & Worst\\
+\midrule
+Original & 65,710 & 893 & 914 & 21 & 1,777 & 47,145 & 2\\
+Pooled & 65,689 & 914 & 932 & 18 & 1,778 & 47,178 & 2\\
+Status & 65,753 & 850 & 867 & 17 & 1,756 & 47,085 & 1\\
+Competing & 65,753 & 850 & 867 & 17 & 1,756 & 47,087 & 1\\
+Duration & 65,753 & 850 & 867 & 17 & 1,756 & 47,088 & 1\\
+Free & 65,954 & 649 & 678 & 29 & 2,028 & 48,205 & 2\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Expected-value approaches such as EVA~\cite{eva} price the
+time an item uses cache space. Here the scarce resource
+is the number of missing reference residents the guard
+allows. We test a price proportional to the expected fraction
+of eight calls for which a new hole remains open, counting the
+opening call. Its multiplier is $1/16$.
+
+The original table uses eight separate calibration prompts.
+Pooled refits it on the 96 ordinary traces of the protection
+study. Status splits the cells by whether the reference
+still holds the ID, just evicted it or already lacked it.
+Competing charges a reference resident only for returns
+preceding the next reference eviction within eight calls.
+All four use the same fixed premium. Duration replaces
+Competing's premium with the occupancy price. Free sets it to
+zero. We estimate the occupancy fraction by the same
+smoothing procedure as the return probabilities, treating
+each exposure as a fractional observation. Inference uses
+only earlier calls and the current reference decision.
+
+Duration and Status tie on all 72 questions
+(Table~\ref{tab:prices}). They differ in area by only three.
+Removing the premium entirely costs 201 additional loads
+relative to Duration, yet the simpler Pooled rule saves
+64 more loads than Duration. More detailed occupancy prices
+did little to improve these eviction decisions.
+
+\subsection{How much can a safe replacement policy save?}
+
+\begin{table}[ht]
+\centering
+\caption{CPU replay of two fixed ordinary verifier streams.
+Ceiling combines the packing and ordinary offline bounds per
+question. End inserts by end time. Either also tries reverse
+insertion. Optimum is the certified net saving. Gap is the
+excess of Ceiling over Optimum. Loose counts questions with a
+positive gap. Dual counts those requiring an upper certificate
+beyond the packing bound.}
+\label{tab:realized}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Sample & $L$ & Ceiling & End & Either & Optimum & Gap & Loose & Dual\\
+\midrule
+Protection & 1 & 1,194 & 1,168 & 1,182 & 1,183 & 11 & 10 & 10\\
+Protection & 4 & 3,408 & 3,373 & 3,377 & 3,377 & 31 & 20 & 20\\
+Protection & 16 & 7,568 & 7,536 & 7,539 & 7,540 & 28 & 18 & 18\\
+Protection & 64 & 12,744 & 12,648 & 12,672 & 12,675 & 69 & 20 & 21\\
+Forecast & 1 & 791 & 780 & 785 & 786 & 5 & 4 & 5\\
+Forecast & 4 & 2,317 & 2,288 & 2,303 & 2,305 & 12 & 10 & 11\\
+Forecast & 16 & 5,175 & 5,146 & 5,146 & 5,147 & 28 & 16 & 16\\
+Forecast & 64 & 8,783 & 8,735 & 8,754 & 8,758 & 25 & 10 & 12\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We find a matching schedule and upper bound in each of
+$168\times4=672$ instances (Table~\ref{tab:realized}). Of
+these, 113 use additional inequalities. We can attain every
+optimum without giving up any reference hit on these traces.
+The proof of optimality still allows giving up hits. Taking
+the better insertion order per instance loses just 13 savings
+in total. Both orders require knowledge of future requests.
+
+At $L=16$ the ceiling overstates attainable savings by 28
+in each sample. In contrast, the causal rule with the same
+limit and the eight-prompt forecast realizes only 1,205 of
+7,540 and 893 of 5,147 attainable savings. To compare to these
+bounds one must keep the initial contents and demands fixed
+and enforce the interval guarantee. The live Forecast policy
+in Table~\ref{tab:ranked} changes all three conditions.
+
+\subsection{Should some layers reserve a share of the limit?}
+
+For each layer $i$ let $G_i(q)$ sum the packing counts at
+depth $q$ on this layer alone over the 96 earlier questions.
+Choose $\sum_i q_i=16$ to maximize $\sum_i G_i(q_i)$.
+The marginal gains are nonincreasing. Indeed, send $q$ units
+of flow along the timeline, with zero cost along time edges
+and a unit-capacity shortcut costing $-1$ per return interval.
+The minimum cost is convex in the supply by interpolation
+of feasible flows. At integer supplies an integral optimum
+exists and its paths describe a valid packing. Negation and
+summation give concavity. Taking the largest marginal gains,
+preferring earlier layers then smaller depths, optimizes this
+proxy. It need not optimize actual savings.
+
+If $z_i$ holes survive a visit before any new holes open,
+keep only the $q_i-z_i$ cheapest candidates for opening
+holes, or all if fewer. This leaves all victims outside
+the reference available. The fallback remains feasible.
+Table~\ref{tab:quotas} keeps the original eight-prompt
+forecast and $1/16$ premium fixed.
+
+\begin{table}[ht]
+\centering\small
+\caption{CPU replay of the same 72 ordinary traces as
+Table~\ref{tab:prices}. The last three columns give total
+change in misses relative to Shared and question counts
+with fewer or more misses.}
+\label{tab:quotas}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+Rule & Saved & Favorable & Adverse & Opened & Area & Worst & Change & Fewer & More\\
+\midrule
+Shared & 893 & 914 & 21 & 1,777 & 47,145 & 2 & 0 & 0 & 0\\
+Tail & 879 & 943 & 64 & 1,864 & 36,418 & 4 & 14 & 21 & 48\\
+Split & 972 & 1,061 & 89 & 1,999 & 35,141 & 4 & -79 & 24 & 41\\
+Pool & 968 & 1,081 & 113 & 2,109 & 36,306 & 4 & -75 & 23 & 41\\
+Wide & 1,006 & 1,058 & 52 & 1,989 & 45,458 & 3 & -113 & 40 & 24\\
+Extra & 979 & 1,062 & 83 & 2,261 & 43,558 & 4 & -86 & 34 & 29\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Shared uses only the global guard. Tail adds a limit of one
+hole in each of the last sixteen layers and zero elsewhere.
+Split enforces $s_i+h_i\le q_i$ locally. This suffices since
+the global maximum suffix excess $s$ is at most the sum
+of the layer maxima $s_i$. Pool keeps $h_i\le q_i$ but
+shares excess globally. Extra adds one local unit to each
+layer with positive $q_i$. Wide reoptimizes the allocation
+at Extra's total local allowance. Neither can spend more
+than sixteen units simultaneously because both still
+enforce $s+\sum_i h_i\le16$ at every visit.
+
+We explored limits and prices on the training data,
+fitting allocations on 64 questions and using the remaining
+32 to choose Extra. We refit the limits on all 96 before
+collecting the 72 test traces. The selected comparison is
+Extra minus Shared in total verifier misses.
+
+Extra assigns 30 local units to 14 layers. It reduces misses
+by 86 (between 58 and 91 when omitting one group). It gains
+148 favorable hits but incurs 62 more adverse misses, and
+the worst interval excess rises from two to four. Both Split
+and Pool improve the total despite hurting 41 of 72 questions.
+
+Wide saves 113 more loads than Shared. Eleven groups improve
+and one ties. This is a secondary comparison. Even Wide
+recovers only 19.5\% of the certified optimum, leaving most
+of the gap to hindsight open.
+
+\subsection{Pricing displacements across twenty-one questions}
+
+We test whether displacement pricing lowers verifier misses on 21 GSM8K questions. The run uses three groups of seven questions, 1,033 calls, 40 layers per call, and 20,179 reference misses. Only the ordinary policy ran live. All policy counts come from CPU replay on these recorded streams, including rejected work. Both reports give identical counts for Fixed and Discount. These replays do not support claims about wall-clock time, routing, bytes, or generalization.
+
+Each rule adds a displacement charge to a base forecast $p_e$ on an integer scale of 1,024. Fixed adds 64 for each eviction inside the current reference set and zero outside. Discount awards 0, 16, 32, or 48 instead of 64 to the four weakest remaining reference residents ordered after loading, without recompressing ranks. In the rank study, Discount minus Fixed is +12 misses, with 6 fewer, 13 more, and 2 tied questions.
+
+Lifetime prices pressure and expected hole duration. Here $n$ is prior layer visits, $v$ is prior layer reference evictions, and $P$ is the nonnegative maximum suffix excess after serving demand plus surviving old holes before this choice. The observer compresses the four observed reference survivors into ranks $r$ starting at one over entries still in the simulated cache, adds absent-survivor count $g$ to form $d = r + g$ or $d = 5 + g$ outside, sets $h = \min(16, \lceil d n / v \rceil)$ with fallback $h = d$ when $v = 0$, clamps $P$ to the shared guard $L = 16$, and charges $p_e + 64 + \lfloor 64 P h / (16 L) \rfloor$ inside. An early technical pilot failed because layer lookup used a table replaced by a native miss. The observer now holds the prior table for lookup and samples post-load priorities from the bank. The pilot rerun preceded the main replay with no change to prices, questions, or splits. Lifetime minus Fixed is -19 misses, with 11 fewer, 8 more, 2 tied questions, and group deltas +10, -20, and -9. Occupancy fixes $h = 2$ and ties Fixed on all 21 questions, yet hole areas differ, so policy equivalence does not follow.
+
+Wide is a secondary quota control whose per-layer limits sum to 30 while keeping the shared guard at 16, original frozen quotas, and flat 64 charge without rank discounts. Wide saves 56 misses relative to Fixed, with 14 fewer, 7 more, 0 tied questions, and group deltas -13, -15, and -28. On these traces, Lifetime saves 19 misses with 34 more favorable and 15 more adverse hits than Fixed. Wide saves more with the same adverse count. Simulated costs do not justify general policy claims from this small sample. Table~\ref{tab:prices21} lists the totals.
+
+\begin{table}[ht]
+\centering\small
+\caption{CPU replay of twenty-one ordinary GSM8K traces at limit 16. Change reports misses minus Fixed, with Fewer, More, and Tied counting questions relative to Fixed.}
+\label{tab:prices21}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+Price & Misses & Change & Fewer & More & Tied & Favorable & Adverse & Area & Worst\\
+\midrule
+Fixed & 19,887 & 0 & 0 & 0 & 21 & 302 & 10 & 16,040 & 1\\
+Discount & 19,899 & 12 & 6 & 13 & 2 & 305 & 25 & 16,160 & 2\\
+Occupancy & 19,887 & 0 & 0 & 0 & 21 & 302 & 10 & 16,039 & 1\\
+Lifetime & 19,868 & -19 & 11 & 8 & 2 & 336 & 25 & 14,946 & 2\\
+Wide & 19,831 & -56 & 14 & 7 & 0 & 358 & 10 & 15,622 & 1\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+AI assistants contributed to the analysis, experiments,
+implementation, tests and drafting of this note.
+
+\begin{thebibliography}{7}
+\bibitem{eva}
+N. Beckmann and D. Sanchez.
+\href{https://www.cs.cmu.edu/~beckmann/publications/papers/2017.hpca.eva.pdf}{Maximizing cache performance under uncertainty}.
+\emph{HPCA}, 2017.
+\bibitem{carlisle}
+M.~C. Carlisle and E.~L. Lloyd.
+\href{https://www.martincarlisle.com/publications/kcoloring.pdf}{On the $k$-coloring of intervals}.
+\emph{Discrete Applied Mathematics}, 59, 225--235, 1995.
+\bibitem{bacon}
+P.-L. Bacon, D. Calanzone and J.-M. Larouche.
+\href{https://arxiv.org/abs/2611.15842}{Fewer expert transfers without changing routing: Expert eviction for MoE offloading}.
+arXiv:2611.15842, 2026.
+\bibitem{mattson}
+R.~L. Mattson, J.~Gecsei, D.~R. Slutz and I.~L. Traiger.
+\href{https://doi.org/10.1147/sj.92.0078}{Evaluation techniques for storage hierarchies}.
+\emph{IBM Systems Journal}, 9(2), 78--117, 1970.
+\bibitem{berger}
+D.~S. Berger, N.~Beckmann and M.~Harchol-Balter.
+\href{https://arxiv.org/abs/1711.03709}{Practical bounds on optimal caching with variable object sizes}.
+\emph{Proceedings of the ACM on Measurement and Analysis of Computing Systems}, 2018.
+\bibitem{belady}
+L.~A. B\'el\'ady.
+\href{https://doi.org/10.1147/SJ.52.0078}{A study of replacement algorithms for a virtual-storage computer}.
+\emph{IBM Systems Journal}, 5(2), 78--101, 1966.
+\bibitem{chen}
+P.~Chen, H.~Zhao, X.~Tang, Y.~Wang and S.~Deng.
+\href{https://arxiv.org/abs/2606.01342}{Towards optimal robustness in learning-augmented paging}.
+arXiv:2606.01342, 2026.
+\end{thebibliography}
+\end{document}

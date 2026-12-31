@@ -1,0 +1,1400 @@
+{
+  "scope": "CPU replay on fixed scores. Analytical expected costs. Empirical row histograms over fresh random draws on the same fixed trajectories. No vocabulary loss or timing.",
+  "trials": 32,
+  "target": 20743,
+  "width": 8,
+  "bound": "16777216/11012415",
+  "deterministic_bound": "8572888639/4294967296",
+  "objectives": {
+    "mass": {
+      "calibration": {
+        "single": {
+          "fee": 0.1312209963798523,
+          "expected_loads": 20743.0,
+          "expected_omission": 1990.236246374921,
+          "expected_omitted_mass": 1990.236246374921,
+          "expected_cost": 4712.153374282197,
+          "optimum": 4039.9526126892342,
+          "ratio": 1.1663882787836726,
+          "peak_prefix_ratio": 6.0677447471273345
+        },
+        "cumulative": {
+          "fee": 0.14925260841846466,
+          "expected_loads": 20743.0,
+          "expected_omission": 2119.151885260738,
+          "expected_omitted_mass": 2119.151885260738,
+          "expected_cost": 5215.09874168495,
+          "optimum": 4434.529566534585,
+          "ratio": 1.1760207398414868,
+          "peak_prefix_ratio": 1.9998617192889407
+        },
+        "deterministic": {
+          "fee": 0.285677433013916,
+          "expected_loads": 20743.0,
+          "expected_omission": 2030.4947608915638,
+          "expected_omitted_mass": 2030.4947608915638,
+          "expected_cost": 7956.301753899225,
+          "optimum": 6587.738298747612,
+          "ratio": 1.207744053131526,
+          "peak_prefix_ratio": 1.996030790843208
+        },
+        "random": {
+          "fee": 0.3496904969215393,
+          "expected_loads": 20742.999767779038,
+          "expected_omission": 2401.916226778073,
+          "expected_omitted_mass": 2401.916226778073,
+          "expected_cost": 9655.546123216096,
+          "optimum": 7291.002374982349,
+          "ratio": 1.3243098310250478,
+          "peak_prefix_ratio": 1.5234819973638871
+        },
+        "delay": {
+          "fee": 0.18146122992038727,
+          "expected_loads": 20742.999956357864,
+          "expected_omission": 2224.2243041063043,
+          "expected_omitted_mass": 2224.2243041063043,
+          "expected_cost": 5988.274588425542,
+          "optimum": 5049.470925337984,
+          "ratio": 1.185921193916909,
+          "peak_prefix_ratio": 1.5234819973638845
+        },
+        "project": {
+          "fee": 0.2849132865667343,
+          "expected_loads": 20742.99983771885,
+          "expected_omission": 2118.8147399098493,
+          "expected_omitted_mass": 2118.8147399098493,
+          "expected_cost": 8028.770996927564,
+          "optimum": 6578.3900593897,
+          "ratio": 1.220476579291259,
+          "peak_prefix_ratio": 1.523481997363885
+        },
+        "proposal": {
+          "fee": 0.20875081419944763,
+          "expected_loads": 20743.0,
+          "expected_omission": 1770.6816094155663,
+          "expected_omitted_mass": 1770.6816094155663,
+          "expected_cost": 6100.799748354708,
+          "optimum": 5509.577751186355,
+          "ratio": 1.1073080413541758,
+          "peak_prefix_ratio": 3.3722655665502494
+        },
+        "protected": {
+          "fee": 0.23380962014198303,
+          "expected_loads": 20742.999791597893,
+          "expected_omission": 1933.6894849174962,
+          "expected_omitted_mass": 1933.6894849174962,
+          "expected_cost": 6783.602386796232,
+          "optimum": 5892.972753559981,
+          "ratio": 1.1511341848132959,
+          "peak_prefix_ratio": 1.5234819973638847
+        }
+      },
+      "table_sha256": "1a2709e8b1486b13ea46c05a54d31b8eef4e847d5e2eaf68511d3271ededd4bb",
+      "development": {
+        "layer_positions": 20480,
+        "common_fee": {
+          "single": {
+            "fee": 0.14925259351730347,
+            "expected_loads": 17467.0,
+            "expected_omission": 3131.783358146695,
+            "expected_omitted_mass": 3131.783358146695,
+            "expected_cost": 5738.7784091134345,
+            "optimum": 4596.672530320142,
+            "ratio": 1.2484636160744191,
+            "peak_prefix_ratio": 7.074358602663328
+          },
+          "cumulative": {
+            "fee": 0.14925259351730347,
+            "expected_loads": 21352.0,
+            "expected_omission": 2251.0707047722753,
+            "expected_omitted_mass": 2251.0707047722753,
+            "expected_cost": 5437.912081553739,
+            "optimum": 4596.672530320142,
+            "ratio": 1.1830105463647218,
+            "peak_prefix_ratio": 1.9999329159619748
+          },
+          "deterministic": {
+            "fee": 0.14925259351730347,
+            "expected_loads": 32321.0,
+            "expected_omission": 254.75222010470156,
+            "expected_omitted_mass": 254.75222010470156,
+            "expected_cost": 5078.745295177467,
+            "optimum": 4596.672530320142,
+            "ratio": 1.1048742893207035,
+            "peak_prefix_ratio": 1.9956893059367675
+          },
+          "random": {
+            "fee": 0.14925259351730347,
+            "expected_loads": 32573.878721640984,
+            "expected_omission": 262.50881456174017,
+            "expected_omitted_mass": 262.50881456174017,
+            "expected_cost": 5124.244694684763,
+            "optimum": 4596.672530320142,
+            "ratio": 1.1147726232148796,
+            "peak_prefix_ratio": 1.5234819973638847
+          },
+          "delay": {
+            "fee": 0.14925259351730347,
+            "expected_loads": 24319.5500508103,
+            "expected_omission": 1637.481243082177,
+            "expected_omitted_mass": 1637.481243082177,
+            "expected_cost": 5267.2371613394835,
+            "optimum": 4596.672530320142,
+            "ratio": 1.1458804442988326,
+            "peak_prefix_ratio": 1.5234819973638847
+          },
+          "project": {
+            "fee": 0.14925259351730347,
+            "expected_loads": 31823.29198560075,
+            "expected_omission": 325.10298168760386,
+            "expected_omitted_mass": 325.10298168760386,
+            "expected_cost": 5074.811844796935,
+            "optimum": 4596.672530320142,
+            "ratio": 1.1040185724179685,
+            "peak_prefix_ratio": 1.523481997363885
+          },
+          "proposal": {
+            "fee": 0.14925259351730347,
+            "expected_loads": 26856.0,
+            "expected_omission": 924.227232920224,
+            "expected_omitted_mass": 924.227232920224,
+            "expected_cost": 4932.554884420925,
+            "optimum": 4596.672530320142,
+            "ratio": 1.0730707597474625,
+            "peak_prefix_ratio": 2.713860787852608
+          },
+          "protected": {
+            "fee": 0.14925259351730347,
+            "expected_loads": 28189.87243189995,
+            "expected_omission": 769.4099335557131,
+            "expected_omitted_mass": 769.4099335557131,
+            "expected_cost": 4976.821504938715,
+            "optimum": 4596.672530320142,
+            "ratio": 1.082700904210833,
+            "peak_prefix_ratio": 1.523481997363885
+          }
+        },
+        "matched": {
+          "single": {
+            "fee": 0.1312209963798523,
+            "expected_loads": 21029.0,
+            "expected_omission": 2222.566788627881,
+            "expected_omitted_mass": 2222.566788627881,
+            "expected_cost": 4982.013121499795,
+            "optimum": 4190.998210031812,
+            "ratio": 1.1887414099997857,
+            "peak_prefix_ratio": 6.965200949898615
+          },
+          "cumulative": {
+            "fee": 0.14925260841846466,
+            "expected_loads": 21352.0,
+            "expected_omission": 2251.0707047722753,
+            "expected_omitted_mass": 2251.0707047722753,
+            "expected_cost": 5437.912399723333,
+            "optimum": 4596.672848489736,
+            "ratio": 1.1830105336972134,
+            "peak_prefix_ratio": 1.9999328161301413
+          },
+          "deterministic": {
+            "fee": 0.285677433013916,
+            "expected_loads": 21253.0,
+            "expected_omission": 2184.610042239286,
+            "expected_omitted_mass": 2184.610042239286,
+            "expected_cost": 8256.112526084044,
+            "optimum": 6816.558945209022,
+            "ratio": 1.2111847916883054,
+            "peak_prefix_ratio": 1.9960298962775413
+          },
+          "random": {
+            "fee": 0.3496904969215393,
+            "expected_loads": 21430.001271151978,
+            "expected_omission": 2536.268811698662,
+            "expected_omitted_mass": 2536.268811698662,
+            "expected_cost": 10030.136605237014,
+            "optimum": 7534.366494946278,
+            "ratio": 1.3312514876950556,
+            "peak_prefix_ratio": 1.5234819973638851
+          },
+          "delay": {
+            "fee": 0.18146122992038727,
+            "expected_loads": 21429.14188028911,
+            "expected_omission": 2343.2732991127486,
+            "expected_omitted_mass": 2343.2732991127486,
+            "expected_cost": 6231.831740848491,
+            "optimum": 5234.380516992131,
+            "ratio": 1.1905576449053292,
+            "peak_prefix_ratio": 1.5234819973638847
+          },
+          "project": {
+            "fee": 0.2849132865667343,
+            "expected_loads": 21380.511044197694,
+            "expected_omission": 2247.7538858686476,
+            "expected_omitted_mass": 2247.7538858686476,
+            "expected_cost": 8339.345555947371,
+            "optimum": 6807.059686554022,
+            "ratio": 1.2251024583228016,
+            "peak_prefix_ratio": 1.523481997363885
+          },
+          "proposal": {
+            "fee": 0.20875081419944763,
+            "expected_loads": 21265.0,
+            "expected_omission": 1909.2227639552957,
+            "expected_omitted_mass": 1909.2227639552957,
+            "expected_cost": 6348.3088279065505,
+            "optimum": 5711.457369857543,
+            "ratio": 1.1115041953057407,
+            "peak_prefix_ratio": 3.0196144267253424
+          },
+          "protected": {
+            "fee": 0.23380962014198303,
+            "expected_loads": 21333.014429648916,
+            "expected_omission": 2071.658927992592,
+            "expected_omitted_mass": 2071.658927992592,
+            "expected_cost": 7059.522928272248,
+            "optimum": 6107.627150704075,
+            "ratio": 1.155853616155734,
+            "peak_prefix_ratio": 1.5234819973638851
+          }
+        },
+        "sampled": {
+          "random": {
+            "independent": {
+              "row_histogram": [
+                228109,
+                238218,
+                132182,
+                45625,
+                9899,
+                1261,
+                66
+              ],
+              "mean_loads": 21429.8125,
+              "mean_omitted_mass": 2535.243088846292,
+              "row_variance": 0.9953283696528524,
+              "fraction_three_or_more": 0.08674774169921876,
+              "seed": 251101
+            },
+            "systematic": {
+              "row_histogram": [
+                201661,
+                267497,
+                142972,
+                40902,
+                2315,
+                13,
+                0
+              ],
+              "mean_loads": 21421.0,
+              "mean_omitted_mass": 2537.3744512244966,
+              "row_variance": 0.8055121397972107,
+              "fraction_three_or_more": 0.0659637451171875,
+              "seed": 251102
+            }
+          },
+          "delay": {
+            "independent": {
+              "row_histogram": [
+                241093,
+                224360,
+                125693,
+                49205,
+                12919,
+                1958,
+                132
+              ],
+              "mean_loads": 21425.59375,
+              "mean_omitted_mass": 2343.245271544388,
+              "row_variance": 1.0881162940501237,
+              "fraction_three_or_more": 0.0979827880859375,
+              "seed": 251101
+            },
+            "systematic": {
+              "row_histogram": [
+                224209,
+                240871,
+                134110,
+                48512,
+                7505,
+                153,
+                0
+              ],
+              "mean_loads": 21419.125,
+              "mean_omitted_mass": 2344.615343005352,
+              "row_variance": 0.9475432496890426,
+              "fraction_three_or_more": 0.0857086181640625,
+              "seed": 251102
+            }
+          },
+          "project": {
+            "independent": {
+              "row_histogram": [
+                236191,
+                231408,
+                126243,
+                47479,
+                12223,
+                1715,
+                101
+              ],
+              "mean_loads": 21387.625,
+              "mean_omitted_mass": 2245.77842553417,
+              "row_variance": 1.054435484074056,
+              "fraction_three_or_more": 0.0938690185546875,
+              "seed": 251101
+            },
+            "systematic": {
+              "row_histogram": [
+                226495,
+                240746,
+                130554,
+                48288,
+                9080,
+                197,
+                0
+              ],
+              "mean_loads": 21375.71875,
+              "mean_omitted_mass": 2250.067898224719,
+              "row_variance": 0.967131633569952,
+              "fraction_three_or_more": 0.08783721923828125,
+              "seed": 251102
+            }
+          },
+          "protected": {
+            "independent": {
+              "row_histogram": [
+                270320,
+                200879,
+                106253,
+                50107,
+                20905,
+                6047,
+                849
+              ],
+              "mean_loads": 21332.96875,
+              "mean_omitted_mass": 2071.4396577814623,
+              "row_variance": 1.3458041293895804,
+              "fraction_three_or_more": 0.118878173828125,
+              "seed": 251101
+            },
+            "systematic": {
+              "row_histogram": [
+                263886,
+                207115,
+                108397,
+                50294,
+                21065,
+                4297,
+                306
+              ],
+              "mean_loads": 21324.125,
+              "mean_omitted_mass": 2073.6554991428766,
+              "row_variance": 1.2791940998658538,
+              "fraction_three_or_more": 0.1159088134765625,
+              "seed": 251102
+            }
+          }
+        }
+      },
+      "confirmation": {
+        "layer_positions": 40960,
+        "common_fee": {
+          "single": {
+            "fee": 0.14925259351730347,
+            "expected_loads": 35423.0,
+            "expected_omission": 5757.989057774087,
+            "expected_omitted_mass": 5757.989057774087,
+            "expected_cost": 11044.963677937523,
+            "optimum": 9089.571231110189,
+            "ratio": 1.215124827905497,
+            "peak_prefix_ratio": 6.917758355519282
+          },
+          "cumulative": {
+            "fee": 0.14925259351730347,
+            "expected_loads": 42257.0,
+            "expected_omission": 4292.049316627714,
+            "expected_omitted_mass": 4292.049316627714,
+            "expected_cost": 10599.016160888405,
+            "optimum": 9089.571231110189,
+            "ratio": 1.1660633809229584,
+            "peak_prefix_ratio": 1.9999226259332732
+          },
+          "deterministic": {
+            "fee": 0.14925259351730347,
+            "expected_loads": 64035.0,
+            "expected_omission": 401.68353253111746,
+            "expected_omitted_mass": 401.68353253111746,
+            "expected_cost": 9959.073358411644,
+            "optimum": 9089.571231110189,
+            "ratio": 1.0956593116653814,
+            "peak_prefix_ratio": 1.9958209520946026
+          },
+          "random": {
+            "fee": 0.14925259351730347,
+            "expected_loads": 64367.806031507556,
+            "expected_omission": 425.7376112628489,
+            "expected_omitted_mass": 425.7376112628489,
+            "expected_cost": 10032.79960048408,
+            "optimum": 9089.571231110189,
+            "ratio": 1.1037703919570567,
+            "peak_prefix_ratio": 1.523481997363885
+          },
+          "delay": {
+            "fee": 0.14925259351730347,
+            "expected_loads": 48298.80910272389,
+            "expected_omission": 3072.8500449987073,
+            "expected_omitted_mass": 3072.8500449987073,
+            "expected_cost": 10281.572567377392,
+            "optimum": 9089.571231110189,
+            "ratio": 1.1311394460706168,
+            "peak_prefix_ratio": 1.5234819973638847
+          },
+          "project": {
+            "fee": 0.14925259351730347,
+            "expected_loads": 63109.88095998706,
+            "expected_omission": 527.3513823285675,
+            "expected_omitted_mass": 527.3513823285675,
+            "expected_cost": 9946.664792174923,
+            "optimum": 9089.571231110189,
+            "ratio": 1.0942941684786214,
+            "peak_prefix_ratio": 1.5234819973638847
+          },
+          "proposal": {
+            "fee": 0.14925259351730347,
+            "expected_loads": 53779.0,
+            "expected_omission": 1635.275927861698,
+            "expected_omitted_mass": 1635.275927861698,
+            "expected_cost": 9661.931154628759,
+            "optimum": 9089.571231110189,
+            "ratio": 1.0629688583725045,
+            "peak_prefix_ratio": 2.540426145495465
+          },
+          "protected": {
+            "fee": 0.14925259351730347,
+            "expected_loads": 56142.40438684497,
+            "expected_omission": 1366.712785612451,
+            "expected_omitted_mass": 1366.712785612451,
+            "expected_cost": 9746.1122466463,
+            "optimum": 9089.571231110189,
+            "ratio": 1.0722301414272455,
+            "peak_prefix_ratio": 1.5234819973638847
+          }
+        },
+        "matched": {
+          "single": {
+            "fee": 0.1312209963798523,
+            "expected_loads": 43372.0,
+            "expected_omission": 3848.159357144283,
+            "expected_omitted_mass": 3848.159357144283,
+            "expected_cost": 9539.476412131235,
+            "optimum": 8277.82881726909,
+            "ratio": 1.1524128636521347,
+            "peak_prefix_ratio": 5.8938095369647785
+          },
+          "cumulative": {
+            "fee": 0.14925260841846466,
+            "expected_loads": 42257.0,
+            "expected_omission": 4292.049316627714,
+            "expected_omitted_mass": 4292.049316627714,
+            "expected_cost": 10599.016790566773,
+            "optimum": 9089.571860788557,
+            "ratio": 1.1660633694189493,
+            "peak_prefix_ratio": 1.9999225261024671
+          },
+          "deterministic": {
+            "fee": 0.285677433013916,
+            "expected_loads": 42712.0,
+            "expected_omission": 4052.4530171724327,
+            "expected_omitted_mass": 4052.4530171724327,
+            "expected_cost": 16254.307536062812,
+            "optimum": 13357.093016952958,
+            "ratio": 1.2169045701360828,
+            "peak_prefix_ratio": 1.99600840895624
+          },
+          "random": {
+            "fee": 0.3496904969215393,
+            "expected_loads": 42017.15938921282,
+            "expected_omission": 4934.199661403331,
+            "expected_omitted_mass": 4934.199661403331,
+            "expected_cost": 19627.201007448683,
+            "optimum": 14701.154200904935,
+            "ratio": 1.3350789155208318,
+            "peak_prefix_ratio": 1.5234819973638856
+          },
+          "delay": {
+            "fee": 0.18146122992038727,
+            "expected_loads": 41860.23977042392,
+            "expected_omission": 4609.003029865806,
+            "expected_omitted_mass": 4609.003029865806,
+            "expected_cost": 12205.013623369237,
+            "optimum": 10330.43169867868,
+            "ratio": 1.1814621091711324,
+            "peak_prefix_ratio": 1.5234819973638847
+          },
+          "project": {
+            "fee": 0.2849132865667343,
+            "expected_loads": 42343.615396204375,
+            "expected_omission": 4300.383640585874,
+            "expected_omitted_mass": 4300.383640585874,
+            "expected_cost": 16364.642268236234,
+            "optimum": 13339.074580436149,
+            "ratio": 1.2268199093989292,
+            "peak_prefix_ratio": 1.523481997363885
+          },
+          "proposal": {
+            "fee": 0.20875081419944763,
+            "expected_loads": 42564.0,
+            "expected_omission": 3605.625446830199,
+            "expected_omitted_mass": 3605.625446830199,
+            "expected_cost": 12490.895102415489,
+            "optimum": 11244.207898047493,
+            "ratio": 1.1108737241139484,
+            "peak_prefix_ratio": 2.7971637221256036
+          },
+          "protected": {
+            "fee": 0.23380962014198303,
+            "expected_loads": 42258.69301313906,
+            "expected_omission": 3972.400658038124,
+            "expected_omitted_mass": 3972.400658038124,
+            "expected_cost": 13852.88961913684,
+            "optimum": 12002.792366056221,
+            "ratio": 1.1541389034032343,
+            "peak_prefix_ratio": 1.523481997363885
+          }
+        },
+        "sampled": {
+          "random": {
+            "independent": {
+              "row_histogram": [
+                460311,
+                484230,
+                260142,
+                86157,
+                17664,
+                2096,
+                120
+              ],
+              "mean_loads": 42026.28125,
+              "mean_omitted_mass": 4934.93995103454,
+              "row_variance": 0.96107845562452,
+              "fraction_three_or_more": 0.08089981079101563,
+              "seed": 251101
+            },
+            "systematic": {
+              "row_histogram": [
+                409406,
+                541101,
+                281893,
+                74230,
+                4069,
+                21,
+                0
+              ],
+              "mean_loads": 41998.6875,
+              "mean_omitted_mass": 4937.973580142453,
+              "row_variance": 0.7815041591390035,
+              "fraction_three_or_more": 0.05975341796875,
+              "seed": 251102
+            }
+          },
+          "delay": {
+            "independent": {
+              "row_histogram": [
+                487006,
+                455541,
+                250063,
+                92135,
+                22642,
+                3129,
+                204
+              ],
+              "mean_loads": 41859.65625,
+              "mean_omitted_mass": 4610.659565943605,
+              "row_variance": 1.0405873648117994,
+              "fraction_three_or_more": 0.09011077880859375,
+              "seed": 251101
+            },
+            "systematic": {
+              "row_histogram": [
+                455285,
+                486479,
+                266645,
+                90212,
+                11827,
+                271,
+                1
+              ],
+              "mean_loads": 41846.0625,
+              "mean_omitted_mass": 4611.105558237347,
+              "row_variance": 0.9101628382480703,
+              "fraction_three_or_more": 0.07805709838867188,
+              "seed": 251102
+            }
+          },
+          "project": {
+            "independent": {
+              "row_histogram": [
+                471740,
+                467825,
+                254207,
+                91701,
+                22138,
+                2908,
+                201
+              ],
+              "mean_loads": 42363.75,
+              "mean_omitted_mass": 4297.8118824339945,
+              "row_variance": 1.023869732581079,
+              "fraction_three_or_more": 0.0892242431640625,
+              "seed": 251101
+            },
+            "systematic": {
+              "row_histogram": [
+                454658,
+                482758,
+                264954,
+                92182,
+                15554,
+                614,
+                0
+              ],
+              "mean_loads": 42328.0625,
+              "mean_omitted_mass": 4302.686104439855,
+              "row_variance": 0.9435179263330065,
+              "fraction_three_or_more": 0.08266448974609375,
+              "seed": 251102
+            }
+          },
+          "protected": {
+            "independent": {
+              "row_histogram": [
+                533780,
+                409886,
+                220310,
+                97540,
+                38097,
+                9759,
+                1348
+              ],
+              "mean_loads": 42262.40625,
+              "mean_omitted_mass": 3972.409187617764,
+              "row_variance": 1.2784132349252468,
+              "fraction_three_or_more": 0.111956787109375,
+              "seed": 251101
+            },
+            "systematic": {
+              "row_histogram": [
+                522830,
+                420637,
+                223358,
+                99479,
+                36701,
+                7184,
+                531
+              ],
+              "mean_loads": 42240.625,
+              "mean_omitted_mass": 3974.221566819947,
+              "row_variance": 1.221733665233478,
+              "fraction_three_or_more": 0.10978317260742188,
+              "seed": 251102
+            }
+          }
+        }
+      }
+    },
+    "square": {
+      "calibration": {
+        "single": {
+          "fee": 0.01721896231174469,
+          "expected_loads": 20743.0,
+          "expected_omission": 200.33012555271196,
+          "expected_omitted_mass": 1990.236246374921,
+          "expected_cost": 557.503060785232,
+          "optimum": 495.01669636019994,
+          "ratio": 1.1262308218783064,
+          "peak_prefix_ratio": 5.203631768940281
+        },
+        "cumulative": {
+          "fee": 0.020055517554283142,
+          "expected_loads": 20743.0,
+          "expected_omission": 212.99201338715952,
+          "expected_omitted_mass": 2024.1606180631984,
+          "expected_cost": 629.0036140156546,
+          "optimum": 556.2448919351368,
+          "ratio": 1.130803398171254,
+          "peak_prefix_ratio": 1.9998761305688537
+        },
+        "deterministic": {
+          "fee": 0.03744128346443176,
+          "expected_loads": 20743.0,
+          "expected_omission": 203.73981482917333,
+          "expected_omitted_mass": 1991.3632167609235,
+          "expected_cost": 980.3843577318813,
+          "optimum": 856.2951888139697,
+          "ratio": 1.1449140092562986,
+          "peak_prefix_ratio": 1.9960060496156544
+        },
+        "random": {
+          "fee": 0.047342702746391296,
+          "expected_loads": 20742.99883793509,
+          "expected_omission": 243.27377129909428,
+          "expected_omitted_mass": 2176.6725124614018,
+          "expected_cost": 1225.3033993521954,
+          "optimum": 991.1556361274929,
+          "ratio": 1.236237130365855,
+          "peak_prefix_ratio": 1.5234819973639244
+        },
+        "delay": {
+          "fee": 0.02494777739048004,
+          "expected_loads": 20742.824572296675,
+          "expected_omission": 228.01368958831236,
+          "expected_omitted_mass": 2061.74402163006,
+          "expected_cost": 745.5010594677491,
+          "optimum": 651.8606428803633,
+          "ratio": 1.143650974499118,
+          "peak_prefix_ratio": 1.5234819973638845
+        },
+        "project": {
+          "fee": 0.03792715072631836,
+          "expected_loads": 20743.000075886146,
+          "expected_omission": 212.69368730420598,
+          "expected_omitted_mass": 2012.3647524168,
+          "expected_cost": 999.416577698373,
+          "optimum": 863.3912165444759,
+          "ratio": 1.157547770405063,
+          "peak_prefix_ratio": 1.523481997363885
+        },
+        "proposal": {
+          "fee": 0.027465417981147766,
+          "expected_loads": 20743.0,
+          "expected_omission": 184.57538275464464,
+          "expected_omitted_mass": 1788.016357279276,
+          "expected_cost": 754.2905479375927,
+          "optimum": 697.0775391464005,
+          "ratio": 1.0820755304513927,
+          "peak_prefix_ratio": 3.5287130361153887
+        },
+        "protected": {
+          "fee": 0.030941903591156006,
+          "expected_loads": 20743.043990872782,
+          "expected_omission": 200.9146476541996,
+          "expected_omitted_mass": 1889.7967569631362,
+          "expected_cost": 842.7439150068932,
+          "optimum": 755.8523493726289,
+          "ratio": 1.1149583853333074,
+          "peak_prefix_ratio": 1.523481997363885
+        }
+      },
+      "table_sha256": "1fb9c151c51d279ca89071cb722ef6f7012809509f67d74bf9cae9df618440b1",
+      "development": {
+        "layer_positions": 20480,
+        "common_fee": {
+          "single": {
+            "fee": 0.020055510103702545,
+            "expected_loads": 18900.0,
+            "expected_omission": 289.3121531852404,
+            "expected_omitted_mass": 2743.770756914533,
+            "expected_cost": 668.3612941452184,
+            "optimum": 573.0712271513873,
+            "ratio": 1.1662796219372193,
+            "peak_prefix_ratio": 6.488790027176082
+          },
+          "cumulative": {
+            "fee": 0.020055510103702545,
+            "expected_loads": 21239.0,
+            "expected_omission": 226.71855882619093,
+            "expected_omitted_mass": 2187.627107235737,
+            "expected_cost": 652.6775379187294,
+            "optimum": 573.0712271513873,
+            "ratio": 1.138911721607535,
+            "peak_prefix_ratio": 1.9997579716720555
+          },
+          "deterministic": {
+            "fee": 0.020055510103702545,
+            "expected_loads": 28164.0,
+            "expected_omission": 62.877704387761824,
+            "expected_omitted_mass": 810.5146583891195,
+            "expected_cost": 627.7210909484404,
+            "optimum": 573.0712271513873,
+            "ratio": 1.0953631262708925,
+            "peak_prefix_ratio": 1.9958012143262842
+          },
+          "random": {
+            "fee": 0.020055510103702545,
+            "expected_loads": 29334.01286883172,
+            "expected_omission": 55.080712009472585,
+            "expected_omitted_mass": 689.8198480886493,
+            "expected_cost": 643.3893034824677,
+            "optimum": 573.0712271513873,
+            "ratio": 1.1227039031092456,
+            "peak_prefix_ratio": 1.5234819973638876
+          },
+          "delay": {
+            "fee": 0.020055510103702545,
+            "expected_loads": 23481.44445946254,
+            "expected_omission": 172.82916877129338,
+            "expected_omitted_mass": 1709.5990497353414,
+            "expected_cost": 643.7615153775745,
+            "optimum": 573.0712271513873,
+            "ratio": 1.1233534068314217,
+            "peak_prefix_ratio": 1.5234819973638845
+          },
+          "project": {
+            "fee": 0.020055510103702545,
+            "expected_loads": 28055.23300185308,
+            "expected_omission": 67.64273028222763,
+            "expected_omitted_mass": 838.3321143140464,
+            "expected_cost": 630.3047392126211,
+            "optimum": 573.0712271513873,
+            "ratio": 1.099871550602408,
+            "peak_prefix_ratio": 1.523481997363885
+          },
+          "proposal": {
+            "fee": 0.020055510103702545,
+            "expected_loads": 24371.0,
+            "expected_omission": 123.13966160682969,
+            "expected_omitted_mass": 1347.5427516692193,
+            "expected_cost": 611.9124983441644,
+            "optimum": 573.0712271513873,
+            "ratio": 1.0677773884859803,
+            "peak_prefix_ratio": 2.952279919053864
+          },
+          "protected": {
+            "fee": 0.020055510103702545,
+            "expected_loads": 25648.86139979176,
+            "expected_omission": 106.18918661170053,
+            "expected_omitted_mass": 1172.762222534925,
+            "expected_cost": 620.5901855636904,
+            "optimum": 573.0712271513873,
+            "ratio": 1.082919811990055,
+            "peak_prefix_ratio": 1.523481997363885
+          }
+        },
+        "matched": {
+          "single": {
+            "fee": 0.01721896231174469,
+            "expected_loads": 21029.0,
+            "expected_omission": 220.8625216335629,
+            "expected_omitted_mass": 2222.566788627881,
+            "expected_cost": 582.960080087242,
+            "optimum": 510.45379674166446,
+            "ratio": 1.1420427937031727,
+            "peak_prefix_ratio": 6.1301688628787
+          },
+          "cumulative": {
+            "fee": 0.020055517554283142,
+            "expected_loads": 21239.0,
+            "expected_omission": 226.71855882619093,
+            "expected_omitted_mass": 2187.627107235737,
+            "expected_cost": 652.6776961616107,
+            "optimum": 573.0713853942686,
+            "ratio": 1.1389116832496766,
+            "peak_prefix_ratio": 1.999757600264171
+          },
+          "deterministic": {
+            "fee": 0.03744128346443176,
+            "expected_loads": 21158.0,
+            "expected_omission": 219.85665229518898,
+            "expected_omitted_mass": 2180.10196607776,
+            "expected_cost": 1012.0393278356363,
+            "optimum": 881.6250522697992,
+            "ratio": 1.1479248749001374,
+            "peak_prefix_ratio": 1.995977385688357
+          },
+          "random": {
+            "fee": 0.047342702746391296,
+            "expected_loads": 21308.248159478233,
+            "expected_omission": 255.82778320005238,
+            "expected_omitted_mass": 2333.1883701023503,
+            "expected_cost": 1264.61784186057,
+            "optimum": 1019.5058061891378,
+            "ratio": 1.2404224028773791,
+            "peak_prefix_ratio": 1.5234819973638907
+          },
+          "delay": {
+            "fee": 0.02494777739048004,
+            "expected_loads": 21306.826526118766,
+            "expected_omission": 238.90488082440376,
+            "expected_omitted_mass": 2200.0589995369583,
+            "expected_cost": 770.46284589559,
+            "optimum": 671.1559489204375,
+            "ratio": 1.1479639674428705,
+            "peak_prefix_ratio": 1.5234819973638845
+          },
+          "project": {
+            "fee": 0.03792715072631836,
+            "expected_loads": 21223.305152457935,
+            "expected_omission": 226.15329522291336,
+            "expected_omitted_mass": 2175.9592925319585,
+            "expected_cost": 1031.0927886508343,
+            "optimum": 888.9137338274272,
+            "ratio": 1.159946966069724,
+            "peak_prefix_ratio": 1.523481997363885
+          },
+          "proposal": {
+            "fee": 0.027465417981147766,
+            "expected_loads": 21234.0,
+            "expected_omission": 196.13987736552463,
+            "expected_omitted_mass": 1936.3174247507195,
+            "expected_cost": 779.3405627772163,
+            "optimum": 717.6846080644788,
+            "ratio": 1.0859095402352537,
+            "peak_prefix_ratio": 3.565696561735189
+          },
+          "protected": {
+            "fee": 0.030941903591156006,
+            "expected_loads": 21254.113401943894,
+            "expected_omission": 213.43411380222238,
+            "expected_omitted_mass": 2041.4311893780973,
+            "expected_cost": 871.0768416006671,
+            "optimum": 778.2379835587042,
+            "ratio": 1.1192936608123805,
+            "peak_prefix_ratio": 1.5234819973638856
+          }
+        },
+        "sampled": {
+          "random": {
+            "independent": {
+              "row_histogram": [
+                236329,
+                231631,
+                126705,
+                47733,
+                11371,
+                1508,
+                83
+              ],
+              "mean_loads": 21305.0625,
+              "mean_omitted_mass": 2332.131626025415,
+              "row_variance": 1.0398015782143921,
+              "fraction_three_or_more": 0.09261322021484375,
+              "seed": 251101
+            },
+            "systematic": {
+              "row_histogram": [
+                222795,
+                246835,
+                131316,
+                46027,
+                8168,
+                219,
+                0
+              ],
+              "mean_loads": 21291.09375,
+              "mean_omitted_mass": 2336.4390429109612,
+              "row_variance": 0.9372056172578596,
+              "fraction_three_or_more": 0.0830291748046875,
+              "seed": 251102
+            }
+          },
+          "delay": {
+            "independent": {
+              "row_histogram": [
+                245148,
+                222906,
+                122012,
+                48949,
+                13853,
+                2319,
+                173
+              ],
+              "mean_loads": 21306.9375,
+              "mean_omitted_mass": 2198.486709057463,
+              "row_variance": 1.1108299598004667,
+              "fraction_three_or_more": 0.0996307373046875,
+              "seed": 251101
+            },
+            "systematic": {
+              "row_histogram": [
+                235119,
+                233482,
+                125265,
+                49111,
+                11418,
+                958,
+                7
+              ],
+              "mean_loads": 21307.78125,
+              "mean_omitted_mass": 2202.8080588689095,
+              "row_variance": 1.0284764723828994,
+              "fraction_three_or_more": 0.0938323974609375,
+              "seed": 251102
+            }
+          },
+          "project": {
+            "independent": {
+              "row_histogram": [
+                244517,
+                225913,
+                120554,
+                48251,
+                13763,
+                2200,
+                162
+              ],
+              "mean_loads": 21212.4375,
+              "mean_omitted_mass": 2176.135035610454,
+              "row_variance": 1.0991726286616177,
+              "fraction_three_or_more": 0.09822998046875,
+              "seed": 251101
+            },
+            "systematic": {
+              "row_histogram": [
+                239672,
+                230754,
+                122026,
+                48955,
+                12619,
+                1316,
+                18
+              ],
+              "mean_loads": 21213.59375,
+              "mean_omitted_mass": 2178.763668140862,
+              "row_variance": 1.0555330281495117,
+              "fraction_three_or_more": 0.095989990234375,
+              "seed": 251102
+            }
+          },
+          "protected": {
+            "independent": {
+              "row_histogram": [
+                261918,
+                211151,
+                108739,
+                49107,
+                18957,
+                4847,
+                641
+              ],
+              "mean_loads": 21245.59375,
+              "mean_omitted_mass": 2042.3637933760494,
+              "row_variance": 1.2670275359391234,
+              "fraction_three_or_more": 0.1122314453125,
+              "seed": 251101
+            },
+            "systematic": {
+              "row_histogram": [
+                257868,
+                215317,
+                109539,
+                49525,
+                18935,
+                3813,
+                363
+              ],
+              "mean_loads": 21248.53125,
+              "mean_omitted_mass": 2043.4157444235057,
+              "row_variance": 1.2284578316635453,
+              "fraction_three_or_more": 0.110833740234375,
+              "seed": 251102
+            }
+          }
+        }
+      },
+      "confirmation": {
+        "layer_positions": 40960,
+        "common_fee": {
+          "single": {
+            "fee": 0.020055510103702545,
+            "expected_loads": 38776.0,
+            "expected_omission": 529.7873085413561,
+            "expected_omitted_mass": 4913.009865131808,
+            "expected_cost": 1307.4597683225263,
+            "optimum": 1145.1040475272216,
+            "ratio": 1.1417825053940744,
+            "peak_prefix_ratio": 5.648661840268856
+          },
+          "cumulative": {
+            "fee": 0.020055510103702545,
+            "expected_loads": 42873.0,
+            "expected_omission": 426.21996732581556,
+            "expected_omitted_mass": 4004.825658099855,
+            "expected_cost": 1286.0598520018548,
+            "optimum": 1145.1040475272216,
+            "ratio": 1.1230943203624317,
+            "peak_prefix_ratio": 1.999972131146864
+          },
+          "deterministic": {
+            "fee": 0.020055510103702545,
+            "expected_loads": 56955.0,
+            "expected_omission": 103.7077195218007,
+            "expected_omitted_mass": 1319.5078181436618,
+            "expected_cost": 1245.969297478179,
+            "optimum": 1145.1040475272216,
+            "ratio": 1.0880839170630558,
+            "peak_prefix_ratio": 1.996029425714154
+          },
+          "random": {
+            "fee": 0.020055510103702545,
+            "expected_loads": 58752.82449276644,
+            "expected_omission": 92.99904007841985,
+            "expected_omitted_mass": 1144.0724942030654,
+            "expected_cost": 1271.3169053141594,
+            "optimum": 1145.1040475272216,
+            "ratio": 1.1102195543361202,
+            "peak_prefix_ratio": 1.5234819973638911
+          },
+          "delay": {
+            "fee": 0.020055510103702545,
+            "expected_loads": 47301.27829987813,
+            "expected_omission": 321.08052824729657,
+            "expected_omitted_mass": 3096.23323882038,
+            "expected_cost": 1269.7317931085483,
+            "optimum": 1145.1040475272216,
+            "ratio": 1.1088353026525863,
+            "peak_prefix_ratio": 1.5234819973638845
+          },
+          "project": {
+            "fee": 0.020055510103702545,
+            "expected_loads": 56535.683146866686,
+            "expected_omission": 114.3515990099359,
+            "expected_omitted_mass": 1395.322760344958,
+            "expected_cost": 1248.203563581646,
+            "optimum": 1145.1040475272216,
+            "ratio": 1.0900350638678302,
+            "peak_prefix_ratio": 1.523481997363885
+          },
+          "proposal": {
+            "fee": 0.020055510103702545,
+            "expected_loads": 49539.0,
+            "expected_omission": 219.2852816612852,
+            "expected_omitted_mass": 2342.8668785494483,
+            "expected_cost": 1212.8151966886053,
+            "optimum": 1145.1040475272216,
+            "ratio": 1.059131001508205,
+            "peak_prefix_ratio": 3.225394999838322
+          },
+          "protected": {
+            "fee": 0.020055510103702545,
+            "expected_loads": 51761.52014336873,
+            "expected_omission": 189.9056017281307,
+            "expected_omitted_mass": 2047.1671259980346,
+            "expected_cost": 1228.0092919464646,
+            "optimum": 1145.1040475272216,
+            "ratio": 1.072399747951526,
+            "peak_prefix_ratio": 1.5234819973638851
+          }
+        },
+        "matched": {
+          "single": {
+            "fee": 0.01721896231174469,
+            "expected_loads": 43372.0,
+            "expected_omission": 389.36187772481975,
+            "expected_omitted_mass": 3848.159357144283,
+            "expected_cost": 1136.1827111098103,
+            "optimum": 1018.3189199667835,
+            "ratio": 1.1157434953156633,
+            "peak_prefix_ratio": 5.3120861584786505
+          },
+          "cumulative": {
+            "fee": 0.020055517554283142,
+            "expected_loads": 42873.0,
+            "expected_omission": 426.21996732581556,
+            "expected_omitted_mass": 4004.825658099855,
+            "expected_cost": 1286.0601714305967,
+            "optimum": 1145.1043669559635,
+            "ratio": 1.1230942860250692,
+            "peak_prefix_ratio": 1.9999717596594198
+          },
+          "deterministic": {
+            "fee": 0.03744128346443176,
+            "expected_loads": 43097.0,
+            "expected_omission": 401.93932332328967,
+            "expected_omitted_mass": 3894.54897701503,
+            "expected_cost": 2015.5463167899056,
+            "optimum": 1753.1306710629751,
+            "ratio": 1.1496840195989613,
+            "peak_prefix_ratio": 1.995937496208149
+          },
+          "random": {
+            "fee": 0.047342702746391296,
+            "expected_loads": 42517.91176434572,
+            "expected_omission": 497.88517973387957,
+            "expected_omitted_mass": 4381.337431084033,
+            "expected_cost": 2510.7980377905924,
+            "optimum": 2018.8079239366496,
+            "ratio": 1.2437032805451687,
+            "peak_prefix_ratio": 1.5234819973638958
+          },
+          "delay": {
+            "fee": 0.02494777739048004,
+            "expected_loads": 42492.15353475988,
+            "expected_omission": 466.2042629322532,
+            "expected_omitted_mass": 4151.454866635214,
+            "expected_cost": 1526.2890501595423,
+            "optimum": 1341.2918637718974,
+            "ratio": 1.1379246317556921,
+            "peak_prefix_ratio": 1.5234819973638845
+          },
+          "project": {
+            "fee": 0.03792715072631836,
+            "expected_loads": 42858.52708829376,
+            "expected_omission": 426.23898054683053,
+            "expected_omitted_mass": 3984.7065107168073,
+            "expected_cost": 2051.7407973325467,
+            "optimum": 1767.219530210066,
+            "ratio": 1.1609993904315103,
+            "peak_prefix_ratio": 1.523481997363885
+          },
+          "proposal": {
+            "fee": 0.027465417981147766,
+            "expected_loads": 42962.0,
+            "expected_omission": 371.31950022155166,
+            "expected_omitted_mass": 3549.6350653113313,
+            "expected_cost": 1551.2887875276222,
+            "optimum": 1433.1963281306346,
+            "ratio": 1.0823979639628434,
+            "peak_prefix_ratio": 3.0725993290781966
+          },
+          "protected": {
+            "fee": 0.030941903591156006,
+            "expected_loads": 42820.604062800136,
+            "expected_omission": 405.8986516052172,
+            "expected_omitted_mass": 3764.5173539324223,
+            "expected_cost": 1730.8496542314417,
+            "optimum": 1551.9747287547016,
+            "ratio": 1.115256339012858,
+            "peak_prefix_ratio": 1.523481997363885
+          }
+        },
+        "sampled": {
+          "random": {
+            "independent": {
+              "row_histogram": [
+                465345,
+                472529,
+                256981,
+                91702,
+                21186,
+                2802,
+                175
+              ],
+              "mean_loads": 42543.78125,
+              "mean_omitted_mass": 4379.228104211195,
+              "row_variance": 1.0124628764105728,
+              "fraction_three_or_more": 0.08839797973632812,
+              "seed": 251101
+            },
+            "systematic": {
+              "row_histogram": [
+                440082,
+                500143,
+                267290,
+                88192,
+                14475,
+                535,
+                3
+              ],
+              "mean_loads": 42496.625,
+              "mean_omitted_mass": 4386.120448672631,
+              "row_variance": 0.9133951566275208,
+              "fraction_three_or_more": 0.07873916625976562,
+              "seed": 251102
+            }
+          },
+          "delay": {
+            "independent": {
+              "row_histogram": [
+                483129,
+                454163,
+                248502,
+                95123,
+                25579,
+                3928,
+                296
+              ],
+              "mean_loads": 42508.375,
+              "mean_omitted_mass": 4149.485537914483,
+              "row_variance": 1.0762855379935354,
+              "fraction_three_or_more": 0.09531097412109375,
+              "seed": 251101
+            },
+            "systematic": {
+              "row_histogram": [
+                467063,
+                469489,
+                257152,
+                94664,
+                20639,
+                1693,
+                20
+              ],
+              "mean_loads": 42466.4375,
+              "mean_omitted_mass": 4155.077036174744,
+              "row_variance": 1.002835897242185,
+              "fraction_three_or_more": 0.089276123046875,
+              "seed": 251102
+            }
+          },
+          "project": {
+            "independent": {
+              "row_histogram": [
+                477119,
+                458268,
+                248356,
+                95740,
+                26714,
+                4111,
+                412
+              ],
+              "mean_loads": 42877.59375,
+              "mean_omitted_mass": 3981.8382776295844,
+              "row_variance": 1.084948893910623,
+              "fraction_three_or_more": 0.09687576293945313,
+              "seed": 251101
+            },
+            "systematic": {
+              "row_histogram": [
+                469534,
+                465092,
+                252636,
+                96254,
+                24371,
+                2682,
+                151
+              ],
+              "mean_loads": 42841.4375,
+              "mean_omitted_mass": 3988.125037093543,
+              "row_variance": 1.045567722877022,
+              "fraction_three_or_more": 0.09419097900390624,
+              "seed": 251102
+            }
+          },
+          "protected": {
+            "independent": {
+              "row_histogram": [
+                510255,
+                429293,
+                228803,
+                96679,
+                36149,
+                8426,
+                1115
+              ],
+              "mean_loads": 42823.5,
+              "mean_omitted_mass": 3764.1425589102646,
+              "row_variance": 1.2291664169728755,
+              "fraction_three_or_more": 0.10861892700195312,
+              "seed": 251101
+            },
+            "systematic": {
+              "row_histogram": [
+                504820,
+                434284,
+                230589,
+                98114,
+                35371,
+                6880,
+                662
+              ],
+              "mean_loads": 42801.875,
+              "mean_omitted_mass": 3767.6188434025603,
+              "row_variance": 1.1979550221469253,
+              "fraction_three_or_more": 0.10759506225585938,
+              "seed": 251102
+            }
+          }
+        }
+      }
+    }
+  }
+}

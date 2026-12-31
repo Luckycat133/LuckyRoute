@@ -1,0 +1,118 @@
+{
+  "scope": "CPU fixed keys, including all prefixes. No model output or timing.",
+  "k": 6,
+  "width": 8,
+  "cases": 248,
+  "bound": "14497376353/2147483648",
+  "first": "86984258118/27382278241",
+  "cumulative": "23376649178707326145/4611686018427387904",
+  "prior_bound": "7268873407/1073741824",
+  "development": {
+    "key": {
+      "fee": 0.21,
+      "oracle": 5785.382091598511,
+      "policies": {
+        "two_phase": {
+          "blocks": 2560,
+          "checked_prefixes": 20480,
+          "loads": 30881,
+          "key_loss": 246.2325735092163,
+          "lower": 2026.4961574085987,
+          "objective": 6731.242573509216,
+          "ratio": 1.1634914456703347,
+          "max_prefix_over_positive_lower": 6.769665895961517
+        },
+        "paired": {
+          "blocks": 2560,
+          "checked_prefixes": 20480,
+          "loads": 30434,
+          "key_loss": 317.3471927642822,
+          "lower": 2201.1606674519526,
+          "objective": 6708.487192764282,
+          "ratio": 1.1595581910668091,
+          "max_prefix_over_positive_lower": 6.000000000000584
+        }
+      }
+    },
+    "augmented": {
+      "fee": 0.375,
+      "oracle": 10926.000982284546,
+      "policies": {
+        "two_phase": {
+          "blocks": 2560,
+          "checked_prefixes": 20480,
+          "loads": 33517,
+          "key_loss": 449.7325267791748,
+          "lower": 3857.0462777294056,
+          "objective": 13018.607526779175,
+          "ratio": 1.1915253849864729,
+          "max_prefix_over_positive_lower": 6.769665895961207
+        },
+        "paired": {
+          "blocks": 2560,
+          "checked_prefixes": 20480,
+          "loads": 33154,
+          "key_loss": 621.666787147522,
+          "lower": 4176.556492354744,
+          "objective": 13054.416787147522,
+          "ratio": 1.194802820200547,
+          "max_prefix_over_positive_lower": 6.0
+        }
+      }
+    }
+  },
+  "confirmation": {
+    "key": {
+      "fee": 0.21,
+      "oracle": 10915.074107246399,
+      "policies": {
+        "two_phase": {
+          "blocks": 5120,
+          "checked_prefixes": 40960,
+          "loads": 59148,
+          "key_loss": 520.757287979126,
+          "lower": 3767.370645648439,
+          "objective": 12941.837287979126,
+          "ratio": 1.185684784255123,
+          "max_prefix_over_positive_lower": 6.769665895961517
+        },
+        "paired": {
+          "blocks": 5120,
+          "checked_prefixes": 40960,
+          "loads": 58120,
+          "key_loss": 651.65895652771,
+          "lower": 4113.030633314291,
+          "objective": 12856.858956527709,
+          "ratio": 1.177899373856947,
+          "max_prefix_over_positive_lower": 6.000000000000585
+        }
+      }
+    },
+    "augmented": {
+      "fee": 0.375,
+      "oracle": 21083.90197944641,
+      "policies": {
+        "two_phase": {
+          "blocks": 5120,
+          "checked_prefixes": 40960,
+          "loads": 65286,
+          "key_loss": 897.4101448059082,
+          "lower": 7285.764470729679,
+          "objective": 25379.66014480591,
+          "ratio": 1.2037458801291718,
+          "max_prefix_over_positive_lower": 6.769665895961352
+        },
+        "paired": {
+          "blocks": 5120,
+          "checked_prefixes": 40960,
+          "loads": 64488,
+          "key_loss": 1223.853816986084,
+          "lower": 7928.502974174638,
+          "objective": 25406.853816986084,
+          "ratio": 1.2050356637852846,
+          "max_prefix_over_positive_lower": 6.0
+        }
+      }
+    }
+  }
+}

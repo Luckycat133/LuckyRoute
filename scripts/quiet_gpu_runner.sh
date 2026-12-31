@@ -76,38 +76,64 @@ if [[ "$FORCE" -eq 0 && "$ORDERS_15M" -gt "$MAX_15M_ORDERS" ]]; then
   exit 10
 fi
 
+# Only clean up ports reserved for this run. Do not pause the provider
+# while another user or benchmark owns either endpoint.
+if command -v lsof >/dev/null && lsof -nP -iTCP:18010-18011 -sTCP:LISTEN >/dev/null; then
+  echo "[quiet_gpu_runner] ABORT: a reserved benchmark port is already occupied" >&2
+  exit 11
+fi
 PAUSED_DARKBLOOM=0
+
+wait_for_provider() {
+  local last
+  # LaunchAgents may have a live process for a minute before the IPC
+  # endpoint is ready. Restarting during this window can interrupt warmup.
+  for _ in $(seq 1 24); do
+    last=$(darkbloom status 2>&1 || true)
+    if [[ "$last" == *"Daemon: running"* ]] && launchctl list io.darkbloom.watchdog >/dev/null 2>&1; then
+      echo "$last" | grep -E "Daemon|Model switch|Warm|Live load" || true
+      return 0
+    fi
+    sleep 3
+  done
+  return 1
+}
 
 restore_darkbloom() {
   local rc=$?
+  trap - EXIT
+  trap '' INT TERM
   echo ""
   echo "[quiet_gpu_runner] Cleanup trap triggered (rc=${rc}) at $(date)"
   # Ensure no stray benchmark omlx/llama-server processes hold GPU RAM
-  pkill -f "omlx.*--port 1801[01]" 2>/dev/null || true
-  pkill -f "llama-server.*--port 1801[01]" 2>/dev/null || true
+  for pid in $(lsof -nP -t -iTCP:18010-18011 -sTCP:LISTEN 2>/dev/null || true); do
+    if ps -p "$pid" -o command= | grep -Eq '(omlx|llama-server).*--port 1801[01]([[:space:]]|$)'; then
+      kill -TERM "$pid" 2>/dev/null || true
+    fi
+  done
   sleep 2
   if [[ "$PAUSED_DARKBLOOM" -eq 1 ]]; then
     echo "[quiet_gpu_runner] Restoring io.darkbloom.provider and io.darkbloom.watchdog..."
     launchctl load "$PROVIDER_PLIST" 2>/dev/null || true
     sleep 3
     launchctl load "$WATCHDOG_PLIST" 2>/dev/null || true
-    sleep 5
-    if ! darkbloom status 2>&1 | grep -q "Daemon: running"; then
-      echo "[quiet_gpu_runner] launchctl load left daemon stopped; invoking darkbloom restart..."
-      darkbloom restart >/tmp/darkbloom_restart.log 2>&1 &
-      for _ in $(seq 1 25); do
-        if darkbloom status 2>&1 | grep -q "Daemon: running"; then
-          break
-        fi
-        sleep 1
-      done
-    fi
     echo "[quiet_gpu_runner] Post-restore darkbloom status:"
-    darkbloom status 2>&1 | grep -E "Daemon|Authorization|Traffic|Model switch|Warm|Live load|GPU" || true
+    if ! wait_for_provider; then
+      launchctl load "$WATCHDOG_PLIST" 2>/dev/null || true
+      if ! launchctl list io.darkbloom.provider >/dev/null 2>&1; then
+        darkbloom restart >/dev/null 2>&1 || true
+      fi
+      if ! wait_for_provider; then
+        echo "[quiet_gpu_runner] ERROR: provider or watchdog still not ready" >&2
+        if [[ "$rc" == 0 ]]; then rc=12; fi
+      fi
+    fi
   fi
   exit "$rc"
 }
-trap restore_darkbloom EXIT INT TERM
+trap restore_darkbloom EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 echo "[quiet_gpu_runner] Unloading io.darkbloom.watchdog and io.darkbloom.provider..."
 PAUSED_DARKBLOOM=1
@@ -124,12 +150,12 @@ for _ in $(seq 1 45); do
 done
 
 if pgrep -f "darkbloom start" >/dev/null 2>&1; then
-  echo "[quiet_gpu_runner] darkbloom provider still exiting after 45s; sending SIGTERM..."
-  pkill -TERM -f "darkbloom start" 2>/dev/null || true
-  sleep 5
+  echo "[quiet_gpu_runner] ABORT: provider has not stopped after 45s" >&2
+  exit 13
 fi
 
 echo "[quiet_gpu_runner] Darkbloom cleanly paused. Launching GPU benchmark:"
 echo "  $*"
-"$@"
+# Child-only default protects shared hot-expert manifest on engines that honor it.
+LUCKYROUTE_QUIET_GPU=1 OMLX_V41_HOT_SAVE="${OMLX_V41_HOT_SAVE:-0}" "$@"
 echo "[quiet_gpu_runner] Benchmark completed cleanly at $(date)."

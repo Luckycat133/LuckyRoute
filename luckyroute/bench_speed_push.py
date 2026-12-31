@@ -50,13 +50,14 @@ GUARD_TASKS = [
 
 
 def build_codebase_prefix(target_chars: int) -> str:
+    repo_root = Path(__file__).resolve().parents[1]
     roots = [
-        Path("/Users/Shared/projects/moe-hotroute/moe_hotroute"),
-        Path("/Users/Shared/projects/moe-hotroute/docs"),
-        Path("/Users/Shared/projects/crouter/lib"),
-        Path("/Users/Shared/projects/crouter/providers"),
-        Path("/opt/homebrew/opt/omlx/libexec/lib/python3.11/site-packages/omlx/patches/deepseek_v41"),
+        repo_root / "luckyroute",
+        repo_root / "docs",
     ]
+    telemetry_py = os.environ.get("OMLX_TELEMETRY_PY")
+    if telemetry_py:
+        roots.append(Path(telemetry_py).parent)
     seen = set()
     parts = ["Below is the repository snapshot for our long-context coding agent session:\n"]
     total = 0

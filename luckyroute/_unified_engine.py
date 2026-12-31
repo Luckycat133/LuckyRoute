@@ -52,6 +52,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from luckyroute._tree_path import path_depths, tree_selection
 from luckyroute.burst_spec import (
     MODEL_PROFILES,
     AdaptiveBurstController,
@@ -458,22 +459,22 @@ def route_unified_tree_entropy_batch_union_numpy(
     route_scale: float = 1.0,
     norm_topk_prob: bool = True,
     batch_union: bool = True,
+    parent_indices: Optional[Sequence[int]] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Unified CPU routing combining Tree-Depth/Branch Scaling, Entropy Gating, and 2-Stage Batch-Union.
+    """Optional CPU fixed-input ancestor+self+resident mask helper.
 
-    Preserves all three formal invariants:
-      1. Exact 0.0-ULP parity when ``cold_pen <= 0`` everywhere or all experts are resident.
-      2. Exact Stage-2 Batch-Union Free-Ride Monotonicity: because the per-node entropy
-         and concentration gates depend strictly on unperturbed router outputs, Stage 2
-         zeroes penalties strictly on ``R_L U P_1`` while holding all other penalties
-         unchanged, guaranteeing ``U_2 \\ R_L subseteq U_1 \\ R_L`` (zero extra SSD reads).
-      3. Exact unperturbed weight normalization matching ``route_exact_identity_*_numpy``.
+    Preserves historical default all-node union and unperturbed normalization;
+    makes no physical guarantee.
     """
     arr = np.asarray(scores_or_logits, dtype=np.float32)
     squeeze = arr.ndim == 1
     if squeeze:
         arr = arr[None, :]
     nb, ne = arr.shape
+    if parent_indices is not None:
+        node_depth = path_depths(parent_indices, nb, node_depth)
+        if isinstance(topk, (bool, np.bool_)) or not isinstance(topk, (int, np.integer)) or not 1 <= topk <= ne:
+            raise ValueError(f"topk must be an integer in [1, {ne}], got {topk!r}")
 
     cp = np.asarray(cold_pen, dtype=np.float32)
     st = np.asarray(slot_table)
@@ -525,24 +526,7 @@ def route_unified_tree_entropy_batch_union_numpy(
         np.float32(0.0),
     ).astype(np.float32)
 
-    stage1_idx = np.empty((nb, topk), dtype=np.uint32)
-    picked = np.zeros(ne, dtype=bool)
-    has_cold = False
-    for b in range(nb):
-        chosen = _greedy_topk_row(base_mat[b], pen1[b], rs, topk)
-        stage1_idx[b] = chosen
-        picked[chosen] = True
-        if np.any(~in_ram[chosen]):
-            has_cold = True
-
-    if batch_union and nb > 1 and has_cold:
-        free_mask = in_ram | picked
-        pen2 = np.where(free_mask[None, :], np.float32(0.0), pen1).astype(np.float32)
-        out_idx = np.empty((nb, topk), dtype=np.uint32)
-        for b in range(nb):
-            out_idx[b] = _greedy_topk_row(base_mat[b], pen2[b], rs, topk)
-    else:
-        out_idx = stage1_idx
+    out_idx = tree_selection(base_mat, pen1, in_ram, rs, topk, batch_union, parent_indices)
 
     out_w = np.empty((nb, topk), dtype=np.float32)
     eps = np.float32(1e-20)

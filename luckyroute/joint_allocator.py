@@ -1,17 +1,7 @@
-"""Head 0 + Head 1 Joint Capacity-Routing Co-Design Optimizer (HotRoute-Joint).
+"""Offline joint capacity and routing calibration.
 
-Theorem (Joint Capacity-Routing Allocation under Fixed Unified-RAM Budget):
-  Given fixed total resident expert slot budget sum_{L=0}^{N-1} C_L = C_tot,
-  layer-wise routing KL sensitivity s_L (which decays 238x from L01 to L39),
-  and per-layer cold-miss / KL curves M_L(C_L, delta_L), K_L(C_L, delta_L):
-    * Stock trace-only allocators (e.g. MoE-CORE v2) assign large RAM capacity to
-      high-churn deep layers (L37-L39 get 232-240/384 slots!) despite 238x lower KL
-      sensitivity, while starving high-sensitivity shallow/mid layers (L00-L23).
-    * Co-designing capacity C_L jointly with cache-aware routing delta_L shifts
-      ~700-1000 RAM slots from ultra-insensitive deep layers (L24-L39, absorbed by
-      Head 1 at <0.01 KL) directly into sensitive shallow/mid layers (L00-L23),
-      SIMULTANEOUSLY reducing BOTH total KL divergence AND total NVMe SSD misses
-      at ZERO extra RAM!
+The discrete optimizer is exact for its input cost tables. Miss estimates and
+layerwise KL proxies still require validation after full-model deployment.
 """
 
 from __future__ import annotations
@@ -20,7 +10,7 @@ import json
 import math
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -66,71 +56,107 @@ def solve_generic_joint_allocation(
     cap_bounds: Tuple[int, int] = (96, 384),
     live_miss_weights: Optional[List[float]] = None,
 ) -> Tuple[List[int], List[float]]:
-    """Model-agnostic Lagrangian Head 0 + Head 1 joint solver with exact slot conservation.
+    """Minimize the tabulated KL proxy plus weighted misses at an exact slot sum.
 
-    Each entry in `layer_tables[L]` is `(cap, delta, miss_rate, est_kl)`.
-    Minimizes `sum_L (est_kl_L + lam_miss * w_L * miss_rate_L)` subject to `sum_L cap_L == total_slots`.
+    A layer contributes exactly one (capacity, penalty, miss rate, KL) row.
+    Equal-capacity rows can be collapsed before the multiple-choice knapsack
+    recurrence. Priorities only resolve cost ties, never change the objective.
+    An unattainable budget is an error, including gaps inside the grid.
     """
-    n_layers = len(layer_tables)
-    w = live_miss_weights if live_miss_weights is not None else [1.0] * n_layers
-    cap_lo, cap_hi = cap_bounds
-    lo_mu, hi_mu = 0.0, 0.05
-    # Ensure upper shadow-price bracket reaches or drops below total_slots for arbitrary KL/miss scales
-    for _ in range(24):
-        cur_hi = [
-            min(layer_tables[l], key=lambda r: r[3] + lam_miss * w[l] * r[2] + hi_mu * r[0])
-            for l in range(n_layers)  # noqa: E741
-        ]
-        if sum(r[0] for r in cur_hi) <= total_slots:
-            break
-        hi_mu *= 2.0
-    best_chosen = [layer_tables[l][0] for l in range(n_layers)]  # noqa: E741
-    best_gap = abs(sum(r[0] for r in best_chosen) - total_slots)
-    best_obj = float("inf")
-    for _ in range(52):
-        mu = 0.5 * (lo_mu + hi_mu)
-        cur = [
-            min(layer_tables[l], key=lambda r: r[3] + lam_miss * w[l] * r[2] + mu * r[0])
-            for l in range(n_layers)  # noqa: E741
-        ]
-        s_cap = sum(r[0] for r in cur)
-        gap = abs(s_cap - total_slots)
-        obj = sum(r[3] + lam_miss * w[l] * r[2] for l, r in enumerate(cur))  # noqa: E741
-        if gap < best_gap or (gap == best_gap and obj < best_obj):
-            best_chosen, best_gap, best_obj = cur, gap, obj
-        if s_cap == total_slots:
-            break
-        if s_cap > total_slots:
-            lo_mu = mu
-        else:
-            hi_mu = mu
+    n = len(layer_tables)
+    weights = live_miss_weights if live_miss_weights is not None else [1.0] * n
+    if not n or len(weights) != n or len(layer_priorities) != n:
+        raise ValueError("expected one priority and weight per nonempty layer")
+    low, high = cap_bounds
+    if any(isinstance(x, bool) or not isinstance(x, (int, np.integer))
+           for x in (total_slots, low, high)) or not 0 <= low <= high:
+        raise ValueError("expected integer slots and ordered nonnegative bounds")
+    if not math.isfinite(lam_miss) or lam_miss < 0 or not all(map(math.isfinite, layer_priorities)):
+        raise ValueError("invalid miss multiplier or layer priority")
 
-    caps = [int(r[0]) for r in best_chosen]
-    deltas = [float(r[1]) for r in best_chosen]
-    diff = int(total_slots) - sum(caps)
-    order = sorted(range(n_layers), key=lambda l: layer_priorities[l], reverse=(diff > 0))  # noqa: E741
-    for lid in order:
-        if diff == 0:
-            break
-        if diff > 0:
-            take = min(diff, cap_hi - caps[lid])
-            caps[lid] += take
-            diff -= take
+    # Process the highest priority last, breaking ties in its favour.
+    order = sorted(range(n), key=lambda i: (layer_priorities[i], -i))
+    choices: List[Dict[int, Tuple[float, float]]] = []
+    for layer in order:
+        weight = float(weights[layer])
+        if not math.isfinite(weight) or weight < 0:
+            raise ValueError(f"invalid miss weight at layer {layer}")
+        best: Dict[int, Tuple[float, float]] = {}
+        for cap, delta, miss, kl in layer_tables[layer]:
+            if isinstance(cap, bool) or not isinstance(cap, (int, np.integer)):
+                raise ValueError(f"noninteger capacity at layer {layer}")
+            if not low <= cap <= high:
+                continue
+            cost = float(kl) + float(lam_miss) * weight * float(miss)
+            if not all(map(math.isfinite, (delta, miss, kl, cost))) or min(delta, miss, kl) < 0:
+                raise ValueError(f"invalid cost or penalty at layer {layer}")
+            candidate = (cost, float(delta))
+            if cap not in best or candidate < best[cap]:
+                best[int(cap)] = candidate
+        if not best:
+            raise ValueError(f"layer {layer} has no admissible rows")
+        choices.append(best)
+
+    minima = [min(rows) for rows in choices]
+    spans = [max(rows) - lo for rows, lo in zip(choices, minima)]
+    target = int(total_slots) - sum(minima)
+    stride = math.gcd(*(c - lo for rows, lo in zip(choices, minima) for c in rows)) or 1
+    infeasible = f"no feasible allocation for {total_slots} slots on the supplied grid"
+    if not 0 <= target <= sum(spans) or target % stride:
+        raise ValueError(infeasible)
+    target //= stride
+    # Use only reachable states for sparse, potentially very wide input grids.
+    # For ordinary expert counts shift whole cost vectors at once in NumPy.
+    sparse = target > 1_000_000 // n
+    trace = []
+    costs = {0: 0.0} if sparse else np.zeros(1, dtype=np.float64)
+    remaining = sum(spans) // stride
+    for rows, lo, span in zip(choices, minima, spans):
+        remaining -= span // stride
+        if sparse:
+            next_costs, parent = {}, {}
+            for cap in sorted(rows, reverse=True):
+                offset = (cap - lo) // stride
+                for used, prev in costs.items():
+                    dest = used + offset
+                    if target - remaining <= dest <= target:
+                        value = prev + rows[cap][0]
+                        if value < next_costs.get(dest, math.inf):
+                            next_costs[dest], parent[dest] = value, cap
         else:
-            give = min(-diff, caps[lid] - cap_lo)
-            caps[lid] -= give
-            diff += give
-    assert sum(caps) == total_slots, f"Slot conservation violated: {sum(caps)} != {total_slots}"
+            size = min(target + 1, len(costs) + span // stride)
+            next_costs = np.full(size, np.inf)
+            parent = np.full(size, -1, dtype=np.int64)
+            for cap in sorted(rows, reverse=True):
+                offset = (cap - lo) // stride
+                if offset >= size:
+                    continue
+                dest = slice(offset, offset + len(costs))
+                old = next_costs[dest]
+                values = costs[:len(old)] + rows[cap][0]
+                improved = values < old
+                np.copyto(old, values, where=improved)
+                np.copyto(parent[dest], cap, where=improved)
+        costs = next_costs
+        trace.append(parent)
+    if (sparse and target not in costs) or not math.isfinite(costs[target]):
+        raise ValueError(infeasible)
+
+    caps, deltas = [0] * n, [0.0] * n
+    for i in reversed(range(n)):
+        cap = int(trace[i][target])
+        caps[order[i]], deltas[order[i]] = cap, choices[i][cap][1]
+        target -= (cap - minima[i]) // stride
     return caps, deltas
 
 
-def load_layer_data() -> Tuple[np.ndarray, List[np.ndarray], List[np.ndarray], List[np.ndarray], np.ndarray]:
+def load_layer_data(profiles_path: Path = PROFILES_PATH) -> Tuple[np.ndarray, List[np.ndarray], List[np.ndarray], List[np.ndarray], np.ndarray]:
     gate_b = np.load(DATA_DIR / "gate_biases_fp32.npy")
-    prof = json.loads(read_text_bounded(PROFILES_PATH))
+    prof = json.loads(read_text_bounded(profiles_path))
     sens = prof["layer_sensitivity"]
     kl_d035 = np.array([r["measured_kl_d035"] for r in sens], dtype=np.float64)
     val_saved_d035 = np.array([r["val_miss_saved_d035"] for r in sens], dtype=np.float64)
-    kl_per_sub = kl_d035 / np.maximum(val_saved_d035, 1e-4)  # exact KL per substituted route fraction!
+    kl_per_sub = kl_d035 / np.maximum(val_saved_d035, 1e-4)  # Sensitivity proxy per displaced fraction
 
     train_ranks: List[np.ndarray] = []
     val_effs: List[np.ndarray] = []
@@ -138,13 +164,13 @@ def load_layer_data() -> Tuple[np.ndarray, List[np.ndarray], List[np.ndarray], L
     for lid in range(40):
         tr_idx = np.load(DATA_DIR / "train" / f"top8_L{lid:02d}.npy")
         counts = np.bincount(tr_idx.reshape(-1), minlength=384)
-        order = np.argsort(-counts)
+        order = np.argsort(-counts, kind="stable")
         train_ranks.append(order)
 
         sc_va = np.load(DATA_DIR / "val_prefill" / f"scores_L{lid:02d}.npy").astype(np.float32)
         eff = sc_va + gate_b[lid][None, :]
         val_effs.append(eff)
-        top_ex = np.argpartition(-eff, 6, axis=-1)[:, :6]
+        top_ex = np.argsort(-eff, axis=-1, kind="stable")[:, :6].copy()
         val_top_exact.append(top_ex)
     return kl_per_sub, train_ranks, val_effs, val_top_exact, kl_d035
 
@@ -174,7 +200,7 @@ def eval_layer_point(
 
     if k >= e:
         sel = np.broadcast_to(np.arange(e, dtype=np.int64)[None, :], (n, e))
-    elif rank0_scale < 0.999:
+    elif rank0_scale != 1.0:
         # Rank-0 uses reduced penalty rank0_scale * delta; ranks 1..(k-1) use full delta
         adj0 = eff - (rank0_scale * pen)[None, :]
         r0 = np.argmax(adj0, axis=-1)
@@ -182,12 +208,12 @@ def eval_layer_point(
             sel = r0[:, None]
         else:
             adj = eff - pen[None, :]
-            adj[np.arange(n), r0] = -1e9
-            r_rest = np.argpartition(-adj, k - 2, axis=-1)[:, : k - 1]
+            adj[np.arange(n), r0] = -np.inf
+            r_rest = np.argsort(-adj, axis=-1, kind="stable")[:, : k - 1]
             sel = np.concatenate([r0[:, None], r_rest], axis=-1)
     else:
         adj = eff - pen[None, :]
-        sel = np.argpartition(-adj, k - 1, axis=-1)[:, :k]
+        sel = np.argsort(-adj, axis=-1, kind="stable")[:, :k]
 
     miss_rate = float(np.mean(~hot[sel]))
     # Substituted fraction = fraction of exact top-k routes replaced by hot experts
@@ -195,71 +221,82 @@ def eval_layer_point(
     return miss_rate, sub_frac
 
 
-def _top_hot_cold_pair(
-    eff: np.ndarray,
-    hot_rank_order: np.ndarray,
-    cap: int,
-    topk: int,
-) -> Tuple[np.ndarray, np.ndarray]:
-    """Extract sorted descending top-k hot and top-k cold scores for exact O(k) delta sweeps."""
+class _Ranked(NamedTuple):
+    score: np.ndarray
+    ids: np.ndarray
+
+
+def _pair_grid(eff: np.ndarray, order: np.ndarray, capacities: Sequence[int], k: int):
+    """Build all hot/cold order statistics in two scans of one score sort.
+
+    At each capacity change it suffices to merge the previous k best ranks
+    with the newly visible ranks. IDs resolve ties across the two lists.
+    """
     n, e = eff.shape
-    cap_c = max(0, min(int(cap), e))
-    if cap_c >= e:
-        return np.zeros((n, topk), dtype=np.float32), np.full((n, topk), -np.inf, dtype=np.float32)
+    caps = sorted(set(capacities))
+    if not caps or caps[0] < 0 or caps[-1] > e or not 1 <= k <= e:
+        raise ValueError("invalid grid or top-k")
+    dtype = np.uint16 if e <= np.iinfo(np.uint16).max else np.int32
+    by_score = np.argsort(-eff, axis=1, kind="stable").astype(dtype)
+    inverse = np.empty_like(by_score)
+    np.put_along_axis(inverse, by_score, np.arange(e, dtype=dtype)[None, :], axis=1)
+    by_frequency = inverse[:, order]
+    ids = np.pad(by_score, ((0, 0), (0, 1)), constant_values=e)
+    scores = np.pad(eff, ((0, 0), (0, 1)), constant_values=-np.inf)
 
-    hot_idx = hot_rank_order[:cap_c]
-    cold_idx = hot_rank_order[cap_c:]
+    def scan(start, sequence):
+        best = np.full((n, k), e, dtype=dtype)
+        result = {}
+        for cap in sequence:
+            lo, hi = sorted((start, cap))
+            merged = np.concatenate((best, by_frequency[:, lo:hi]), axis=1)
+            best = np.sort(merged, axis=1)[:, :k]
+            top = np.take_along_axis(ids, best, axis=1)
+            result[cap] = _Ranked(np.take_along_axis(scores, top, axis=1), top)
+            start = cap
+        return result
 
-    kh = min(topk, cap_c)
-    if kh == 0:
-        top_hot = np.full((n, topk), -np.inf, dtype=np.float32)
-    else:
-        h_vals = eff[:, hot_idx]
-        h_part = np.partition(h_vals, cap_c - kh, axis=-1)[:, -kh:] if cap_c > kh else h_vals
-        h_sorted = np.sort(h_part, axis=-1)[:, ::-1]
-        if kh < topk:
-            top_hot = np.full((n, topk), -np.inf, dtype=np.float32)
-            top_hot[:, :kh] = h_sorted
-        else:
-            top_hot = h_sorted
-
-    n_cold = e - cap_c
-    kc = min(topk, n_cold)
-    c_vals = eff[:, cold_idx]
-    c_part = np.partition(c_vals, n_cold - kc, axis=-1)[:, -kc:] if n_cold > kc else c_vals
-    c_sorted = np.sort(c_part, axis=-1)[:, ::-1]
-    if kc < topk:
-        top_cold = np.full((n, topk), -np.inf, dtype=np.float32)
-        top_cold[:, :kc] = c_sorted
-    else:
-        top_cold = c_sorted
-    return top_hot, top_cold
+    hot = scan(0, caps)
+    cold = scan(e, reversed(caps))
+    return {cap: (hot[cap], cold[cap], _eval_from_top_pair(hot[cap], cold[cap], 0., 1.)[0])
+            for cap in caps}
 
 
 def _eval_from_top_pair(
-    top_hot: np.ndarray,
-    top_cold: np.ndarray,
+    top_hot: _Ranked,
+    top_cold: _Ranked,
     delta: float,
     rank0_scale: float,
     base_mr: Optional[float] = None,
 ) -> Tuple[float, float]:
-    """Exact miss rate and substitution fraction from pre-extracted descending top-k hot/cold arrays."""
-    k = top_hot.shape[-1]
+    """Count winning cold entries against the reversed hot list in O(k) per row.
+
+    The surrogate has a uniform penalty on cold experts in a layer. For each
+    rank j, cold[j] wins a seat iff it precedes hot[k-1-j] in the sorted merge.
+    A different penalty at rank zero requires removing the leader first.
+    """
+    k = top_hot.score.shape[-1]
+
+    def wins(cold, hot, penalty):
+        left = top_cold.score[:, cold] - penalty
+        right = top_hot.score[:, hot]
+        return (left > right) | ((left == right) & (top_cold.ids[:, cold] < top_hot.ids[:, hot]))
+
     if base_mr is None:
-        base_cnt = np.sum(top_cold > top_hot[:, ::-1], axis=-1)
-        base_mr = float(np.mean(base_cnt)) / float(k)
+        base_mr = float(np.mean(wins(slice(None), slice(None, None, -1), 0.)))
     if delta <= 0.0:
         return base_mr, 0.0
 
-    if rank0_scale >= 0.999 or k == 1:
-        d_eff = float(rank0_scale * delta) if k == 1 else float(delta)
-        cold_cnt = np.sum((top_cold - d_eff) > top_hot[:, ::-1], axis=-1)
+    if rank0_scale == 1.0:
+        mr = float(np.mean(wins(slice(None), slice(None, None, -1), delta)))
     else:
-        r0_cold = (top_cold[:, 0] - float(rank0_scale * delta)) > top_hot[:, 0]
-        rest_if_cold = np.sum((top_cold[:, 1:] - float(delta)) > top_hot[:, : k - 1][:, ::-1], axis=-1)
-        rest_if_hot = np.sum((top_cold[:, : k - 1] - float(delta)) > top_hot[:, 1:][:, ::-1], axis=-1)
-        cold_cnt = np.where(r0_cold, 1 + rest_if_cold, rest_if_hot)
-    mr = float(np.mean(cold_cnt)) / float(k)
+        cold_first = wins(0, 0, np.float32(rank0_scale) * np.float32(delta))
+        if k == 1:
+            mr = float(np.mean(cold_first))
+        else:
+            after_cold = wins(slice(1, None), slice(k-2, None, -1), delta).sum(axis=1)
+            after_hot = wins(slice(None, -1), slice(None, 0, -1), delta).sum(axis=1)
+            mr = float(np.mean(np.where(cold_first, 1 + after_cold, after_hot))) / k
     return mr, max(0.0, base_mr - mr)
 
 
@@ -270,21 +307,27 @@ def solve_joint_allocation(
     lam_miss: float = 0.025,
     kl_power: float = 1.65,
 ) -> Dict[str, Any]:
-    """Lagrangian relaxation over exact (C_L, delta_L) table minimizing KL + lam_miss * misses
+    """Optimize a discrete (C_L, delta_L) table for proxy KL + miss cost
     subject to sum_L C_L == total_slots."""
     t0 = time.perf_counter()
-    kl_per_sub, train_ranks, val_effs, val_top_exact, kl_d035 = load_layer_data()
+    kl_per_sub, train_ranks, val_effs, _, kl_d035 = load_layer_data()
 
     # Precompute exact (miss, est_kl) table for all 40 layers x |cap_grid| x |delta_grid|
-    # Note: Real full-vocab KL is strictly CONVEX in substitution fraction (~sub^1.65),
-    # calibrated exactly to each layer's measured KL at delta=0.35!
+    # A power-law proxy is calibrated at delta=0.35 for each layer.
     # Rank-0 protection = 0.55 on sensitive L00..L15, 0.75 on L16..L23, 1.0 on insensitive L24..L39!
     rank0_by_layer = [0.55 if l < 16 else (0.75 if l < 24 else 1.0) for l in range(40)]  # noqa: E741
     table: List[List[Tuple[int, float, float, float]]] = []  # per layer: list of (cap, delta, miss, kl)
+    pairs = [_pair_grid(eff, rank, [*cap_grid, 192, core], 6)
+             for eff, rank, core in zip(val_effs, train_ranks, MOE_CORE_V2_CAPS)]
+
+    def point(lid, cap, d, scale):
+        hot, cold, base = pairs[lid][cap]
+        return _eval_from_top_pair(hot, cold, d, scale, base)
+
     # Reference substitution at (cap=192, delta=0.35) for convex calibration
     ref_sub_035 = []
     for lid in range(40):
-        _, s035 = eval_layer_point(val_effs[lid], val_top_exact[lid], train_ranks[lid], 192, 0.35, 1.0)
+        _, s035 = point(lid, 192, 0.35, 1.0)
         ref_sub_035.append(max(s035, 1e-4))
     for lid in range(40):
         rows = []
@@ -292,7 +335,7 @@ def solve_joint_allocation(
         s_ref = ref_sub_035[lid]
         for cap in cap_grid:
             for d in delta_grid:
-                mr, sub = eval_layer_point(val_effs[lid], val_top_exact[lid], train_ranks[lid], cap, d, r0s)
+                mr, sub = point(lid, cap, d, r0s)
                 # Convex KL model anchored EXACTLY at measured_kl_d035 when sub == s_ref!
                 est_kl = float(kl_d035[lid] * ((sub / s_ref) ** kl_power)) if sub > 0 else 0.0
                 rows.append((cap, d, mr, est_kl))
@@ -301,7 +344,7 @@ def solve_joint_allocation(
     def eval_profile(caps: List[int], deltas: List[float], r0s: List[float]) -> Dict[str, float]:
         tot_m, tot_kl = 0.0, 0.0
         for lid in range(40):
-            mr, sub = eval_layer_point(val_effs[lid], val_top_exact[lid], train_ranks[lid], caps[lid], deltas[lid], r0s[lid])
+            mr, sub = point(lid, caps[lid], deltas[lid], r0s[lid])
             tot_m += mr
             tot_kl += float(kl_d035[lid] * ((sub / ref_sub_035[lid]) ** kl_power)) if sub > 0 else 0.0
         return {
@@ -330,8 +373,7 @@ def solve_joint_allocation(
     print(f"  Baseline MoE-CORE v2 Exact: hit={base_core['avg_hit_rate']*100:.2f}% | miss={base_core['avg_miss_rate']*100:.2f}% | est_KL={base_core['est_total_kl']:.4f}")
     print(f"  Current Champion E8 (Core): hit={base_e8['avg_hit_rate']*100:.2f}% | miss={base_e8['avg_miss_rate']*100:.2f}% | est_KL={base_e8['est_total_kl']:.4f} | caps(S/M/D)={base_e8['shallow_L00_L15_avg_cap']}/{base_e8['mid_L16_L23_avg_cap']}/{base_e8['deep_L24_L39_avg_cap']}")
 
-    # Sweep Lagrangian miss-weight lam_miss to generate Pareto-optimal Joint (C_L, delta_L) profiles!
-    # For each lam_miss, binary-search slot shadow price mu so sum_L C_L == total_slots!
+    # Solve each trade-off on the same admissible grid.
     joint_profiles: Dict[str, Any] = {}
     for pname, lm in [
         ("joint_balanced", 0.15),
@@ -339,39 +381,9 @@ def solve_joint_allocation(
         ("joint_turbo", 0.65),
         ("joint_extreme", 1.25),
     ]:
-        lo_mu, hi_mu = 0.0, 0.01
-        best_choice = None
-        for _ in range(40):
-            mu = 0.5 * (lo_mu + hi_mu)
-            chosen = []
-            s_cap = 0
-            for lid in range(40):
-                # Minimize est_kl + lm * miss_rate + mu * cap
-                best_row = min(table[lid], key=lambda r: r[3] + lm * r[2] + mu * r[0])
-                chosen.append(best_row)
-                s_cap += best_row[0]
-            best_choice = chosen
-            if s_cap > total_slots:
-                lo_mu = mu
-            else:
-                hi_mu = mu
-
-        caps = [r[0] for r in best_choice]
-        deltas = [r[1] for r in best_choice]
-        # Exact budget conservation to total_slots (adjust insensitive/least-cost layers by +/-1)
-        diff = total_slots - sum(caps)
-        order = sorted(range(40), key=lambda l: kl_per_sub[l], reverse=(diff > 0))  # noqa: E741
-        i = 0
-        while diff != 0 and i < 4000:
-            l = order[i % 40]  # noqa: E741
-            if diff > 0 and caps[l] < 384:
-                caps[l] += 1
-                diff -= 1
-            elif diff < 0 and caps[l] > 96:
-                caps[l] -= 1
-                diff += 1
-            i += 1
-
+        caps, deltas = solve_generic_joint_allocation(
+            table, total_slots, lm, kl_per_sub.tolist(), (min(cap_grid), max(cap_grid))
+        )
         stats = eval_profile(caps, deltas, rank0_by_layer)
         miss_vs_e8 = (1.0 - stats["avg_miss_rate"] / max(base_e8["avg_miss_rate"], 1e-9)) * 100.0
         kl_vs_e8 = (stats["est_total_kl"] / max(base_e8["est_total_kl"], 1e-9) - 1.0) * 100.0
@@ -415,31 +427,38 @@ def fit_empirical_kl_exponent(
     Accepts either direct `(subs, kls)` arrays (for universal multi-model calibration) or
     reads legacy DeepSeek-V4.1 `pareto_report.json` when `subs`/`kls` are omitted.
     """
-    if subs is not None and kls is not None:
-        subs_arr = np.asarray(subs, dtype=np.float64)
-        kls_arr = np.asarray(kls, dtype=np.float64)
-        valid = np.isfinite(subs_arr) & np.isfinite(kls_arr) & (subs_arr > 1e-6) & (kls_arr > 1e-8)
-        if int(np.sum(valid)) < 2 or float(np.std(np.log(subs_arr[valid]))) < 1e-6:
-            return {"a": 1.0, "gamma": round(float(fallback), 4), "r2": 0.0}
-        vs = subs_arr[valid]
-        vk = kls_arr[valid]
-        gamma, log_a = np.polyfit(np.log(vs), np.log(vk), 1)
-        if not np.isfinite(gamma) or not np.isfinite(log_a):
-            return {"a": 1.0, "gamma": round(float(fallback), 4), "r2": 0.0}
-        pred = np.exp(log_a) * (vs ** gamma)
-        r2 = 1.0 - float(np.sum((vk - pred) ** 2)) / max(float(np.sum((vk - np.mean(vk)) ** 2)), 1e-12)
-        if clamp is not None:
-            gamma = float(np.clip(gamma, clamp[0], clamp[1]))
-        return {"a": round(float(np.exp(log_a)), 4), "gamma": round(float(gamma), 4), "r2": round(r2, 6)}
-
-    pq = json.loads(read_text_bounded(pareto_path))["quality"]
-    base_mr = float(pq["exact"]["cold_miss_rate"])
-    subs_arr = np.array([base_mr - float(pq[k]["cold_miss_rate"]) for k in ("uniform_d020", "uniform_d040", "uniform_d070")], dtype=np.float64)
-    kls_arr = np.array([float(pq[k]["kl_mean"]) for k in ("uniform_d020", "uniform_d040", "uniform_d070")], dtype=np.float64)
-    gamma, log_a = np.polyfit(np.log(subs_arr), np.log(kls_arr), 1)
-    pred = np.exp(log_a) * (subs_arr ** gamma)
-    r2 = 1.0 - float(np.sum((kls_arr - pred) ** 2)) / max(float(np.sum((kls_arr - np.mean(kls_arr)) ** 2)), 1e-12)
-    return {"a": round(float(np.exp(log_a)), 4), "gamma": round(float(gamma), 4), "r2": round(r2, 6)}
+    if (subs is None) != (kls is None):
+        raise ValueError("supply both subs and kls")
+    if clamp is not None and (len(clamp) != 2 or not all(map(math.isfinite, clamp))
+                              or not 0 < clamp[0] <= clamp[1]):
+        raise ValueError("expected ordered positive finite exponent limits")
+    if not math.isfinite(fallback) or fallback <= 0:
+        raise ValueError("invalid fallback exponent")
+    if subs is None:
+        pq = json.loads(read_text_bounded(pareto_path))["quality"]
+        base_mr = float(pq["exact"]["cold_miss_rate"])
+        probes = [pq[key] for key in ("uniform_d020", "uniform_d040", "uniform_d070")]
+        subs = [base_mr - float(probe["cold_miss_rate"]) for probe in probes]
+        kls = [float(probe["kl_mean"]) for probe in probes]
+    x, y = (np.asarray(v, dtype=np.float64) for v in (subs, kls))
+    if x.ndim != 1 or x.shape != y.shape:
+        raise ValueError("expected matching 1D subs and kls")
+    valid = np.isfinite(x) & np.isfinite(y) & (x > 1e-6) & (y > 1e-8)
+    log_x, observed = np.log(x[valid]), y[valid]
+    if len(log_x) < 2 or np.std(log_x) < 1e-6:
+        gamma = float(np.clip(fallback, *clamp)) if clamp else fallback
+        return {"a": 1.0, "gamma": round(gamma, 4), "r2": 0.0}
+    log_y = np.log(observed)
+    slope = np.polyfit(log_x, log_y, 1)[0]
+    # Refit the intercept after constraining gamma. Report the original-scale
+    # R² of the exported coefficients, including negative R² if the fit is poor.
+    gamma = round(float(np.clip(slope, *clamp) if clamp else slope), 4)
+    a = float(np.exp(np.mean(log_y - gamma * log_x)))
+    pred = a * x[valid] ** gamma
+    ss = float(np.sum((observed - observed.mean()) ** 2))
+    err = float(np.sum((observed - pred) ** 2))
+    r2 = 1.0 - err / ss if ss > 0.0 else float(np.allclose(pred, observed))
+    return {"a": a, "gamma": gamma, "r2": round(r2, 6)}
 
 
 def solve_model_joint_profiles(
@@ -479,7 +498,16 @@ def solve_model_joint_profiles(
     kl_power = float(gamma)
 
     raw_base_cap = int(round(n_experts * float(resident_fraction)))
-    base_cap = max(1, min(n_experts, raw_base_cap))
+    if not 1 <= topk <= n_experts or not 0 < resident_fraction <= 1 or raw_base_cap < 1:
+        raise ValueError("invalid expert count, topk or resident fraction")
+    if not math.isfinite(kl_power) or kl_power <= 0:
+        raise ValueError("gamma must be finite and positive")
+    for lid, (eff, ranks) in enumerate(zip(effs_f32, ranks_i32)):
+        if (eff.ndim != 2 or not eff.shape[0] or eff.shape[1] != n_experts
+                or not np.isfinite(eff).all()
+                or not np.array_equal(np.sort(ranks), np.arange(n_experts))):
+            raise ValueError(f"invalid scores or expert ranking at layer {lid}")
+    base_cap = raw_base_cap
     total_slots = raw_base_cap * n_layers
     cap_lo = max(int(topk), int(round(base_cap * 0.55)))
     cap_hi = min(int(n_experts), int(round(base_cap * 1.65)))
@@ -492,16 +520,18 @@ def solve_model_joint_profiles(
     cap_grid = sorted(set(list(range(cap_lo, cap_hi + 1, step)) + [cap_lo, base_cap, cap_hi]))
 
     # Estimate scale-invariant routing margin distribution from validation effective keys
-    base_pairs = [_top_hot_cold_pair(effs_f32[l], ranks_i32[l], base_cap, topk) for l in range(n_layers)]  # noqa: E741
+    pair_cache = [_pair_grid(eff, order, cap_grid, topk)
+                  for eff, order in zip(effs_f32, ranks_i32)]
+    base_pairs = [grid[base_cap] for grid in pair_cache]
     margins_chunks: List[np.ndarray] = []
     base_mrs: List[float] = []
     for l in range(n_layers):  # noqa: E741
-        th, tc = base_pairs[l]
-        bmr, _ = _eval_from_top_pair(th, tc, 0.0, 1.0)
+        th, tc, bmr = base_pairs[l]
         base_mrs.append(bmr)
         # Positive switching margin of cold experts beating the weakest top-k hot expert
-        m = tc - th[:, ::-1]
-        pos = m[m > 0.0]
+        with np.errstate(invalid="ignore"):
+            m = tc.score - th.score[:, ::-1]
+        pos = m[(m > 0.0) & np.isfinite(m)]
         if pos.size > 0:
             margins_chunks.append(pos)
     base_mr = float(np.mean(base_mrs))
@@ -524,19 +554,9 @@ def solve_model_joint_profiles(
     # Reference substitution at (base_cap, ref_delta, rank0_scale=1.0) for convex KL anchoring
     ref_subs: List[float] = []
     for l in range(n_layers):  # noqa: E741
-        th, tc = base_pairs[l]
+        th, tc, _ = base_pairs[l]
         _, s_ref = _eval_from_top_pair(th, tc, ref_delta, 1.0, base_mr=base_mrs[l])
         ref_subs.append(max(s_ref, 1e-4))
-
-    # Precompute top-k hot/cold pairs for every (layer, cap) in cap_grid ONCE
-    pair_cache: List[Dict[int, Tuple[np.ndarray, np.ndarray, float]]] = []
-    for l in range(n_layers):  # noqa: E741
-        l_map: Dict[int, Tuple[np.ndarray, np.ndarray, float]] = {}
-        for cap in cap_grid:
-            th, tc = _top_hot_cold_pair(effs_f32[l], ranks_i32[l], cap, topk)
-            bmr_c, _ = _eval_from_top_pair(th, tc, 0.0, 1.0)
-            l_map[cap] = (th, tc, bmr_c)
-        pair_cache.append(l_map)
 
     priorities = [float(kls[l]) for l in range(n_layers)]  # noqa: E741
     mean_kl = max(float(np.mean(kls)), 1e-7)
@@ -546,12 +566,7 @@ def solve_model_joint_profiles(
         tot_m = 0.0
         tot_kl = 0.0
         for l in range(n_layers):  # noqa: E741
-            cached = pair_cache[l].get(caps[l])
-            if cached is not None:
-                th, tc, bmr_c = cached
-            else:
-                th, tc = _top_hot_cold_pair(effs_f32[l], ranks_i32[l], caps[l], topk)
-                bmr_c, _ = _eval_from_top_pair(th, tc, 0.0, 1.0)
+            th, tc, bmr_c = pair_cache[l][caps[l]]
             mr, sub = _eval_from_top_pair(th, tc, deltas[l], r0s[l], base_mr=bmr_c)
             tot_m += mr
             if sub > 0.0:
@@ -666,9 +681,6 @@ def solve_model_joint_profiles(
                 break
             hi_lam *= 4.0
             nxt = _solve_lam(hi_lam)
-            if abs(nxt[2] - hi_sol[2]) < 1e-5:
-                hi_sol = nxt
-                break
             hi_sol = nxt
 
         best_sol = hi_sol
@@ -741,28 +753,37 @@ def register_luckyroute_v3_profiles(
     total_slots: int = 7680,
     kl_power: Optional[float] = None,
     use_live_feedback: bool = True,
+    export_grid: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Solve & register LuckyRoute v3 profiles (`lucky_pareto_v3`, `lucky_speed_v3`, `head0_only_v2`).
+    """Recalibrate the balanced and speed profiles from validation trajectories.
 
-    Uses empirically fitted KL convexity exponent (`fit_empirical_kl_exponent()`, R^2=0.9989, gamma=2.361)
-    by default, supports `--pure-val` (zero live-trace feedback for strict anti-circularity), and
-    enforces exact `sum(caps_050) == 7680` RAM conservation (0 bytes extra memory).
+    The returned statistics describe the surrogate grid before runtime penalty
+    rescaling. Disable live feedback to remove the optional miss weights.
     """
+    if export_grid is not None and use_live_feedback:
+        raise ValueError("only pure validation grids can be exported")
     fit = fit_empirical_kl_exponent()
     if kl_power is None:
         kl_power = fit["gamma"]
     print(f"[LuckyRoute-v3] Empirical KL convexity fit: KL = {fit['a']} * sub^{fit['gamma']} (R^2={fit['r2']})", flush=True)
-    kl_per_sub, train_ranks, val_effs, val_top_exact, kl_d035 = load_layer_data()
-    ref_sub_035 = [
-        max(eval_layer_point(val_effs[lid], val_top_exact[lid], train_ranks[lid], 192, 0.35, 1.0)[1], 1e-4)
-        for lid in range(40)
-    ]
-    e11_live = np.array(LIVE_E11_MISSES, dtype=np.float64)
-    e11_pressure = e11_live / float(np.mean(e11_live))
-    live_w = [1.0 + 0.35 * max(0.0, float(e11_pressure[l]) - 1.0) for l in range(40)] if use_live_feedback else [1.0] * 40  # noqa: E741
+    _, train_ranks, val_effs, _, kl_d035 = load_layer_data(profiles_path)
+    e11_pressure = np.ones(40)
+    if use_live_feedback:
+        e11_pressure = np.asarray(LIVE_E11_MISSES, dtype=np.float64)
+        e11_pressure /= e11_pressure.mean()
+    live_w = (1.0 + 0.35 * np.maximum(0, e11_pressure - 1.0)).tolist()
 
     cap_grid = tuple(range(112, 385, 8))
     delta_grid = (0.0, 0.05, 0.10, 0.14, 0.18, 0.22, 0.28, 0.35, 0.45, 0.55, 0.70, 0.85, 1.00, 1.20, 1.40, 1.65, 1.90, 2.15, 2.40, 2.70)
+
+    # Hot/cold order statistics do not depend on the penalty, rank or
+    # operating point. Materialize once, then merge two length-k lists.
+    pairs = [_pair_grid(eff, order, cap_grid, 6)
+             for eff, order in zip(val_effs, train_ranks)]
+    ref_sub_035 = [
+        max(_eval_from_top_pair(*layer[192][:2], 0.35, 1.0, layer[192][2])[1], 1e-4)
+        for layer in pairs
+    ]
 
     specs = [
         ("lucky_pareto_v3", 0.75, 0.50, 0.75, 0.26, 2.60, 0.30),
@@ -777,15 +798,27 @@ def register_luckyroute_v3_profiles(
             d_cap = max_d_sh if lid < 12 else (max_d_sh + (max_d_dp - max_d_sh) * ((lid - 11) / 28.0))
             rows = []
             for cap in cap_grid:
+                hot, cold, base_mr = pairs[lid][cap]
                 for d in delta_grid:
                     if d > d_cap + 1e-6:
                         continue
-                    mr, sub = eval_layer_point(val_effs[lid], val_top_exact[lid], train_ranks[lid], cap, d, r0s[lid])
+                    mr, sub = _eval_from_top_pair(hot, cold, d, r0s[lid], base_mr)
                     est_kl = float(kl_d035[lid] * ((sub / ref_sub_035[lid]) ** kl_power)) if sub > 0 else 0.0
                     rows.append((cap, d, mr, est_kl))
             tables.append(rows)
 
-        priorities = [float(kl_d035[l] * e11_pressure[l]) for l in range(40)]  # noqa: E741
+        priorities = (kl_d035 * e11_pressure if use_live_feedback else kl_d035).tolist()
+        if export_grid is not None and pname == "lucky_pareto_v3":
+            # Only aggregate costs and training frequencies. No text, token IDs
+            # or activations are needed to reproduce the optimizer's output.
+            counts = np.stack([
+                np.bincount(np.load(DATA_DIR / "train" / f"top8_L{i:02d}.npy").ravel(), minlength=384)
+                for i in range(40)
+            ])
+            rows = np.asarray([[i, *row] for i, layer in enumerate(tables) for row in layer])
+            with Path(export_grid).open("xb") as handle:
+                np.savez_compressed(handle, rows=rows, priorities=priorities, train_counts=counts,
+                                    gamma=kl_power, lam=lm)
         caps, deltas = solve_generic_joint_allocation(
             layer_tables=tables,
             total_slots=total_slots,
@@ -800,8 +833,7 @@ def register_luckyroute_v3_profiles(
 
         tot_m = tot_kl = sh_kl = 0.0
         for lid in range(40):
-            mr, sub = eval_layer_point(val_effs[lid], val_top_exact[lid], train_ranks[lid], caps[lid], deltas[lid], r0s[lid])
-            kl = float(kl_d035[lid] * ((sub / ref_sub_035[lid]) ** kl_power)) if sub > 0 else 0.0
+            _, _, mr, kl = next(r for r in tables[lid] if r[:2] == (caps[lid], deltas[lid]))
             tot_m += mr
             tot_kl += kl
             if lid < 12:
@@ -837,6 +869,6 @@ if __name__ == "__main__":
     import sys
 
     if "--register-v3" in sys.argv:
-        register_luckyroute_v3_profiles()
+        register_luckyroute_v3_profiles(use_live_feedback="--pure-val" not in sys.argv)
     else:
         solve_joint_allocation()

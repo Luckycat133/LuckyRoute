@@ -30,7 +30,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import FancyBboxPatch
 
-REPO_ROOT = Path("/Users/Shared/projects/LuckyRoute")
+REPO_ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = REPO_ROOT / "benchmarks" / "results"
 OUT_DIR = REPO_ROOT / "docs" / "paper" / "figures"
 

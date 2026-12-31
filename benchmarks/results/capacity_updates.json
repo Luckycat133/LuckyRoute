@@ -1,0 +1,448 @@
+{
+  "meta": {
+    "seed": 20261231,
+    "frames_shape": [
+      24,
+      40,
+      8,
+      384
+    ],
+    "num_paired_rounds": 12,
+    "topk": 6,
+    "timing_units": {
+      "trajectories": "us_per_step",
+      "isolated_solver": "us_per_input"
+    },
+    "numpy": "2.0.2",
+    "python": "3.9.6",
+    "machine": "arm64"
+  },
+  "parity": {
+    "entropy_true": {
+      "caps_exact_sb_sa": true,
+      "caps_exact_sa_ta": true,
+      "deltas_exact_sb_sa": true,
+      "deltas_exact_sa_ta": true,
+      "c_cont_max_diff_sb_sa": 3.646505319920834e-11,
+      "c_cont_atol_1e_minus_6_sb_sa": true,
+      "c_cont_max_diff_sa_ta": 0.0,
+      "c_cont_exact_sa_ta": true
+    },
+    "entropy_false": {
+      "caps_exact_sb_sa": true,
+      "caps_exact_sa_ta": true,
+      "deltas_exact_sb_sa": true,
+      "deltas_exact_sa_ta": true,
+      "c_cont_max_diff_sb_sa": 3.717559593496844e-11,
+      "c_cont_atol_1e_minus_6_sb_sa": true,
+      "c_cont_max_diff_sa_ta": 0.0,
+      "c_cont_exact_sa_ta": true
+    }
+  },
+  "trajectories": {
+    "entropy_true": {
+      "unit": "us_per_step",
+      "orders": [
+        [
+          "scalar_bisection",
+          "scalar_active",
+          "tiled_active"
+        ],
+        [
+          "scalar_bisection",
+          "tiled_active",
+          "scalar_active"
+        ],
+        [
+          "scalar_active",
+          "scalar_bisection",
+          "tiled_active"
+        ],
+        [
+          "scalar_active",
+          "tiled_active",
+          "scalar_bisection"
+        ],
+        [
+          "tiled_active",
+          "scalar_bisection",
+          "scalar_active"
+        ],
+        [
+          "tiled_active",
+          "scalar_active",
+          "scalar_bisection"
+        ],
+        [
+          "scalar_bisection",
+          "scalar_active",
+          "tiled_active"
+        ],
+        [
+          "scalar_bisection",
+          "tiled_active",
+          "scalar_active"
+        ],
+        [
+          "scalar_active",
+          "scalar_bisection",
+          "tiled_active"
+        ],
+        [
+          "scalar_active",
+          "tiled_active",
+          "scalar_bisection"
+        ],
+        [
+          "tiled_active",
+          "scalar_bisection",
+          "scalar_active"
+        ],
+        [
+          "tiled_active",
+          "scalar_active",
+          "scalar_bisection"
+        ]
+      ],
+      "scalar_bisection": {
+        "us": [
+          13205.623291666665,
+          13199.559041666667,
+          13095.34375,
+          13352.786458333334,
+          12859.211833333333,
+          12764.248291666665,
+          12786.628499999999,
+          13312.472249999999,
+          12632.734375,
+          12866.064250000001,
+          12793.041666666666,
+          12979.861125000001
+        ],
+        "median_us": 12922.962687500001
+      },
+      "scalar_active": {
+        "us": [
+          13133.229166666666,
+          13072.793416666667,
+          13086.088541666666,
+          12991.118083333333,
+          12709.050333333333,
+          12656.694416666667,
+          12529.0625,
+          12625.822916666666,
+          12545.46875,
+          12649.90625,
+          12689.763916666665,
+          12917.324666666667
+        ],
+        "median_us": 12699.407124999998
+      },
+      "tiled_active": {
+        "us": [
+          6940.913166666666,
+          6879.354166666667,
+          6950.074666666666,
+          6860.09375,
+          6723.3125,
+          6615.317708333333,
+          7721.201375000001,
+          6721.9930416666675,
+          6835.284708333334,
+          6778.975666666666,
+          6774.657999999999,
+          6906.925375
+        ],
+        "median_us": 6847.689229166666
+      }
+    },
+    "entropy_false": {
+      "unit": "us_per_step",
+      "orders": [
+        [
+          "scalar_bisection",
+          "scalar_active",
+          "tiled_active"
+        ],
+        [
+          "scalar_bisection",
+          "tiled_active",
+          "scalar_active"
+        ],
+        [
+          "scalar_active",
+          "scalar_bisection",
+          "tiled_active"
+        ],
+        [
+          "scalar_active",
+          "tiled_active",
+          "scalar_bisection"
+        ],
+        [
+          "tiled_active",
+          "scalar_bisection",
+          "scalar_active"
+        ],
+        [
+          "tiled_active",
+          "scalar_active",
+          "scalar_bisection"
+        ],
+        [
+          "scalar_bisection",
+          "scalar_active",
+          "tiled_active"
+        ],
+        [
+          "scalar_bisection",
+          "tiled_active",
+          "scalar_active"
+        ],
+        [
+          "scalar_active",
+          "scalar_bisection",
+          "tiled_active"
+        ],
+        [
+          "scalar_active",
+          "tiled_active",
+          "scalar_bisection"
+        ],
+        [
+          "tiled_active",
+          "scalar_bisection",
+          "scalar_active"
+        ],
+        [
+          "tiled_active",
+          "scalar_active",
+          "scalar_bisection"
+        ]
+      ],
+      "scalar_bisection": {
+        "us": [
+          7799.7413333333325,
+          7784.6944583333325,
+          7311.072916666667,
+          7481.8992916666675,
+          7458.496541666666,
+          7695.041666666667,
+          7888.97225,
+          7625.03125,
+          7497.256916666666,
+          7757.206625,
+          7548.864583333333,
+          7541.739583333333
+        ],
+        "median_us": 7586.947916666666
+      },
+      "scalar_active": {
+        "us": [
+          7334.159708333334,
+          7240.144125,
+          7172.574666666666,
+          7309.3507083333325,
+          7275.048624999999,
+          7310.895833333333,
+          7809.859375,
+          7453.152791666666,
+          7379.704874999999,
+          7369.621541666666,
+          7405.875,
+          7365.692708333333
+        ],
+        "median_us": 7349.926208333333
+      },
+      "tiled_active": {
+        "us": [
+          5608.6944583333325,
+          5603.390625,
+          5509.121541666666,
+          5639.767374999999,
+          5619.4288333333325,
+          5556.277791666666,
+          5737.277791666666,
+          5764.684,
+          5680.699666666666,
+          5668.215291666666,
+          5772.670166666667,
+          5741.748250000001
+        ],
+        "median_us": 5653.991333333333
+      }
+    }
+  },
+  "isolated_solver": {
+    "eta_0.14": {
+      "unit": "us_per_input",
+      "n_cases": 64,
+      "orders": [
+        [
+          "old",
+          "new"
+        ],
+        [
+          "new",
+          "old"
+        ],
+        [
+          "old",
+          "new"
+        ],
+        [
+          "new",
+          "old"
+        ],
+        [
+          "old",
+          "new"
+        ],
+        [
+          "new",
+          "old"
+        ],
+        [
+          "old",
+          "new"
+        ],
+        [
+          "new",
+          "old"
+        ],
+        [
+          "old",
+          "new"
+        ],
+        [
+          "new",
+          "old"
+        ],
+        [
+          "old",
+          "new"
+        ],
+        [
+          "new",
+          "old"
+        ]
+      ],
+      "old_us": [
+        228.60221875,
+        221.60221875,
+        226.068359375,
+        222.314453125,
+        230.688140625,
+        229.524078125,
+        229.65559375,
+        218.553390625,
+        224.38540625,
+        225.822265625,
+        217.90559375,
+        226.264328125
+      ],
+      "new_us": [
+        18.171875,
+        17.16928125,
+        18.299484375,
+        18.873046875,
+        18.432296875,
+        17.55925,
+        18.19596875,
+        18.0859375,
+        19.076171875,
+        17.104171875,
+        17.542328125,
+        17.2389375
+      ],
+      "old_median_us": 225.9453125,
+      "new_median_us": 18.12890625,
+      "max_abs_diff": 4.5503156798076816e-11
+    },
+    "eta_3.0": {
+      "unit": "us_per_input",
+      "n_cases": 64,
+      "orders": [
+        [
+          "old",
+          "new"
+        ],
+        [
+          "new",
+          "old"
+        ],
+        [
+          "old",
+          "new"
+        ],
+        [
+          "new",
+          "old"
+        ],
+        [
+          "old",
+          "new"
+        ],
+        [
+          "new",
+          "old"
+        ],
+        [
+          "old",
+          "new"
+        ],
+        [
+          "new",
+          "old"
+        ],
+        [
+          "old",
+          "new"
+        ],
+        [
+          "new",
+          "old"
+        ],
+        [
+          "old",
+          "new"
+        ],
+        [
+          "new",
+          "old"
+        ]
+      ],
+      "old_us": [
+        228.45246875,
+        231.51040625,
+        235.18034375,
+        236.541671875,
+        232.451171875,
+        233.330078125,
+        239.880859375,
+        230.1640625,
+        236.386078125,
+        233.529296875,
+        230.3639375,
+        238.005203125
+      ],
+      "new_us": [
+        72.259765625,
+        69.196625,
+        72.64128125,
+        70.860015625,
+        69.48696875,
+        69.793609375,
+        69.728515625,
+        70.528,
+        72.472,
+        69.522125,
+        75.013671875,
+        68.900390625
+      ],
+      "old_median_us": 233.4296875,
+      "new_median_us": 70.1608046875,
+      "max_abs_diff": 3.2241587177850306e-10
+    }
+  }
+}

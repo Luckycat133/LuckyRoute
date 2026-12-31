@@ -1,210 +1,227 @@
-% ============================================================================
-% Self-Contained MLSys / ICLR Paper Section:
-%   Zero-Calibration Online Primal-Dual LuckyRoute, Cross-Layer Co-Activation
-%   Clique Caching, and Cache-Aware Adaptive Burst & Tree Speculative Co-Design
-%
-% Compatible with docs/paper/luckyroute_paper.tex preamble
-% (amsmath, amssymb, amsthm, booktabs, algorithm, algorithmic, theorem env).
-% All quantitative table entries are populated verbatim from
-% benchmarks/results/unified_vnext_sim.json.
-% ============================================================================
+\section{Online capacity control}\label{sec:online_burst}
 
-\section{Zero-Calibration Online Primal-Dual Control and Cache-Aware Burst Speculative Co-Design}
-\label{sec:online_burst}
+Let $N$ be the number of layers, $C > 0$ be an integer total capacity, and $0 \le a \le b$ be integer per-layer bounds defining the feasible normalized box $\{x \in \Delta^{N-1} : a/C \le x_i \le b/C\}$ with $\sum_{i=1}^N x_i = 1$. At round $t$, a heuristic linear loss $g_t$ is formed from observed scores held fixed for analysis, with no physical marginal claims. We center the vector across layers and divide by its population standard deviation to unit mean square (zero when variance is negligible). By Cauchy--Schwarz on the remaining $N-1$ coordinates, $\|g_t\|_\infty \le G = \sqrt{N-1}$.
 
-Offline 3-head calibration demonstrates that joint capacity, routing, and lookahead prefetch co-design breaks the NVMe bandwidth wall across frontier MoE families. However, production workstation deployment exposes two remaining systems challenges: (i)~\emph{deployment friction and non-stationarity}, where per-model offline calibration passes must be run before first token and static capacities or LFU caches lag across abrupt topic switches; and (ii)~\emph{speculative fan-out coupling}, where fixed native multi-token prediction (MTP) widths leave substantial throughput untapped during high-locality coding or verbatim repetition bursts while over-fetching SSD experts during cold starts and domain shifts.
+The continuous update minimizes the KL-regularized objective
+\[
+ x_{t+1} = \arg\min_{x \in \mathcal{X}} \Bigl(\eta_t \langle g_t, x \rangle + D_{\mathrm{KL}}(x \| x_t)\Bigr),
+\]
+where $\eta_t = \eta / \sqrt{t}$ and $\mathcal{X}$ is the feasible normalized box.
 
-We resolve both challenges in a unified runtime architecture (\texttt{luckyroute/unified\_engine.py}) that composes two tightly coupled algorithmic primitives---zero-calibration online primal-dual control with cross-layer co-activation clique caching (\S\ref{sec:online_primal_dual}) and cache-aware adaptive burst and tree speculative co-design (\S\ref{sec:burst_tree})---into a single declarative engine (\S\ref{sec:unified_eval}).
+\subsection{Continuous and integer decisions}\label{sec:online_primal_dual}
 
-% ----------------------------------------------------------------------------
-\subsection{Zero-Calibration Online Primal-Dual \textsc{LuckyRoute} and Co-Activation Clique Caching}
-\label{sec:online_primal_dual}
+\begin{proposition}\label{thm:online_regret}
+Assume $a > 0$ and $\eta > 0$. For ideal continuous updates with step sizes $\eta_t = \eta / \sqrt{t}$ and any feasible $y \in \mathcal{X}$,
+\[
+\sum_{t=1}^{T} \langle g_t, x_t - y \rangle \le \Bigl(\frac{\log(b/a)}{\eta} + \eta G^2\Bigr)\sqrt{T}.
+\]
+\end{proposition}
 
-\paragraph{Physics-derived zero-shot sensitivity proxy.}
-Across Pre-LN transformer architectures, routing perturbations injected at MoE layer $L \in \{0,\dots,N-1\}$ propagate through $N-1-L$ downstream residual blocks whose Jacobian gain decays exponentially with normalized depth $u_L = \text{block}(L) / \max(N_{\text{blk}}-1, 1) \in [0,1]$. Rather than running an offline layer-by-layer KL sweep prior to serving, \texttt{ZeroShotSensitivityProxy} estimates the dimensionless per-layer sensitivity coefficient $\hat{a}_L(t)$ online across three progressive observability tiers:
-\begin{equation}
-\hat{a}_L(t) \;\propto\; \exp(-\gamma_0 u_L)
-\cdot \left(\frac{\bar{H}_L(t)}{\max(\bar{m}_L(t)/\tilde{m}(t),\,\epsilon_m)}\right)^{\!\alpha_s}
-\cdot \left(\frac{\|\bar{h}_0(t)\|_2}{\|\bar{h}_L(t)\|_2}\right)^{\!\alpha_h},
-\label{eq:zeroshot_proxy}
-\end{equation}
-normalized so $\frac{1}{N}\sum_{L=0}^{N-1} \hat{a}_L(t) = 1$, where $\gamma_0{=}3.5$ is a universal architecture-agnostic Pre-LN depth constant, $\bar{H}_L(t) \in [0,1]$ is the exponentially weighted normalized router entropy, $\bar{m}_L(t)/\tilde{m}(t)$ is the median-normalized top-$k$ routing margin (invariant across \texttt{sqrtsoftplus}, \texttt{sigmoid}, and logit-space \texttt{softmax} routers), and $\|\bar{h}_L(t)\|_2$ is the optional residual-stream L2 norm. At cold start ($t{=}0$), the Tier-0 depth prior alone achieves Spearman rank correlation $\rho \in [0.9053, 0.9788]$ against empirically measured full-vocabulary KL sensitivity across all four evaluated MoE families (Table~\ref{tab:zeroshot_proxy}).
+\begin{proof}
+Let $D_t = D_{\mathrm{KL}}(y \| x_t) \le \log(b/a)$ and $s_t = \|x_t - x_{t+1}\|_1$. Standard mirror-descent optimality and Pinsker's inequality yield per-step regret at most $(D_t - D_{t+1})/\eta_t + G s_t - s_t^2/(2\eta_t)$, bounded via Young's inequality by $(D_t - D_{t+1})/\eta_t + \eta_t G^2 / 2$. Summing gives $\sum_{t=1}^T t^{-1/2} \le 2\sqrt{T}$. Because $1/\eta_t$ is nondecreasing, summation by parts bounds the telescope by $\max_t (D_t / \eta_T) \le (\log(b/a)/\eta)\sqrt{T}$ (since $D_1$ can be smaller than later $D_t$).
+\end{proof}
 
-\begin{table}[t]
+\paragraph{Playing integer capacities.} Under the proposition, consider normalized capacities $c_t/C$ without outside overrides. Set $H_1=c_1$ as the Hamilton outcome. For positive integers $R,m$ and $h=1+jR$ ($j\ge 1$), adopt Hamilton rounding of $Cx_h$ if the largest coordinate change from the previous $c$ is at least $m$. Keep $c$ fixed between checks. Under this schedule add the following term to the cumulative regret bound
+\[
+\Delta = 2(R-1)\eta G^2\sqrt{T} + \frac{TG}{C}B,
+\]
+where $B = \frac{N}{2} + 2\lfloor N/2\rfloor(m-1)$.
+
+Write $H_t$ for Hamilton rounding of $C x_t$. At each check time $h = 1, 1+R, \dots$, the played integer vector $c_h$ equals $H_h$ or differs by at most $m-1$ per coordinate, so $\|c_h - H_h\|_1 \le 2\lfloor N/2\rfloor(m-1)$ by zero sum even after repeated holds. For Hamilton rounding, with $q$ seats remaining, the $q$ largest remainders $r_i$ sum to at least $q^2/N$, giving $\|H_h - C x_h\|_1 = 2\sum_{\text{unsel}} r_i \le 2q(1-q/N) \le N/2$. Between checks, mirror descent still updates $x_u$ every round. Testing the first-order condition at $x_u$ with $d_u = \|x_{u+1}-x_u\|_1$ and $J_u$ the sum of KL divergences between these iterates in both directions, Pinsker and optimality give
+\[
+d_u^2 \le J_u \le \eta_u \langle g_u, x_u - x_{u+1} \rangle \le \eta_u G d_u,
+\]
+so $d_u \le \eta_u G$. Summing moves since the latest check $h$ counts each step at most $R-1$ times, and H\"older's inequality with $\sum \eta_u \le 2\eta\sqrt{T}$ yields the bound.
+
+For $N=2$ with bounds $[1,2]$ and capacity $C=3$, an adaptive adversary under arbitrary normalized gradients can force a linear-in-$T$ allowance even against deterministic periodic Hamilton updates. Each round assigns $+1$ to the larger played coordinate and $-1$ to the smaller, giving normalized dot product $1/3$ per round. Opposite total losses across the two fixed feasible allocations keep the best fixed loss at most $0$. This construction uses adversarial losses. We make no assumption that router traces attain it.
+
+Outside the proposition, when $a = 0$ or $\eta = 0$, we use the trivial linear bound $2GT$. On every round, the controller accumulates pre-step loss at the played integer allocation $c_t / C$, and Hamilton rounding with hysteresis is applied at commit only. The comparator is fixed in hindsight as a static integer allocation by starting at $a$ per layer and greedily adding up to $b$ in ascending order of cumulative $g$. Exchanging a slot for one with a higher cumulative loss cannot improve this solution. Observed signed surrogate regret against this comparator can be negative because allocations change across rounds, and it does not imply dual convergence, KL convergence, service speed, or accuracy. For target miss rate $u \in [0, 1]$, empirical mean miss excess is at most $1 - u$.
+
+\subsection{Computing the continuous update}
+
+Let $c = Cx_t$ and sort gradients in ascending order from index zero. With $z_i = \log c_i - \eta_t(g_i - g_{(k)})$, nonnegative step $\eta_t$, positive entries $c_i$, $a \ge 1$, $Na < C < Nb$, and $k = \lfloor (C - Na - 1)/(b - a) \rfloor$, the capacity solution has entries $\operatorname{clip}(\exp(z_i + \lambda), a, b)$. At $\lambda_- = \log a - \max_i \log c_i$, at most $k$ entries stay above $a$ so the sum is at most $Na + k(b - a) < C$. At $\lambda_+ = \log b - \min_i \log c_i$, at least $k+1$ entries reach $b$ so the sum is at least $C$. Thus we can clamp $z$ to $[\log a - \lambda_+, \log b - \lambda_-]$ without altering the projection.
+
+Over the active set, we normalize weights proportional to $\exp(z_i - z_{\max})$ against remaining capacity. If the clipped sum exceeds the remaining capacity, reduce $\lambda$ and lock only lower violations at $a$ and subtract their slots from remaining capacity. A deficit raises $\lambda$, so we lock only upper violations at $b$ and subtract their slots from remaining capacity. Iterating on residual slots terminates in at most $N$ passes and $O(N^2)$ time in the worst case.
+
+\clearpage
+\section{Implementation and diagnostics}
+\subsection{What the controller update costs}
+
+On an Apple M2 Ultra CPU (Python~3.9.6, NumPy~2.0.2), we measure per-step update cost over 12 paired rounds (all six variant orders twice, seeded uniform scores $+0.05$, 24 steps each, 40 layers $\times$ 8 positions $\times$ 384 experts top-6, 7,040 slots, 32--320 per layer). Bisection, active-set, and batched controllers share one deterministic top-$k$ helper. The batched controller groups equal-length layers without cross-layer sharing, skips output-weight recomputation, and computes entropy once. Each group holds at most 65,536 scores or one larger layer. Integer allocations and penalties agree at each of 24 steps in both modes, with maximum continuous allocation difference below $4\times 10^{-11}$ slots. For the isolated projection at $\eta=0.14$ and $3$, median times fall from 225.95 to 18.13~$\mu$s and 233.43 to 70.16~$\mu$s over 64 inputs in 12 alternating rounds. The timings exclude model inference.
+
+\begin{table}[!ht]
+\centering
+\caption{Median time per synthetic controller step on the M2 Ultra CPU.}\label{tab:capacity_timing}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Mode & Gated (ms) & Flat (ms) \\
+\midrule
+Bisection & 12.92 & 7.59 \\
+Active & 12.70 & 7.35 \\
+Batched & 6.85 & 5.65 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Rank and cache diagnostics}
+All strictly decreasing depth priors give the same rank order. Spearman correlation therefore cannot identify the decay rate or scale. In Table~\ref{tab:zeroshot_proxy}, the two Nano rows use the same reported model variant, 28 routed layers, 2,048 calibration tokens and 1,024 evaluation tokens. This replaces a high-residency record from a different checkpoint. In Table~\ref{tab:clique_ablation}, eviction alone raises both miss rates relative to LRU. Adding prefetch lowers both on these synthetic switches. Demand misses exclude wasted prefetches.
+
+\begin{table}[!ht]
 \centering\small
-\caption{Zero-shot cold-start sensitivity proxy (\texttt{ZeroShotSensitivityProxy}, Tier-0 prior with universal $\gamma_0{=}3.5$ and zero offline calibration) vs.\ empirically measured per-layer full-vocabulary KL sensitivity across frontier MoE families.}
+\caption{Spearman and log Pearson correlations with layer KL. Max/min uses KL point estimates. The two Nano rows vary the resident fraction $f$.}
 \label{tab:zeroshot_proxy}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}l c c c c@{}}
 \toprule
-Model & MoE $N$ & Spearman $\rho$ & Log-Pearson $r$ & Measured $\max/\min$ \\
+Profile & $N$ & $\rho$  & $r$ & Max/min \\
 \midrule
-DeepSeek-V4.1 & 40 & $\mathbf{0.9788}$ & $\mathbf{0.9608}$ & $237.69\times$ \\
-GLM-5.3-Flash & 42 & $\mathbf{0.9622}$ & $\mathbf{0.9552}$ & $42.36\times$ \\
-Mistral-5-Nano ($r{=}0.48$) & 28 & $0.9053$ & $0.8889$ & $31.40\times$ \\
-Mistral-5-Nano ($r{=}0.72$) & 28 & $\mathbf{0.9557}$ & $\mathbf{0.9621}$ & $108.86\times$ \\
-Qwen4-35B & 40 & $0.9184$ & $0.8808$ & $35.22\times$ \\
+DeepSeek-V4.1 & 40 & $0.9788$ & $0.9608$ & $237.69\times$ \\
+GLM-5.3-Flash & 42 & $0.9622$ & $0.9552$ & $42.36\times$ \\
+NemoChonk-Nano-95B ($f{=}0.48$) & 28 & $0.9053$ & $0.8889$ & $31.40\times$ \\
+NemoChonk-Nano-95B ($f{=}0.72$) & 28 & $0.9611$ & $0.9417$ & $223.10\times$ \\
+Qwen4-35B-A3B & 40 & $0.9184$ & $0.8808$ & $35.22\times$ \\
 \bottomrule
 \end{tabular}}
 \end{table}
 
-\paragraph{Online Primal-Dual Entropic Mirror Descent.}
-Given the fixed unified-RAM slot budget $C_{\text{tot}}$ and per-layer capacity box constraints $[c_{\min}, c_{\max}]$, define the feasible box-constrained simplex
-$\mathcal{C} = \{c \in \mathbb{R}^N : \sum_{L=0}^{N-1} c_L = C_{\text{tot}},\; c_{\min} \le c_L \le c_{\max}\}$.
-At step $t$, let $p_L^{\text{fr}}(t)$ denote the empirical activation density at layer $L$'s resident capacity boundary $C_L(t)$ and let $\rho_L^{\text{miss}}(t) = M_L(t) / \max(M_L^{\text{base}}(t), \epsilon)$ be the surviving miss ratio. By the Envelope Theorem on the convex power-law KL surrogate $K_L(s_L) = a_L^{\text{eff}} (s_L / s_0)^p$ ($p > 1$), the exact marginal slot utility gradient is
-\begin{equation}
-g_L(t) \;=\; \frac{\partial \mathcal{L}_t}{\partial c_L}
-\;=\; -p_L^{\text{fr}}(t)\Bigl[\rho_L^{\text{miss}}(t)\,\lambda_t + \bigl(1 - \rho_L^{\text{miss}}(t)\bigr)\min\!\bigl(K_L'(s_L(t)),\,\lambda_t\bigr)\Bigr].
-\label{eq:envelope_grad}
-\end{equation}
-\texttt{OnlineSelfCalibratingLuckyRoute} updates continuous capacities via Entropic Mirror Descent (Exponentiated Gradient) with step size $\eta_t = \eta_0 / \sqrt{t+1}$ and exact KL-Bregman water-filling projection onto $\mathcal{C}$:
-\begin{equation}
-c^{(t+1)} \;=\; \Pi_{\mathcal{C}}^{\text{KL}}\!\Bigl(c^{(t)} \odot \exp\bigl(-\eta_t \tilde{g}(t)\bigr)\Bigr),
-\qquad
-c_L(\nu^\star) = \operatorname{clip}\bigl(\nu^\star \tilde{c}_L,\, c_{\min},\, c_{\max}\bigr),
-\label{eq:emd_proj}
-\end{equation}
-where $\nu^\star > 0$ is solved by bracketed bisection to $10^{-10}$ tolerance. Every $R$ steps (epoch hysteresis preventing slot thrashing), integer capacities $C^{(t+1)} = \operatorname{HamiltonRound}(c^{(t+1)}; C_{\text{tot}}, c_{\min}, c_{\max})$ are committed via largest-remainder rounding. Simultaneously, Head~1 base penalties $\delta_L(t)$ track the closed-form KKT target substitution $s_L^\star(t) = s_0 \bigl(\lambda_t s_0 / (p a_L^{\text{eff}})\bigr)^{1/(p-1)}$ in scale-invariant margin units (holding $\delta_L(t){=}0$ whenever $s_L^\star(t)$ falls below the exact floor, preserving $0.0$-ULP shallow layers), while optional multiplicative Dual Ascent adapts $\lambda_t \in [\lambda_{\min}, \lambda_{\max}]$ to track a target SSD miss budget $M_{\text{target}}$.
-
-\begin{theorem}[Online Primal-Dual Regret and Exact Slot Conservation]
-\label{thm:online_regret}
-Let $\mathcal{L}_t(c) = \sum_{L=0}^{N-1}\bigl(K_L(c_L, \delta_L) + \lambda_t M_L(c_L, \delta_L)\bigr)$ be convex in normalized slot shares $x = c / C_{\text{tot}} \in \Delta_{\text{box}}$ with bounded gradient $\|\tilde{g}(t)\|_\infty \le G$ and KL diameter $D_{\text{KL}}(x^\star \| x^{(0)}) \le \log N$. Under Entropic Mirror Descent~\eqref{eq:emd_proj} with $\eta_t = \eta_0/\sqrt{t+1}$ and Hamilton largest-remainder rounding:
-\begin{enumerate}
-\item \textbf{Exact slot conservation:} For every $t \ge 0$, $\sum_{L=0}^{N-1} C_L(t) = C_{\text{tot}}$, $c_{\min} \le C_L(t) \le c_{\max}$, and $|C_L(t) - c_L(t)| < 1$.
-\item \textbf{Sublinear primal regret:} Against any static hindsight allocation $c^\star \in \mathcal{C}$,
-\begin{equation}
-\frac{1}{T}\sum_{t=0}^{T-1}\bigl(\mathcal{L}_t(c^{(t)}) - \mathcal{L}_t(c^\star)\bigr)
-\;\le\; \frac{C_{\text{tot}}}{\sqrt{T}}\left(\frac{\log N}{\eta_0} + \eta_0 G^2\right)
-\;=\; \mathcal{O}\!\left(\sqrt{\frac{\log N}{T}}\right).
-\end{equation}
-\item \textbf{Dual miss-budget tracking:} Under Slater's condition with multiplicative Dual Ascent $\lambda_{t+1} = \operatorname{clip}_{[\lambda_{\min}, \lambda_{\max}]}\!\bigl(\lambda_t \exp(\eta_{\lambda,t}(M_t - M_{\text{target}}))\bigr)$ and $\eta_{\lambda,t} = \eta_{\lambda,0}/\sqrt{t+1}$, the time-averaged miss-budget excess satisfies $\frac{1}{T}\sum_{t=0}^{T-1}(M_t - M_{\text{target}}) = \mathcal{O}(1/\sqrt{T})$.
-\end{enumerate}
-\end{theorem}
-
-\emph{Proof sketch.} Part~(1) follows immediately from the KKT optimality of water-filling projection $c_L(\nu^\star) = \operatorname{clip}(\nu^\star \tilde{c}_L, c_{\min}, c_{\max})$ and the feasibility of largest-remainder rounding on integer bounds $[c_{\min}, c_{\max}]$. Part~(2) applies the standard three-point Bregman mirror descent inequality for negative-entropy mirror map $\psi(x) = \sum_L x_L \log x_L$ on the simplex, telescoping $\sum_{t=0}^{T-1}\frac{1}{\eta_t}\bigl(D_{\text{KL}}(x^\star \| x^{(t)}) - D_{\text{KL}}(x^\star \| x^{(t+1)})\bigr)$ with $\sum_{t=1}^T t^{-1/2} \le 2\sqrt{T}$ and Pinsker's inequality bounding the dual norm by $\|\cdot\|_\infty$. Part~(3) follows from online exponentiated gradient ascent on the dual potential $\log(\lambda_{\max}/\lambda_{\min})$ under bounded miss-rate residuals $|M_t - M_{\text{target}}| \le 1$. \hfill$\square$
-
-\paragraph{Cross-Layer Co-Activation Clique Cache.}
-Pure per-layer LFU suffers severe stale-frequency inertia across topic switches, whereas pure LRU discards recurrent multi-layer expert ``highways''. \texttt{CoActivationCliqueCache} tracks sparse top-$B$ ($B{=}16$) cross-layer Markov transitions ($L{\to}L{+}1$ and $L{\to}L{+}2$) using per-activation EMA decay in $\mathcal{O}(k \cdot B) = \mathcal{O}(1)$ time per step independent of $E$ and $<1.5$~MB total memory for a 40-layer, 384-expert model ($20\times$ smaller than learned neural prefetch heads, zero trained parameters).
-
-Before executing layer $L{+}1$, the cache prefetches up to $k_{\text{pf}}$ cold experts whose Empirical-Bayes Dirichlet-shrunk Noisy-OR probability exceeds threshold $\tau_{\text{pf}}$:
-\begin{equation}
-P_{\text{OR}}(d \mid S_L) \;=\; 1 - \prod_{u \in S_L}\!\left(1 - \frac{w_{L,u,d}}{W_{L,u} + \kappa}\right),
-\label{eq:noisy_or}
-\end{equation}
-where $\kappa{>}0$ suppresses noisy low-count transitions. Eviction combines log-compressed dual-timescale LRFU with upstream active-clique support and intra-step prefetch pinning, automatically accelerating recency decay ($\gamma_{\text{switch}}{<}\gamma_{\text{lrfu}}$) and doubling clique protection whenever a layer's short-window miss EMA exceeds $1.35\times$ its long-window miss EMA. On a 10-seed multi-regime planted-clique switch benchmark (Table~\ref{tab:clique_ablation}), \texttt{CoActivationCliqueCache} reduces overall demand misses by $\mathbf{-82.98\%}$ vs.\ LFU ($42.29\% \to 7.20\%$) and post-switch misses by $\mathbf{-59.81\%}$ vs.\ LFU and $\mathbf{-11.0\%}$ vs.\ LRU ($28.06\% \to 24.97\%$) with $54.29\%$ window prefetch precision in $173.1$~KB total metadata.
-
-\begin{table}[t]
+\begin{table}[!ht]
 \centering\small
-\caption{Multi-regime planted cross-layer clique eviction ablation (10 seeds, 8L/128E/top-4, cap 40, 6 domain switches, $173.1$~KB sparse graph state; paired bootstrap 95\% CIs).}
+\caption{Synthetic switches with planted cliques over ten seeds. Miss rates and window precision are percentages with 95\% bootstrap intervals.}
 \label{tab:clique_ablation}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}l c c c@{}}
 \toprule
-Cache Policy & Demand Miss \% [95\% CI] & Post-Switch Miss \% [95\% CI] & Prefetch Win.\ Prec. \\
+Cache & Overall & After switch & Precision \\
 \midrule
 LFU & 42.29 [41.88, 42.62] & 62.21 [61.09, 63.15] & --- \\
 LRU & 7.29 [7.25, 7.32] & 28.06 [27.86, 28.24] & --- \\
-Clique Evict Only ($k_{\text{pf}}{=}0$) & 7.90 [7.83, 7.96] & 28.78 [28.56, 29.00] & --- \\
-\textbf{Co-Activation Clique Cache} & $\mathbf{7.20}$ [7.13, 7.25] & $\mathbf{24.97}$ [24.72, 25.20] & $\mathbf{54.29\%}$ [53.25, 55.30] \\
+Eviction only & 7.90 [7.83, 7.96] & 28.78 [28.56, 29.00] & --- \\
+Full & $7.20$ [7.13, 7.25] & $24.97$ [24.72, 25.20] & $54.29\%$ [53.25, 55.30] \\
 \bottomrule
 \end{tabular}}
 \end{table}
 
-% ----------------------------------------------------------------------------
-\subsection{Cache-Aware Adaptive Burst and Tree Speculative Co-Design}
-\label{sec:burst_tree}
+\newpage
+\subsection{Proposals on a tree}\label{sec:burst_tree}
+Consider a proposal tree with at most 16 topologically ordered nodes. Given fixed inputs, a resident set $R$, and first-pass picks $A_u$, each node $v$ recovers only from $R\cup\bigcup_{u\preceq v}A_u$, where $\preceq$ denotes ancestry including self. Break ties by smaller expert ID. A compact bitmap records one bit per proposing node, and the intersection with the path mask tests eligibility. Deleting a sibling or descendant preserves output when scores remain fixed and path-local multipliers stay unchanged, whereas full-tree sharing can violate this invariance.
 
-\paragraph{Correlated MoE fan-out law and adaptive burst controller.}
-Under SSD offloading, expanding speculative draft width $d$ increases expected accepted tokens $A(d) = 1 + \sum_{i=1}^d \prod_{j=1}^i \alpha_j$ at the cost of sublinear but non-trivial cold-expert union fan-out across $N_{\text{nodes}} = 1 + d$ verify tokens. Modeling intra-batch expert locality $\rho \in [0, 1)$ over effective active cold pool $M_{\text{cold}}$ yields the correlated occupancy law per layer:
-\begin{equation}
-\mathbb{E}\bigl[|U_L^{\text{cold}}(N_{\text{nodes}})|\bigr]
-\;=\; M_{\text{cold}}\!\left(1 - \left(1 - \frac{k\,m}{M_{\text{cold}}}\right)^{\!1 + (N_{\text{nodes}}-1)(1-\rho)}\right),
-\label{eq:occupancy}
-\end{equation}
-which matches the exact identity $k m$ at $N_{\text{nodes}}{=}1$ and is strictly increasing and concave in $N_{\text{nodes}}$. \texttt{AdaptiveBurstController} selects $d^\star \in [d_{\min}, d_{\max}]$ ($d_{\max} \le 15$, $n_b \le 16$) online by maximizing the closed-form expected decode throughput
-\begin{equation}
-\mathbb{E}[\text{tok/s}](d)
-\;=\; \frac{A(d)}{T_{\text{gpu}}(d) + \max\!\bigl(0,\; T_{\text{ssd}}^{\text{raw}}(d) - \phi\,T_{\text{verify}}(d)\bigr)},
-\label{eq:burst_obj}
-\end{equation}
-where $\phi \in [0, 1]$ is the asynchronous prefetch overlap fraction hidden behind GPU verify compute $T_{\text{verify}}(d)$. To unlock zero-compute verbatim bursts in code-editing and agentic workflows, an online $\mathcal{O}(1)$-amortized \texttt{SuffixAutomatonDrafter} indexes prompt/repository context and committed tokens, fusing exact longest suffix matches directly into the step acceptance curve $\{\alpha_i\}$ with zero neural draft latency. When cache hit rate drops during cold starts or topic switches, \eqref{eq:burst_obj} automatically contracts $d^\star$ so SSD fan-out stays inside the GPU window; when hit rate is high ($>98.5\%$) or suffix matches fire, $d^\star$ expands into burst mode ($d{=}8\text{--}15$).
+Replacing the hard eligibility mask with fee waivers fails even when both rows are identical with keys $(10,9,7)$, cold costs $(10,10,0)$, all entries cold, top-$2$, rank multipliers $(1,0)$, and unit depth and branch factors. A first pass selects $(2,0)$, and merely waiving selected charges lets a naive second pass choose $(0,1)$, adding unrequested expert $1$. Enforcing the strict mask instead yields $(0,2)$.
 
-\paragraph{Marginal-I/O cache-guided tree pruning and tree batch-union routing.}
-When multi-branch candidates are available (from MTP branching, EAGLE/Medusa trees, or multi-occurrence suffix-automaton continuations), \texttt{CacheGuidedTreePruner} grows a connected verify subtree $\mathcal{T}$ rooted at anchor node $0$ ($|\mathcal{T}| \le 16$) by greedily selecting frontier node $u$ maximizing
-\begin{equation}
-\operatorname{Score}(u \mid \mathcal{T})
-\;=\; \log p(\text{path}(u)) \;-\; \lambda_{\text{io}}\,\Delta C_{\text{ssd}}(u \mid \mathcal{T}),
-\label{eq:tree_prune}
-\end{equation}
-where $\Delta C_{\text{ssd}}(u \mid \mathcal{T})$ is the incremental SSD transfer cost (in MB) of cold experts predicted for $u$ that are not already in the committed batch union $C_{\text{union}}(\mathcal{T})$, with $\lambda_{\text{io}}$ calibrated directly from each model's hardware SSD-to-GPU latency ratio. Secondary sibling branches are admitted under a Dinkelbach renewal-reward criterion $A(\mathcal{T}) - \hat{\lambda}_{\text{tps}} T(\mathcal{T})$ so tree expansion strictly preserves or improves long-run throughput.
+Our implementation maintains an atomic per-expert node bitmap synchronized across passes over the proposal tree. Two MLX 0.29.3 kernels perform scoring and softmax selection, materializing probabilities for chosen logits after selection while keeping the original full normalizer. Synthetic GPU checks compare leaves $7$, $12$, and $15$ in a 16-node binary tree with their isolated paths at $(384,6)$ and $(512,10)$ for $(E,k)$. For both score and logit inputs, ordered IDs and weights match bit for bit.
 
-Finally, \texttt{TreeBatchUnionRouter} routes all $n_b \le 16$ tree nodes in a single threadgroup with combined per-node, per-expert penalty
-\begin{equation}
-p_L^{(1)}(b, e) \;=\; \mathbb{I}[e \notin R_L]\,p_L(e)\,\gamma_{\text{depth}(b)}\,\omega_b\,g_{\text{ent}}(x_b)\,g_{\text{conc}}(x_b, e),
-\label{eq:unified_pen}
-\end{equation}
-combining depth-weighted anchor protection $\gamma_{\text{depth}(b)}$ ($\gamma_0{=}0.85$), branch confidence scaling $\omega_b = 1 + \beta_c(1 - p(\text{path}(b)))$, Rank-0 protection $\rho_{L,j}$, and token-adaptive entropy/concentration gating $g_{\text{ent}}, g_{\text{conc}}$, followed by Stage-2 Batch-Union Free-Riding over $R_L \cup P_1$.
+A separate CPU state reference tracks a local mixture-distance ceiling. Each node shares its roster with nodes that share the same last completed epoch ancestor, and only the path committed across all layers is retained. A CPU replay combines 512 archived positions with random off-path rows in 179 synthetic trees. Despite 26 cancellations and 45 accepted paths crossing epoch boundaries, ordered identifiers and resident masks match a linear replay on all 20,480 accepted layer positions. This check does not measure device transfers.
 
-\begin{theorem}[Tree Batch-Union Free-Ride Monotonicity and Zero-ULP Identity]
-\label{thm:tree_monotonicity}
-Consider any verify tree with $n_b \le 16$ nodes, live resident set $R_L \subseteq \{0,\dots,E-1\}$, non-negative base penalties $p_L(e) \ge 0$, depth/branch scales $\gamma_{\text{depth}(b)}, \omega_b \ge 0$, rank scales $\rho_{L,j} \ge 0$, and unperturbed entropy/concentration gates $g_{\text{ent}}(x_b), g_{\text{conc}}(x_b, e) \ge 0$. Let $I^{(1)}_b$ and $I^{(2)}_b$ be the Stage-1 and Stage-2 greedy top-$k$ selections, with batch cold unions $U_m = \bigcup_{b=0}^{n_b-1} I^{(m)}_b$ for $m \in \{1,2\}$. Then:
-\begin{enumerate}
-\item \textbf{Zero extra SSD reads:} $U_2 \setminus R_L \subseteq U_1 \setminus R_L$ for every tree topology, score distribution, and penalty magnitude (both score+bias and logit-space softmax routers).
-\item \textbf{Exact $0.0$-ULP identity:} Whenever \textsc{LuckyRoute} is disabled, $p_L \equiv 0$, or the Empty-Slot Exact Warmup Guard triggers ($|R_L| < C_L$), $I^{(2)}_b$ and its normalized weights match unperturbed exact top-$k$ routing with exact $0.0$ maximum absolute deviation.
-\end{enumerate}
-\end{theorem}
 
-\emph{Proof sketch.} Because $g_{\text{ent}}(x_b)$ and $g_{\text{conc}}(x_b, e)$ depend solely on unperturbed router outputs, Stage~2 sets $p_L^{(2)}(b,e){=}0$ for $e \in F = R_L \cup U_1$ and preserves $p_L^{(2)}(b,e){=}p_L^{(1)}(b,e)$ for every $e \notin F$. Suppose for contradiction that some node $b$ selects an expert $c \notin F$ at greedy rank $j$ in Stage~2. At every prior rank $r < j$, the available scores of all experts in $F$ are weakly higher in Stage~2 than in Stage~1 while all experts outside $F$ retain identical scores; hence by induction over ranks $0,\dots,k-1$, at least $k$ distinct experts from $I^{(1)}_b \subseteq F$ strictly beat (or tie-break ahead of) $c$ in Stage~2, contradicting the selection of $c \notin F$. Part~(2) holds because zeroing $p_L$ reduces \eqref{eq:unified_pen} identically to $0.0$ in floating-point arithmetic, bypassing Stage~2 and normalizing unperturbed weights. \hfill$\square$
+For example, with parents $(-1,0,0,1)$, node $3$ may use its own, the parent's, and the root's first-pass choices and resident experts, never those requested only by node $2$.
 
-% ----------------------------------------------------------------------------
-\subsection{Unified Runtime Architecture and Cross-Model Evaluation}
-\label{sec:unified_eval}
+\clearpage
+\section{Calibrating a prefetch policy}\label{sec:cut}
 
-\texttt{UnifiedLuckyRouteEngine} unifies all components behind a five-step decode lifecycle---(\texttt{propose\_draft\_tree}, \texttt{route\_verify\_batch}, \texttt{commit\_accepted\_spine}, \texttt{rebalance\_capacities}, \texttt{telemetry\_snapshot})---supporting three declarative modes (\texttt{calibrated}, \texttt{zero\_shot\_online}, and \texttt{burst\_co\_design}), an Empty-Slot Exact Warmup Guard, strict $0.0$-ULP identity when disabled, and a drop-in runtime adapter (\texttt{attach\_to\_omlx\_runtime}). On a 36-step live CPU multi-regime trace with a midpoint domain shift, disabled identity achieves exact $0.0$ max weight deviation, all modes preserve exact slot conservation ($256/256$), and both online modes automatically reallocate slots from deep to shallow layers ($34\text{--}35$ shallow vs.\ $28\text{--}29$ deep) while tapering penalties ($0.007$ shallow vs.\ $0.169$ deep) and reaching $68.3\%\text{--}76.6\%$ clique prefetch window precision in $86.5$~KB of state.
+\paragraph{A calibration guarantee.}
+Use a separate staging buffer and hold the demand trace fixed. Each layer orders candidates by decreasing forecast score. Let $U$ count prior demand misses and $w_{\mathrm{prev}}$ count prior wasted reads in this span. A reserve of $\max\{\lfloor U/20 \rfloor - w_{\mathrm{prev}}, 0\}$ slots supplies the longest prefix, where hits release slots and unused dispatched reads count as waste. Reserves never carry across calibration spans.
 
-\paragraph{Cross-model evaluation across 5 frontier MoE families and 4 regimes.}
-Table~\ref{tab:unified_cross_model} evaluates four strategies across all 5 frontier MoE families (\texttt{DeepSeek-V4.1}, \texttt{GLM-5.3-Flash}, \texttt{Mistral-5-Nano}, \texttt{Mistral-5-Flash}, and \texttt{Qwen4-35B}) and 4 operating regimes (\texttt{cold\_start}, \texttt{warm\_coding}, \texttt{topic\_switch}, and \texttt{verbatim\_burst}) grounded directly in our measured M2 Ultra live telemetry and generalization profiles, with 1{,}000 paired renewal-reward bootstrap resamples per cell.
+Raising the reference threshold or disabling a projection leaves a prefix of the reference list. If the shorter policy has reduced past waste by $d \ge 0$, it has $d$ extra slots, keeping every retained reference dispatch on the shortened list while limiting any newly dispatched tail to at most $d$ additional errors. Starting at zero, its waste can therefore never exceed reference waste $W_r$ on span $r$. Let $h_{rl}$ count retained reference hits and $e_{rl}$ count all errors on the shortened list at layer $l$. Total hits satisfy $H \ge \sum_{r,l} h_{rl}$, and span waste satisfies $W_r^{\mathrm{actual}} \le \min\{W_r, \sum_l e_{rl}(a_l)\}$ over full chosen lists including unissued entries.
 
-\begin{table*}[t]
+Choose one of $A$ options for each of $L$ layers across all $S$ calibration spans. Projection counts $q_{rl}$ accrue even when thresholds filter every item. With integer benefit $f$ and cost $c$ in hundredths of a wasted read, set $K_l(a_l) = f\sum_r h_{rl}(a_l) - c\sum_r q_{rl}(a_l)$, giving
+\[
+B(a) = \sum_l K_l(a_l) - 100\sum_r \min\{W_r, \sum_l e_{rl}(a_l)\},
+\]
+which lower-bounds $fH - 100W - cQ$ where $W$ is total waste and $Q$ is total projection count. This trace certificate makes no prediction about future traces or elapsed time.
+
+\subsection{One cut for nested lists}
+
+Following \href{https://pub.ista.ac.at/~vnk/papers/WHAT_ENERGIES.html}{Kolmogorov and Zabih}, we encode maximizing $B(a)$ as a minimum $s$-$t$ cut over $O(S+LA)$ vertices and $O(SLA)$ arcs with polynomial bit length. Let $D = A^L$, $Q_{\max} = \sum_l \max_k \sum_r q_{rl}(k)$, and $M = (1+Q_{\max})D$. Ties in integer hundredths break by fewer total projection calls $Q$, then lexicographically smallest original option tuple in base $A$, maximizing $MB - DQ - \mathrm{lex}(a)$.
+
+Option zero disables projection, and indices $1$ through $A-1$ increase with cutoff. Order options from strict to loose as $0, A-1, \dots, 1$ with nondecreasing span errors $e_{rl}(k)$. For each layer $l \in \{1,\dots,L\}$ and candidate index $k$, set $V_l(k) = M K_l(k) - D \sum_r q_{rl}(k) - k A^{L-l}$.
+
+For a fixed layer, discard a later step $j$ when $V_l(j) \le V_l(i)$ for an earlier step $i$. Conversely, $i$ is redundant if $V_l(j) - V_l(i) \ge 100 M \sum_r (e_{rl}(j) - e_{rl}(i))$ because additional errors bound the increase in capped payments.
+
+In the directed cut graph, a source arc enters each retained step with capacity equal to the increase in $V$ above the previous retained level starting from off. Every step points backward to the immediately preceding retained step, if any, with capacity exceeding the sum of source arcs so selected steps form a prefix. For every span $r$, step-to-span arcs carry $100 M$ times error increments across kept levels. Span-to-sink arcs carry $100 M W_r$. A span on the source side pays the scaled cap. On the sink side its incident cut arcs telescope to $100M$ times the error count. The total cut capacity equals the sum of source capacities minus the adjusted objective when each span takes its cheaper side.
+
+For general error tables we use $-\min(x,y)=\max(-x,-y)$. Fixing which argument pays in each span separates the objective over layers. Evaluating all $2^S$ masks in batches is exact even for crossing error profiles.
+
+\subsection{When does the cut help?}
+
+We compare vectorized enumeration against the cut solver on the same synthetic calibration tables on an M2 Ultra CPU. Each table uses independent Poisson increments for hits and errors (means 0.35 and 0.18), accumulated from strict to loose across 39 layers with 46 options including off and 64 projections per enabled layer per span. We draw the waste caps uniformly over integers in $[140,299]$ with $f=50$ and $c=3$ in hundredths. Each row uses a prefix of one random array. The solvers agree on every option where both run. Timing reports the median of six timed solves after warmup, alternating order when both interfaces are available. Enumeration is faster for four and eight spans. The cut is faster at twelve. The crossover depends on the input.
+
+\begin{table}[!ht]
+\centering
+\caption{Median CPU time per calibration in milliseconds on synthetic tables. A dash marks a span count outside the enumeration interface.}\label{tab:cut_timing}
+\begin{tabular}{rrr}
+\toprule
+Spans & Enumeration & Cut \\
+\midrule
+4 & 0.26 & 10.13 \\
+8 & 2.42 & 14.26 \\
+12 & 44.67 & 19.20 \\
+16 & --- & 25.53 \\
+32 & --- & 55.47 \\
+64 & --- & 94.29 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Transfer.} Across two routers with twelve hypothetical projection price and benefit pairs each, fitting on four shared WikiText-2 spans gives identical thresholds under cut selection and full enumeration for all twenty-four settings. In CPU replay with simulated credits for matches and charges for wasted reads, we compare against the hindsight-best choice between one fitted global cutoff and disabled projections. Layer cutoffs achieve higher utility in 23 of 24 WikiText-2 settings and 31 of 48 transferred math and code settings, yet yield negative utility in 9 of 48. This comparison remains exploratory, and usefulness depends on timely match counts.
+
+\twocolumn[{\begin{minipage}{\textwidth}
+\section{Sensitivity of simulated rates}\label{sec:unified_eval}
 \centering\small
-\caption{Unified cross-model evaluation across 5 frontier MoE families and 4 operating regimes (80 paired steps/cell, 1{,}000 paired renewal-reward bootstrap resamples, pure-CPU deterministic simulation grounded in live M2 Ultra telemetry and measured generalization profiles). Both Zero-Shot Online + CliqueCache and the Full Unified Stack achieve \textbf{20/20 non-regression} vs.\ Exact Baseline, and the Full Unified Stack achieves \textbf{20/20 non-regression} vs.\ Static Calibrated \textsc{LuckyRoute} (geometric mean $\mathbf{2.95\times}$ vs.\ Exact Baseline, $\mathbf{1.48\times}$ vs.\ Static Calibrated).}
+\captionof{table}{Hypothetical CPU simulation. The four rates are modeled tokens per second. Ratios compare the combined policy with the baseline and with static routing. The last column reports simulated MB per token and the baseline-to-combined ratio. Paired 95\% intervals use 1,000 bootstrap resamples of steps under fixed assumptions. They exclude uncertainty in those assumptions.}
 \label{tab:unified_cross_model}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l l r r r r c c c@{}}
 \toprule
-Model & Regime & Exact & Static Calib. & Online+Clique & \textbf{Unified Stack} & Unified vs.\ Exact [95\% CI] & vs.\ Static & SSD MB/tok (Cut) \\
+Profile & Regime & Base & Static & Online & Combined & vs.\ Base [95\%] & vs.\ Static & MB/token \\
 \midrule
-DeepSeek-V4.1 & Cold Start & 10.41 & 17.63 & 19.05 & $\mathbf{21.12}$ & $\mathbf{2.03\times}$ [1.95, 2.10] & $1.20\times$ & 222.9 ($2.0\times$) \\
-(40L/384E/k6, & Warm Coding & 25.97 & 47.59 & 49.81 & $\mathbf{63.81}$ & $\mathbf{2.46\times}$ [2.36, 2.57] & $1.34\times$ & 14.4 ($8.8\times$) \\
-18.80 MB/E) & Topic Switch & 8.29 & 21.90 & 27.20 & $\mathbf{33.10}$ & $\mathbf{3.99\times}$ [3.91, 4.10] & $1.51\times$ & 122.5 ($4.3\times$) \\
- & Verbatim Burst & 29.67 & 49.95 & 52.28 & $\mathbf{88.89}$ & $\mathbf{3.00\times}$ [2.85, 3.13] & $1.78\times$ & $\mathbf{10.1}$ ($\mathbf{10.4\times}$) \\
+DeepSeek-V4.1 & Cold Start & 10.41 & 17.63 & 19.05 & $21.12$ & $2.03\times$ [1.95, 2.10] & $1.20\times$ & 222.9 ($2.0\times$) \\
+ & Warm Coding & 25.97 & 47.59 & 49.81 & $63.81$ & $2.46\times$ [2.36, 2.57] & $1.34\times$ & 14.4 ($8.8\times$) \\
+ & Topic Switch & 8.29 & 21.90 & 27.20 & $33.10$ & $3.99\times$ [3.91, 4.10] & $1.51\times$ & 122.5 ($4.3\times$) \\
+ & Verbatim Burst & 29.67 & 49.95 & 52.28 & $88.89$ & $3.00\times$ [2.85, 3.13] & $1.78\times$ & $10.1$ ($10.4\times$) \\
 \midrule
-GLM-5.3-Flash & Cold Start & 4.54 & 10.18 & 9.78 & $\mathbf{11.02}$ & $\mathbf{2.43\times}$ [2.31, 2.54] & $1.08\times$ & 447.2 ($2.4\times$) \\
-(42L/288E/k8, & Warm Coding & 5.73 & 16.26 & 19.54 & $\mathbf{23.70}$ & $\mathbf{4.14\times}$ [4.02, 4.25] & $1.46\times$ & 193.9 ($4.4\times$) \\
-14.16 MB/E) & Topic Switch & 5.77 & 14.02 & 19.35 & $\mathbf{23.99}$ & $\mathbf{4.16\times}$ [4.09, 4.24] & $1.71\times$ & 177.5 ($4.7\times$) \\
- & Verbatim Burst & 5.98 & 17.05 & 20.84 & $\mathbf{28.17}$ & $\mathbf{4.71\times}$ [4.60, 4.80] & $1.65\times$ & 169.8 ($4.8\times$) \\
+GLM-5.3-Flash & Cold Start & 4.54 & 10.18 & 9.78 & $11.02$ & $2.43\times$ [2.31, 2.54] & $1.08\times$ & 447.2 ($2.4\times$) \\
+ & Warm Coding & 5.73 & 16.26 & 19.54 & $23.70$ & $4.14\times$ [4.02, 4.25] & $1.46\times$ & 193.9 ($4.4\times$) \\
+ & Topic Switch & 5.77 & 14.02 & 19.35 & $23.99$ & $4.16\times$ [4.09, 4.24] & $1.71\times$ & 177.5 ($4.7\times$) \\
+ & Verbatim Burst & 5.98 & 17.05 & 20.84 & $28.17$ & $4.71\times$ [4.60, 4.80] & $1.65\times$ & 169.8 ($4.8\times$) \\
 \midrule
-Mistral-5-Nano & Cold Start & 26.10 & 49.52 & 48.52 & $\mathbf{53.96}$ & $\mathbf{2.07\times}$ [2.03, 2.11] & $1.09\times$ & 73.4 ($1.9\times$) \\
-(28L/512E/k10, & Warm Coding & 31.28 & 49.41 & 54.38 & $\mathbf{82.76}$ & $\mathbf{2.65\times}$ [2.38, 2.93] & $1.68\times$ & 14.5 ($6.8\times$) \\
-3.34 MB/E) & Topic Switch & 26.03 & 46.92 & 50.92 & $\mathbf{58.48}$ & $\mathbf{2.25\times}$ [2.16, 2.35] & $1.25\times$ & 31.0 ($4.1\times$) \\
- & Verbatim Burst & 33.12 & 50.82 & 55.94 & $\mathbf{137.84}$ & $\mathbf{4.16\times}$ [3.83, 4.46] & $2.71\times$ & 10.8 ($8.4\times$) \\
+NemoChonk-Nano-95B & Cold Start & 26.10 & 49.52 & 48.52 & $53.96$ & $2.07\times$ [2.03, 2.11] & $1.09\times$ & 73.4 ($1.9\times$) \\
+ & Warm Coding & 31.28 & 49.41 & 54.38 & $82.76$ & $2.65\times$ [2.38, 2.93] & $1.68\times$ & 14.5 ($6.8\times$) \\
+ & Topic Switch & 26.03 & 46.92 & 50.92 & $58.48$ & $2.25\times$ [2.16, 2.35] & $1.25\times$ & 31.0 ($4.1\times$) \\
+ & Verbatim Burst & 33.12 & 50.82 & 55.94 & $137.84$ & $4.16\times$ [3.83, 4.46] & $2.71\times$ & 10.8 ($8.4\times$) \\
 \midrule
-Mistral-5-Flash & Cold Start & 7.33 & 16.22 & 15.13 & $\mathbf{17.97}$ & $\mathbf{2.45\times}$ [2.33, 2.59] & $1.11\times$ & 251.5 ($2.5\times$) \\
-(40L/512E/k10, & Warm Coding & 11.57 & 40.89 & 41.62 & $\mathbf{58.29}$ & $\mathbf{5.04\times}$ [4.75, 5.36] & $1.43\times$ & 62.0 ($6.0\times$) \\
-10.50 MB/E) & Topic Switch & 7.08 & 20.96 & 26.50 & $\mathbf{32.18}$ & $\mathbf{4.55\times}$ [4.41, 4.71] & $1.53\times$ & 123.0 ($5.2\times$) \\
- & Verbatim Burst & 12.41 & 42.62 & 43.04 & $\mathbf{78.95}$ & $\mathbf{6.36\times}$ [5.96, 6.72] & $1.85\times$ & 43.2 ($7.9\times$) \\
+Scaled profile & Cold Start & 7.33 & 16.22 & 15.13 & $17.97$ & $2.45\times$ [2.33, 2.59] & $1.11\times$ & 251.5 ($2.5\times$) \\
+ & Warm Coding & 11.57 & 40.89 & 41.62 & $58.29$ & $5.04\times$ [4.75, 5.36] & $1.43\times$ & 62.0 ($6.0\times$) \\
+ & Topic Switch & 7.08 & 20.96 & 26.50 & $32.18$ & $4.55\times$ [4.41, 4.71] & $1.53\times$ & 123.0 ($5.2\times$) \\
+ & Verbatim Burst & 12.41 & 42.62 & 43.04 & $78.95$ & $6.36\times$ [5.96, 6.72] & $1.85\times$ & 43.2 ($7.9\times$) \\
 \midrule
-Qwen4-35B & Cold Start & 53.86 & 71.49 & 81.59 & $\mathbf{91.87}$ & $\mathbf{1.71\times}$ [1.69, 1.72] & $1.28\times$ & 34.5 ($1.5\times$) \\
-(40L/256E/k8, & Warm Coding & 61.97 & 78.55 & 78.55 & $\mathbf{106.33}$ & $\mathbf{1.72\times}$ [1.61, 1.84] & $1.35\times$ & 8.3 ($4.2\times$) \\
-1.77 MB/E) & Topic Switch & 55.56 & 70.54 & 74.30 & $\mathbf{88.26}$ & $\mathbf{1.59\times}$ [1.55, 1.63] & $1.25\times$ & 15.9 ($2.7\times$) \\
- & Verbatim Burst & 65.77 & 80.89 & 80.89 & $\mathbf{169.47}$ & $\mathbf{2.58\times}$ [2.43, 2.72] & $2.10\times$ & $\mathbf{5.6}$ ($5.5\times$) \\
-\midrule
-\multicolumn{2}{l}{\textbf{Geometric Mean (All 20 Cells)}} & --- & --- & $\mathbf{2.18\times}$ & $\mathbf{2.95\times}$ & \textbf{20/20 Non-Regressive} & $\mathbf{1.48\times}$ & $\mathbf{1.5\times\text{--}10.4\times}$ \\
+Qwen4-35B-A3B & Cold Start & 53.86 & 71.49 & 81.59 & $91.87$ & $1.71\times$ [1.69, 1.72] & $1.28\times$ & 34.5 ($1.5\times$) \\
+ & Warm Coding & 61.97 & 78.55 & 78.55 & $106.33$ & $1.72\times$ [1.61, 1.84] & $1.35\times$ & 8.3 ($4.2\times$) \\
+ & Topic Switch & 55.56 & 70.54 & 74.30 & $88.26$ & $1.59\times$ [1.55, 1.63] & $1.25\times$ & 15.9 ($2.7\times$) \\
+ & Verbatim Burst & 65.77 & 80.89 & 80.89 & $169.47$ & $2.58\times$ [2.43, 2.72] & $2.10\times$ & $5.6$ ($5.5\times$) \\
 \bottomrule
 \end{tabular}}
-\end{table*}
+\end{minipage}\vspace{12pt}}]
+Model-driven simulation evaluates four model profiles plus one scaled hypothetical across four regimes and $80$ synthetic steps per cell without transfer observations. Key assumptions encode miss reduction via $m_{\mathrm{online}} = m_{\mathrm{static}}(1 - r_{\mathrm{clique}})$ and a base acceptance floor via $a_{\mathrm{online}} = \max(a_{\mathrm{static}}, 0.995\,a_{\mathrm{stock}})$. Assigned overlap $O$ maps to $\max(0.62, O - 0.02)$ for online and $\min(0.80, O + 0.04)$ for combined overlap, while the model retains $35\%$ of the incremental cold union due to siblings and applies an assumed acceptance lift. Scoring each width on the same simulated state as evaluation introduces optimism, and Table~\ref{tab:unified_cross_model} shows the consequences of these assumptions. For example, GLM-5.3-Flash under cold start records $9.78$ online below $10.18$ static, so fresh paired live experiments remain future work.
 
-Three key insights emerge from Table~\ref{tab:unified_cross_model}:
-(1)~\textbf{Zero-calibration parity and topic-switch gains:} With zero offline calibration passes, \texttt{ZeroShotOnline + CliqueCache} achieves a $\mathbf{2.18\times}$ geometric mean speedup over Exact Baseline ($20/20$ cells non-regressive), matching or outperforming Static Calibrated \textsc{LuckyRoute} on every warm coding and topic-switch cell (e.g., $21.90 \to 27.20$~tok/s on DeepSeek-V4.1 topic switch and $71.49 \to 81.59$~tok/s on Qwen4-35B cold start via the Empty-Slot Exact Warmup Guard).
-(2)~\textbf{Safe cold-start contraction:} Under cold-start SSD pressure on heavy-expert checkpoints, \texttt{AdaptiveBurstController} automatically contracts mean draft width ($d{=}2.4$ on DeepSeek-V4.1, $d{=}1.2$ on GLM-5.3-Flash, $d{=}1.0$ on Mistral-5-Flash), eliminating speculative SSD collapse while still outperforming Static Calibrated by $1.08\times\text{--}1.28\times$.
-(3)~\textbf{Burst and tree upside:} During warm coding and verbatim repetition bursts, suffix-automaton retrieval and cache-pruned draft trees ($n_b \le 16$) expand draft width to $d{=}7.1\text{--}11.2$, pushing throughput to $\mathbf{88.89}$~tok/s on DeepSeek-V4.1 ($3.00\times$, $10.4\times$ SSD reduction), $\mathbf{78.95}$~tok/s on Mistral-5-Flash ($6.36\times$), $\mathbf{137.84}$~tok/s on Mistral-5-Nano ($4.16\times$), and $\mathbf{169.47}$~tok/s on Qwen4-35B ($2.58\times$), with a $\mathbf{2.95\times}$ geometric mean speedup over Exact Baseline and $\mathbf{1.48\times}$ over Static Calibrated \textsc{LuckyRoute}.
+\paragraph{A prospective comparison.} Freeze draft widths and thresholds on a disjoint calibration set before evaluating static, fixed-width, and learned-width policies with or without prefetch. Hold physical memory, temporary storage, inputs, and decoding equal across runs, including scratch buffers in the memory budget. Use randomized counterbalanced ordering across cold and warm states, and log late transfers, wasted transfers, and correct answers per minute.
+\newpage
+\subsection{Sensitivity to assumptions}
+Table~\ref{tab:scenario_sensitivity} shows how the rate ratio changes as we remove assumptions one at a time. The ablation first disables tree choices, then removes suffix matches, and subsequently sets nominal hit rates, acceptance, and overlap to static baselines. In the fourth row only the combined policy retains a cold-start ramp $h_t = h_{\mathrm{stock}} + (1 - \exp(-t/14))(h_{\mathrm{static}} - h_{\mathrm{stock}})$ for $t \ge 1$. This creates two losses relative to static, for GLM-5.3-Flash at $0.976$ and the scaled profile at $0.990$. Removing the ramp leaves only adaptive width. Because draft length is selected and evaluated on the same state, estimates remain optimistic, and ordering prevents isolated causal attribution.
+
+\begin{table}[!ht]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\caption{Sensitivity across cumulative modeling assumptions, reporting the geometric mean, minimum, maximum, and wins/ties/losses (W/T/L) of combined versus static modeled token rates over 20 cells.}
+\label{tab:scenario_sensitivity}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Scenario & Mean & Min. & Max. & W/T/L \\
+\midrule
+All assumptions & 1.477 & 1.083 & 2.712 & 20/0/0 \\
+Chain only & 1.452 & 1.083 & 2.712 & 20/0/0 \\
+No suffix match & 1.193 & 1.072 & 1.684 & 20/0/0 \\
+Matched inputs & 1.072 & 0.976 & 1.251 & 15/3/2 \\
+Width only & 1.097 & 1.000 & 1.251 & 17/3/0 \\
+\bottomrule
+\end{tabular}
+\end{table}

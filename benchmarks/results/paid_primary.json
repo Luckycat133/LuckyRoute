@@ -1,0 +1,64 @@
+{
+  "evidence": "CPU replay on fixed exact keys and mixture scores with static masks",
+  "masks": "source tokens",
+  "rows": 327680,
+  "keys_and_masks_sha256": "f9db3890f6e7ab05e1f0139804165737549d77995a44ed4f39d1aa42e3e7ad87",
+  "tv_limit": 0.2350778579711914,
+  "widths": {
+    "1": {
+      "parallel_union": 743945,
+      "parallel_assignments": 743945,
+      "parallel_regret": 76935.23022174835,
+      "paid_union": 743945,
+      "paid_assignments": 743945,
+      "paid_regret": 76935.23022174835,
+      "changed": 0,
+      "parallel_mean_tv": 0.1523046820281687,
+      "paid_mean_tv": 0.1523046820281687
+    },
+    "2": {
+      "parallel_union": 574343,
+      "parallel_assignments": 787606,
+      "parallel_regret": 67486.6915102005,
+      "paid_union": 555905,
+      "paid_assignments": 769168,
+      "paid_regret": 73489.33715820312,
+      "changed": 18382,
+      "parallel_mean_tv": 0.137355596085485,
+      "paid_mean_tv": 0.14560025728749437
+    },
+    "4": {
+      "parallel_union": 449465,
+      "parallel_assignments": 834078,
+      "parallel_regret": 58277.21765613556,
+      "paid_union": 421265,
+      "paid_assignments": 797041,
+      "paid_regret": 69885.91530895233,
+      "changed": 36729,
+      "parallel_mean_tv": 0.12193281491895354,
+      "paid_mean_tv": 0.13813741091796794
+    },
+    "8": {
+      "parallel_union": 353701,
+      "parallel_assignments": 882499,
+      "parallel_regret": 49504.84108734131,
+      "paid_union": 320261,
+      "paid_assignments": 828290,
+      "paid_regret": 65825.75469112396,
+      "changed": 53459,
+      "parallel_mean_tv": 0.10627381394545207,
+      "paid_mean_tv": 0.129542301512167
+    },
+    "16": {
+      "parallel_union": 278652,
+      "parallel_assignments": 930963,
+      "parallel_regret": 41337.49978637695,
+      "paid_union": 243396,
+      "paid_assignments": 862012,
+      "paid_regret": 61403.191195487976,
+      "changed": 67658,
+      "parallel_mean_tv": 0.0908666985673132,
+      "paid_mean_tv": 0.11999476884940725
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # Three-Tier Mixed-Precision Expert Caching & Sensitivity-Aware Routing for LuckyRoute
 
-**Modules**: [tiered_precision.py](file:///Users/Shared/projects/LuckyRoute/luckyroute/tiered_precision.py) | **Tests**: [test_tiered_precision.py](file:///Users/Shared/projects/LuckyRoute/tests/test_tiered_precision.py) | **Platforms**: 192 GB Mac Studio (M2 Ultra) & 64 GB Mac mini (M5 Pro, NAX)
+**Modules**: [tiered_precision.py](../luckyroute/tiered_precision.py) | **Tests**: [test_tiered_precision.py](../tests/test_tiered_precision.py) | **Platforms**: 192 GB Mac Studio (M2 Ultra) & 64 GB Mac mini (M5 Pro, NAX)
 
 ---
 

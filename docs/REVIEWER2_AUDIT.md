@@ -1,6 +1,6 @@
 # REVIEWER #2 — MLSys / NeurIPS Reproducibility Audit
 **Project:** LuckyRoute (`moe-hotroute`)  
-**Repo:** `/Users/Shared/projects/moe-hotroute`  
+**Repo:** `LuckyRoute` (`<repo-root>`)  
 **Date:** 2026-12-24  
 **Scope (read in full):** `docs/EXPERIMENT_MASTER_PLAN.md`, `docs/QUANTIZATION_SELECTION_TABLE.md`, `benchmarks/harness_common.py`, `benchmarks/quality_bench.py`, `benchmarks/speed_bench.py`, `moe_hotroute/joint_allocator.py`, `moe_hotroute/omlx_plugin.py`, `benchmarks/results/joint_breakthrough_report.json`, `artifacts/generalization/gen_Qwen4-35B-A3B-oQ4e-mtp.json`, `artifacts/generalization/gen_Mistral-5-Nano-95B-MLX-Lossless_r072.json`, `moe_hotroute/generalize_eval.py`  
 **Verdict:** The system shows real engineering, but the *claims* outrun the *measurements*. As written, the paper will not survive review: truncated reasoning outputs, a 256-token generalization eval, an asserted-but-never-fit convex KL surrogate, no statistical confidence intervals anywhere, a promised S0 orthogonality control that was never run, and a joint-allocator optimized against its own E8 trace. All fixable before the expensive GPU sweep — but they must be fixed, not hand-waved.

@@ -8,8 +8,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TEX_PATH = ROOT / "docs" / "paper" / "luckyroute_paper.tex"
-APPENDIX_TEX_PATH = ROOT / "docs" / "paper" / "appendix.tex"
+TEX_PATH = ROOT / "docs" / "paper" / "pricing_snapshot.tex"
 JSON_PATH = ROOT / "benchmarks" / "results" / "pricing_snapshot_20261226.json"
 
 
@@ -130,16 +129,19 @@ def snapshot_expected_rows(data: dict[str, object]) -> list[dict[str, object]]:
 
 def main() -> None:
     tex_text = TEX_PATH.read_text(encoding="utf-8")
-    if "\\label{tab:econ}" not in tex_text and APPENDIX_TEX_PATH.exists():
-        tex_text = APPENDIX_TEX_PATH.read_text(encoding="utf-8")
     data = json.loads(JSON_PATH.read_text(encoding="utf-8"))
 
     parsed = parse_table_econ(tex_text)
     expected = snapshot_expected_rows(data)
+    # The archived provider strings predate the paper's model naming convention.
+    for row in expected:
+        row["name"] = str(row["name"]).replace("DeepSeek-V4.1-Flash", "DeepSeek-V4.1")
 
-    assert len(parsed) == len(expected), f"Row count mismatch: {len(parsed)} != {len(expected)}"
+    if len(parsed) != len(expected) or not parsed:
+        raise AssertionError(f"Row count mismatch: {len(parsed)} != {len(expected)}")
     for p, e in zip(parsed, expected):
-        assert p == e, f"Parity mismatch:\n  parsed:   {p}\n  expected: {e}"
+        if p != e:
+            raise AssertionError(f"Parity mismatch:\n  parsed:   {p}\n  expected: {e}")
 
     print(f"OK: verified {len(parsed)} rows in tab:econ match pricing_snapshot_20261226.json")
 

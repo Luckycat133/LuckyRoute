@@ -49,7 +49,7 @@ import time
 import urllib.request
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PYTHON_BIN = "/opt/homebrew/opt/omlx/libexec/bin/python3"
@@ -568,6 +568,34 @@ def sanitize_subprocess_env(
     return env
 
 
+def hot_start_payload():
+    """Order each layer by native counts on the archived 10,240 training inputs.
+
+    A fresh server base directory alone does not isolate oMLX's expert
+    manifest. Never use the user's evolving hot list to initialize a trial.
+    """
+    import numpy as np
+    with np.load(REPO_ROOT/"artifacts/verification_grid.npz", allow_pickle=False) as grid:
+        counts = grid["train_counts"]
+    if (counts.shape != (40, 384) or counts.dtype.kind not in "iu" or np.any(counts < 0)
+            or not np.all(counts.sum(axis=1) == 10240*6)):
+        raise ValueError("invalid training counts for initial expert placement")
+    order = np.argsort(-counts.astype(np.int64), axis=1, kind="stable")
+    table = {f"language_model.layers.{lid}.ffn.experts": row.tolist() for lid, row in enumerate(order)}
+    return json.dumps(table, sort_keys=True, separators=(",", ":")).encode()
+
+
+def isolate_hot_start(env, directory, family):
+    """Give the worker a private immutable seed, independent of launch order."""
+    seed = Path(directory)/"initial_experts.json"
+    raw = hot_start_payload() if family == "deepseek_v41" else b"{}"
+    with seed.open("xb") as f:
+        f.write(raw)
+    env["OMLX_V41_HOT_MANIFEST"] = str(seed.resolve())
+    env["OMLX_V41_HOT_SAVE"] = "0"
+    return seed, raw
+
+
 def parse_server_log_chunk(chunk: str) -> Dict[str, Any]:
     """Extract MTP tok/cycle, MoE RAM hit %, SSD MB read, prefix cache, and server tok/s."""
     out: Dict[str, Any] = {}
@@ -610,8 +638,9 @@ def parse_server_log_chunk(chunk: str) -> Dict[str, Any]:
 
 def aggregate_mode_metrics(prompt_results: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
     """Aggregate mean tok/s, TTFT, MTP t/cyc, MoE RAM hit %, and total SSD MB across measured prompts."""
-    measured_names = [p.name for p in DEFAULT_PROMPTS if p.measured and p.name in prompt_results]
-    rows = [prompt_results[n] for n in measured_names] if measured_names else list(prompt_results.values())
+    defaults = {p.name: p.measured for p in DEFAULT_PROMPTS}
+    rows = [row for name, row in prompt_results.items()
+            if row.get("measured", defaults.get(name, True))]
 
     def _mean(vals: List[float]) -> Optional[float]:
         return round(sum(vals) / len(vals), 3) if vals else None
@@ -737,6 +766,8 @@ def stream_chat_completion(
     prompt: str,
     max_tokens: int,
     timeout_s: float = 300.0,
+    *,
+    grade_response: Optional[Callable[[str, str], Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     payload_dict = build_chat_completion_payload(model_name, prompt, max_tokens)
     body = json.dumps(payload_dict).encode("utf-8")
@@ -749,6 +780,8 @@ def stream_chat_completion(
     t_start = time.perf_counter()
     t_first: Optional[float] = None
     chunks: List[str] = []
+    visible: List[str] = []
+    finish = ""
     usage: Dict[str, Any] = {}
     try:
         resp_cm = urllib.request.urlopen(req, timeout=timeout_s)
@@ -783,12 +816,18 @@ def stream_chat_completion(
             try:
                 obj = json.loads(payload)
             except json.JSONDecodeError:
+                if grade_response is not None:
+                    raise ValueError("malformed scored stream")
                 continue
             if obj.get("usage"):
                 usage = obj["usage"]
             choices = obj.get("choices") or []
             if choices:
                 delta = choices[0].get("delta") or {}
+                if grade_response is not None:
+                    finish = choices[0].get("finish_reason") or finish
+                    if delta.get("content"):
+                        visible.append(delta["content"])
                 txt = delta.get("content") or delta.get("reasoning_content") or ""
                 if txt:
                     if t_first is None:
@@ -806,6 +845,10 @@ def stream_chat_completion(
         else comp_toks / max(1e-6, total_s)
     )
     full_text = "".join(chunks)
+    if grade_response is not None:
+        if not usage.get("completion_tokens") or not prompt_toks:
+            raise ValueError("scored response must include usage")
+        grade = grade_response("".join(visible), finish)
     return {
         "ttft_ms": round(ttft_ms, 2),
         "total_s": round(total_s, 3),
@@ -813,8 +856,17 @@ def stream_chat_completion(
         "completion_tokens": comp_toks,
         "client_decode_tps": round(decode_tps, 2),
         "text_sha16": hashlib.sha256(full_text.encode("utf-8")).hexdigest()[:16],
-        "text_preview": full_text[:160].replace("\n", " "),
+        **({"score": grade} if grade_response is not None
+           else {"text_preview": full_text[:160].replace("\n", " ")}),
     }
+
+
+def _configure_isolated_guard(base_dir: Path, tier: str) -> None:
+    """Set only the requested tier, inside a newly created benchmark base."""
+    if tier not in ("safe", "balanced", "aggressive"):
+        raise ValueError("unknown memory guard tier")
+    with (base_dir / "settings.json").open("x", encoding="utf-8") as stream:
+        json.dump({"memory": {"prefill_memory_guard": True, "memory_guard_tier": tier}}, stream)
 
 
 def run_mode_live(
@@ -825,6 +877,11 @@ def run_mode_live(
     model_dir: str,
     port: int,
     startup_timeout_s: float = 180.0,
+    verify_profile: bool = False,
+    *,
+    score: Optional[Callable[[BenchmarkPrompt, str, str], Dict[str, Any]]] = None,
+    required_log: Sequence[str] = (),
+    guard_tier: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Launch isolated standalone `omlx serve` for one mode, run all prompts, and shut down cleanly."""
     print(
@@ -835,10 +892,11 @@ def run_mode_live(
     with tempfile.TemporaryDirectory(prefix=f"omlx_vnext_{safe_tag}_") as tmp:
         base_dir = Path(tmp) / "base"
         base_dir.mkdir(parents=True, exist_ok=True)
+        if guard_tier is not None:
+            _configure_isolated_guard(base_dir, guard_tier)
         log_path = Path(tmp) / "server.log"
         model_settings = {
             "version": 4,
-            "memory_guard_tier": "aggressive",
             "models": {
                 model_spec.name: {
                     "moe_expert_offload_enabled": bool(model_spec.offload_enabled),
@@ -853,6 +911,7 @@ def run_mode_live(
             json.dumps(model_settings, indent=2), encoding="utf-8"
         )
         env = sanitize_subprocess_env(plan)
+        hot_path, initial = isolate_hot_start(env, tmp, model_spec.family)
         swap_before = read_macos_swap_usage()
         cmd = [
             python_bin,
@@ -881,12 +940,25 @@ def run_mode_live(
             for p in prompts:
                 log_f.flush()
                 pos = log_path.stat().st_size
-                res = stream_chat_completion(port, model_spec.name, p.content, p.max_tokens)
+                callback = {}
+                if score is not None and p.measured:
+                    callback["grade_response"] = lambda text, end, p=p: score(p, text, end)
+                res = stream_chat_completion(port, model_spec.name, p.content, p.max_tokens, **callback)
                 time.sleep(0.3)
                 log_f.flush()
                 with log_path.open("r", encoding="utf-8", errors="ignore") as rf:
                     rf.seek(pos)
                     chunk = rf.read()
+                if verify_profile and not prompt_results:
+                    # The server may silently fall back to unmodified routing.
+                    log = log_path.read_text(encoding="utf-8", errors="replace")
+                    profile_name = env["OMLX_HOTROUTE_PROFILE"]
+                    if (f"[HotRoute] Activated profile={profile_name} " not in log
+                            or "[HotRoute-Alloc] Active Head 0 caps_050" not in log
+                            or any(marker not in log for marker in required_log)
+                            or "[HotRoute] Failed" in log or "omlx-steer:" in log):
+                        errors = [line for line in log.splitlines() if "HotRoute" in line]
+                        raise RuntimeError(f"Could not verify {profile_name} and allocation: {errors[-4:]}")
                 res.update(parse_server_log_chunk(chunk))
                 res["measured"] = bool(p.measured)
                 prompt_results[p.name] = res
@@ -908,6 +980,8 @@ def run_mode_live(
             log_f.close()
             time.sleep(2.0)
             swap_after = read_macos_swap_usage()
+        if hot_path.read_bytes() != initial:
+            raise RuntimeError("hot expert seed changed during the trial")
 
     used_before = swap_before.get("used_mb")
     used_after = swap_after.get("used_mb")
@@ -919,6 +993,14 @@ def run_mode_live(
 
     return {
         "mode": plan.mode,
+        "hot_start_sha256": hashlib.sha256(initial).hexdigest(),
+        "warmup_counts": [
+            {k: row.get(k) for k in ("prompt_tokens", "completion_tokens", "moe_hits", "moe_misses",
+                                      "mtp_tokens", "mtp_cycles", "text_sha16")}
+            for row in prompt_results.values() if not row["measured"]
+        ],
+        "profile_verified": verify_profile and bool(prompt_results),
+        **({"guard_tier": guard_tier} if guard_tier else {}),
         "description": plan.description,
         "omlx_repo": plan.omlx_repo,
         "env_overrides": dict(plan.env_overrides),

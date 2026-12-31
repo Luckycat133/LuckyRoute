@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -302,14 +303,29 @@ def fit_power_law_bootstrap(
 def format_summary_markdown(report: Dict[str, Any]) -> str:
     """Render a concise Markdown summary of convexity fit and mode results."""
     lines: List[str] = []
-    title = report.get("benchmark", "Live GPU PPL & Convexity Report")
-    lines.append(f"# {title}")
-    lines.append("")
-    if "model_dir" in report:
-        lines.append(f"- Model: `{report['model_dir']}`")
-    if "vm_swapusage" in report:
-        lines.append(f"- vm.swapusage: `{report['vm_swapusage']}`")
-
+    labels = {
+        "uniform_d040": "Uniform penalty 0.40",
+        "cecar_matched": "Resident margin 0.42",
+        "calibrated_luckyroute": "Calibrated LuckyRoute",
+        "zero_shot_online": "Online calibration",
+        "elastic_k": "Variable expert count",
+    }
+    title = report.get("benchmark", "WikiText-2 gate penalty sweep")
+    model = Path(report.get("model_dir", "")).name
+    if model.startswith("DeepSeek-V4.1"):
+        lines.extend([
+            "# DeepSeek-V4.1 on WikiText-2",
+            "",
+            "GPU teacher forcing with simulated residency. Cold miss rates are fractions of "
+            "routed assignments under fixed masks. These runs measure no serving throughput.",
+            "",
+            "The resident-margin control demotes absent experts within 0.42 of the "
+            "resident cutoff. It has no learned reuse-distance predictor.",
+        ])
+    else:
+        lines.append(f"# {title}")
+        if model:
+            lines.append(f"\nModel `{model}`")
     conv = report.get("convexity_fit") or {}
     if conv:
         g = conv.get("gamma_hat", float("nan"))
@@ -319,10 +335,10 @@ def format_summary_markdown(report: Dict[str, Any]) -> str:
         r2_log = conv.get("r2_log", float("nan"))
         ci = conv.get("gamma_ci_95", [float("nan"), float("nan")])
         lines.append("")
-        lines.append("## Power-Law Convexity Fit")
+        lines.append("## Log–log regression")
         lines.append(
-            f"- Points: {n_pts} (df={df}), gamma_hat={g:.4f} "
-            f"[95% CI: {ci[0]:.4f}, {ci[1]:.4f}], a_hat={a:.6f}, R2_log={r2_log:.4f}"
+            f"Fit across {n_pts} penalty values (df={df}), gamma_hat={g:.4f} "
+            f"[95% resampled range {ci[0]:.4f}, {ci[1]:.4f}], a_hat={a:.6f}, R2_log={r2_log:.4f}"
         )
 
     sweep = report.get("sweep") or []
@@ -335,7 +351,7 @@ def format_summary_markdown(report: Dict[str, Any]) -> str:
             lines.append(
                 f"| {row.get('delta', 0):.2f} "
                 f"| {row.get('s', 0):.5f} "
-                f"| {row.get('cold_miss_rate', 0):.5f} "
+                f"| {_extract_miss_frac(row):.5f} "
                 f"| {row.get('kl_mean', 0):.5f} "
                 f"| {row.get('ppl', 0):.4f} "
                 f"| {row.get('delta_ppl_pct', 0):+.2f}% |"
@@ -352,11 +368,11 @@ def format_summary_markdown(report: Dict[str, Any]) -> str:
                 continue
             m = modes[mode_name]
             lines.append(
-                f"| {mode_name} "
+                f"| {labels.get(mode_name, mode_name)} "
                 f"| {m.get('ppl', 0):.4f} "
                 f"| {m.get('delta_ppl_pct', 0):+.2f}% "
                 f"| {m.get('kl_mean', 0):.5f} "
-                f"| {m.get('cold_miss_rate', 0):.5f} |"
+                f"| {_extract_miss_frac(m):.5f} |"
             )
 
     return "\n".join(lines) + "\n"
@@ -863,6 +879,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.dry_run or args.mode == "dry-run":
         report = _run_dry_run(out_json=args.out_json, out_md=args.out_md)
     else:
+        if os.environ.get("LUCKYROUTE_QUIET_GPU") != "1":
+            parser.error("Use scripts/quiet_gpu_runner.sh for full-model GPU evaluations")
         report = run_live_gpu(
             model_dir=args.model_dir,
             profiles_json=args.profiles_json,

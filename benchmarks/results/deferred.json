@@ -1,0 +1,63 @@
+{
+  "evidence": "Fixed keys. Prefix proposals can be bought after a delay. CPU replay only.",
+  "keys_and_masks_sha256": "f9db3890f6e7ab05e1f0139804165737549d77995a44ed4f39d1aa42e3e7ad87",
+  "width": 8,
+  "blocks": 40960,
+  "screened": 1056,
+  "changed_lists": 1,
+  "fewer": 0,
+  "more": 0,
+  "original": 255303,
+  "deferred": 255303,
+  "offline": 255282,
+  "synthetic": [
+    {
+      "n": 1,
+      "width": 3,
+      "orders": 1,
+      "optimum": 2,
+      "maximum": 2,
+      "mean": "2"
+    },
+    {
+      "n": 2,
+      "width": 5,
+      "orders": 2,
+      "optimum": 2,
+      "maximum": 3,
+      "mean": "5/2"
+    },
+    {
+      "n": 3,
+      "width": 7,
+      "orders": 6,
+      "optimum": 2,
+      "maximum": 4,
+      "mean": "17/6"
+    },
+    {
+      "n": 4,
+      "width": 9,
+      "orders": 24,
+      "optimum": 2,
+      "maximum": 5,
+      "mean": "37/12"
+    },
+    {
+      "n": 5,
+      "width": 11,
+      "orders": 120,
+      "optimum": 2,
+      "maximum": 6,
+      "mean": "197/60"
+    },
+    {
+      "n": 6,
+      "width": 13,
+      "orders": 720,
+      "optimum": 2,
+      "maximum": 7,
+      "mean": "69/20"
+    }
+  ]
+}

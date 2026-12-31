@@ -2,10 +2,9 @@ from __future__ import annotations
 
 import threading
 from .online_luckyroute import CoActivationCliqueConfig, OnlineCoActivationTracker
-from luckyroute._omlx_config import _get_mx, _is_mx_array
+from luckyroute._omlx_config import _env_flag, _get_mx, _is_mx_array
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
-from luckyroute._omlx_kernels import _env_flag
 from luckyroute._omlx_config import ENV_CLIQUE_PREFETCH, PREFILL_BATCH_THRESHOLD
 
 

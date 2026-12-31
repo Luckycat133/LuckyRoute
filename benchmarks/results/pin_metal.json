@@ -1,0 +1,44 @@
+{
+  "device": "Apple M2 Ultra",
+  "seed": 4603,
+  "checks": [
+    {
+      "uniform": true,
+      "cases": 1010,
+      "positions": 5252,
+      "strided": 404,
+      "prefix_checks": 1364,
+      "layer_rank_vectors": 6262,
+      "peak_mlx_bytes": 444752,
+      "ordered_ids_match_numpy": true,
+      "weights_bitwise_match_serving_kernel": true,
+      "ranks_match_numpy": true,
+      "changed_vs_zero": 520,
+      "positive_cap_vs_unbounded": 190
+    },
+    {
+      "uniform": false,
+      "cases": 1010,
+      "positions": 5252,
+      "strided": 404,
+      "prefix_checks": 1364,
+      "layer_rank_vectors": 6262,
+      "peak_mlx_bytes": 444752,
+      "ordered_ids_match_numpy": true,
+      "weights_bitwise_match_serving_kernel": true,
+      "ranks_match_numpy": true,
+      "changed_vs_zero": 479,
+      "positive_cap_vs_unbounded": 263
+    }
+  ],
+  "sha256": {
+    "pin_metal.py": "e328e6800f69d9e560c24b7e97e365df44169adca6a779aac029ff8079f9882d",
+    "pin_reuse.py": "028df6480a6fdfe8464a6978d80da4687b1a707ad73556b52d602c6af67c5923",
+    "mass_metal.py": "c59d26426444382fa02f5f47044fba724c08305522c530fbd18189511d10247e",
+    "metal_kernels.py": "6dadd15cd2cfb4d2f9185ccfb14581d9a6c60e899a84f53afb94f8f26317f750",
+    "mass_guard.py": "9e29fe70066a9c86522a2d2b4d314e282cbb144ba99a1baaf93bd4db80dcd50a",
+    "uniform_reuse.py": "d3e2d38d50f311c0cefb518225d095baaacb70739d2895fcdc2b5f592440dde3",
+    "check_epoch_metal.py": "1c8b51d65f73a1c69902ba258e507cb2f7331996069d5e6ebbf0af01e9066e5c",
+    "check_pin_metal.py": "a5641378b2c7d3bc0975a443b74161ff00bc596ee1992c37c5c441352ec186c3"
+  }
+}

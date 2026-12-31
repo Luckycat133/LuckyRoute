@@ -1,0 +1,436 @@
+{
+  "evidence": "CPU replay of fixed keys and train-frequency resident masks",
+  "split": "calibration (prefill)",
+  "model": "DeepSeek-V4.1",
+  "layers": 40,
+  "positions": 2048,
+  "experts": 384,
+  "top_k": 6,
+  "slots": 7040,
+  "uniform_penalty": 0.41,
+  "mass_threshold": 0.2350778579711914,
+  "profile_sha256": "2a855cbb46214923b324f319e751b8ae7861b119014e53dec1feba3e7f0628f1",
+  "keys_and_masks_sha256": "5d125e30e2a598d575f72b2209ee84057eec8f3605d19ef495058d8922751dd5",
+  "widths": {
+    "1": {
+      "unpenalized": {
+        "cold_union": 25948,
+        "extra_cold": 21417,
+        "cold_assignments": 25948,
+        "key_regret": 0.0,
+        "rows_improved": 17578,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 81920
+      },
+      "single": {
+        "cold_union": 4531,
+        "extra_cold": 0,
+        "cold_assignments": 4531,
+        "key_regret": 4430.841342926025,
+        "rows_improved": 0,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64328
+      },
+      "uniform": {
+        "cold_union": 4455,
+        "extra_cold": 2871,
+        "cold_assignments": 4455,
+        "key_regret": 1948.7862348556519,
+        "rows_improved": 2531,
+        "rows_worse": 2752,
+        "prefixes_worse": 2752,
+        "exact_agreement": 63570
+      },
+      "mass_guard": {
+        "cold_union": 4248,
+        "extra_cold": 2657,
+        "cold_assignments": 4248,
+        "key_regret": 2978.6834602355957,
+        "rows_improved": 2369,
+        "rows_worse": 2885,
+        "prefixes_worse": 2885,
+        "exact_agreement": 62060
+      },
+      "prefix": {
+        "cold_union": 4531,
+        "extra_cold": 0,
+        "cold_assignments": 4531,
+        "key_regret": 4430.841342926025,
+        "rows_improved": 0,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64328,
+        "necessary_cold": 4531
+      },
+      "full": {
+        "cold_union": 4531,
+        "extra_cold": 0,
+        "cold_assignments": 4531,
+        "key_regret": 4430.841342926025,
+        "rows_improved": 0,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64328,
+        "necessary_cold": 4531
+      },
+      "minimum": {
+        "cold_union": 4531,
+        "extra_cold": 0,
+        "cold_assignments": 4531,
+        "key_regret": 4430.841342926025,
+        "rows_improved": 0,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64328
+      },
+      "budget": {
+        "cold_union": 4531,
+        "extra_cold": 0,
+        "cold_assignments": 4531,
+        "key_regret": 4430.841342926025,
+        "rows_improved": 0,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64328
+      }
+    },
+    "2": {
+      "unpenalized": {
+        "cold_union": 24632,
+        "extra_cold": 20343,
+        "cold_assignments": 25948,
+        "key_regret": 0.0,
+        "rows_improved": 17578,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 81920
+      },
+      "single": {
+        "cold_union": 4289,
+        "extra_cold": 0,
+        "cold_assignments": 4531,
+        "key_regret": 4430.841342926025,
+        "rows_improved": 0,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64328
+      },
+      "uniform": {
+        "cold_union": 4241,
+        "extra_cold": 2722,
+        "cold_assignments": 4455,
+        "key_regret": 1948.7862348556519,
+        "rows_improved": 2531,
+        "rows_worse": 2752,
+        "prefixes_worse": 3903,
+        "exact_agreement": 63570
+      },
+      "mass_guard": {
+        "cold_union": 4105,
+        "extra_cold": 2566,
+        "cold_assignments": 4469,
+        "key_regret": 2916.2858810424805,
+        "rows_improved": 2499,
+        "rows_worse": 2827,
+        "prefixes_worse": 4031,
+        "exact_agreement": 62248
+      },
+      "prefix": {
+        "cold_union": 4289,
+        "extra_cold": 0,
+        "cold_assignments": 4665,
+        "key_regret": 4409.411846160889,
+        "rows_improved": 133,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64432,
+        "necessary_cold": 4289
+      },
+      "full": {
+        "cold_union": 4289,
+        "extra_cold": 0,
+        "cold_assignments": 4766,
+        "key_regret": 4384.060870170593,
+        "rows_improved": 234,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64511,
+        "necessary_cold": 4289
+      },
+      "minimum": {
+        "cold_union": 4289,
+        "extra_cold": 0,
+        "cold_assignments": 4665,
+        "key_regret": 4409.411846160889,
+        "rows_improved": 133,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64432
+      },
+      "budget": {
+        "cold_union": 4289,
+        "extra_cold": 0,
+        "cold_assignments": 4665,
+        "key_regret": 4409.411846160889,
+        "rows_improved": 133,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64432
+      }
+    },
+    "4": {
+      "unpenalized": {
+        "cold_union": 23399,
+        "extra_cold": 19320,
+        "cold_assignments": 25948,
+        "key_regret": 0.0,
+        "rows_improved": 17578,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 81920
+      },
+      "single": {
+        "cold_union": 4079,
+        "extra_cold": 0,
+        "cold_assignments": 4531,
+        "key_regret": 4430.841342926025,
+        "rows_improved": 0,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64328
+      },
+      "uniform": {
+        "cold_union": 4060,
+        "extra_cold": 2599,
+        "cold_assignments": 4455,
+        "key_regret": 1948.7862348556519,
+        "rows_improved": 2531,
+        "rows_worse": 2752,
+        "prefixes_worse": 5862,
+        "exact_agreement": 63570
+      },
+      "mass_guard": {
+        "cold_union": 3987,
+        "extra_cold": 2484,
+        "cold_assignments": 4659,
+        "key_regret": 2867.5738611221313,
+        "rows_improved": 2615,
+        "rows_worse": 2787,
+        "prefixes_worse": 6036,
+        "exact_agreement": 62408
+      },
+      "prefix": {
+        "cold_union": 4079,
+        "extra_cold": 0,
+        "cold_assignments": 4796,
+        "key_regret": 4387.073153495789,
+        "rows_improved": 261,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64528,
+        "necessary_cold": 4078
+      },
+      "full": {
+        "cold_union": 4079,
+        "extra_cold": 0,
+        "cold_assignments": 5020,
+        "key_regret": 4336.974371910095,
+        "rows_improved": 484,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64703,
+        "necessary_cold": 4078
+      },
+      "minimum": {
+        "cold_union": 4078,
+        "extra_cold": 0,
+        "cold_assignments": 4795,
+        "key_regret": 4387.105107307434,
+        "rows_improved": 260,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64526
+      },
+      "budget": {
+        "cold_union": 4078,
+        "extra_cold": 0,
+        "cold_assignments": 4795,
+        "key_regret": 4387.105107307434,
+        "rows_improved": 260,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64526
+      }
+    },
+    "8": {
+      "unpenalized": {
+        "cold_union": 22149,
+        "extra_cold": 18284,
+        "cold_assignments": 25948,
+        "key_regret": 0.0,
+        "rows_improved": 17578,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 81920
+      },
+      "single": {
+        "cold_union": 3865,
+        "extra_cold": 0,
+        "cold_assignments": 4531,
+        "key_regret": 4430.841342926025,
+        "rows_improved": 0,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64328
+      },
+      "uniform": {
+        "cold_union": 3883,
+        "extra_cold": 2482,
+        "cold_assignments": 4455,
+        "key_regret": 1948.7862348556519,
+        "rows_improved": 2531,
+        "rows_worse": 2752,
+        "prefixes_worse": 9201,
+        "exact_agreement": 63570
+      },
+      "mass_guard": {
+        "cold_union": 3865,
+        "extra_cold": 2406,
+        "cold_assignments": 4868,
+        "key_regret": 2815.905619621277,
+        "rows_improved": 2737,
+        "rows_worse": 2740,
+        "prefixes_worse": 9468,
+        "exact_agreement": 62592
+      },
+      "prefix": {
+        "cold_union": 3865,
+        "extra_cold": 0,
+        "cold_assignments": 4938,
+        "key_regret": 4356.678065299988,
+        "rows_improved": 400,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64632,
+        "necessary_cold": 3864
+      },
+      "full": {
+        "cold_union": 3865,
+        "extra_cold": 0,
+        "cold_assignments": 5276,
+        "key_regret": 4285.830897331238,
+        "rows_improved": 733,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64895,
+        "necessary_cold": 3864
+      },
+      "minimum": {
+        "cold_union": 3864,
+        "extra_cold": 0,
+        "cold_assignments": 4937,
+        "key_regret": 4356.710019111633,
+        "rows_improved": 399,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64630
+      },
+      "budget": {
+        "cold_union": 3864,
+        "extra_cold": 0,
+        "cold_assignments": 4937,
+        "key_regret": 4356.725523948669,
+        "rows_improved": 399,
+        "rows_worse": 1,
+        "prefixes_worse": 0,
+        "exact_agreement": 64629
+      }
+    },
+    "16": {
+      "unpenalized": {
+        "cold_union": 20657,
+        "extra_cold": 17004,
+        "cold_assignments": 25948,
+        "key_regret": 0.0,
+        "rows_improved": 17578,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 81920
+      },
+      "single": {
+        "cold_union": 3653,
+        "extra_cold": 0,
+        "cold_assignments": 4531,
+        "key_regret": 4430.841342926025,
+        "rows_improved": 0,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64328
+      },
+      "uniform": {
+        "cold_union": 3669,
+        "extra_cold": 2309,
+        "cold_assignments": 4455,
+        "key_regret": 1948.7862348556519,
+        "rows_improved": 2531,
+        "rows_worse": 2752,
+        "prefixes_worse": 14437,
+        "exact_agreement": 63570
+      },
+      "mass_guard": {
+        "cold_union": 3721,
+        "extra_cold": 2302,
+        "cold_assignments": 5156,
+        "key_regret": 2748.288191795349,
+        "rows_improved": 2932,
+        "rows_worse": 2687,
+        "prefixes_worse": 14696,
+        "exact_agreement": 62840
+      },
+      "prefix": {
+        "cold_union": 3653,
+        "extra_cold": 0,
+        "cold_assignments": 5111,
+        "key_regret": 4328.3788232803345,
+        "rows_improved": 569,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64762,
+        "necessary_cold": 3652
+      },
+      "full": {
+        "cold_union": 3653,
+        "extra_cold": 0,
+        "cold_assignments": 5562,
+        "key_regret": 4236.866813659668,
+        "rows_improved": 1013,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 65121,
+        "necessary_cold": 3652
+      },
+      "minimum": {
+        "cold_union": 3652,
+        "extra_cold": 0,
+        "cold_assignments": 5110,
+        "key_regret": 4328.41077709198,
+        "rows_improved": 568,
+        "rows_worse": 0,
+        "prefixes_worse": 0,
+        "exact_agreement": 64760
+      },
+      "budget": {
+        "cold_union": 3648,
+        "extra_cold": 0,
+        "cold_assignments": 5108,
+        "key_regret": 4331.833025932312,
+        "rows_improved": 568,
+        "rows_worse": 5,
+        "prefixes_worse": 0,
+        "exact_agreement": 64757
+      }
+    }
+  }
+}

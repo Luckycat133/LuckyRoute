@@ -100,3 +100,20 @@ def test_dynamic_router_facade_cpu() -> None:
     assert gate.shape == (3,)
     cfg = dynamic_router.EntropyGateConfig()
     assert cfg is not None
+
+
+def test_generalization_cli_help_runs(monkeypatch, capsys):
+    import sys
+    import pytest
+
+    monkeypatch.setattr(sys, "argv", ["generalize_eval", "--help"])
+    with pytest.raises(SystemExit) as exit_info:
+        generalize_eval.main()
+    assert exit_info.value.code == 0
+    assert "--model-dir" in capsys.readouterr().out
+
+
+def test_slot_guard_resident_bitsets_span_words():
+    cfg = batch_scheduler.SlotGuardConfig(n_layers=2, n_experts=67, capacities=(65, 1))
+    guard = batch_scheduler.MultiTenantSlotGuard(cfg)
+    assert guard.resident_bitsets().tolist() == [[(1 << 64) - 1, 1], [1, 0]]

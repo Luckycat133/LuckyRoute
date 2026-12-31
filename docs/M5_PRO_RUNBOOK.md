@@ -18,8 +18,8 @@ Because macOS defaults to `~48 GiB` wired GPU memory (`75%` of 64 GB RAM; `56 Gi
 2. **Sync the `moe-hotroute` repo & model weights** (fast local LAN/Thunderbolt `rsync` from M2 Ultra avoids re-downloading 58.5 GB!):
    ```sh
    # Option A (Fast LAN / Thunderbolt copy from M2 Ultra):
-   rsync -av --progress <m2-ultra>:/Users/Shared/projects/moe-hotroute/ ~/projects/moe-hotroute/
-   rsync -av --progress <m2-ultra>:/Volumes/Models/omlx-models/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp/ \
+   rsync -av --progress <tier1-host>:<repo-root>/ ~/projects/LuckyRoute/
+   rsync -av --progress <tier1-host>:<models-dir>/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp/ \
      ~/omlx-models/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp/
 
    # Option B (Direct HuggingFace download on M5 Pro):

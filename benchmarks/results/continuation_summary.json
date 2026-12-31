@@ -1,0 +1,868 @@
+{
+  "model": "DeepSeek-V4.1",
+  "schedule": {
+    "n_spans": 16,
+    "length": 512,
+    "offset": 9216,
+    "stride": 8192
+  },
+  "native_checks": 640,
+  "gpu_teacher_forcing": {
+    "note": "Full forwards with simulated residency. Operational prices target the same pilot request count.",
+    "positions": 8192,
+    "scores": {
+      "exact": {
+        "tokens": 8192,
+        "ppl": 4.29286245270357,
+        "kl": 0.0,
+        "relative_ppl_pct": 0.0,
+        "ppl_change_span_bootstrap_pct": [
+          0.0,
+          0.0
+        ],
+        "kl_span_bootstrap": [
+          0.0,
+          0.0
+        ],
+        "top1_agreement": 1.0,
+        "cold_union": 576817,
+        "cold_assignments": 1240296,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0
+      },
+      "parallel": {
+        "tokens": 8192,
+        "ppl": 4.492623093868985,
+        "kl": 0.10173081545439078,
+        "relative_ppl_pct": 4.65332032801584,
+        "ppl_change_span_bootstrap_pct": [
+          2.5136324896688143,
+          6.917070060293369
+        ],
+        "kl_span_bootstrap": [
+          0.09011372363052175,
+          0.11313728654386862
+        ],
+        "top1_agreement": 0.89404296875,
+        "cold_union": 355265,
+        "cold_assignments": 881706,
+        "gate_tv": 0.10628814987139779,
+        "max_gate_tv": 0.23507672548294067
+      },
+      "uniform_recover": {
+        "tokens": 8192,
+        "ppl": 4.4973664735774195,
+        "kl": 0.11502949770574027,
+        "relative_ppl_pct": 4.763814893371597,
+        "ppl_change_span_bootstrap_pct": [
+          3.705397788171945,
+          5.994107251523998
+        ],
+        "kl_span_bootstrap": [
+          0.10297347785394675,
+          0.12667175659145127
+        ],
+        "top1_agreement": 0.885986328125,
+        "cold_union": 359853,
+        "cold_assignments": 889209,
+        "gate_tv": 0.11269319435814396,
+        "max_gate_tv": 1.0
+      },
+      "purchases": {
+        "tokens": 8192,
+        "ppl": 4.517611930025484,
+        "kl": 0.11441550743577442,
+        "relative_ppl_pct": 5.235422280543156,
+        "ppl_change_span_bootstrap_pct": [
+          4.059470286543662,
+          6.610352874293714
+        ],
+        "kl_span_bootstrap": [
+          0.10050573840771367,
+          0.1282800605828542
+        ],
+        "top1_agreement": 0.8856201171875,
+        "cold_union": 358383,
+        "cold_assignments": 888464,
+        "gate_tv": 0.113044997229008,
+        "max_gate_tv": 1.0
+      },
+      "residual": {
+        "tokens": 8192,
+        "ppl": 4.494389109071564,
+        "kl": 0.11400855401047394,
+        "relative_ppl_pct": 4.69445873442966,
+        "ppl_change_span_bootstrap_pct": [
+          3.572928788171762,
+          5.844798413992117
+        ],
+        "kl_span_bootstrap": [
+          0.10121140941180876,
+          0.1264582943168549
+        ],
+        "top1_agreement": 0.887939453125,
+        "cold_union": 360382,
+        "cold_assignments": 897402,
+        "gate_tv": 0.11049128937593194,
+        "max_gate_tv": 1.0
+      },
+      "mixture": {
+        "tokens": 8192,
+        "ppl": 4.483925966526969,
+        "kl": 0.10786867895252418,
+        "relative_ppl_pct": 4.450725266146625,
+        "ppl_change_span_bootstrap_pct": [
+          3.081796388128901,
+          5.889426578725443
+        ],
+        "kl_span_bootstrap": [
+          0.09677293828930865,
+          0.11892197844233028
+        ],
+        "top1_agreement": 0.8905029296875,
+        "cold_union": 356896,
+        "cold_assignments": 886812,
+        "gate_tv": 0.1090860901924316,
+        "max_gate_tv": 1.0
+      },
+      "half": {
+        "tokens": 8192,
+        "ppl": 4.462449096599234,
+        "kl": 0.11130086330972179,
+        "relative_ppl_pct": 3.9504327418844203,
+        "ppl_change_span_bootstrap_pct": [
+          2.415512216203845,
+          5.457414753276587
+        ],
+        "kl_span_bootstrap": [
+          0.0991150475848956,
+          0.12309475057986574
+        ],
+        "top1_agreement": 0.89013671875,
+        "cold_union": 360133,
+        "cold_assignments": 894984,
+        "gate_tv": 0.11058273820090107,
+        "max_gate_tv": 1.0
+      },
+      "position": {
+        "tokens": 8192,
+        "ppl": 4.499881068854379,
+        "kl": 0.1108020754083324,
+        "relative_ppl_pct": 4.8223910836098005,
+        "ppl_change_span_bootstrap_pct": [
+          3.2624649143468325,
+          6.403648786801629
+        ],
+        "kl_span_bootstrap": [
+          0.0970936219861454,
+          0.1239194313036256
+        ],
+        "top1_agreement": 0.8870849609375,
+        "cold_union": 360595,
+        "cold_assignments": 914079,
+        "gate_tv": 0.10452650478691795,
+        "max_gate_tv": 1.0
+      },
+      "occurrence": {
+        "tokens": 8192,
+        "ppl": 4.495926921126018,
+        "kl": 0.10218715376640995,
+        "relative_ppl_pct": 4.730281267096318,
+        "ppl_change_span_bootstrap_pct": [
+          3.563617773677276,
+          6.1101651406018425
+        ],
+        "kl_span_bootstrap": [
+          0.09057407242968521,
+          0.11453174023710826
+        ],
+        "top1_agreement": 0.8946533203125,
+        "cold_union": 359504,
+        "cold_assignments": 920509,
+        "gate_tv": 0.10158324588264803,
+        "max_gate_tv": 1.0
+      },
+      "value": {
+        "tokens": 8192,
+        "ppl": 4.4516390734931255,
+        "kl": 0.10158134546548844,
+        "relative_ppl_pct": 3.6986188711814125,
+        "ppl_change_span_bootstrap_pct": [
+          2.1979929385709434,
+          5.30376381802631
+        ],
+        "kl_span_bootstrap": [
+          0.09044716641890492,
+          0.11310084687460216
+        ],
+        "top1_agreement": 0.8909912109375,
+        "cold_union": 360605,
+        "cold_assignments": 917964,
+        "gate_tv": 0.10229370428423862,
+        "max_gate_tv": 1.0
+      },
+      "clipped": {
+        "tokens": 8192,
+        "ppl": 4.445157761615273,
+        "kl": 0.10389011154779346,
+        "relative_ppl_pct": 3.5476400790756917,
+        "ppl_change_span_bootstrap_pct": [
+          2.4285692252091993,
+          4.87480104772458
+        ],
+        "kl_span_bootstrap": [
+          0.09311791799032448,
+          0.11452786965023655
+        ],
+        "top1_agreement": 0.889404296875,
+        "cold_union": 362087,
+        "cold_assignments": 914111,
+        "gate_tv": 0.10376846839790234,
+        "max_gate_tv": 1.0
+      },
+      "aug_occurrence": {
+        "tokens": 8192,
+        "ppl": 4.450455678151169,
+        "kl": 0.09773706630461099,
+        "relative_ppl_pct": 3.671052291655647,
+        "ppl_change_span_bootstrap_pct": [
+          2.3646066802944907,
+          5.1305610221289175
+        ],
+        "kl_span_bootstrap": [
+          0.08697775407320567,
+          0.10867223313905343
+        ],
+        "top1_agreement": 0.8974609375,
+        "cold_union": 357741,
+        "cold_assignments": 925944,
+        "gate_tv": 0.09639355437539053,
+        "max_gate_tv": 1.0
+      },
+      "aug_value": {
+        "tokens": 8192,
+        "ppl": 4.449829739314522,
+        "kl": 0.09476421454619367,
+        "relative_ppl_pct": 3.6564713717323163,
+        "ppl_change_span_bootstrap_pct": [
+          2.2486789060696477,
+          5.171983025818092
+        ],
+        "kl_span_bootstrap": [
+          0.08541095502027683,
+          0.10509134355848007
+        ],
+        "top1_agreement": 0.8983154296875,
+        "cold_union": 357610,
+        "cold_assignments": 922900,
+        "gate_tv": 0.09729390158900059,
+        "max_gate_tv": 1.0
+      },
+      "aug_clipped": {
+        "tokens": 8192,
+        "ppl": 4.446029543473026,
+        "kl": 0.09909133286023432,
+        "relative_ppl_pct": 3.567947784420497,
+        "ppl_change_span_bootstrap_pct": [
+          2.358011016079516,
+          4.825476127939448
+        ],
+        "kl_span_bootstrap": [
+          0.08792550646614586,
+          0.11077590974244331
+        ],
+        "top1_agreement": 0.893310546875,
+        "cold_union": 357787,
+        "cold_assignments": 914608,
+        "gate_tv": 0.10013275496894491,
+        "max_gate_tv": 1.0
+      }
+    },
+    "plan": {
+      "prices": {
+        "parallel": 0.2350778579711914,
+        "uniform_recover": 0.185,
+        "purchases": 0.18,
+        "residual": 0.21,
+        "mixture": 0.315,
+        "half": 0.385,
+        "position": 0.36,
+        "occurrence": 0.305,
+        "value": 0.27,
+        "clipped": 0.275,
+        "aug_occurrence": 0.525,
+        "aug_value": 0.48,
+        "aug_clipped": 0.5
+      },
+      "scale": {
+        "key": 0.21,
+        "augmented": 0.375
+      },
+      "observations": {
+        "key": 72550,
+        "augmented": 72550
+      },
+      "target": 20743,
+      "predicted": {
+        "parallel": 20743,
+        "uniform_recover": 20745,
+        "purchases": 20664,
+        "residual": 20730,
+        "mixture": 20675,
+        "half": 20767,
+        "position": 20766,
+        "occurrence": 20715,
+        "value": 20743,
+        "clipped": 20804,
+        "aug_occurrence": 20717,
+        "aug_value": 20704,
+        "aug_clipped": 20712
+      },
+      "policies": [
+        "exact",
+        "parallel",
+        "uniform_recover",
+        "purchases",
+        "residual",
+        "mixture",
+        "half",
+        "position",
+        "occurrence",
+        "value",
+        "clipped",
+        "aug_occurrence",
+        "aug_value",
+        "aug_clipped"
+      ],
+      "sample_prefix": 64
+    },
+    "bootstrap": {
+      "unit": "span",
+      "replicates": 10000,
+      "seed": 702
+    },
+    "comparisons": {
+      "value_vs_occurrence": {
+        "candidate": "value",
+        "control": "occurrence",
+        "rel_ppl_pct": -0.9850660032926206,
+        "rel_ppl_pct_ci95": [
+          -2.410602121409654,
+          0.22520047286658731
+        ],
+        "kl_diff": -0.0006058083009214954,
+        "kl_diff_ci95": [
+          -0.0038436290017478144,
+          0.0027551140596833784
+        ],
+        "cold_union_ratio": 1.003062552850594,
+        "cold_union_ratio_ci95": [
+          1.001859652568585,
+          1.004342884063297
+        ]
+      },
+      "value_vs_position": {
+        "candidate": "value",
+        "control": "position",
+        "rel_ppl_pct": -1.072072675323758,
+        "rel_ppl_pct_ci95": [
+          -2.562288506977638,
+          0.6113713555492492
+        ],
+        "kl_diff": -0.009220729942843923,
+        "kl_diff_ci95": [
+          -0.01534750073349422,
+          -0.0030334057145666904
+        ],
+        "cold_union_ratio": 1.0000277319430386,
+        "cold_union_ratio_ci95": [
+          0.9971335317662537,
+          1.0026445327779705
+        ]
+      },
+      "value_vs_purchases": {
+        "candidate": "value",
+        "control": "purchases",
+        "rel_ppl_pct": -1.460348023562671,
+        "rel_ppl_pct_ci95": [
+          -2.553243823249904,
+          -0.3426045101333737
+        ],
+        "kl_diff": -0.01283416197028596,
+        "kl_diff_ci95": [
+          -0.02030672629362562,
+          -0.00622962241995599
+        ],
+        "cold_union_ratio": 1.0062000708738974,
+        "cold_union_ratio_ci95": [
+          1.0035793704262728,
+          1.0090592610926277
+        ]
+      },
+      "clipped_vs_value": {
+        "candidate": "clipped",
+        "control": "value",
+        "rel_ppl_pct": -0.14559383119004962,
+        "rel_ppl_pct_ci95": [
+          -1.458074512374478,
+          1.2015539371471393
+        ],
+        "kl_diff": 0.0023087660823049912,
+        "kl_diff_ci95": [
+          -0.0028720644820272793,
+          0.007721775418445299
+        ],
+        "cold_union_ratio": 1.004109759986689,
+        "cold_union_ratio_ci95": [
+          1.002085224303984,
+          1.0061778707639395
+        ]
+      },
+      "clipped_vs_residual": {
+        "candidate": "clipped",
+        "control": "residual",
+        "rel_ppl_pct": -1.095395753717028,
+        "rel_ppl_pct_ci95": [
+          -2.3369415726895126,
+          0.3673972469347119
+        ],
+        "kl_diff": -0.010118442462680488,
+        "kl_diff_ci95": [
+          -0.015907472241029914,
+          -0.0040243182925008255
+        ],
+        "cold_union_ratio": 1.0047310908979916,
+        "cold_union_ratio_ci95": [
+          1.0024388344427142,
+          1.0068342369961416
+        ]
+      },
+      "half_vs_residual": {
+        "candidate": "half",
+        "control": "residual",
+        "rel_ppl_pct": -0.7106641569565333,
+        "rel_ppl_pct_ci95": [
+          -2.091588153320525,
+          0.5751507721460046
+        ],
+        "kl_diff": -0.002707690700752143,
+        "kl_diff_ci95": [
+          -0.008638239699362988,
+          0.0023026299388453583
+        ],
+        "cold_union_ratio": 0.9993090664905573,
+        "cold_union_ratio_ci95": [
+          0.9971805183626827,
+          1.0016457104712655
+        ]
+      },
+      "occurrence_vs_purchases": {
+        "candidate": "occurrence",
+        "control": "purchases",
+        "rel_ppl_pct": -0.48001043992601694,
+        "rel_ppl_pct_ci95": [
+          -1.465676185617937,
+          0.630852799874238
+        ],
+        "kl_diff": -0.012228353669364462,
+        "kl_diff_ci95": [
+          -0.018686744674402834,
+          -0.00647571193073011
+        ],
+        "cold_union_ratio": 1.0031279385461922,
+        "cold_union_ratio_ci95": [
+          1.000150915437121,
+          1.006598114194677
+        ]
+      },
+      "occurrence_vs_uniform_recover": {
+        "candidate": "occurrence",
+        "control": "uniform_recover",
+        "rel_ppl_pct": -0.03200878691694166,
+        "rel_ppl_pct_ci95": [
+          -1.0314183406736877,
+          1.056569198525454
+        ],
+        "kl_diff": -0.012842343939330324,
+        "kl_diff_ci95": [
+          -0.01883821834233312,
+          -0.006804958142947915
+        ],
+        "cold_union_ratio": 0.9990301595373666,
+        "cold_union_ratio_ci95": [
+          0.9955827940635169,
+          1.0031206452134835
+        ]
+      },
+      "aug_value_vs_aug_occurrence": {
+        "candidate": "aug_value",
+        "control": "aug_occurrence",
+        "rel_ppl_pct": -0.014064601063670946,
+        "rel_ppl_pct_ci95": [
+          -1.4691455688710036,
+          1.3752022392511267
+        ],
+        "kl_diff": -0.0029728517584173154,
+        "kl_diff_ci95": [
+          -0.0067239972872884775,
+          0.0005331802512741094
+        ],
+        "cold_union_ratio": 0.9996338132895027,
+        "cold_union_ratio_ci95": [
+          0.9981104756407926,
+          1.0010459450858031
+        ]
+      },
+      "aug_value_vs_value": {
+        "candidate": "aug_value",
+        "control": "value",
+        "rel_ppl_pct": -0.04064422449199016,
+        "rel_ppl_pct_ci95": [
+          -1.793170422124017,
+          2.0635112545857806
+        ],
+        "kl_diff": -0.006817130919294778,
+        "kl_diff_ci95": [
+          -0.01116686945382616,
+          -0.002674407859582935
+        ],
+        "cold_union_ratio": 0.9916945133872243,
+        "cold_union_ratio_ci95": [
+          0.9882610969393305,
+          0.994903000246275
+        ]
+      },
+      "aug_clipped_vs_aug_value": {
+        "candidate": "aug_clipped",
+        "control": "aug_value",
+        "rel_ppl_pct": -0.08540092686963711,
+        "rel_ppl_pct_ci95": [
+          -1.4153243417258903,
+          1.146118421662357
+        ],
+        "kl_diff": 0.004327118314040643,
+        "kl_diff_ci95": [
+          -0.0004611600104697372,
+          0.008888468387591162
+        ],
+        "cold_union_ratio": 1.0004949526019966,
+        "cold_union_ratio_ci95": [
+          0.9994625815249755,
+          1.0015388418360223
+        ]
+      },
+      "aug_value_vs_mixture": {
+        "candidate": "aug_value",
+        "control": "mixture",
+        "rel_ppl_pct": -0.7604101286903497,
+        "rel_ppl_pct_ci95": [
+          -2.042642479993012,
+          0.5831907815502433
+        ],
+        "kl_diff": -0.013104464406330504,
+        "kl_diff_ci95": [
+          -0.02129792847676573,
+          -0.005034229453976846
+        ],
+        "cold_union_ratio": 1.0020005828028333,
+        "cold_union_ratio_ci95": [
+          0.9982066560998181,
+          1.0060723320032001
+        ]
+      },
+      "aug_occurrence_vs_mixture": {
+        "candidate": "aug_occurrence",
+        "control": "mixture",
+        "rel_ppl_pct": -0.7464505129134578,
+        "rel_ppl_pct_ci95": [
+          -1.9917460741883728,
+          0.3362440717514539
+        ],
+        "kl_diff": -0.010131612647913187,
+        "kl_diff_ci95": [
+          -0.01847098786206988,
+          -0.0023727226775417153
+        ],
+        "cold_union_ratio": 1.002367636510356,
+        "cold_union_ratio_ci95": [
+          0.9983827178193806,
+          1.0069418974966915
+        ]
+      },
+      "aug_occurrence_vs_parallel": {
+        "candidate": "aug_occurrence",
+        "control": "parallel",
+        "rel_ppl_pct": -0.9385923287301936,
+        "rel_ppl_pct_ci95": [
+          -2.4662661994407187,
+          0.7421375769914754
+        ],
+        "kl_diff": -0.003993749149779795,
+        "kl_diff_ci95": [
+          -0.011013334852973653,
+          0.0029134769950624317
+        ],
+        "cold_union_ratio": 1.0069694453436167,
+        "cold_union_ratio_ci95": [
+          0.9938207199407533,
+          1.021314431997065
+        ]
+      },
+      "aug_occurrence_vs_uniform_recover": {
+        "candidate": "aug_occurrence",
+        "control": "uniform_recover",
+        "rel_ppl_pct": -1.043072555947071,
+        "rel_ppl_pct_ci95": [
+          -2.7808371240978973,
+          0.7497738196950042
+        ],
+        "kl_diff": -0.017292431401129283,
+        "kl_diff_ci95": [
+          -0.024552676119658036,
+          -0.010387733458627164
+        ],
+        "cold_union_ratio": 0.994130936799193,
+        "cold_union_ratio_ci95": [
+          0.9898950821036174,
+          0.9983077287682894
+        ]
+      },
+      "aug_clipped_vs_parallel": {
+        "candidate": "aug_clipped",
+        "control": "parallel",
+        "rel_ppl_pct": -1.037112382286057,
+        "rel_ppl_pct_ci95": [
+          -2.759336111032859,
+          0.7519185213428247
+        ],
+        "kl_diff": -0.0026394825941564674,
+        "kl_diff_ci95": [
+          -0.008947664201856989,
+          0.0034497782412608847
+        ],
+        "cold_union_ratio": 1.0070989261537162,
+        "cold_union_ratio_ci95": [
+          0.9941314469115317,
+          1.0212811955806256
+        ]
+      },
+      "value_vs_parallel": {
+        "candidate": "value",
+        "control": "parallel",
+        "rel_ppl_pct": -0.9122514735720745,
+        "rel_ppl_pct_ci95": [
+          -2.958389703758244,
+          0.996011377937305
+        ],
+        "kl_diff": -0.00014946998890233258,
+        "kl_diff_ci95": [
+          -0.006727296841393715,
+          0.0063660883153452376
+        ],
+        "cold_union_ratio": 1.0150310331724206,
+        "cold_union_ratio_ci95": [
+          0.999829778041109,
+          1.0321721386175455
+        ]
+      },
+      "value_vs_uniform_recover": {
+        "candidate": "value",
+        "control": "uniform_recover",
+        "rel_ppl_pct": -1.016759482531577,
+        "rel_ppl_pct_ci95": [
+          -2.2697246631804373,
+          0.18386172103403037
+        ],
+        "kl_diff": -0.01344815224025182,
+        "kl_diff_ci95": [
+          -0.018588900512076522,
+          -0.008421805835265654
+        ],
+        "cold_union_ratio": 1.0020897422002872,
+        "cold_union_ratio_ci95": [
+          0.9988207619202393,
+          1.0056997659621951
+        ]
+      }
+    }
+  },
+  "cpu_fixed_inputs": {
+    "note": "Native sampled inputs only, equal accounting price within each table. The offline solver can see the rest of each block.",
+    "fee": {
+      "key": 0.21,
+      "augmented": 0.375
+    },
+    "positions": 1024,
+    "evidence": {
+      "key": {
+        "search": {
+          "repeated": 27885,
+          "branches": 24,
+          "leaves": 5144,
+          "blocks": 5120
+        },
+        "exact_cost": "393256989456929840521/36028797018963968",
+        "policies": {
+          "native": {
+            "cost": 14494.619999999997,
+            "loads": 69022,
+            "loss": 0.0,
+            "at_optimum": 38,
+            "ratio": 1.3279451754136216
+          },
+          "purchase": {
+            "cost": 12183.851453285215,
+            "loads": 38438,
+            "loss": 4111.871453285217,
+            "at_optimum": 807,
+            "ratio": 1.1162408366239573
+          },
+          "residual": {
+            "cost": 12080.454485588076,
+            "loads": 41408,
+            "loss": 3384.7744855880737,
+            "at_optimum": 805,
+            "dual": 10872.25041439073,
+            "ratio": 1.1067679767348528
+          },
+          "half": {
+            "cost": 11817.139211883548,
+            "loads": 50294,
+            "loss": 1255.399211883545,
+            "at_optimum": 355,
+            "dual": 6365.908496377158,
+            "ratio": 1.0826439743582024
+          },
+          "horizon": {
+            "cost": 12941.837287979131,
+            "loads": 59148,
+            "loss": 520.757287979126,
+            "at_optimum": 98,
+            "dual": 3767.370645648439,
+            "ratio": 1.1856847842551235
+          },
+          "value": {
+            "cost": 11563.014799499515,
+            "loads": 44840,
+            "loss": 2146.6147994995117,
+            "at_optimum": 741,
+            "ratio": 1.059362005780882
+          },
+          "clipped": {
+            "cost": 11609.090697212217,
+            "loads": 45352,
+            "loss": 2085.1706972122192,
+            "at_optimum": 756,
+            "dual": 7741.541698995663,
+            "ratio": 1.0635833145196025
+          },
+          "occurrence": {
+            "cost": 11598.123837203977,
+            "loads": 46407,
+            "loss": 1852.6538372039795,
+            "at_optimum": 636,
+            "ratio": 1.0625785700808124
+          },
+          "position": {
+            "cost": 11723.072587852483,
+            "loads": 49553,
+            "loss": 1316.942587852478,
+            "at_optimum": 481,
+            "ratio": 1.0740259271414074
+          },
+          "offline": {
+            "cost": 10915.074107246399,
+            "loads": 40873,
+            "loss": 2331.744107246399,
+            "at_optimum": 5120,
+            "ratio": 1.0
+          }
+        }
+      },
+      "augmented": {
+        "search": {
+          "repeated": 27885,
+          "branches": 11,
+          "leaves": 5131,
+          "blocks": 5120
+        },
+        "exact_cost": "11054036801/524288",
+        "policies": {
+          "native": {
+            "cost": 25883.25,
+            "loads": 69022,
+            "loss": 0.0,
+            "at_optimum": 37,
+            "ratio": 1.2276309207485512
+          },
+          "purchase": {
+            "cost": 24495.76790523529,
+            "loads": 36505,
+            "loss": 10806.39290523529,
+            "at_optimum": 444,
+            "ratio": 1.1618232682505794
+          },
+          "residual": {
+            "cost": 23991.017651557922,
+            "loads": 41682,
+            "loss": 8360.267651557922,
+            "at_optimum": 443,
+            "dual": 21025.079442977905,
+            "ratio": 1.137883190452389
+          },
+          "half": {
+            "cost": 23311.9077501297,
+            "loads": 55200,
+            "loss": 2611.9077501296997,
+            "at_optimum": 161,
+            "dual": 12621.294691893596,
+            "ratio": 1.1056733128836993
+          },
+          "horizon": {
+            "cost": 25379.66014480591,
+            "loads": 65286,
+            "loss": 897.4101448059082,
+            "at_optimum": 45,
+            "dual": 7285.764470729679,
+            "ratio": 1.2037458801291718
+          },
+          "value": {
+            "cost": 22610.08945465088,
+            "loads": 46492,
+            "loss": 5175.589454650879,
+            "at_optimum": 504,
+            "ratio": 1.0723863863857965
+          },
+          "clipped": {
+            "cost": 22737.630193710327,
+            "loads": 47665,
+            "loss": 4863.255193710327,
+            "at_optimum": 502,
+            "dual": 15272.983283225447,
+            "ratio": 1.078435586348108
+          },
+          "occurrence": {
+            "cost": 22641.33208656311,
+            "loads": 48351,
+            "loss": 4509.70708656311,
+            "at_optimum": 459,
+            "ratio": 1.0738682103832087
+          },
+          "offline": {
+            "cost": 21083.90197944641,
+            "loads": 41234,
+            "loss": 5621.151979446411,
+            "at_optimum": 5120,
+            "ratio": 1.0
+          }
+        }
+      }
+    }
+  },
+  "sha256": {
+    "continuation_quality.json": "3f9505282f37ff42cdab7e6244c72491bd22f1d6a053f00b34044fb9eb85257f",
+    "continuation_shortlists.npz": "136b7a0c9df127075a45bef55959447982ae1ea34b56d29a4954bc020c01584b",
+    "continuation_plan.json": "7f48ab7ee2ef511d41279ff489084e986cc45e4fb11ad9180aa5989dcf275ecb",
+    "summarize_continuation.py": "f1d2cc6551b23584c9acda99cc797ce3fe1bab3df1e4d90a4890d55c8daa31c1"
+  }
+}

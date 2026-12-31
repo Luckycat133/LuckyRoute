@@ -1,0 +1,12 @@
+{
+  "label": "CPU fixed gate shortlists and synthetic branches",
+  "calls": 179,
+  "layer_calls": 7160,
+  "cancelled": 26,
+  "discarded_rows": 2352,
+  "checked_accepted_layer_positions": 20480,
+  "noncancelled_paths_crossing_epoch_boundary": 45,
+  "peak_staged_bytes": 15360,
+  "ordered_id_sha256": "b654b4bc479ce5ac7b4d2a97e7e4115ce12bdda549a18f6e3a6979042303d45d",
+  "archive_sha256": "a684666d48da0ddd921f364f31f0badcbf17a483b5e3d00dffcfccc8d48d263a"
+}

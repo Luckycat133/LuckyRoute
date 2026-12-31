@@ -216,7 +216,7 @@ def run_one(exp: ExperimentConfig, ctx16: str, ctx50: str, probe) -> Dict[str, A
 
     all_recs = list(out["guards"].values()) + list(out["runs"].values())
     total_misses = sum(r.get("moe_misses", 0) for r in all_recs)
-    total_ssd_gb = sum(r.get("ssd_mb", 0.0) for r in all_recs) / 1024.0
+    total_ssd_gb = sum(r.get("ssd_mb", 0.0) for r in all_recs) / 1000.0
     mean_short = round(sum(short_tps) / max(len(short_tps), 1), 2)
     peak_tps = max([r.get("server_tps") or 0.0 for r in all_recs])
     sys_ws = [r["system_w"] for r in all_recs if r.get("system_w") is not None]

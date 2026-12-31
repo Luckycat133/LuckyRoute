@@ -1,0 +1,281 @@
+{
+  "evidence": "GPU teacher forcing, fixed simulated residency, no live decode or acceptance",
+  "model": "DeepSeek-V4.1",
+  "hardware": "Apple M2 Ultra",
+  "versions": {
+    "mlx": "0.32.5",
+    "omlx": "0.8.6",
+    "datasets": "5.2.0"
+  },
+  "files": {
+    "verification_quality.py": "bbd933d054fea80f0c0e54405576702d536ccf1c7fda1cba3e21fe6e3dfd63ea",
+    "mass_guard.py": "9e29fe70066a9c86522a2d2b4d314e282cbb144ba99a1baaf93bd4db80dcd50a",
+    "replay_verification.py": "d2ab49d5fbb17655f4df89ae5b8671c9698f68eb888d7783767a39b094cae106",
+    "config.json": "8be45ce0476004a3f529fd896115a4a2e800a129ad2d3ec05b16050f52e21879",
+    "model.safetensors.index.json": "defec104573adef334cdd62afa003f4b939dbfdd5b027c1b429b040a6972e05e",
+    "tokenizer.json": "c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b",
+    "verification_grid.npz": "20e1852e7ee1939257cb9c09f46797edea957a9fd0d2c791f965afd0363488f6",
+    "verification_policy.json": "2a855cbb46214923b324f319e751b8ae7861b119014e53dec1feba3e7f0628f1",
+    "hotroute_head2.safetensors": "c4c0c6cda8a83213d8b7b180891e56a88d71c014944438d823437b22e60d1ba1",
+    "verification_thresholds.npz": "faac87a4acc9a9c50892554d89439033ecac9c86f8115b23369a2a94116e02a7",
+    "transfer_quality.py": "d1b59a169d3014349d47e5c47b7b862a2d5fbd99ad39947f2fd2b4afc39ab534",
+    "replay_placement_transfer.py": "f1990d0ed176a96ebddd2e978e3f841b04328c7c9f401fdd1bd7bf8b8f3660f0",
+    "replay_subset_priority.py": "ddc131d9354b77e5fc5693d92c02cec676689ca1d6729faee3d78b16b6e9dc97"
+  },
+  "dataset": "WikiText-2 raw test, nonblank rows joined by newline",
+  "text_sha256": "430983e5a711fbc4c6576edffecacf47ff23d58f62f3923d2386d798e0a794c9",
+  "target_sha256_le_i64": "51b12834d8134c13220603bb0c48d8d71125dce3bb3522e9457cedb305a85a69",
+  "span_sha256_le_i64": [
+    "1835ded48906a5441aa71b18ed49e81465275a34f0d6cca6f6c9e0bdef0f76f6",
+    "708193f843ba22c7197a3b2cf066d2b421519b562d8f9ae3b22d8d00e8a4b3e3",
+    "4e2c584434a16a267e6767c65f31d693883184657e24f2f75540e270bd056c02",
+    "fb37b2ae7703d85be53072f4b026cf32575d5cddf59bf0630305beb63e3f6f27",
+    "90b882d39c5816436163a07171e49ab6ab73e0bbbaf7c1c9583a9f4b6692b115",
+    "fa30f20ff77938957f085368d72a6d7a6bb551a8b4f93b42f0df4c745532beea",
+    "4414234ce33851ef40cc2f4e492fbf8edf48ac0187a9eee875a43618d9bef637",
+    "a934602fa5cf9e66479cd743a8c0aa63a126f41bb7baaee052f313891a4cfd3e",
+    "eedab91134d5d15efb6d53df620027e6a572fdddf0c2a4567a1124d3a9021c12",
+    "47a723f35fd465982225e659b990985a5043d1d985f5a583badcbc81b0a88d28",
+    "f0688abf24d69d911c7e38bc581ca868f5bd9e527189d436c4f36a495f2b39a4",
+    "7020c66926159965eb316d172ee9d87f048b839a25af42ae181848ad202d8915",
+    "7381649d977142d0ea673e080d127cf7c76f945814ad4d9209072e8d5c5489ef",
+    "0094af74c45216bd407fd9d1b5b8a0f8a046f4b8f1ea315806c14b80a50e6a22",
+    "5bd7729ca0484ae65363b716eeeeffc05c96c1ad1f9b847dedbcbaedacc76d9d",
+    "d0f4968e133fa689b0b3f614412d549c03539a08543733db00809658c44e57d7"
+  ],
+  "mask_sha256_u8": "1eddbf18a302156acc558920b8f550f43a44e271267706800823581757cb1f3f",
+  "physical_offload_fraction": 0.4583333333333333,
+  "logical_resident_slots": 7040,
+  "width": 8,
+  "top_k": 6,
+  "span_schedule": {
+    "n_spans": 16,
+    "length": 512,
+    "offset": 14336,
+    "stride": 8192
+  },
+  "tv_limit": 0.2350778579711914,
+  "uniform_penalty": 0.41,
+  "bootstrap": {
+    "unit": "span",
+    "replicates": 10000,
+    "seed": 702
+  },
+  "spans": [
+    {
+      "exact": {
+        "nll": 1.613779328763485,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 34089,
+        "cold_assignments": 72872,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 2.4351790249347687,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 37191,
+        "cold_assignments": 80288,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 1.985693659633398,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 36454,
+        "cold_assignments": 74515,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 0.5901580676436424,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 35970,
+        "cold_assignments": 75186,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 1.0617221277207136,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 37398,
+        "cold_assignments": 78479,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 2.1254545859992504,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 38725,
+        "cold_assignments": 78147,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 1.04832374304533,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 35427,
+        "cold_assignments": 75861,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 1.397196490317583,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 35376,
+        "cold_assignments": 79917,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 1.1222833767533302,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 34436,
+        "cold_assignments": 77709,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 0.7140763495117426,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 38346,
+        "cold_assignments": 76910,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 2.050029333680868,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 37583,
+        "cold_assignments": 78243,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 1.5043242909014225,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 34841,
+        "cold_assignments": 75177,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 1.4218522999435663,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 36050,
+        "cold_assignments": 77415,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 1.9621909782290459,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 36808,
+        "cold_assignments": 78363,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 1.7861924208700657,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 37284,
+        "cold_assignments": 81996,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 1.6809122320264578,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 36842,
+        "cold_assignments": 79508,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      }
+    }
+  ],
+  "complete": true,
+  "summary": {
+    "exact": {
+      "tokens": 8192,
+      "ppl": 4.623770599817994,
+      "kl": 0.0,
+      "relative_ppl_pct": 0.0,
+      "ppl_change_span_bootstrap_pct": [
+        0.0,
+        0.0
+      ],
+      "kl_span_bootstrap": [
+        0.0,
+        0.0
+      ],
+      "top1_agreement": 1.0,
+      "cold_union": 582820,
+      "cold_assignments": 1240586,
+      "gate_tv": 0.0,
+      "max_gate_tv": 0.0
+    }
+  },
+  "native_consistency_checks": 640
+}

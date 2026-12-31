@@ -152,7 +152,7 @@ def main() -> None:
     eval_seqs = [tok.encode(txt) for txt in EVAL_TEXTS]
     ctx_ids = (eval_seqs[0] + eval_seqs[1] + eval_seqs[2])[:384]
     # Fresh unseen code + bilingual stream for decode verify
-    extra_code = tok.encode(Path("/Users/Shared/projects/moe-hotroute/moe_hotroute/prefetch_head.py").read_text())
+    extra_code = tok.encode((Path(__file__).resolve().parents[1] / "luckyroute" / "_dynamic_gates.py").read_text())
     cold_stream = (eval_seqs[2][:100] + eval_seqs[1][:100])[:150]      # 30 cycles x 5
     warm_stream = (extra_code[:150])                                   # 30 cycles x 5 (topic shift into Python!)
 

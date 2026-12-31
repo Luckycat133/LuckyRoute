@@ -80,7 +80,8 @@ def test_summary_aggregation_and_markdown_table() -> None:
     assert summary["total_completion_tokens"] == 250
     assert summary["effective_session_tps"] == 12.5
     assert summary["peak_prompt_tokens"] == 3200
-    assert summary["total_ssd_gb_read"] == 2.0
+    assert summary["total_ssd_mb_read"] == 2048
+    assert summary["total_ssd_gb_read"] == 2.048
     assert summary["swap_delta_mb"] == 250.0
 
     md = format_markdown_summary({"calibrated_luckyroute": {"summary": summary}})

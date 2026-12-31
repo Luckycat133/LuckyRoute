@@ -1,0 +1,454 @@
+{
+  "bootstrap": {
+    "replicates": 10000,
+    "seed": 702,
+    "unit": "group"
+  },
+  "comparison_scope": "within-run-only",
+  "corpora": {
+    "code": {
+      "at_restricted_inputs": {
+        "exchange_changes": 10521,
+        "exchange_gain": 447.3501281738281,
+        "exchange_strict_gains": 10521,
+        "exchange_tv_delta": -1.0090672373771667,
+        "exchange_tv_increases": 0,
+        "exchange_vs_full": 345,
+        "full_changes": 10863,
+        "full_gain": 460.2746162414551,
+        "full_strict_gains": 10861,
+        "full_tv_delta": 2.139023780822754,
+        "full_tv_increases": 342,
+        "overlap_errors": 0,
+        "score_errors": 0,
+        "union_errors": 0
+      },
+      "contrasts": {
+        "exchange_vs_full": {
+          "candidate": "exchange",
+          "cold_union_ratio": 1.0015927939803373,
+          "cold_union_ratio_ci95": [
+            0.9998035187776305,
+            1.003366287479401
+          ],
+          "control": "full",
+          "kl_diff": -0.00011004110775193002,
+          "kl_diff_ci95": [
+            -0.0013144617779152618,
+            0.0011102103597021562
+          ],
+          "rel_ppl_pct": -0.11011386715538307,
+          "rel_ppl_pct_ci95": [
+            -0.4333622381502207,
+            0.2151170273967832
+          ]
+        },
+        "exchange_vs_restricted": {
+          "candidate": "exchange",
+          "cold_union_ratio": 1.0007774556164308,
+          "cold_union_ratio_ci95": [
+            0.9989202845810723,
+            1.0026766296303005
+          ],
+          "control": "restricted",
+          "kl_diff": -1.2183121333566848e-05,
+          "kl_diff_ci95": [
+            -0.0015351014667539763,
+            0.0016115381076698908
+          ],
+          "rel_ppl_pct": -0.07948853095905353,
+          "rel_ppl_pct_ci95": [
+            -0.49688120887490583,
+            0.363757796394263
+          ]
+        },
+        "full_vs_restricted": {
+          "candidate": "full",
+          "cold_union_ratio": 0.9991859582369136,
+          "cold_union_ratio_ci95": [
+            0.996629476543584,
+            1.0017473207266738
+          ],
+          "control": "restricted",
+          "kl_diff": 9.785798641836318e-05,
+          "kl_diff_ci95": [
+            -0.0015011159369877351,
+            0.0016566444451873784
+          ],
+          "rel_ppl_pct": 0.030659096112694125,
+          "rel_ppl_pct_ci95": [
+            -0.39488332970494494,
+            0.4819035567398391
+          ]
+        },
+        "restricted_vs_exact": {
+          "candidate": "restricted",
+          "cold_union_ratio": 0.26311153680471494,
+          "cold_union_ratio_ci95": [
+            0.25808352670782714,
+            0.2681064238333043
+          ],
+          "control": "exact",
+          "kl_diff": 0.06852373154245427,
+          "kl_diff_ci95": [
+            0.06363611632270684,
+            0.07370175998023737
+          ],
+          "rel_ppl_pct": 2.509032139961043,
+          "rel_ppl_pct_ci95": [
+            1.3904412399575636,
+            3.555060028399029
+          ]
+        },
+        "restricted_vs_proposal": {
+          "candidate": "restricted",
+          "cold_union_ratio": 0.9989766362398692,
+          "cold_union_ratio_ci95": [
+            0.9956287886405483,
+            1.0022939532449684
+          ],
+          "control": "proposal",
+          "kl_diff": -0.015493753299728302,
+          "kl_diff_ci95": [
+            -0.017818657325011453,
+            -0.013300130292590636
+          ],
+          "rel_ppl_pct": -1.4865035067635934,
+          "rel_ppl_pct_ci95": [
+            -2.2189625650526636,
+            -0.7432072267959747
+          ]
+        }
+      },
+      "dataset": "evalplus/mbppplus",
+      "layer_rows": 491520,
+      "metrics": {
+        "exact": {
+          "cold_assignments": 760863,
+          "cold_union": 415531,
+          "gate_tv": 0.0,
+          "kl": 0.0,
+          "kl_span_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "max_gate_tv": 0.0,
+          "ppl": 2.2619128214598434,
+          "ppl_change_span_bootstrap_pct": [
+            0.0,
+            0.0
+          ],
+          "relative_ppl_pct": 0.0,
+          "tokens": 12288,
+          "top1_agreement": 1.0
+        },
+        "exchange": {
+          "cold_assignments": 276684,
+          "cold_union": 109416,
+          "gate_tv": 0.11738618082599712,
+          "kl": 0.06851154842112069,
+          "kl_span_bootstrap": [
+            0.0638668760422044,
+            0.07348352594547694
+          ],
+          "max_gate_tv": 1.0,
+          "ppl": 2.316821868428605,
+          "ppl_change_span_bootstrap_pct": [
+            1.450651239500674,
+            3.378753195276788
+          ],
+          "relative_ppl_pct": 2.4275492162126437,
+          "tokens": 12288,
+          "top1_agreement": 0.9398600260416666
+        },
+        "full": {
+          "cold_assignments": 276856,
+          "cold_union": 109242,
+          "gate_tv": 0.11735781250754372,
+          "kl": 0.06862158952887262,
+          "kl_span_bootstrap": [
+            0.06427873893119619,
+            0.07317332981690255
+          ],
+          "max_gate_tv": 1.0,
+          "ppl": 2.3193758228410024,
+          "ppl_change_span_bootstrap_pct": [
+            1.542258380446029,
+            3.507441103117987
+          ],
+          "relative_ppl_pct": 2.540460482649026,
+          "tokens": 12288,
+          "top1_agreement": 0.9375
+        },
+        "proposal": {
+          "cold_assignments": 195397,
+          "cold_union": 109443,
+          "gate_tv": 0.13630316117390368,
+          "kl": 0.08401748484218256,
+          "kl_span_bootstrap": [
+            0.07880035095154483,
+            0.08940770138995754
+          ],
+          "max_gate_tv": 1.0,
+          "ppl": 2.3536520615602776,
+          "ppl_change_span_bootstrap_pct": [
+            3.165836573525765,
+            4.897042401446191
+          ],
+          "relative_ppl_pct": 4.055825637047565,
+          "tokens": 12288,
+          "top1_agreement": 0.9330240885416666
+        },
+        "restricted": {
+          "cold_assignments": 265479,
+          "cold_union": 109331,
+          "gate_tv": 0.11748582862007122,
+          "kl": 0.06852373154245427,
+          "kl_span_bootstrap": [
+            0.06363611632270684,
+            0.07370175998023737
+          ],
+          "max_gate_tv": 1.0,
+          "ppl": 2.3186649411281706,
+          "ppl_change_span_bootstrap_pct": [
+            1.390441239945411,
+            3.555060028399016
+          ],
+          "relative_ppl_pct": 2.509032139961043,
+          "tokens": 12288,
+          "top1_agreement": 0.937744140625
+        }
+      },
+      "native_checks": 960,
+      "positions": 12288
+    },
+    "math": {
+      "at_restricted_inputs": {
+        "exchange_changes": 44504,
+        "exchange_gain": 2600.761787414551,
+        "exchange_strict_gains": 44504,
+        "exchange_tv_delta": -1.5460327863693237,
+        "exchange_tv_increases": 0,
+        "exchange_vs_full": 1498,
+        "full_changes": 45970,
+        "full_gain": 2688.8888816833496,
+        "full_strict_gains": 45965,
+        "full_tv_delta": 10.973858654499054,
+        "full_tv_increases": 1493,
+        "overlap_errors": 0,
+        "score_errors": 0,
+        "union_errors": 0
+      },
+      "contrasts": {
+        "exchange_vs_full": {
+          "candidate": "exchange",
+          "cold_union_ratio": 0.9993086698590917,
+          "cold_union_ratio_ci95": [
+            0.997741424912002,
+            1.0008453231621435
+          ],
+          "control": "full",
+          "kl_diff": 0.0010627366964153708,
+          "kl_diff_ci95": [
+            -0.0008793185169963296,
+            0.00314705774771546
+          ],
+          "rel_ppl_pct": 0.1687680774436376,
+          "rel_ppl_pct_ci95": [
+            -0.23117231574785294,
+            0.5606157454843906
+          ]
+        },
+        "exchange_vs_restricted": {
+          "candidate": "exchange",
+          "cold_union_ratio": 0.9994786990645544,
+          "cold_union_ratio_ci95": [
+            0.9976925291003605,
+            1.0014042210467826
+          ],
+          "control": "restricted",
+          "kl_diff": -0.0007202407296074178,
+          "kl_diff_ci95": [
+            -0.002082515238292053,
+            0.0005939250341895696
+          ],
+          "rel_ppl_pct": -0.14549082958333015,
+          "rel_ppl_pct_ci95": [
+            -0.9529205857711325,
+            0.5419169922145931
+          ]
+        },
+        "full_vs_restricted": {
+          "candidate": "full",
+          "cold_union_ratio": 1.0001701468330968,
+          "cold_union_ratio_ci95": [
+            0.9984451258411761,
+            1.0019720858463748
+          ],
+          "control": "restricted",
+          "kl_diff": -0.0017829774260227887,
+          "kl_diff_ci95": [
+            -0.0038676681266320806,
+            0.00012467163158692016
+          ],
+          "rel_ppl_pct": -0.31372943189638136,
+          "rel_ppl_pct_ci95": [
+            -1.2129929831530568,
+            0.43609627491293335
+          ]
+        },
+        "restricted_vs_exact": {
+          "candidate": "restricted",
+          "cold_union_ratio": 0.40575869702208794,
+          "cold_union_ratio_ci95": [
+            0.3906996655398111,
+            0.41859591965680454
+          ],
+          "control": "exact",
+          "kl_diff": 0.10441854603944689,
+          "kl_diff_ci95": [
+            0.0919617128131186,
+            0.11739547634896873
+          ],
+          "rel_ppl_pct": 6.863990982923152,
+          "rel_ppl_pct_ci95": [
+            4.136424481335771,
+            10.334587591133225
+          ]
+        },
+        "restricted_vs_proposal": {
+          "candidate": "restricted",
+          "cold_union_ratio": 0.9962635428538453,
+          "cold_union_ratio_ci95": [
+            0.9936359451906122,
+            0.9989772150684716
+          ],
+          "control": "proposal",
+          "kl_diff": -0.029866329801637753,
+          "kl_diff_ci95": [
+            -0.035803564876630146,
+            -0.0243337363362598
+          ],
+          "rel_ppl_pct": -2.3721096287697137,
+          "rel_ppl_pct_ci95": [
+            -3.7321822562656117,
+            -0.855168449033412
+          ]
+        }
+      },
+      "dataset": "HuggingFaceH4/MATH-500",
+      "layer_rows": 491520,
+      "metrics": {
+        "exact": {
+          "cold_assignments": 1610078,
+          "cold_union": 680779,
+          "gate_tv": 0.0,
+          "kl": 0.0,
+          "kl_span_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "max_gate_tv": 0.0,
+          "ppl": 2.1369931281300447,
+          "ppl_change_span_bootstrap_pct": [
+            0.0,
+            0.0
+          ],
+          "relative_ppl_pct": 0.0,
+          "tokens": 12288,
+          "top1_agreement": 1.0
+        },
+        "exchange": {
+          "cold_assignments": 879475,
+          "cold_union": 276088,
+          "gate_tv": 0.18657891838035237,
+          "kl": 0.10369830530983946,
+          "kl_span_bootstrap": [
+            0.09190267659720343,
+            0.11622698138847255
+          ],
+          "max_gate_tv": 1.0,
+          "ppl": 2.2803536043840396,
+          "ppl_change_span_bootstrap_pct": [
+            4.316229454529384,
+            9.516559041093062
+          ],
+          "relative_ppl_pct": 6.70851367591624,
+          "tokens": 12288,
+          "top1_agreement": 0.9150390625
+        },
+        "full": {
+          "cold_assignments": 881268,
+          "cold_union": 276279,
+          "gate_tv": 0.18669779791962357,
+          "kl": 0.10263556861342409,
+          "kl_span_bootstrap": [
+            0.09070645972237294,
+            0.115259983400907
+          ],
+          "max_gate_tv": 1.0,
+          "ppl": 2.276511579558437,
+          "ppl_change_span_bootstrap_pct": [
+            4.064937213632445,
+            9.32922056387236
+          ],
+          "relative_ppl_pct": 6.528727191110625,
+          "tokens": 12288,
+          "top1_agreement": 0.9149576822916666
+        },
+        "proposal": {
+          "cold_assignments": 623420,
+          "cold_union": 277268,
+          "gate_tv": 0.243366105761379,
+          "kl": 0.13428487584108462,
+          "kl_span_bootstrap": [
+            0.1183587193428044,
+            0.15104303772031655
+          ],
+          "max_gate_tv": 1.0,
+          "ppl": 2.339163670409034,
+          "ppl_change_span_bootstrap_pct": [
+            6.736941424705388,
+            12.325107796148457
+          ],
+          "relative_ppl_pct": 9.460514384334815,
+          "tokens": 12288,
+          "top1_agreement": 0.8999837239583334
+        },
+        "restricted": {
+          "cold_assignments": 833135,
+          "cold_union": 276232,
+          "gate_tv": 0.18675511131683986,
+          "kl": 0.10441854603944689,
+          "kl_span_bootstrap": [
+            0.0919617128131186,
+            0.11739547634896873
+          ],
+          "max_gate_tv": 1.0,
+          "ppl": 2.283676143750579,
+          "ppl_change_span_bootstrap_pct": [
+            4.136424478803013,
+            10.334587590776684
+          ],
+          "relative_ppl_pct": 6.863990982923152,
+          "tokens": 12288,
+          "top1_agreement": 0.9129231770833334
+        }
+      },
+      "native_checks": 960,
+      "positions": 12288
+    }
+  },
+  "model": "DeepSeek-V4.1",
+  "plan_sha256": "464bacdf4d054d84dc0f46a2b368620b13aba9557130c51245dd81ca29c80774",
+  "primary": "Relative teacher-forced perplexity of restricted recovery versus sorted uniform proposals separately on each corpus. Paired resampling of whole groups. Further contrasts exploratory.",
+  "recorded_runtime_sha256": "db2b74f522cf6aed9093d700d46fc6441bca79c280a9ac76abbcf9ec0e65c64c",
+  "recorded_runtime_versions": {
+    "datasets": "5.2.0",
+    "mlx": "0.32.5",
+    "omlx": "0.8.9",
+    "tokenizers": "0.23.3"
+  },
+  "runtime_mode": "recorded_runtime",
+  "scope": "Group prefixes include prompts and references. No task scoring. Reuse the archived logical roster. Fixed-input comparison uses the restricted trajectory only. Compare separate forward passes for downstream vocabulary effects."
+}

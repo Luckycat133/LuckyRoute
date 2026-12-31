@@ -1,36 +1,9 @@
-"""Deterministic Logical Cache Contract for Cross-Device Reproducible LuckyRoute.
+"""CPU model of logical admission and asynchronous readiness.
 
-Inspired by Prefetch-Steered Routing (PSR, arXiv:2610.34721) and generalized to
-400B+ NVMe-offloaded MoEs under multi-token speculative verification (nb <= 16):
-
-Problem:
-  Combining cache-aware routing (Head 1) with asynchronous NVMe prefetching
-  (Head 2 / Co-Activation Clique) normally makes logical routing decisions depend
-  on physical SSD I/O completion timing. A fast Gen5 NVMe might finish prefetching
-  expert `e` before layer L+1 executes (making `e` appear resident), while a slower
-  SSD or busy host finishes after layer L+1 (making `e` appear cold) — causing
-  non-deterministic outputs across machines and runs.
-
-Solution (`DeterministicLogicalSlotCache`):
-  Separates the **logical cache state** `R_logical[L]` (which strictly governs
-  Head 1 routing decisions and is updated ONLY by deterministic rules at layer
-  boundaries) from the **physical async staging state** `R_physical[L]` (which
-  overlaps NVMe reads in the background):
-    1. At layer L, Head 1 routes strictly against `R_logical[L]` (never inspecting
-       physical async completion flags!).
-    2. Up to `max_logical_admit` deterministic lookahead predictions from layer L-1
-       (sorted by score with deterministic tie-breaking by expert ID) are committed
-       into `R_logical[L]` under a fixed deterministic eviction rule (pure logical
-       LFU/LRU with expert-ID tie-breaking).
-    3. Any expert in `R_logical[L] \\ R_physical[L]` simply waits for its already-
-       in-flight async NVMe read to land before MatMul — affecting ONLY latency,
-       NEVER a single bit of routing or logits!
-
-Guarantee:
-  Identical `(prompt, model, policy, capacity)` produces **100% bit-identical
-  expert selections and logical eviction histories** across arbitrary SSD speeds
-  (1 GB/s USB4, 6 GB/s M2 Ultra NVMe, 14 GB/s PCIe Gen5) and arbitrary async I/O
-  jitter.
+Like Prefetch-Steered Routing (arXiv:2610.34721), decisions consult a
+logical roster. With identical demand sets, predictions and calls, changing
+fetch delays affects only simulated timing. This says nothing about
+cross-device floating-point equality, rejected drafts or changed batching.
 """
 
 from __future__ import annotations
@@ -38,12 +11,52 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Tuple
 
+import math
+
 import numpy as np
+
+
+def _is_strict_int(value: object) -> bool:
+    return isinstance(value, (int, np.integer)) and not isinstance(value, bool)
+
+
+def _is_finite_number(value: object) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float, np.integer, np.floating)):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except OverflowError:
+        return False
+
+
+def _index(value, stop, label):
+    if not _is_strict_int(value) or not 0 <= value < stop:
+        raise ValueError(f"invalid {label} index {value!r}")
+    return int(value)
+
+
+def _times(now, fetch):
+    if not _is_finite_number(now) or not _is_finite_number(fetch) or min(now, fetch) < 0:
+        raise ValueError("expected finite nonnegative times")
+    if not math.isfinite(float(now) + float(fetch)):
+        raise ValueError("completion time overflow")
+    return float(now), float(fetch)
+
+
+def _sequence(items):
+    if isinstance(items, np.ndarray):
+        return items.ndim > 0
+    return isinstance(items, Sequence) and not isinstance(items, (str, bytes))
 
 
 @dataclass(frozen=True)
 class DeterministicCacheConfig:
-    """Configuration for per-layer deterministic logical slot cache."""
+    """Configuration for per-layer deterministic logical slot cache.
+
+    Note: This CPU simulation models deterministic logical slot membership and a
+    simplified serial-fetch physical stall approximation. It does not guarantee
+    cross-device floating-point logit parity in external routers.
+    """
 
     n_layers: int
     n_experts: int
@@ -51,6 +64,40 @@ class DeterministicCacheConfig:
     max_logical_prefetch_admit: int = 3
     decay: float = 0.96
     eviction_policy: str = "lfu"  # "lfu" or "lru"
+
+    def __post_init__(self) -> None:
+        if not _is_strict_int(self.n_layers) or int(self.n_layers) <= 0:
+            raise ValueError("n_layers must be a positive integer")
+        if not _is_strict_int(self.n_experts) or int(self.n_experts) <= 0:
+            raise ValueError("n_experts must be a positive integer")
+        if not _sequence(self.capacities):
+            raise ValueError("capacities must be a sequence of integers with length equal to n_layers")
+        n_layers = int(self.n_layers)
+        n_experts = int(self.n_experts)
+        if len(self.capacities) != n_layers:
+            raise ValueError("capacities length must match n_layers")
+        normalized_caps: List[int] = []
+        for cap in self.capacities:
+            if not _is_strict_int(cap):
+                raise ValueError("capacities entries must be integers")
+            cap_int = int(cap)
+            if cap_int < 1 or cap_int > n_experts:
+                raise ValueError("capacities entries must be in [1, n_experts]")
+            normalized_caps.append(cap_int)
+        if not _is_strict_int(self.max_logical_prefetch_admit) or int(self.max_logical_prefetch_admit) < 0:
+            raise ValueError("max_logical_prefetch_admit must be a non-negative integer")
+        if not _is_finite_number(self.decay):
+            raise ValueError("decay must be a finite number")
+        decay_val = float(self.decay)
+        if decay_val <= 0.0 or decay_val > 1.0:
+            raise ValueError("decay must be in (0.0, 1.0]")
+        if self.eviction_policy not in ("lfu", "lru"):
+            raise ValueError("eviction_policy must be 'lfu' or 'lru'")
+        object.__setattr__(self, "n_layers", n_layers)
+        object.__setattr__(self, "n_experts", n_experts)
+        object.__setattr__(self, "capacities", tuple(normalized_caps))
+        object.__setattr__(self, "max_logical_prefetch_admit", int(self.max_logical_prefetch_admit))
+        object.__setattr__(self, "decay", decay_val)
 
 
 @dataclass
@@ -69,13 +116,14 @@ class DeterministicLogicalSlotCache:
     """Decouples logical residency (governs routing) from physical async SSD timing."""
 
     def __init__(self, cfg: DeterministicCacheConfig, initial_hot: Optional[Sequence[Sequence[int]]] = None):
-        assert len(cfg.capacities) == cfg.n_layers
+        if not isinstance(cfg, DeterministicCacheConfig):
+            raise TypeError("cfg must be a DeterministicCacheConfig")
         self.cfg = cfg
         self.n_layers = int(cfg.n_layers)
         self.n_experts = int(cfg.n_experts)
         self.step: int = 0
 
-        # Logical state (100% deterministic function of token history & tie-broken scores)
+        # Logical state (deterministic function of token history & tie-broken scores in this simulation)
         self.logical_resident: List[np.ndarray] = [
             np.zeros(self.n_experts, dtype=bool) for _ in range(self.n_layers)
         ]
@@ -90,17 +138,21 @@ class DeterministicLogicalSlotCache:
         ]
         self._slot_to_expert: List[List[int]] = []
 
-        # Physical async arrival timestamps (ONLY affects simulated/measured stall, NEVER routing!)
         self.physical_ready_at_ms: List[Dict[int, float]] = [{} for _ in range(self.n_layers)]
         self.stats = PhysicalOverlapStats()
 
-        for lid in range(self.n_layers):
-            cap = min(int(cfg.capacities[lid]), self.n_experts)
-            if initial_hot is not None and lid < len(initial_hot):
-                init_ids = [int(e) for e in initial_hot[lid] if 0 <= int(e) < self.n_experts][:cap]
-            else:
-                init_ids = list(range(cap))
-            # Pad deterministically if fewer than cap were provided
+        if initial_hot is None:
+            initial_hot = ()
+        if not _sequence(initial_hot) or len(initial_hot) > self.n_layers:
+            raise ValueError("expected at most one initial expert list per layer")
+        for lid, cap in enumerate(cfg.capacities):
+            ids = initial_hot[lid] if lid < len(initial_hot) else ()
+            if not _sequence(ids) or len(ids) > cap:
+                raise ValueError("initial list exceeds capacity or is invalid")
+            init_ids = [_index(i, self.n_experts, "expert") for i in ids]
+            if len(set(init_ids)) != len(init_ids):
+                raise ValueError("duplicate initial expert")
+            # Deterministically fill any remaining slots up to cap
             if len(init_ids) < cap:
                 seen = set(init_ids)
                 for e in range(self.n_experts):
@@ -118,12 +170,12 @@ class DeterministicLogicalSlotCache:
                 self.physical_ready_at_ms[lid][e] = 0.0
 
     def get_logical_mask(self, lid: int) -> np.ndarray:
-        """Return read-only logical residency mask for Head 1 routing (zero physical I/O dependency)."""
-        return self.logical_resident[lid].copy()
+        """Return a detached copy of the logical residency mask."""
+        return self.logical_resident[_index(lid, self.n_layers, "layer")].copy()
 
     def get_logical_slot_table(self, lid: int) -> np.ndarray:
         """Return int32 logical slot table (>=0 resident, -1 cold) for Metal/NumPy routers."""
-        return self.logical_slot_table[lid].copy()
+        return self.logical_slot_table[_index(lid, self.n_layers, "layer")].copy()
 
     def _pick_deterministic_victim(self, lid: int, pinned: set[int]) -> int:
         """Deterministic victim selection with strict expert-ID tie-breaking."""
@@ -180,41 +232,39 @@ class DeterministicLogicalSlotCache:
         return True
 
     def commit_deterministic_prefetch(
-        self,
-        dst_lid: int,
+        self,                dst_lid: int,
         candidate_scores: Sequence[Tuple[float, int]],
         *,
         now_ms: float = 0.0,
         ssd_fetch_ms: float = 3.0,
-        pinned: Optional[Sequence[int]] = None,
+        pinned: Optional[Iterable[int]] = None,
     ) -> List[int]:
-        """Deterministically admit up to `max_logical_prefetch_admit` cold predictions into `dst_lid`.
-
-        Tie-breaking is strictly `(-round(score, 6), expert_id)` so physical I/O timing
-        never alters which experts enter `R_logical[dst_lid]`.
-        """
-        if dst_lid < 0 or dst_lid >= self.n_layers:
-            return []
-        limit = int(self.cfg.max_logical_prefetch_admit)
-        if limit <= 0:
-            return []
-        pin_set = set(int(e) for e in (pinned or ()))
+        """Admit cold predictions in descending rounded score, then ascending ID."""
+        dst_layer = _index(dst_lid, self.n_layers, "layer")
+        now_val, fetch_val = _times(now_ms, ssd_fetch_ms)
+        limit = self.cfg.max_logical_prefetch_admit
+        pin_set = {_index(p, self.n_experts, "expert") for p in (() if pinned is None else pinned)}
+        parsed_candidates: List[Tuple[float, int]] = []
+        for pair in candidate_scores:
+            if not _sequence(pair) or len(pair) != 2 or not _is_finite_number(pair[0]):
+                raise ValueError("expected (finite score, expert ID) pairs")
+            parsed_candidates.append((float(pair[0]), _index(pair[1], self.n_experts, "expert")))
         ordered = sorted(
-            ((float(sc), int(e)) for sc, e in candidate_scores if 0 <= int(e) < self.n_experts),
+            parsed_candidates,
             key=lambda pair: (-round(pair[0], 6), pair[1]),
         )
         admitted: List[int] = []
         for _, e in ordered:
             if len(admitted) >= limit:
                 break
-            if self.logical_resident[dst_lid][e]:
+            if self.logical_resident[dst_layer][e]:
                 continue
             if self._admit_logical(
-                dst_lid,
+                dst_layer,
                 e,
                 pin_set | set(admitted),
                 is_prefetch=True,
-                ready_at_ms=now_ms + ssd_fetch_ms,
+                ready_at_ms=now_val + fetch_val,
             ):
                 admitted.append(e)
         return admitted
@@ -229,44 +279,55 @@ class DeterministicLogicalSlotCache:
     ) -> Tuple[int, float]:
         """Record routed experts at layer `lid`, updating logical cache deterministically.
 
-        Returns `(logical_misses, physical_stall_ms)`. Logical cache updates depend ONLY
-        on the sorted unique expert IDs — completely invariant to `now_ms` and `ssd_fetch_ms`.
+        Returns `(logical_misses, physical_stall_ms)` using a serial-fetch stall
+        approximation independent of sorted expert IDs. Invalid inputs raise
+        `ValueError` without mutating cache state.
         """
-        self.step += 1
-        self.logical_freq[lid] *= float(self.cfg.decay)
+        layer_id = _index(lid, self.n_layers, "layer")
+        now_val, fetch_val = _times(now_ms, ssd_fetch_ms)
+        pin_set = {_index(i, self.n_experts, "expert") for i in routed_experts}
+        if len(pin_set) > self.cfg.capacities[layer_id]:
+            raise ValueError("block demand exceeds layer capacity")
 
-        uniq = sorted(set(int(e) for e in routed_experts if 0 <= int(e) < self.n_experts))
-        pin_set = set(uniq)
-        misses = 0
-        stall_ms = 0.0
+        uniq = sorted(pin_set)
+        ready = self.physical_ready_at_ms[layer_id]
+        misses = sum(not self.logical_resident[layer_id][e] for e in uniq)
+        delay = max((ready.get(e, now_val) - now_val for e in uniq), default=0.)
+        stall_ms = max(misses * fetch_val, delay)
+        if not math.isfinite(max(now_val, self.stats.total_stall_ms) + stall_ms):
+            raise ValueError("stall accounting overflow")
+        fetched = 0
+        self.step += 1
+        self.logical_freq[layer_id] *= float(self.cfg.decay)
 
         for e in uniq:
-            if self.logical_resident[lid][e]:
+            if self.logical_resident[layer_id][e]:
                 self.stats.logical_hits += 1
-                self.logical_freq[lid][e] += 1.0
-                self.logical_last_used[lid][e] = self.step
-                ready_at = self.physical_ready_at_ms[lid].get(e, 0.0)
-                if ready_at > now_ms:
-                    wait = ready_at - now_ms
-                    stall_ms = max(stall_ms, wait)
+                self.logical_freq[layer_id][e] += 1.0
+                self.logical_last_used[layer_id][e] = self.step
+                ready_at = self.physical_ready_at_ms[layer_id].get(e, now_val)
+                if ready_at > now_val:
                     self.stats.physical_wait_stalls += 1
                 else:
                     self.stats.physical_ready_on_time += 1
             else:
-                misses += 1
                 self.stats.logical_misses += 1
-                stall_ms += float(ssd_fetch_ms)
+                fetched += 1
                 self._admit_logical(
-                    lid,
+                    layer_id,
                     e,
                     pin_set,
                     is_prefetch=False,
-                    ready_at_ms=now_ms + ssd_fetch_ms,
+                    ready_at_ms=now_val + fetched * fetch_val,
                 )
 
         self.stats.total_stall_ms += stall_ms
         return misses, stall_ms
 
     def state_digest(self) -> Tuple[Tuple[int, ...], ...]:
-        """Canonical immutable digest of logical cache across all layers for exact parity tests."""
+        """Membership-only digest of logical resident expert IDs across all layers.
+
+        Captures only sorted resident expert IDs per layer (not slot order,
+        frequencies, recency, or physical timestamps).
+        """
         return tuple(tuple(sorted(self._slot_to_expert[lid])) for lid in range(self.n_layers))

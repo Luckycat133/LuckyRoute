@@ -1,0 +1,113 @@
+{
+  "archive_sha256": "17b00d0dda150b34c15568e16eff1b4bf25e986375c3af35abe5a659b22c5c34",
+  "exact_fit_ceiling": 0.19693642854690552,
+  "full_primary": {
+    "at_original": 320261,
+    "block_increases": 19273,
+    "blocks": 40960,
+    "largest_block_rise": 5,
+    "largest_total_rise": 6,
+    "positions": 8192,
+    "reversing": 14739,
+    "reversing_both": 14739,
+    "reversing_float64": 14739,
+    "total_changes": 577293,
+    "total_increases": 18559
+  },
+  "grid_ceiling": 0.197,
+  "later": {
+    "attainable": 408952,
+    "block_increases": 14655,
+    "blocks": 30720,
+    "blocks_with_increase": 11193,
+    "exact_fit_cost": 267812,
+    "grid_cost": 267763,
+    "history_intervals": 685282,
+    "increasing_both": 11193,
+    "increasing_float64": 11193,
+    "largest_block_rise": 5,
+    "largest_total_rise": 6,
+    "mathematical_cut_bound": 4960318,
+    "original_ceiling_cost": 242735,
+    "parallel_target": 268057,
+    "rows": 245760,
+    "sha256": "c9dc3536e234457f715203c4e2a611d393d472a1e1597cb110887d95b7d6bcc2",
+    "total_changes": 438409,
+    "total_increases": 14237,
+    "witness": [
+      [
+        0.423886775970459,
+        143391
+      ],
+      [
+        0.4239002466201782,
+        143397
+      ]
+    ]
+  },
+  "parallel_ceiling": 0.2350778579711914,
+  "pilot": {
+    "attainable": 135833,
+    "block_increases": 4618,
+    "blocks": 10240,
+    "blocks_with_increase": 3546,
+    "exact_fit_cost": 85644,
+    "grid_cost": 85627,
+    "history_intervals": 223114,
+    "increasing_both": 3546,
+    "increasing_float64": 3546,
+    "largest_block_rise": 4,
+    "largest_total_rise": 5,
+    "mathematical_cut_bound": 1549264,
+    "original_ceiling_cost": 77526,
+    "parallel_target": 85644,
+    "rows": 81920,
+    "sha256": "eb8eb7ad5b0801ce7aa8dc5b634c6f7aea4561bc01dc7e88cee8301b8a547c79",
+    "total_changes": 145388,
+    "total_increases": 4568,
+    "witness": [
+      [
+        0.35923564434051514,
+        53619
+      ],
+      [
+        0.35925787687301636,
+        53624
+      ]
+    ]
+  },
+  "pilot_grid": 87,
+  "scope": "Fixed-key CPU replay. All attainable costs of the float32 sequential rule. The extra passage sample uses only the first 64 inputs per passage. No new full-model losses, measured transfers or serving results.",
+  "selected": 6,
+  "separate": {
+    "attainable": 66780,
+    "block_increases": 2083,
+    "blocks": 5120,
+    "blocks_with_increase": 1625,
+    "exact_fit_cost": 42308,
+    "grid_cost": 42298,
+    "history_intervals": 106630,
+    "increasing_both": 1625,
+    "increasing_float64": 1625,
+    "largest_block_rise": 4,
+    "largest_total_rise": 5,
+    "mathematical_cut_bound": 676435,
+    "original_ceiling_cost": 38470,
+    "parallel_target": 42355,
+    "rows": 40960,
+    "sha256": "c01cbfb6045e69271a2af53f6560b3a1180c69f1697776db58c549a52824bb9c",
+    "total_changes": 71110,
+    "total_increases": 2064,
+    "witness": [
+      [
+        0.8370003700256348,
+        4499
+      ],
+      [
+        0.8370850086212158,
+        4504
+      ]
+    ]
+  },
+  "width": 8
+}

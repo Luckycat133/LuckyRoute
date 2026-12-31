@@ -1,0 +1,63 @@
+{
+  "k": 6,
+  "precision_bits": 32,
+  "rows": [
+    {
+      "achievable": 1.0,
+      "hi_nested": 1.0,
+      "lo": 1.0,
+      "lower": "1",
+      "upper_nested": "1",
+      "width": 1
+    },
+    {
+      "achievable": 2.0,
+      "hi_nested": 2.0,
+      "lo": 2.0,
+      "lower": "2",
+      "upper_nested": "2",
+      "width": 2
+    },
+    {
+      "achievable": 4.0,
+      "hi_nested": 4.0,
+      "lo": 4.0,
+      "lower": "4",
+      "upper_nested": "4",
+      "width": 4
+    },
+    {
+      "achievable": 6.0,
+      "hi_nested": 6.0,
+      "lo": 6.0,
+      "lower": "6",
+      "upper_nested": "6",
+      "width": 6
+    },
+    {
+      "achievable": 6.520797289442271,
+      "hi_nested": 6.16227766033262,
+      "lo": 6.1622776600997895,
+      "lower": "26466781019/4294967296",
+      "upper_nested": "6616695255/1073741824",
+      "width": 7
+    },
+    {
+      "achievable": 6.769665895961225,
+      "hi_nested": 6.295422218507156,
+      "lo": 6.295422218274325,
+      "lower": "13519316271/2147483648",
+      "upper_nested": "27038632543/4294967296",
+      "width": 8
+    },
+    {
+      "achievable": 6.999162261607125,
+      "hi_nested": 6.706582156475633,
+      "lo": 6.706582156242803,
+      "lower": "28804551029/4294967296",
+      "upper_nested": "14402275515/2147483648",
+      "width": 16
+    }
+  ],
+  "scope": "Deterministic price objective. Only the lower endpoint applies as a lower bound to general inputs. No model or timing data."
+}

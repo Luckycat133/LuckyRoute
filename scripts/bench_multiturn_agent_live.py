@@ -315,7 +315,8 @@ def aggregate_session_summary(
         "mean_ttft_ms": round(sum(ttfts) / len(ttfts), 2) if ttfts else 0.0,
         "mean_mtp_tok_per_cycle": round(sum(mtps) / len(mtps), 3) if mtps else 0.0,
         "mean_moe_hit_pct": round(sum(hits) / len(hits), 2) if hits else 0.0,
-        "total_ssd_gb_read": round(ssd_mb / 1024.0, 4),
+        "total_ssd_mb_read": round(ssd_mb, 4),
+        "total_ssd_gb_read": round(ssd_mb / 1000.0, 4),
         "peak_prompt_tokens": peak_prompt,
         "swap_before_mb": before_mb,
         "swap_after_mb": after_mb,
@@ -325,7 +326,7 @@ def aggregate_session_summary(
 def format_markdown_summary(results_by_mode: Dict[str, Dict[str, Any]]) -> str:
     headers = [
         "Mode", "Wall (s)", "Comp Tok", "Eff tok/s", "Dec tok/s",
-        "TTFT (ms)", "t/cyc", "Hit %", "SSD GB", "Peak Prm", "Swap dMB",
+        "TTFT (ms)", "t/cyc", "Hit %", "Logical GB", "Peak Prm", "Swap dMB",
     ]
     lines = [
         "| " + " | ".join(headers) + " |",
@@ -334,12 +335,16 @@ def format_markdown_summary(results_by_mode: Dict[str, Dict[str, Any]]) -> str:
     for mode, payload in results_by_mode.items():
         s = payload.get("summary", {})
         swap_d = s.get("swap_delta_mb")
+        turns = payload.get("turns") or []
+        gb = (sum(float(t["ssd_mb_read"]) for t in turns) / 1000
+              if turns and all(t.get("ssd_mb_read") is not None for t in turns)
+              else s.get("total_ssd_gb_read", 0.0))
         lines.append(
             f"| `{mode}` | {s.get('total_session_wall_s', 0.0):.2f} | "
             f"{s.get('total_completion_tokens', 0)} | {s.get('effective_session_tps', 0.0):.2f} | "
             f"{s.get('mean_decode_tps', 0.0):.2f} | {s.get('mean_ttft_ms', 0.0):.1f} | "
             f"{s.get('mean_mtp_tok_per_cycle', 0.0):.2f} | {s.get('mean_moe_hit_pct', 0.0):.1f}% | "
-            f"{s.get('total_ssd_gb_read', 0.0):.4f} | {s.get('peak_prompt_tokens', 0)} | "
+            f"{gb:.4f} | {s.get('peak_prompt_tokens', 0)} | "
             f"{f'{swap_d:+.1f}' if isinstance(swap_d, (int, float)) else '-'} |"
         )
     return "\n".join(lines)

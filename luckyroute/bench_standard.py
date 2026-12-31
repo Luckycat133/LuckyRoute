@@ -33,8 +33,9 @@ from typing import Any, Dict, List, Tuple
 
 PLIST_PATH = Path(os.environ.get("OMLX_PLIST_PATH", str(Path.home() / ".omlx/local.omlx.serve.plist")))
 SERVER_LOG = Path(os.environ.get("OMLX_SERVER_LOG", str(Path.home() / ".omlx/logs/server.log")))
-ARTIFACTS_DIR = Path("/Users/Shared/projects/moe-hotroute/artifacts")
-TELEMETRY_PY = Path("/Users/Shared/projects/crouter/lib/omlx-telemetry.py")
+REPO_ROOT = Path(__file__).resolve().parents[1]
+ARTIFACTS_DIR = REPO_ROOT / "artifacts"
+TELEMETRY_PY = Path(os.environ["OMLX_TELEMETRY_PY"]) if os.environ.get("OMLX_TELEMETRY_PY") else None
 PORT = 18002
 
 MTP_RE = re.compile(
@@ -367,15 +368,16 @@ ALL_20_TASKS = PYTHON_TASKS + MATH_TASKS + JSON_TASKS
 def build_16k_codebase_prefix() -> str:
     """Assemble ~14k-16k tokens of real local Python/JS/Markdown codebase as a realistic agent system context."""
     files = [
-        Path("/Users/Shared/projects/moe-hotroute/moe_hotroute/prefetch_head.py"),
-        Path("/Users/Shared/projects/moe-hotroute/moe_hotroute/hot_router.py"),
-        Path("/Users/Shared/projects/moe-hotroute/moe_hotroute/omlx_plugin.py"),
-        Path("/Users/Shared/projects/moe-hotroute/moe_hotroute/metal_kernels.py"),
-        Path("/Users/Shared/projects/moe-hotroute/moe_hotroute/collect.py"),
-        Path("/Users/Shared/projects/moe-hotroute/moe_hotroute/solve_profiles.py"),
-        Path("/Users/Shared/projects/moe-hotroute/docs/LITERATURE_SURVEY.md"),
-        Path("/Users/Shared/projects/crouter/lib/omlx-telemetry.py"),
+        REPO_ROOT / "luckyroute" / "_dynamic_gates.py",
+        REPO_ROOT / "luckyroute" / "_online_router.py",
+        REPO_ROOT / "luckyroute" / "omlx_plugin.py",
+        REPO_ROOT / "luckyroute" / "metal_kernels.py",
+        REPO_ROOT / "luckyroute" / "_generalize_runner.py",
+        REPO_ROOT / "luckyroute" / "joint_allocator.py",
+        REPO_ROOT / "docs" / "LUCKYROUTE_METHODOLOGY_VNEXT.md",
     ]
+    if TELEMETRY_PY is not None:
+        files.append(TELEMETRY_PY)
     parts = ["Below is the full repository snapshot for our coding agent session:\n"]
     total_chars = 0
     for p in files:
@@ -423,6 +425,8 @@ def verify_task(task: Dict[str, Any], text: str) -> Tuple[bool, str]:
 
 
 def load_hw_probe():
+    if TELEMETRY_PY is None:
+        return None
     try:
         spec = importlib.util.spec_from_file_location("omlx_telemetry", str(TELEMETRY_PY))
         mod = importlib.util.module_from_spec(spec)

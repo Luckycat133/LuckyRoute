@@ -136,3 +136,150 @@ def test_check_status_autodetect_none(tmp_path: Path, monkeypatch: pytest.Monkey
     st = check_status(None)
     assert st["omlx_dir"] == str(omlx_dir.resolve())
     assert st["bridge_installed"] is False
+
+
+def test_generated_shim_routes_and_conserves_slots(tmp_path, monkeypatch):
+    """Execute the generated source using only CPU arrays and a tiny local profile."""
+    import runpy
+    import numpy as np
+
+    omlx = _make_fake_omlx(tmp_path)
+    (omlx / "patches/moe_expert_offload.py").write_text(
+        "from .moe_luckyroute import get_luckyroute_runtime, resolve_layer_capacities\n"
+    )
+    result = install_omlx_bridge(omlx)
+    assert result["bridge_ownership"] == "managed"
+    assert result["host_bridge_references"] == ["get_luckyroute_runtime", "resolve_layer_capacities"]
+    bridge = runpy.run_path(result["bridge_path"])
+    runtime = bridge["get_luckyroute_runtime"]
+    resolve = bridge["resolve_layer_capacities"]
+    model = tmp_path / "tiny"
+    local = model / "luckyroute"
+    local.mkdir(parents=True)
+    doc = {
+        "model_type": "tiny_moe", "n_layers": 3, "n_experts": 8, "topk": 2,
+        "profiles": {"active": {
+            "batch_union": True, "deltas": [1, 1, 1], "caps": [8, 5, 3],
+            "spec_anchor_scale": 1.0, "spec_pos_slope": 0, "use_head2": False,
+        }},
+    }
+    profile = local / "profiles.json"
+    profile.write_text(json.dumps(doc))
+    for flag in ("PROFILES_JSON", "HEAD2_WEIGHTS", "USE_CAPS", "ZERO_SHOT_ONLINE", "ENTROPY_GATE", "ELASTIC_K"):
+        monkeypatch.delenv(f"OMLX_HOTROUTE_{flag}", raising=False)
+    monkeypatch.setenv("OMLX_HOTROUTE_PROFILE", "active")
+    monkeypatch.setenv("OMLX_HOTROUTE_CAUSAL_UNION", "1")
+    monkeypatch.setenv("OMLX_HOTROUTE_PREFILL_BYPASS_NB", "2")
+    args = (model, "tiny-moe_text", 3, 8)
+    rt = runtime(*args)
+    assert rt.cfg.causal_batch_union and rt.cfg.prefill_bypass_threshold == 2
+    assert rt.model_type == "tiny-moe_text"
+    slots = np.array([0, 1] + [-1] * 6, np.int32)
+    rows = np.array([[1.5, 1, 1.08] + [0.1] * 5, [1.5, 1, 4] + [0.1] * 5], np.float32)
+    ids, _ = rt.route_softmax(0, rows, slots, 2)
+    assert ids.tolist() == [[0, 1], [2, 0]]
+    for fraction in (0.1, 0.48, 0.5, 0.72, 0.96):
+        caps = resolve(*args, fraction, 2)
+        assert sum(caps) == max(2, round(fraction * 8)) * 3
+        assert min(caps) >= 2 and max(caps) <= 8
+        assert caps[0] >= caps[1] >= caps[2]
+    assert resolve(*args, 0.5, 2) != [4, 4, 4]
+    monkeypatch.setenv("OMLX_HOTROUTE_USE_CAPS", "0")
+    assert resolve(*args, 0.5, 2) == [4, 4, 4]
+    monkeypatch.delenv("OMLX_HOTROUTE_USE_CAPS")
+    for wrong in ((model, "other", 3, 8), (model, args[1], 3, 7), (model, args[1], 4, 8)):
+        assert runtime(*wrong) is None
+        assert resolve(*wrong, 0.5, 2) == [4] * wrong[2]
+    doc["profiles"]["active"]["deltas"] = [1]
+    profile.write_text(json.dumps(doc))
+    assert runtime(*args) is None
+    monkeypatch.setenv("OMLX_HOTROUTE_PROFILES_JSON", str(tmp_path / "missing.json"))
+    assert runtime(*args) is None
+    monkeypatch.setenv("OMLX_HOTROUTE_PROFILE", "zero_shot_online")
+    assert runtime(*args).zero_shot_online_enabled
+    monkeypatch.setenv("OMLX_HOTROUTE_PROFILE", "off")
+    assert runtime(*args) is None
+
+
+def test_native_bridge_and_unmanaged_files_are_preserved(tmp_path):
+    omlx = _make_fake_omlx(tmp_path)
+    target = omlx / "patches/moe_luckyroute.py"
+    native = (
+        "def get_luckyroute_runtime(*args): return None\n"
+        "def resolve_layer_capacities(*args): return []\n"
+        "def effective_bias(*args): return None\n"
+    )
+    target.write_text(native)
+    for dry_run in (True, False):
+        assert install_omlx_bridge(omlx, dry_run=dry_run)["status"] == "native_preserved"
+        assert uninstall_omlx_bridge(omlx, dry_run=dry_run)["status"] == "unmanaged_preserved"
+        assert target.read_text() == native
+        assert not (omlx / ".luckyroute_backup").exists()
+
+
+def test_missing_native_helper_is_reported_without_partial_install(tmp_path):
+    omlx = _make_fake_omlx(tmp_path)
+    (omlx / "patches/qwen35_moe_router.py").write_text(
+        "from . import moe_luckyroute as alias\n"
+        "def route(*args): return alias.route_softmax(*args)\n"
+    )
+    result = install_omlx_bridge(omlx)
+    assert result["status"] == "unsupported_host_hooks"
+    assert result["unsupported_by_shim"] == ["route_softmax"]
+    assert not (omlx / "patches/moe_luckyroute.py").exists()
+    assert not (omlx / ".luckyroute_backup").exists()
+
+
+@pytest.mark.parametrize("change", ["target", "backup", "deleted", "manifest", "traversal"])
+def test_modified_installation_or_backup_cannot_overwrite_files(tmp_path, change):
+    omlx = _make_fake_omlx(tmp_path, with_existing_bridge=True)
+    result = install_omlx_bridge(omlx)
+    target = Path(result["bridge_path"])
+    directory = omlx / ".luckyroute_backup"
+    backup = directory / "patches/moe_luckyroute.py"
+    manifest = directory / "manifest.json"
+    if change == "target":
+        target.write_text("# host upgrade\n")
+    elif change == "backup":
+        backup.write_text("# changed backup\n")
+    elif change == "deleted":
+        backup.unlink()
+    elif change == "manifest":
+        manifest.write_text("{}")
+    else:
+        data = json.loads(manifest.read_text())
+        data["entries"]["patches/moe_luckyroute.py"]["backup_rel"] = "../other.py"
+        manifest.write_text(json.dumps(data))
+    before = target.read_bytes()
+    for fn in (install_omlx_bridge, uninstall_omlx_bridge):
+        with pytest.raises(ValueError):
+            fn(omlx)
+        assert target.read_bytes() == before
+        assert manifest.is_file()
+
+
+def test_uninstall_leaves_non_owned_files_and_failed_install_rolls_back(tmp_path, monkeypatch):
+    from luckyroute import omlx_installer as installer
+
+    omlx = _make_fake_omlx(tmp_path, with_existing_bridge=True)
+    target = omlx / "patches/moe_luckyroute.py"
+    before = target.read_bytes()
+    original_write = installer.atomic_write_text
+
+    def fail_shim(path, text, **kwargs):
+        if path == target.resolve():
+            raise OSError("simulated failure")
+        return original_write(path, text, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(installer, "atomic_write_text", fail_shim)
+        with pytest.raises(OSError):
+            install_omlx_bridge(omlx)
+    assert target.read_bytes() == before
+    assert check_status(omlx)["backup_exists"] is False
+    install_omlx_bridge(omlx)
+    user_file = omlx / ".luckyroute_backup/note.md"
+    user_file.write_text("preserve this")
+    uninstall_omlx_bridge(omlx)
+    assert target.read_bytes() == before
+    assert user_file.read_text() == "preserve this"

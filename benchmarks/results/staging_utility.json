@@ -1,0 +1,4648 @@
+{
+  "digests": {
+    "cut_graph": "cecef90d54f9e51fa7a12140c2706737da38bd931000e777dd1be2bd3af6dd7c",
+    "development": "be63fa28bf12fb96111adf81973b068d8ddc49233dfa0ae1cd774cfe16d837e9",
+    "replay_lookahead": "3b34bcc7a09ad25376203d513be3904beceb02ac9d835c1a9d96f275d57d7d6e",
+    "replay_staging": "1046ba2b0c6a9b2ed2260e0507b7048cdcbf40956cc2c850a16bceb85af57f8b",
+    "script": "fe82e20e38f26a7adcc95398f55cb96da8791fef89be4e021acdf4e3d3313434",
+    "staging_utility": "67d35aee94031a864e0b53d892e570213813d3e83d711944ee382f9e0874ff07"
+  },
+  "policies": {
+    "exact": {
+      "cutoff": 0.5590139031410217,
+      "fit_sha256": "4b4d2a314925aecccfc1bac88b3af5ea35f1b8fc84897879a718bbf77ad3a87a",
+      "globals": {
+        "a_audit": {
+          "covered": 23683,
+          "cutoff": 0.5590139031410217,
+          "demand": 83081,
+          "per_span": [
+            {
+              "demand": 7386,
+              "hits": 2111,
+              "projections": 2496,
+              "waste": 364
+            },
+            {
+              "demand": 7722,
+              "hits": 2230,
+              "projections": 2496,
+              "waste": 349
+            },
+            {
+              "demand": 6985,
+              "hits": 1984,
+              "projections": 2496,
+              "waste": 326
+            },
+            {
+              "demand": 6555,
+              "hits": 1723,
+              "projections": 2496,
+              "waste": 326
+            },
+            {
+              "demand": 8133,
+              "hits": 2310,
+              "projections": 2496,
+              "waste": 392
+            },
+            {
+              "demand": 7485,
+              "hits": 2248,
+              "projections": 2496,
+              "waste": 370
+            },
+            {
+              "demand": 6190,
+              "hits": 1628,
+              "projections": 2496,
+              "waste": 299
+            },
+            {
+              "demand": 6498,
+              "hits": 1977,
+              "projections": 2496,
+              "waste": 282
+            },
+            {
+              "demand": 6754,
+              "hits": 2048,
+              "projections": 2496,
+              "waste": 291
+            },
+            {
+              "demand": 7168,
+              "hits": 2137,
+              "projections": 2496,
+              "waste": 352
+            },
+            {
+              "demand": 6035,
+              "hits": 1635,
+              "projections": 2496,
+              "waste": 256
+            },
+            {
+              "demand": 6170,
+              "hits": 1652,
+              "projections": 2496,
+              "waste": 308
+            }
+          ],
+          "projections": 29952,
+          "wasted": 3915
+        },
+        "c_max_net_f050": {
+          "covered": 20895,
+          "cutoff": 0.67,
+          "demand": 83081,
+          "per_span": [
+            {
+              "demand": 7386,
+              "hits": 1915,
+              "projections": 2496,
+              "waste": 222
+            },
+            {
+              "demand": 7722,
+              "hits": 1959,
+              "projections": 2496,
+              "waste": 189
+            },
+            {
+              "demand": 6985,
+              "hits": 1704,
+              "projections": 2496,
+              "waste": 178
+            },
+            {
+              "demand": 6555,
+              "hits": 1572,
+              "projections": 2496,
+              "waste": 185
+            },
+            {
+              "demand": 8133,
+              "hits": 2021,
+              "projections": 2496,
+              "waste": 225
+            },
+            {
+              "demand": 7485,
+              "hits": 1990,
+              "projections": 2496,
+              "waste": 213
+            },
+            {
+              "demand": 6190,
+              "hits": 1452,
+              "projections": 2496,
+              "waste": 176
+            },
+            {
+              "demand": 6498,
+              "hits": 1724,
+              "projections": 2496,
+              "waste": 157
+            },
+            {
+              "demand": 6754,
+              "hits": 1769,
+              "projections": 2496,
+              "waste": 154
+            },
+            {
+              "demand": 7168,
+              "hits": 1882,
+              "projections": 2496,
+              "waste": 184
+            },
+            {
+              "demand": 6035,
+              "hits": 1443,
+              "projections": 2496,
+              "waste": 155
+            },
+            {
+              "demand": 6170,
+              "hits": 1464,
+              "projections": 2496,
+              "waste": 187
+            }
+          ],
+          "projections": 29952,
+          "wasted": 2225
+        },
+        "d_max_net_f025": {
+          "covered": 17117,
+          "cutoff": 0.79,
+          "demand": 83081,
+          "per_span": [
+            {
+              "demand": 7386,
+              "hits": 1572,
+              "projections": 2496,
+              "waste": 98
+            },
+            {
+              "demand": 7722,
+              "hits": 1621,
+              "projections": 2496,
+              "waste": 78
+            },
+            {
+              "demand": 6985,
+              "hits": 1379,
+              "projections": 2496,
+              "waste": 72
+            },
+            {
+              "demand": 6555,
+              "hits": 1295,
+              "projections": 2496,
+              "waste": 77
+            },
+            {
+              "demand": 8133,
+              "hits": 1651,
+              "projections": 2496,
+              "waste": 95
+            },
+            {
+              "demand": 7485,
+              "hits": 1678,
+              "projections": 2496,
+              "waste": 91
+            },
+            {
+              "demand": 6190,
+              "hits": 1149,
+              "projections": 2496,
+              "waste": 73
+            },
+            {
+              "demand": 6498,
+              "hits": 1402,
+              "projections": 2496,
+              "waste": 63
+            },
+            {
+              "demand": 6754,
+              "hits": 1457,
+              "projections": 2496,
+              "waste": 59
+            },
+            {
+              "demand": 7168,
+              "hits": 1580,
+              "projections": 2496,
+              "waste": 71
+            },
+            {
+              "demand": 6035,
+              "hits": 1169,
+              "projections": 2496,
+              "waste": 66
+            },
+            {
+              "demand": 6170,
+              "hits": 1164,
+              "projections": 2496,
+              "waste": 88
+            }
+          ],
+          "projections": 29952,
+          "wasted": 931
+        }
+      },
+      "records": [
+        {
+          "benefit": 25,
+          "choices": [
+            15,
+            17,
+            12,
+            6,
+            15,
+            20,
+            10,
+            20,
+            28,
+            21,
+            18,
+            27,
+            19,
+            19,
+            9,
+            9,
+            28,
+            30,
+            25,
+            15,
+            25,
+            33,
+            31,
+            27,
+            26,
+            27,
+            19,
+            28,
+            21,
+            19,
+            26,
+            24,
+            27,
+            26,
+            29,
+            32,
+            27,
+            29,
+            40
+          ],
+          "cost": 0,
+          "global_actual": 334825,
+          "global_or_off": 334825,
+          "per_span": [
+            {
+              "demand": 7386,
+              "hits": 1606,
+              "projections": 2496,
+              "waste": 100
+            },
+            {
+              "demand": 7722,
+              "hits": 1659,
+              "projections": 2496,
+              "waste": 85
+            },
+            {
+              "demand": 6985,
+              "hits": 1409,
+              "projections": 2496,
+              "waste": 75
+            },
+            {
+              "demand": 6555,
+              "hits": 1295,
+              "projections": 2496,
+              "waste": 83
+            },
+            {
+              "demand": 8133,
+              "hits": 1695,
+              "projections": 2496,
+              "waste": 100
+            },
+            {
+              "demand": 7485,
+              "hits": 1707,
+              "projections": 2496,
+              "waste": 97
+            },
+            {
+              "demand": 6190,
+              "hits": 1176,
+              "projections": 2496,
+              "waste": 80
+            },
+            {
+              "demand": 6498,
+              "hits": 1412,
+              "projections": 2496,
+              "waste": 66
+            },
+            {
+              "demand": 6754,
+              "hits": 1483,
+              "projections": 2496,
+              "waste": 56
+            },
+            {
+              "demand": 7168,
+              "hits": 1609,
+              "projections": 2496,
+              "waste": 82
+            },
+            {
+              "demand": 6035,
+              "hits": 1207,
+              "projections": 2496,
+              "waste": 64
+            },
+            {
+              "demand": 6170,
+              "hits": 1158,
+              "projections": 2496,
+              "waste": 80
+            }
+          ],
+          "test_actual": 338600,
+          "test_bound": 334000,
+          "thresholds": [
+            0.68,
+            0.7,
+            0.66,
+            0.6,
+            0.68,
+            0.73,
+            0.64,
+            0.73,
+            0.81,
+            0.74,
+            0.71,
+            0.8,
+            0.72,
+            0.72,
+            0.63,
+            0.63,
+            0.81,
+            0.83,
+            0.78,
+            0.68,
+            0.78,
+            0.86,
+            0.84,
+            0.8,
+            0.79,
+            0.8,
+            0.72,
+            0.81,
+            0.74,
+            0.72,
+            0.79,
+            0.77,
+            0.8,
+            0.79,
+            0.82,
+            0.85,
+            0.8,
+            0.82,
+            0.93
+          ],
+          "totals": {
+            "demand": 83081,
+            "hits": 17416,
+            "projections": 29952,
+            "waste": 968
+          },
+          "train_actual": 124725,
+          "train_bound": 122875
+        },
+        {
+          "benefit": 25,
+          "choices": [
+            15,
+            17,
+            12,
+            6,
+            15,
+            20,
+            10,
+            20,
+            28,
+            21,
+            18,
+            27,
+            19,
+            19,
+            0,
+            0,
+            28,
+            30,
+            25,
+            15,
+            25,
+            33,
+            31,
+            27,
+            26,
+            27,
+            19,
+            28,
+            21,
+            19,
+            26,
+            24,
+            27,
+            26,
+            29,
+            32,
+            27,
+            29,
+            40
+          ],
+          "cost": 1,
+          "global_actual": 304873,
+          "global_or_off": 304873,
+          "per_span": [
+            {
+              "demand": 7386,
+              "hits": 1601,
+              "projections": 2368,
+              "waste": 100
+            },
+            {
+              "demand": 7722,
+              "hits": 1659,
+              "projections": 2368,
+              "waste": 85
+            },
+            {
+              "demand": 6985,
+              "hits": 1406,
+              "projections": 2368,
+              "waste": 74
+            },
+            {
+              "demand": 6555,
+              "hits": 1293,
+              "projections": 2368,
+              "waste": 83
+            },
+            {
+              "demand": 8133,
+              "hits": 1693,
+              "projections": 2368,
+              "waste": 98
+            },
+            {
+              "demand": 7485,
+              "hits": 1704,
+              "projections": 2368,
+              "waste": 95
+            },
+            {
+              "demand": 6190,
+              "hits": 1174,
+              "projections": 2368,
+              "waste": 79
+            },
+            {
+              "demand": 6498,
+              "hits": 1410,
+              "projections": 2368,
+              "waste": 65
+            },
+            {
+              "demand": 6754,
+              "hits": 1482,
+              "projections": 2368,
+              "waste": 56
+            },
+            {
+              "demand": 7168,
+              "hits": 1607,
+              "projections": 2368,
+              "waste": 82
+            },
+            {
+              "demand": 6035,
+              "hits": 1207,
+              "projections": 2368,
+              "waste": 64
+            },
+            {
+              "demand": 6170,
+              "hits": 1157,
+              "projections": 2368,
+              "waste": 80
+            }
+          ],
+          "test_actual": 310309,
+          "test_bound": 305709,
+          "thresholds": [
+            0.68,
+            0.7,
+            0.66,
+            0.6,
+            0.68,
+            0.73,
+            0.64,
+            0.73,
+            0.81,
+            0.74,
+            0.71,
+            0.8,
+            0.72,
+            0.72,
+            null,
+            null,
+            0.81,
+            0.83,
+            0.78,
+            0.68,
+            0.78,
+            0.86,
+            0.84,
+            0.8,
+            0.79,
+            0.8,
+            0.72,
+            0.81,
+            0.74,
+            0.72,
+            0.79,
+            0.77,
+            0.8,
+            0.79,
+            0.82,
+            0.85,
+            0.8,
+            0.82,
+            0.93
+          ],
+          "totals": {
+            "demand": 83081,
+            "hits": 17393,
+            "projections": 28416,
+            "waste": 961
+          },
+          "train_actual": 115178,
+          "train_bound": 113328
+        },
+        {
+          "benefit": 25,
+          "choices": [
+            15,
+            0,
+            12,
+            6,
+            15,
+            20,
+            10,
+            20,
+            28,
+            21,
+            18,
+            27,
+            19,
+            19,
+            0,
+            0,
+            28,
+            30,
+            25,
+            15,
+            25,
+            33,
+            31,
+            27,
+            26,
+            27,
+            19,
+            28,
+            21,
+            19,
+            26,
+            24,
+            27,
+            26,
+            29,
+            32,
+            27,
+            29,
+            40
+          ],
+          "cost": 2,
+          "global_actual": 274921,
+          "global_or_off": 274921,
+          "per_span": [
+            {
+              "demand": 7386,
+              "hits": 1584,
+              "projections": 2304,
+              "waste": 100
+            },
+            {
+              "demand": 7722,
+              "hits": 1643,
+              "projections": 2304,
+              "waste": 85
+            },
+            {
+              "demand": 6985,
+              "hits": 1394,
+              "projections": 2304,
+              "waste": 72
+            },
+            {
+              "demand": 6555,
+              "hits": 1285,
+              "projections": 2304,
+              "waste": 82
+            },
+            {
+              "demand": 8133,
+              "hits": 1679,
+              "projections": 2304,
+              "waste": 97
+            },
+            {
+              "demand": 7485,
+              "hits": 1693,
+              "projections": 2304,
+              "waste": 93
+            },
+            {
+              "demand": 6190,
+              "hits": 1168,
+              "projections": 2304,
+              "waste": 77
+            },
+            {
+              "demand": 6498,
+              "hits": 1397,
+              "projections": 2304,
+              "waste": 64
+            },
+            {
+              "demand": 6754,
+              "hits": 1466,
+              "projections": 2304,
+              "waste": 56
+            },
+            {
+              "demand": 7168,
+              "hits": 1591,
+              "projections": 2304,
+              "waste": 82
+            },
+            {
+              "demand": 6035,
+              "hits": 1198,
+              "projections": 2304,
+              "waste": 64
+            },
+            {
+              "demand": 6170,
+              "hits": 1151,
+              "projections": 2304,
+              "waste": 80
+            }
+          ],
+          "test_actual": 280729,
+          "test_bound": 276129,
+          "thresholds": [
+            0.68,
+            null,
+            0.66,
+            0.6,
+            0.68,
+            0.73,
+            0.64,
+            0.73,
+            0.81,
+            0.74,
+            0.71,
+            0.8,
+            0.72,
+            0.72,
+            null,
+            null,
+            0.81,
+            0.83,
+            0.78,
+            0.68,
+            0.78,
+            0.86,
+            0.84,
+            0.8,
+            0.79,
+            0.8,
+            0.72,
+            0.81,
+            0.74,
+            0.72,
+            0.79,
+            0.77,
+            0.8,
+            0.79,
+            0.82,
+            0.85,
+            0.8,
+            0.82,
+            0.93
+          ],
+          "totals": {
+            "demand": 83081,
+            "hits": 17249,
+            "projections": 27648,
+            "waste": 952
+          },
+          "train_actual": 105718,
+          "train_bound": 103868
+        },
+        {
+          "benefit": 25,
+          "choices": [
+            0,
+            0,
+            12,
+            6,
+            15,
+            20,
+            0,
+            20,
+            28,
+            21,
+            18,
+            27,
+            19,
+            19,
+            0,
+            0,
+            28,
+            30,
+            25,
+            15,
+            25,
+            33,
+            31,
+            27,
+            26,
+            27,
+            19,
+            28,
+            21,
+            19,
+            26,
+            24,
+            27,
+            26,
+            29,
+            32,
+            27,
+            29,
+            40
+          ],
+          "cost": 5,
+          "global_actual": 185065,
+          "global_or_off": 185065,
+          "per_span": [
+            {
+              "demand": 7386,
+              "hits": 1567,
+              "projections": 2176,
+              "waste": 96
+            },
+            {
+              "demand": 7722,
+              "hits": 1629,
+              "projections": 2176,
+              "waste": 81
+            },
+            {
+              "demand": 6985,
+              "hits": 1377,
+              "projections": 2176,
+              "waste": 70
+            },
+            {
+              "demand": 6555,
+              "hits": 1272,
+              "projections": 2176,
+              "waste": 80
+            },
+            {
+              "demand": 8133,
+              "hits": 1661,
+              "projections": 2176,
+              "waste": 91
+            },
+            {
+              "demand": 7485,
+              "hits": 1676,
+              "projections": 2176,
+              "waste": 92
+            },
+            {
+              "demand": 6190,
+              "hits": 1155,
+              "projections": 2176,
+              "waste": 74
+            },
+            {
+              "demand": 6498,
+              "hits": 1381,
+              "projections": 2176,
+              "waste": 63
+            },
+            {
+              "demand": 6754,
+              "hits": 1445,
+              "projections": 2176,
+              "waste": 54
+            },
+            {
+              "demand": 7168,
+              "hits": 1571,
+              "projections": 2176,
+              "waste": 80
+            },
+            {
+              "demand": 6035,
+              "hits": 1180,
+              "projections": 2176,
+              "waste": 62
+            },
+            {
+              "demand": 6170,
+              "hits": 1141,
+              "projections": 2176,
+              "waste": 79
+            }
+          ],
+          "test_actual": 203615,
+          "test_bound": 199040,
+          "thresholds": [
+            null,
+            null,
+            0.66,
+            0.6,
+            0.68,
+            0.73,
+            null,
+            0.73,
+            0.81,
+            0.74,
+            0.71,
+            0.8,
+            0.72,
+            0.72,
+            null,
+            null,
+            0.81,
+            0.83,
+            0.78,
+            0.68,
+            0.78,
+            0.86,
+            0.84,
+            0.8,
+            0.79,
+            0.8,
+            0.72,
+            0.81,
+            0.74,
+            0.72,
+            0.79,
+            0.77,
+            0.8,
+            0.79,
+            0.82,
+            0.85,
+            0.8,
+            0.82,
+            0.93
+          ],
+          "totals": {
+            "demand": 83081,
+            "hits": 17055,
+            "projections": 26112,
+            "waste": 922
+          },
+          "train_actual": 78605,
+          "train_bound": 76855
+        },
+        {
+          "benefit": 25,
+          "choices": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            19,
+            0,
+            0,
+            28,
+            30,
+            0,
+            15,
+            25,
+            33,
+            31,
+            27,
+            26,
+            27,
+            19,
+            28,
+            21,
+            19,
+            26,
+            24,
+            27,
+            26,
+            29,
+            32,
+            27,
+            29,
+            40
+          ],
+          "cost": 10,
+          "global_actual": 35305,
+          "global_or_off": 35305,
+          "per_span": [
+            {
+              "demand": 7386,
+              "hits": 1282,
+              "projections": 1472,
+              "waste": 72
+            },
+            {
+              "demand": 7722,
+              "hits": 1324,
+              "projections": 1472,
+              "waste": 58
+            },
+            {
+              "demand": 6985,
+              "hits": 1128,
+              "projections": 1472,
+              "waste": 56
+            },
+            {
+              "demand": 6555,
+              "hits": 1053,
+              "projections": 1472,
+              "waste": 62
+            },
+            {
+              "demand": 8133,
+              "hits": 1375,
+              "projections": 1472,
+              "waste": 71
+            },
+            {
+              "demand": 7485,
+              "hits": 1389,
+              "projections": 1472,
+              "waste": 69
+            },
+            {
+              "demand": 6190,
+              "hits": 934,
+              "projections": 1472,
+              "waste": 52
+            },
+            {
+              "demand": 6498,
+              "hits": 1118,
+              "projections": 1472,
+              "waste": 45
+            },
+            {
+              "demand": 6754,
+              "hits": 1201,
+              "projections": 1472,
+              "waste": 38
+            },
+            {
+              "demand": 7168,
+              "hits": 1265,
+              "projections": 1472,
+              "waste": 59
+            },
+            {
+              "demand": 6035,
+              "hits": 956,
+              "projections": 1472,
+              "waste": 52
+            },
+            {
+              "demand": 6170,
+              "hits": 990,
+              "projections": 1472,
+              "waste": 70
+            }
+          ],
+          "test_actual": 103335,
+          "test_bound": 99435,
+          "thresholds": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.72,
+            null,
+            null,
+            0.81,
+            0.83,
+            null,
+            0.68,
+            0.78,
+            0.86,
+            0.84,
+            0.8,
+            0.79,
+            0.8,
+            0.72,
+            0.81,
+            0.74,
+            0.72,
+            0.79,
+            0.77,
+            0.8,
+            0.79,
+            0.82,
+            0.85,
+            0.8,
+            0.82,
+            0.93
+          ],
+          "totals": {
+            "demand": 83081,
+            "hits": 14015,
+            "projections": 17664,
+            "waste": 704
+          },
+          "train_actual": 41320,
+          "train_bound": 39945
+        },
+        {
+          "benefit": 25,
+          "choices": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            21,
+            0,
+            0,
+            0,
+            27,
+            26,
+            0,
+            0,
+            27,
+            29,
+            40
+          ],
+          "cost": 20,
+          "global_actual": -264215,
+          "global_or_off": 0,
+          "per_span": [
+            {
+              "demand": 7386,
+              "hits": 453,
+              "projections": 384,
+              "waste": 38
+            },
+            {
+              "demand": 7722,
+              "hits": 441,
+              "projections": 384,
+              "waste": 15
+            },
+            {
+              "demand": 6985,
+              "hits": 391,
+              "projections": 384,
+              "waste": 20
+            },
+            {
+              "demand": 6555,
+              "hits": 395,
+              "projections": 384,
+              "waste": 29
+            },
+            {
+              "demand": 8133,
+              "hits": 500,
+              "projections": 384,
+              "waste": 20
+            },
+            {
+              "demand": 7485,
+              "hits": 527,
+              "projections": 384,
+              "waste": 25
+            },
+            {
+              "demand": 6190,
+              "hits": 296,
+              "projections": 384,
+              "waste": 25
+            },
+            {
+              "demand": 6498,
+              "hits": 404,
+              "projections": 384,
+              "waste": 16
+            },
+            {
+              "demand": 6754,
+              "hits": 435,
+              "projections": 384,
+              "waste": 22
+            },
+            {
+              "demand": 7168,
+              "hits": 440,
+              "projections": 384,
+              "waste": 12
+            },
+            {
+              "demand": 6035,
+              "hits": 347,
+              "projections": 384,
+              "waste": 15
+            },
+            {
+              "demand": 6170,
+              "hits": 384,
+              "projections": 384,
+              "waste": 11
+            }
+          ],
+          "test_actual": 8365,
+          "test_bound": 6165,
+          "thresholds": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.74,
+            null,
+            null,
+            null,
+            0.8,
+            0.79,
+            null,
+            null,
+            0.8,
+            0.82,
+            0.93
+          ],
+          "totals": {
+            "demand": 83081,
+            "hits": 5013,
+            "projections": 4608,
+            "waste": 248
+          },
+          "train_actual": 4505,
+          "train_bound": 3805
+        },
+        {
+          "benefit": 50,
+          "choices": [
+            12,
+            17,
+            1,
+            1,
+            7,
+            20,
+            10,
+            1,
+            12,
+            12,
+            2,
+            12,
+            13,
+            3,
+            1,
+            4,
+            13,
+            13,
+            3,
+            15,
+            10,
+            15,
+            28,
+            25,
+            26,
+            19,
+            8,
+            3,
+            20,
+            19,
+            22,
+            8,
+            15,
+            13,
+            29,
+            28,
+            20,
+            22,
+            24
+          ],
+          "cost": 0,
+          "global_actual": 822250,
+          "global_or_off": 822250,
+          "per_span": [
+            {
+              "demand": 7386,
+              "hits": 1901,
+              "projections": 2496,
+              "waste": 211
+            },
+            {
+              "demand": 7722,
+              "hits": 1918,
+              "projections": 2496,
+              "waste": 182
+            },
+            {
+              "demand": 6985,
+              "hits": 1694,
+              "projections": 2496,
+              "waste": 170
+            },
+            {
+              "demand": 6555,
+              "hits": 1560,
+              "projections": 2496,
+              "waste": 170
+            },
+            {
+              "demand": 8133,
+              "hits": 1989,
+              "projections": 2496,
+              "waste": 218
+            },
+            {
+              "demand": 7485,
+              "hits": 1979,
+              "projections": 2496,
+              "waste": 218
+            },
+            {
+              "demand": 6190,
+              "hits": 1431,
+              "projections": 2496,
+              "waste": 168
+            },
+            {
+              "demand": 6498,
+              "hits": 1689,
+              "projections": 2496,
+              "waste": 142
+            },
+            {
+              "demand": 6754,
+              "hits": 1736,
+              "projections": 2496,
+              "waste": 140
+            },
+            {
+              "demand": 7168,
+              "hits": 1871,
+              "projections": 2496,
+              "waste": 183
+            },
+            {
+              "demand": 6035,
+              "hits": 1429,
+              "projections": 2496,
+              "waste": 135
+            },
+            {
+              "demand": 6170,
+              "hits": 1437,
+              "projections": 2496,
+              "waste": 158
+            }
+          ],
+          "test_actual": 822200,
+          "test_bound": 809400,
+          "thresholds": [
+            0.66,
+            0.7,
+            0.5590139031410217,
+            0.5590139031410217,
+            0.61,
+            0.73,
+            0.64,
+            0.5590139031410217,
+            0.66,
+            0.66,
+            0.56,
+            0.66,
+            0.6666666666666666,
+            0.57,
+            0.5590139031410217,
+            0.58,
+            0.6666666666666666,
+            0.6666666666666666,
+            0.57,
+            0.68,
+            0.64,
+            0.68,
+            0.81,
+            0.78,
+            0.79,
+            0.72,
+            0.62,
+            0.57,
+            0.73,
+            0.72,
+            0.75,
+            0.62,
+            0.68,
+            0.6666666666666666,
+            0.82,
+            0.81,
+            0.73,
+            0.75,
+            0.77
+          ],
+          "totals": {
+            "demand": 83081,
+            "hits": 20634,
+            "projections": 29952,
+            "waste": 2095
+          },
+          "train_actual": 292950,
+          "train_bound": 288050
+        },
+        {
+          "benefit": 50,
+          "choices": [
+            12,
+            17,
+            1,
+            1,
+            7,
+            20,
+            10,
+            1,
+            12,
+            12,
+            2,
+            12,
+            13,
+            3,
+            0,
+            0,
+            13,
+            13,
+            3,
+            15,
+            10,
+            15,
+            28,
+            25,
+            26,
+            19,
+            8,
+            3,
+            20,
+            19,
+            22,
+            8,
+            15,
+            13,
+            29,
+            28,
+            20,
+            22,
+            24
+          ],
+          "cost": 1,
+          "global_actual": 792298,
+          "global_or_off": 792298,
+          "per_span": [
+            {
+              "demand": 7386,
+              "hits": 1892,
+              "projections": 2368,
+              "waste": 211
+            },
+            {
+              "demand": 7722,
+              "hits": 1916,
+              "projections": 2368,
+              "waste": 182
+            },
+            {
+              "demand": 6985,
+              "hits": 1689,
+              "projections": 2368,
+              "waste": 168
+            },
+            {
+              "demand": 6555,
+              "hits": 1556,
+              "projections": 2368,
+              "waste": 169
+            },
+            {
+              "demand": 8133,
+              "hits": 1984,
+              "projections": 2368,
+              "waste": 215
+            },
+            {
+              "demand": 7485,
+              "hits": 1973,
+              "projections": 2368,
+              "waste": 214
+            },
+            {
+              "demand": 6190,
+              "hits": 1427,
+              "projections": 2368,
+              "waste": 164
+            },
+            {
+              "demand": 6498,
+              "hits": 1685,
+              "projections": 2368,
+              "waste": 139
+            },
+            {
+              "demand": 6754,
+              "hits": 1732,
+              "projections": 2368,
+              "waste": 138
+            },
+            {
+              "demand": 7168,
+              "hits": 1866,
+              "projections": 2368,
+              "waste": 182
+            },
+            {
+              "demand": 6035,
+              "hits": 1426,
+              "projections": 2368,
+              "waste": 131
+            },
+            {
+              "demand": 6170,
+              "hits": 1434,
+              "projections": 2368,
+              "waste": 158
+            }
+          ],
+          "test_actual": 793484,
+          "test_bound": 780684,
+          "thresholds": [
+            0.66,
+            0.7,
+            0.5590139031410217,
+            0.5590139031410217,
+            0.61,
+            0.73,
+            0.64,
+            0.5590139031410217,
+            0.66,
+            0.66,
+            0.56,
+            0.66,
+            0.6666666666666666,
+            0.57,
+            null,
+            null,
+            0.6666666666666666,
+            0.6666666666666666,
+            0.57,
+            0.68,
+            0.64,
+            0.68,
+            0.81,
+            0.78,
+            0.79,
+            0.72,
+            0.62,
+            0.57,
+            0.73,
+            0.72,
+            0.75,
+            0.62,
+            0.68,
+            0.6666666666666666,
+            0.82,
+            0.81,
+            0.73,
+            0.75,
+            0.77
+          ],
+          "totals": {
+            "demand": 83081,
+            "hits": 20580,
+            "projections": 28416,
+            "waste": 2071
+          },
+          "train_actual": 283228,
+          "train_bound": 278328
+        },
+        {
+          "benefit": 50,
+          "choices": [
+            12,
+            17,
+            1,
+            1,
+            7,
+            20,
+            10,
+            1,
+            12,
+            12,
+            2,
+            12,
+            13,
+            3,
+            0,
+            0,
+            13,
+            13,
+            3,
+            15,
+            10,
+            15,
+            28,
+            25,
+            26,
+            19,
+            8,
+            3,
+            20,
+            19,
+            22,
+            8,
+            15,
+            13,
+            29,
+            28,
+            20,
+            22,
+            24
+          ],
+          "cost": 2,
+          "global_actual": 762346,
+          "global_or_off": 762346,
+          "per_span": [
+            {
+              "demand": 7386,
+              "hits": 1892,
+              "projections": 2368,
+              "waste": 211
+            },
+            {
+              "demand": 7722,
+              "hits": 1916,
+              "projections": 2368,
+              "waste": 182
+            },
+            {
+              "demand": 6985,
+              "hits": 1689,
+              "projections": 2368,
+              "waste": 168
+            },
+            {
+              "demand": 6555,
+              "hits": 1556,
+              "projections": 2368,
+              "waste": 169
+            },
+            {
+              "demand": 8133,
+              "hits": 1984,
+              "projections": 2368,
+              "waste": 215
+            },
+            {
+              "demand": 7485,
+              "hits": 1973,
+              "projections": 2368,
+              "waste": 214
+            },
+            {
+              "demand": 6190,
+              "hits": 1427,
+              "projections": 2368,
+              "waste": 164
+            },
+            {
+              "demand": 6498,
+              "hits": 1685,
+              "projections": 2368,
+              "waste": 139
+            },
+            {
+              "demand": 6754,
+              "hits": 1732,
+              "projections": 2368,
+              "waste": 138
+            },
+            {
+              "demand": 7168,
+              "hits": 1866,
+              "projections": 2368,
+              "waste": 182
+            },
+            {
+              "demand": 6035,
+              "hits": 1426,
+              "projections": 2368,
+              "waste": 131
+            },
+            {
+              "demand": 6170,
+              "hits": 1434,
+              "projections": 2368,
+              "waste": 158
+            }
+          ],
+          "test_actual": 765068,
+          "test_bound": 752268,
+          "thresholds": [
+            0.66,
+            0.7,
+            0.5590139031410217,
+            0.5590139031410217,
+            0.61,
+            0.73,
+            0.64,
+            0.5590139031410217,
+            0.66,
+            0.66,
+            0.56,
+            0.66,
+            0.6666666666666666,
+            0.57,
+            null,
+            null,
+            0.6666666666666666,
+            0.6666666666666666,
+            0.57,
+            0.68,
+            0.64,
+            0.68,
+            0.81,
+            0.78,
+            0.79,
+            0.72,
+            0.62,
+            0.57,
+            0.73,
+            0.72,
+            0.75,
+            0.62,
+            0.68,
+            0.6666666666666666,
+            0.82,
+            0.81,
+            0.73,
+            0.75,
+            0.77
+          ],
+          "totals": {
+            "demand": 83081,
+            "hits": 20580,
+            "projections": 28416,
+            "waste": 2071
+          },
+          "train_actual": 273756,
+          "train_bound": 268856
+        },
+        {
+          "benefit": 50,
+          "choices": [
+            12,
+            17,
+            1,
+            1,
+            7,
+            20,
+            10,
+            1,
+            12,
+            12,
+            2,
+            12,
+            13,
+            3,
+            0,
+            0,
+            13,
+            13,
+            3,
+            15,
+            10,
+            15,
+            28,
+            25,
+            26,
+            19,
+            8,
+            3,
+            20,
+            19,
+            22,
+            8,
+            15,
+            13,
+            29,
+            28,
+            20,
+            22,
+            24
+          ],
+          "cost": 5,
+          "global_actual": 672490,
+          "global_or_off": 672490,
+          "per_span": [
+            {
+              "demand": 7386,
+              "hits": 1892,
+              "projections": 2368,
+              "waste": 211
+            },
+            {
+              "demand": 7722,
+              "hits": 1916,
+              "projections": 2368,
+              "waste": 182
+            },
+            {
+              "demand": 6985,
+              "hits": 1689,
+              "projections": 2368,
+              "waste": 168
+            },
+            {
+              "demand": 6555,
+              "hits": 1556,
+              "projections": 2368,
+              "waste": 169
+            },
+            {
+              "demand": 8133,
+              "hits": 1984,
+              "projections": 2368,
+              "waste": 215
+            },
+            {
+              "demand": 7485,
+              "hits": 1973,
+              "projections": 2368,
+              "waste": 214
+            },
+            {
+              "demand": 6190,
+              "hits": 1427,
+              "projections": 2368,
+              "waste": 164
+            },
+            {
+              "demand": 6498,
+              "hits": 1685,
+              "projections": 2368,
+              "waste": 139
+            },
+            {
+              "demand": 6754,
+              "hits": 1732,
+              "projections": 2368,
+              "waste": 138
+            },
+            {
+              "demand": 7168,
+              "hits": 1866,
+              "projections": 2368,
+              "waste": 182
+            },
+            {
+              "demand": 6035,
+              "hits": 1426,
+              "projections": 2368,
+              "waste": 131
+            },
+            {
+              "demand": 6170,
+              "hits": 1434,
+              "projections": 2368,
+              "waste": 158
+            }
+          ],
+          "test_actual": 679820,
+          "test_bound": 667020,
+          "thresholds": [
+            0.66,
+            0.7,
+            0.5590139031410217,
+            0.5590139031410217,
+            0.61,
+            0.73,
+            0.64,
+            0.5590139031410217,
+            0.66,
+            0.66,
+            0.56,
+            0.66,
+            0.6666666666666666,
+            0.57,
+            null,
+            null,
+            0.6666666666666666,
+            0.6666666666666666,
+            0.57,
+            0.68,
+            0.64,
+            0.68,
+            0.81,
+            0.78,
+            0.79,
+            0.72,
+            0.62,
+            0.57,
+            0.73,
+            0.72,
+            0.75,
+            0.62,
+            0.68,
+            0.6666666666666666,
+            0.82,
+            0.81,
+            0.73,
+            0.75,
+            0.77
+          ],
+          "totals": {
+            "demand": 83081,
+            "hits": 20580,
+            "projections": 28416,
+            "waste": 2071
+          },
+          "train_actual": 245340,
+          "train_bound": 240440
+        },
+        {
+          "benefit": 50,
+          "choices": [
+            0,
+            0,
+            1,
+            1,
+            7,
+            20,
+            10,
+            1,
+            12,
+            12,
+            2,
+            12,
+            13,
+            3,
+            0,
+            0,
+            13,
+            13,
+            3,
+            15,
+            10,
+            15,
+            28,
+            25,
+            26,
+            19,
+            8,
+            3,
+            20,
+            19,
+            22,
+            8,
+            15,
+            13,
+            29,
+            28,
+            20,
+            22,
+            24
+          ],
+          "cost": 10,
+          "global_actual": 522730,
+          "global_or_off": 522730,
+          "per_span": [
+            {
+              "demand": 7386,
+              "hits": 1868,
+              "projections": 2240,
+              "waste": 209
+            },
+            {
+              "demand": 7722,
+              "hits": 1897,
+              "projections": 2240,
+              "waste": 182
+            },
+            {
+              "demand": 6985,
+              "hits": 1670,
+              "projections": 2240,
+              "waste": 166
+            },
+            {
+              "demand": 6555,
+              "hits": 1544,
+              "projections": 2240,
+              "waste": 167
+            },
+            {
+              "demand": 8133,
+              "hits": 1966,
+              "projections": 2240,
+              "waste": 212
+            },
+            {
+              "demand": 7485,
+              "hits": 1956,
+              "projections": 2240,
+              "waste": 212
+            },
+            {
+              "demand": 6190,
+              "hits": 1415,
+              "projections": 2240,
+              "waste": 160
+            },
+            {
+              "demand": 6498,
+              "hits": 1666,
+              "projections": 2240,
+              "waste": 138
+            },
+            {
+              "demand": 6754,
+              "hits": 1713,
+              "projections": 2240,
+              "waste": 138
+            },
+            {
+              "demand": 7168,
+              "hits": 1842,
+              "projections": 2240,
+              "waste": 182
+            },
+            {
+              "demand": 6035,
+              "hits": 1414,
+              "projections": 2240,
+              "waste": 131
+            },
+            {
+              "demand": 6170,
+              "hits": 1425,
+              "projections": 2240,
+              "waste": 158
+            }
+          ],
+          "test_actual": 544500,
+          "test_bound": 531800,
+          "thresholds": [
+            null,
+            null,
+            0.5590139031410217,
+            0.5590139031410217,
+            0.61,
+            0.73,
+            0.64,
+            0.5590139031410217,
+            0.66,
+            0.66,
+            0.56,
+            0.66,
+            0.6666666666666666,
+            0.57,
+            null,
+            null,
+            0.6666666666666666,
+            0.6666666666666666,
+            0.57,
+            0.68,
+            0.64,
+            0.68,
+            0.81,
+            0.78,
+            0.79,
+            0.72,
+            0.62,
+            0.57,
+            0.73,
+            0.72,
+            0.75,
+            0.62,
+            0.68,
+            0.6666666666666666,
+            0.82,
+            0.81,
+            0.73,
+            0.75,
+            0.77
+          ],
+          "totals": {
+            "demand": 83081,
+            "hits": 20376,
+            "projections": 26880,
+            "waste": 2055
+          },
+          "train_actual": 200150,
+          "train_bound": 195250
+        },
+        {
+          "benefit": 50,
+          "choices": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            2,
+            12,
+            13,
+            3,
+            0,
+            0,
+            13,
+            13,
+            0,
+            15,
+            10,
+            15,
+            28,
+            25,
+            26,
+            19,
+            8,
+            3,
+            20,
+            19,
+            22,
+            8,
+            15,
+            13,
+            29,
+            28,
+            20,
+            22,
+            24
+          ],
+          "cost": 20,
+          "global_actual": 223210,
+          "global_or_off": 223210,
+          "per_span": [
+            {
+              "demand": 7386,
+              "hits": 1657,
+              "projections": 1728,
+              "waste": 172
+            },
+            {
+              "demand": 7722,
+              "hits": 1685,
+              "projections": 1728,
+              "waste": 149
+            },
+            {
+              "demand": 6985,
+              "hits": 1487,
+              "projections": 1728,
+              "waste": 135
+            },
+            {
+              "demand": 6555,
+              "hits": 1382,
+              "projections": 1728,
+              "waste": 136
+            },
+            {
+              "demand": 8133,
+              "hits": 1758,
+              "projections": 1728,
+              "waste": 166
+            },
+            {
+              "demand": 7485,
+              "hits": 1767,
+              "projections": 1728,
+              "waste": 177
+            },
+            {
+              "demand": 6190,
+              "hits": 1252,
+              "projections": 1728,
+              "waste": 123
+            },
+            {
+              "demand": 6498,
+              "hits": 1469,
+              "projections": 1728,
+              "waste": 118
+            },
+            {
+              "demand": 6754,
+              "hits": 1527,
+              "projections": 1728,
+              "waste": 108
+            },
+            {
+              "demand": 7168,
+              "hits": 1618,
+              "projections": 1728,
+              "waste": 149
+            },
+            {
+              "demand": 6035,
+              "hits": 1239,
+              "projections": 1728,
+              "waste": 113
+            },
+            {
+              "demand": 6170,
+              "hits": 1312,
+              "projections": 1728,
+              "waste": 144
+            }
+          ],
+          "test_actual": 323930,
+          "test_bound": 311580,
+          "thresholds": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.5590139031410217,
+            null,
+            null,
+            0.56,
+            0.66,
+            0.6666666666666666,
+            0.57,
+            null,
+            null,
+            0.6666666666666666,
+            0.6666666666666666,
+            null,
+            0.68,
+            0.64,
+            0.68,
+            0.81,
+            0.78,
+            0.79,
+            0.72,
+            0.62,
+            0.57,
+            0.73,
+            0.72,
+            0.75,
+            0.62,
+            0.68,
+            0.6666666666666666,
+            0.82,
+            0.81,
+            0.73,
+            0.75,
+            0.77
+          ],
+          "totals": {
+            "demand": 83081,
+            "hits": 18153,
+            "projections": 20736,
+            "waste": 1690
+          },
+          "train_actual": 118510,
+          "train_bound": 113910
+        }
+      ]
+    },
+    "mass_guard": {
+      "cutoff": 0.5849536061286926,
+      "fit_sha256": "d5652a003f6e0edc3691d64b85a405ae7a342cd3ebd14c6bc43bdd462ff3aafe",
+      "globals": {
+        "a_audit": {
+          "covered": 18025,
+          "cutoff": 0.5849536061286926,
+          "demand": 63261,
+          "per_span": [
+            {
+              "demand": 5646,
+              "hits": 1516,
+              "projections": 2496,
+              "waste": 279
+            },
+            {
+              "demand": 6150,
+              "hits": 1847,
+              "projections": 2496,
+              "waste": 286
+            },
+            {
+              "demand": 4919,
+              "hits": 1367,
+              "projections": 2496,
+              "waste": 239
+            },
+            {
+              "demand": 4653,
+              "hits": 1299,
+              "projections": 2496,
+              "waste": 232
+            },
+            {
+              "demand": 6144,
+              "hits": 1805,
+              "projections": 2496,
+              "waste": 293
+            },
+            {
+              "demand": 6009,
+              "hits": 1807,
+              "projections": 2496,
+              "waste": 297
+            },
+            {
+              "demand": 4569,
+              "hits": 1228,
+              "projections": 2496,
+              "waste": 225
+            },
+            {
+              "demand": 4985,
+              "hits": 1447,
+              "projections": 2496,
+              "waste": 248
+            },
+            {
+              "demand": 5300,
+              "hits": 1648,
+              "projections": 2496,
+              "waste": 263
+            },
+            {
+              "demand": 5852,
+              "hits": 1778,
+              "projections": 2496,
+              "waste": 292
+            },
+            {
+              "demand": 4675,
+              "hits": 1246,
+              "projections": 2496,
+              "waste": 226
+            },
+            {
+              "demand": 4359,
+              "hits": 1037,
+              "projections": 2496,
+              "waste": 217
+            }
+          ],
+          "projections": 29952,
+          "wasted": 3097
+        },
+        "c_max_net_f050": {
+          "covered": 17421,
+          "cutoff": 0.65,
+          "demand": 63261,
+          "per_span": [
+            {
+              "demand": 5646,
+              "hits": 1494,
+              "projections": 2496,
+              "waste": 196
+            },
+            {
+              "demand": 6150,
+              "hits": 1719,
+              "projections": 2496,
+              "waste": 189
+            },
+            {
+              "demand": 4919,
+              "hits": 1412,
+              "projections": 2496,
+              "waste": 205
+            },
+            {
+              "demand": 4653,
+              "hits": 1316,
+              "projections": 2496,
+              "waste": 200
+            },
+            {
+              "demand": 6144,
+              "hits": 1670,
+              "projections": 2496,
+              "waste": 208
+            },
+            {
+              "demand": 6009,
+              "hits": 1741,
+              "projections": 2496,
+              "waste": 225
+            },
+            {
+              "demand": 4569,
+              "hits": 1226,
+              "projections": 2496,
+              "waste": 175
+            },
+            {
+              "demand": 4985,
+              "hits": 1394,
+              "projections": 2496,
+              "waste": 218
+            },
+            {
+              "demand": 5300,
+              "hits": 1536,
+              "projections": 2496,
+              "waste": 193
+            },
+            {
+              "demand": 5852,
+              "hits": 1647,
+              "projections": 2496,
+              "waste": 207
+            },
+            {
+              "demand": 4675,
+              "hits": 1149,
+              "projections": 2496,
+              "waste": 150
+            },
+            {
+              "demand": 4359,
+              "hits": 1117,
+              "projections": 2496,
+              "waste": 199
+            }
+          ],
+          "projections": 29952,
+          "wasted": 2365
+        },
+        "d_max_net_f025": {
+          "covered": 14352,
+          "cutoff": 0.76,
+          "demand": 63261,
+          "per_span": [
+            {
+              "demand": 5646,
+              "hits": 1239,
+              "projections": 2496,
+              "waste": 96
+            },
+            {
+              "demand": 6150,
+              "hits": 1425,
+              "projections": 2496,
+              "waste": 93
+            },
+            {
+              "demand": 4919,
+              "hits": 1156,
+              "projections": 2496,
+              "waste": 107
+            },
+            {
+              "demand": 4653,
+              "hits": 1075,
+              "projections": 2496,
+              "waste": 96
+            },
+            {
+              "demand": 6144,
+              "hits": 1362,
+              "projections": 2496,
+              "waste": 104
+            },
+            {
+              "demand": 6009,
+              "hits": 1451,
+              "projections": 2496,
+              "waste": 108
+            },
+            {
+              "demand": 4569,
+              "hits": 974,
+              "projections": 2496,
+              "waste": 78
+            },
+            {
+              "demand": 4985,
+              "hits": 1158,
+              "projections": 2496,
+              "waste": 97
+            },
+            {
+              "demand": 5300,
+              "hits": 1289,
+              "projections": 2496,
+              "waste": 95
+            },
+            {
+              "demand": 5852,
+              "hits": 1357,
+              "projections": 2496,
+              "waste": 103
+            },
+            {
+              "demand": 4675,
+              "hits": 962,
+              "projections": 2496,
+              "waste": 77
+            },
+            {
+              "demand": 4359,
+              "hits": 904,
+              "projections": 2496,
+              "waste": 110
+            }
+          ],
+          "projections": 29952,
+          "wasted": 1164
+        }
+      },
+      "records": [
+        {
+          "benefit": 25,
+          "choices": [
+            18,
+            15,
+            7,
+            4,
+            22,
+            3,
+            8,
+            24,
+            8,
+            16,
+            16,
+            16,
+            18,
+            16,
+            1,
+            6,
+            18,
+            18,
+            22,
+            12,
+            24,
+            27,
+            19,
+            24,
+            24,
+            20,
+            13,
+            27,
+            27,
+            27,
+            25,
+            23,
+            22,
+            31,
+            22,
+            26,
+            28,
+            22,
+            34
+          ],
+          "cost": 0,
+          "global_actual": 242400,
+          "global_or_off": 242400,
+          "per_span": [
+            {
+              "demand": 5646,
+              "hits": 1201,
+              "projections": 2496,
+              "waste": 80
+            },
+            {
+              "demand": 6150,
+              "hits": 1398,
+              "projections": 2496,
+              "waste": 91
+            },
+            {
+              "demand": 4919,
+              "hits": 1119,
+              "projections": 2496,
+              "waste": 94
+            },
+            {
+              "demand": 4653,
+              "hits": 1026,
+              "projections": 2496,
+              "waste": 71
+            },
+            {
+              "demand": 6144,
+              "hits": 1311,
+              "projections": 2496,
+              "waste": 82
+            },
+            {
+              "demand": 6009,
+              "hits": 1380,
+              "projections": 2496,
+              "waste": 99
+            },
+            {
+              "demand": 4569,
+              "hits": 937,
+              "projections": 2496,
+              "waste": 82
+            },
+            {
+              "demand": 4985,
+              "hits": 1105,
+              "projections": 2496,
+              "waste": 94
+            },
+            {
+              "demand": 5300,
+              "hits": 1234,
+              "projections": 2496,
+              "waste": 78
+            },
+            {
+              "demand": 5852,
+              "hits": 1326,
+              "projections": 2496,
+              "waste": 84
+            },
+            {
+              "demand": 4675,
+              "hits": 949,
+              "projections": 2496,
+              "waste": 71
+            },
+            {
+              "demand": 4359,
+              "hits": 842,
+              "projections": 2496,
+              "waste": 87
+            }
+          ],
+          "test_actual": 244400,
+          "test_bound": 230075,
+          "thresholds": [
+            0.74,
+            0.71,
+            0.64,
+            0.61,
+            0.78,
+            0.6,
+            0.65,
+            0.8,
+            0.65,
+            0.72,
+            0.72,
+            0.72,
+            0.74,
+            0.72,
+            0.5849536061286926,
+            0.63,
+            0.74,
+            0.74,
+            0.78,
+            0.68,
+            0.8,
+            0.83,
+            0.75,
+            0.8,
+            0.8,
+            0.76,
+            0.69,
+            0.83,
+            0.83,
+            0.83,
+            0.81,
+            0.79,
+            0.78,
+            0.87,
+            0.78,
+            0.82,
+            0.84,
+            0.78,
+            0.9
+          ],
+          "totals": {
+            "demand": 63261,
+            "hits": 13828,
+            "projections": 29952,
+            "waste": 1013
+          },
+          "train_actual": 97375,
+          "train_bound": 95400
+        },
+        {
+          "benefit": 25,
+          "choices": [
+            18,
+            15,
+            7,
+            4,
+            22,
+            3,
+            8,
+            24,
+            8,
+            16,
+            16,
+            16,
+            18,
+            16,
+            0,
+            0,
+            18,
+            18,
+            22,
+            12,
+            24,
+            27,
+            19,
+            24,
+            24,
+            20,
+            13,
+            27,
+            27,
+            27,
+            25,
+            23,
+            22,
+            31,
+            22,
+            26,
+            28,
+            22,
+            34
+          ],
+          "cost": 1,
+          "global_actual": 212448,
+          "global_or_off": 212448,
+          "per_span": [
+            {
+              "demand": 5646,
+              "hits": 1200,
+              "projections": 2368,
+              "waste": 79
+            },
+            {
+              "demand": 6150,
+              "hits": 1398,
+              "projections": 2368,
+              "waste": 91
+            },
+            {
+              "demand": 4919,
+              "hits": 1119,
+              "projections": 2368,
+              "waste": 93
+            },
+            {
+              "demand": 4653,
+              "hits": 1026,
+              "projections": 2368,
+              "waste": 69
+            },
+            {
+              "demand": 6144,
+              "hits": 1311,
+              "projections": 2368,
+              "waste": 81
+            },
+            {
+              "demand": 6009,
+              "hits": 1379,
+              "projections": 2368,
+              "waste": 98
+            },
+            {
+              "demand": 4569,
+              "hits": 936,
+              "projections": 2368,
+              "waste": 82
+            },
+            {
+              "demand": 4985,
+              "hits": 1104,
+              "projections": 2368,
+              "waste": 92
+            },
+            {
+              "demand": 5300,
+              "hits": 1232,
+              "projections": 2368,
+              "waste": 77
+            },
+            {
+              "demand": 5852,
+              "hits": 1324,
+              "projections": 2368,
+              "waste": 83
+            },
+            {
+              "demand": 4675,
+              "hits": 948,
+              "projections": 2368,
+              "waste": 68
+            },
+            {
+              "demand": 4359,
+              "hits": 842,
+              "projections": 2368,
+              "waste": 87
+            }
+          ],
+          "test_actual": 217059,
+          "test_bound": 202734,
+          "thresholds": [
+            0.74,
+            0.71,
+            0.64,
+            0.61,
+            0.78,
+            0.6,
+            0.65,
+            0.8,
+            0.65,
+            0.72,
+            0.72,
+            0.72,
+            0.74,
+            0.72,
+            null,
+            null,
+            0.74,
+            0.74,
+            0.78,
+            0.68,
+            0.8,
+            0.83,
+            0.75,
+            0.8,
+            0.8,
+            0.76,
+            0.69,
+            0.83,
+            0.83,
+            0.83,
+            0.81,
+            0.79,
+            0.78,
+            0.87,
+            0.78,
+            0.82,
+            0.84,
+            0.78,
+            0.9
+          ],
+          "totals": {
+            "demand": 63261,
+            "hits": 13819,
+            "projections": 28416,
+            "waste": 1000
+          },
+          "train_actual": 87678,
+          "train_bound": 85703
+        },
+        {
+          "benefit": 25,
+          "choices": [
+            0,
+            15,
+            7,
+            4,
+            22,
+            3,
+            8,
+            24,
+            8,
+            16,
+            16,
+            16,
+            18,
+            16,
+            0,
+            0,
+            18,
+            18,
+            22,
+            12,
+            24,
+            27,
+            19,
+            24,
+            24,
+            20,
+            13,
+            27,
+            27,
+            27,
+            25,
+            23,
+            22,
+            31,
+            22,
+            26,
+            28,
+            22,
+            34
+          ],
+          "cost": 2,
+          "global_actual": 182496,
+          "global_or_off": 182496,
+          "per_span": [
+            {
+              "demand": 5646,
+              "hits": 1198,
+              "projections": 2304,
+              "waste": 78
+            },
+            {
+              "demand": 6150,
+              "hits": 1395,
+              "projections": 2304,
+              "waste": 91
+            },
+            {
+              "demand": 4919,
+              "hits": 1115,
+              "projections": 2304,
+              "waste": 93
+            },
+            {
+              "demand": 4653,
+              "hits": 1022,
+              "projections": 2304,
+              "waste": 69
+            },
+            {
+              "demand": 6144,
+              "hits": 1310,
+              "projections": 2304,
+              "waste": 81
+            },
+            {
+              "demand": 6009,
+              "hits": 1375,
+              "projections": 2304,
+              "waste": 98
+            },
+            {
+              "demand": 4569,
+              "hits": 936,
+              "projections": 2304,
+              "waste": 81
+            },
+            {
+              "demand": 4985,
+              "hits": 1103,
+              "projections": 2304,
+              "waste": 92
+            },
+            {
+              "demand": 5300,
+              "hits": 1229,
+              "projections": 2304,
+              "waste": 77
+            },
+            {
+              "demand": 5852,
+              "hits": 1321,
+              "projections": 2304,
+              "waste": 83
+            },
+            {
+              "demand": 4675,
+              "hits": 947,
+              "projections": 2304,
+              "waste": 68
+            },
+            {
+              "demand": 4359,
+              "hits": 842,
+              "projections": 2304,
+              "waste": 87
+            }
+          ],
+          "test_actual": 189729,
+          "test_bound": 175404,
+          "thresholds": [
+            null,
+            0.71,
+            0.64,
+            0.61,
+            0.78,
+            0.6,
+            0.65,
+            0.8,
+            0.65,
+            0.72,
+            0.72,
+            0.72,
+            0.74,
+            0.72,
+            null,
+            null,
+            0.74,
+            0.74,
+            0.78,
+            0.68,
+            0.8,
+            0.83,
+            0.75,
+            0.8,
+            0.8,
+            0.76,
+            0.69,
+            0.83,
+            0.83,
+            0.83,
+            0.81,
+            0.79,
+            0.78,
+            0.87,
+            0.78,
+            0.82,
+            0.84,
+            0.78,
+            0.9
+          ],
+          "totals": {
+            "demand": 63261,
+            "hits": 13793,
+            "projections": 27648,
+            "waste": 998
+          },
+          "train_actual": 78393,
+          "train_bound": 76418
+        },
+        {
+          "benefit": 25,
+          "choices": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            24,
+            8,
+            16,
+            16,
+            16,
+            18,
+            16,
+            0,
+            0,
+            18,
+            18,
+            22,
+            12,
+            24,
+            27,
+            19,
+            24,
+            24,
+            20,
+            13,
+            27,
+            27,
+            27,
+            25,
+            23,
+            22,
+            31,
+            22,
+            26,
+            28,
+            22,
+            34
+          ],
+          "cost": 5,
+          "global_actual": 92640,
+          "global_or_off": 92640,
+          "per_span": [
+            {
+              "demand": 5646,
+              "hits": 1131,
+              "projections": 1920,
+              "waste": 72
+            },
+            {
+              "demand": 6150,
+              "hits": 1316,
+              "projections": 1920,
+              "waste": 84
+            },
+            {
+              "demand": 4919,
+              "hits": 1049,
+              "projections": 1920,
+              "waste": 90
+            },
+            {
+              "demand": 4653,
+              "hits": 958,
+              "projections": 1920,
+              "waste": 60
+            },
+            {
+              "demand": 6144,
+              "hits": 1247,
+              "projections": 1920,
+              "waste": 76
+            },
+            {
+              "demand": 6009,
+              "hits": 1315,
+              "projections": 1920,
+              "waste": 89
+            },
+            {
+              "demand": 4569,
+              "hits": 890,
+              "projections": 1920,
+              "waste": 77
+            },
+            {
+              "demand": 4985,
+              "hits": 1023,
+              "projections": 1920,
+              "waste": 84
+            },
+            {
+              "demand": 5300,
+              "hits": 1155,
+              "projections": 1920,
+              "waste": 72
+            },
+            {
+              "demand": 5852,
+              "hits": 1228,
+              "projections": 1920,
+              "waste": 80
+            },
+            {
+              "demand": 4675,
+              "hits": 901,
+              "projections": 1920,
+              "waste": 65
+            },
+            {
+              "demand": 4359,
+              "hits": 824,
+              "projections": 1920,
+              "waste": 83
+            }
+          ],
+          "test_actual": 117525,
+          "test_bound": 103825,
+          "thresholds": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.8,
+            0.65,
+            0.72,
+            0.72,
+            0.72,
+            0.74,
+            0.72,
+            null,
+            null,
+            0.74,
+            0.74,
+            0.78,
+            0.68,
+            0.8,
+            0.83,
+            0.75,
+            0.8,
+            0.8,
+            0.76,
+            0.69,
+            0.83,
+            0.83,
+            0.83,
+            0.81,
+            0.79,
+            0.78,
+            0.87,
+            0.78,
+            0.82,
+            0.84,
+            0.78,
+            0.9
+          ],
+          "totals": {
+            "demand": 63261,
+            "hits": 13037,
+            "projections": 23040,
+            "waste": 932
+          },
+          "train_actual": 52775,
+          "train_bound": 50850
+        },
+        {
+          "benefit": 25,
+          "choices": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            18,
+            0,
+            12,
+            24,
+            27,
+            19,
+            0,
+            0,
+            0,
+            13,
+            27,
+            27,
+            27,
+            25,
+            23,
+            22,
+            31,
+            22,
+            26,
+            28,
+            22,
+            34
+          ],
+          "cost": 10,
+          "global_actual": -57120,
+          "global_or_off": 0,
+          "per_span": [
+            {
+              "demand": 5646,
+              "hits": 847,
+              "projections": 1152,
+              "waste": 42
+            },
+            {
+              "demand": 6150,
+              "hits": 987,
+              "projections": 1152,
+              "waste": 50
+            },
+            {
+              "demand": 4919,
+              "hits": 772,
+              "projections": 1152,
+              "waste": 66
+            },
+            {
+              "demand": 4653,
+              "hits": 729,
+              "projections": 1152,
+              "waste": 42
+            },
+            {
+              "demand": 6144,
+              "hits": 951,
+              "projections": 1152,
+              "waste": 55
+            },
+            {
+              "demand": 6009,
+              "hits": 988,
+              "projections": 1152,
+              "waste": 55
+            },
+            {
+              "demand": 4569,
+              "hits": 663,
+              "projections": 1152,
+              "waste": 42
+            },
+            {
+              "demand": 4985,
+              "hits": 754,
+              "projections": 1152,
+              "waste": 61
+            },
+            {
+              "demand": 5300,
+              "hits": 875,
+              "projections": 1152,
+              "waste": 54
+            },
+            {
+              "demand": 5852,
+              "hits": 905,
+              "projections": 1152,
+              "waste": 52
+            },
+            {
+              "demand": 4675,
+              "hits": 681,
+              "projections": 1152,
+              "waste": 44
+            },
+            {
+              "demand": 4359,
+              "hits": 634,
+              "projections": 1152,
+              "waste": 47
+            }
+          ],
+          "test_actual": 45410,
+          "test_bound": 33960,
+          "thresholds": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.74,
+            null,
+            0.68,
+            0.8,
+            0.83,
+            0.75,
+            null,
+            null,
+            null,
+            0.69,
+            0.83,
+            0.83,
+            0.83,
+            0.81,
+            0.79,
+            0.78,
+            0.87,
+            0.78,
+            0.82,
+            0.84,
+            0.78,
+            0.9
+          ],
+          "totals": {
+            "demand": 63261,
+            "hits": 9786,
+            "projections": 13824,
+            "waste": 610
+          },
+          "train_actual": 22220,
+          "train_bound": 20920
+        },
+        {
+          "benefit": 25,
+          "choices": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            22,
+            0,
+            0,
+            0,
+            0,
+            0,
+            34
+          ],
+          "cost": 20,
+          "global_actual": -356640,
+          "global_or_off": 0,
+          "per_span": [
+            {
+              "demand": 5646,
+              "hits": 146,
+              "projections": 128,
+              "waste": 10
+            },
+            {
+              "demand": 6150,
+              "hits": 141,
+              "projections": 128,
+              "waste": 10
+            },
+            {
+              "demand": 4919,
+              "hits": 111,
+              "projections": 128,
+              "waste": 10
+            },
+            {
+              "demand": 4653,
+              "hits": 106,
+              "projections": 128,
+              "waste": 2
+            },
+            {
+              "demand": 6144,
+              "hits": 164,
+              "projections": 128,
+              "waste": 6
+            },
+            {
+              "demand": 6009,
+              "hits": 173,
+              "projections": 128,
+              "waste": 8
+            },
+            {
+              "demand": 4569,
+              "hits": 111,
+              "projections": 128,
+              "waste": 5
+            },
+            {
+              "demand": 4985,
+              "hits": 127,
+              "projections": 128,
+              "waste": 1
+            },
+            {
+              "demand": 5300,
+              "hits": 146,
+              "projections": 128,
+              "waste": 5
+            },
+            {
+              "demand": 5852,
+              "hits": 155,
+              "projections": 128,
+              "waste": 7
+            },
+            {
+              "demand": 4675,
+              "hits": 87,
+              "projections": 128,
+              "waste": 6
+            },
+            {
+              "demand": 4359,
+              "hits": 115,
+              "projections": 128,
+              "waste": 7
+            }
+          ],
+          "test_actual": 1130,
+          "test_bound": -1470,
+          "thresholds": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.78,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.9
+          ],
+          "totals": {
+            "demand": 63261,
+            "hits": 1582,
+            "projections": 1536,
+            "waste": 77
+          },
+          "train_actual": 835,
+          "train_bound": 585
+        },
+        {
+          "benefit": 50,
+          "choices": [
+            18,
+            6,
+            1,
+            4,
+            1,
+            1,
+            8,
+            1,
+            1,
+            16,
+            3,
+            8,
+            11,
+            8,
+            1,
+            1,
+            6,
+            6,
+            6,
+            9,
+            6,
+            8,
+            16,
+            14,
+            5,
+            12,
+            2,
+            16,
+            7,
+            6,
+            11,
+            17,
+            4,
+            16,
+            20,
+            25,
+            23,
+            20,
+            18
+          ],
+          "cost": 0,
+          "global_actual": 634550,
+          "global_or_off": 634550,
+          "per_span": [
+            {
+              "demand": 5646,
+              "hits": 1474,
+              "projections": 2496,
+              "waste": 183
+            },
+            {
+              "demand": 6150,
+              "hits": 1648,
+              "projections": 2496,
+              "waste": 177
+            },
+            {
+              "demand": 4919,
+              "hits": 1380,
+              "projections": 2496,
+              "waste": 189
+            },
+            {
+              "demand": 4653,
+              "hits": 1265,
+              "projections": 2496,
+              "waste": 164
+            },
+            {
+              "demand": 6144,
+              "hits": 1609,
+              "projections": 2496,
+              "waste": 184
+            },
+            {
+              "demand": 6009,
+              "hits": 1685,
+              "projections": 2496,
+              "waste": 199
+            },
+            {
+              "demand": 4569,
+              "hits": 1181,
+              "projections": 2496,
+              "waste": 153
+            },
+            {
+              "demand": 4985,
+              "hits": 1360,
+              "projections": 2496,
+              "waste": 186
+            },
+            {
+              "demand": 5300,
+              "hits": 1494,
+              "projections": 2496,
+              "waste": 165
+            },
+            {
+              "demand": 5852,
+              "hits": 1609,
+              "projections": 2496,
+              "waste": 171
+            },
+            {
+              "demand": 4675,
+              "hits": 1129,
+              "projections": 2496,
+              "waste": 125
+            },
+            {
+              "demand": 4359,
+              "hits": 1076,
+              "projections": 2496,
+              "waste": 171
+            }
+          ],
+          "test_actual": 638800,
+          "test_bound": 597450,
+          "thresholds": [
+            0.74,
+            0.63,
+            0.5849536061286926,
+            0.61,
+            0.5849536061286926,
+            0.5849536061286926,
+            0.65,
+            0.5849536061286926,
+            0.5849536061286926,
+            0.72,
+            0.6,
+            0.65,
+            0.67,
+            0.65,
+            0.5849536061286926,
+            0.5849536061286926,
+            0.63,
+            0.63,
+            0.63,
+            0.66,
+            0.63,
+            0.65,
+            0.72,
+            0.7,
+            0.62,
+            0.68,
+            0.59,
+            0.72,
+            0.64,
+            0.63,
+            0.67,
+            0.73,
+            0.61,
+            0.72,
+            0.76,
+            0.81,
+            0.79,
+            0.76,
+            0.74
+          ],
+          "totals": {
+            "demand": 63261,
+            "hits": 16910,
+            "projections": 29952,
+            "waste": 2067
+          },
+          "train_actual": 236450,
+          "train_bound": 230750
+        },
+        {
+          "benefit": 50,
+          "choices": [
+            18,
+            6,
+            1,
+            4,
+            1,
+            1,
+            8,
+            1,
+            1,
+            16,
+            3,
+            8,
+            11,
+            8,
+            0,
+            1,
+            6,
+            6,
+            6,
+            9,
+            6,
+            8,
+            16,
+            14,
+            5,
+            12,
+            2,
+            16,
+            7,
+            6,
+            11,
+            17,
+            4,
+            16,
+            20,
+            25,
+            23,
+            20,
+            18
+          ],
+          "cost": 1,
+          "global_actual": 604598,
+          "global_or_off": 604598,
+          "per_span": [
+            {
+              "demand": 5646,
+              "hits": 1474,
+              "projections": 2432,
+              "waste": 183
+            },
+            {
+              "demand": 6150,
+              "hits": 1648,
+              "projections": 2432,
+              "waste": 177
+            },
+            {
+              "demand": 4919,
+              "hits": 1380,
+              "projections": 2432,
+              "waste": 189
+            },
+            {
+              "demand": 4653,
+              "hits": 1265,
+              "projections": 2432,
+              "waste": 164
+            },
+            {
+              "demand": 6144,
+              "hits": 1609,
+              "projections": 2432,
+              "waste": 183
+            },
+            {
+              "demand": 6009,
+              "hits": 1685,
+              "projections": 2432,
+              "waste": 198
+            },
+            {
+              "demand": 4569,
+              "hits": 1181,
+              "projections": 2432,
+              "waste": 153
+            },
+            {
+              "demand": 4985,
+              "hits": 1360,
+              "projections": 2432,
+              "waste": 184
+            },
+            {
+              "demand": 5300,
+              "hits": 1494,
+              "projections": 2432,
+              "waste": 164
+            },
+            {
+              "demand": 5852,
+              "hits": 1609,
+              "projections": 2432,
+              "waste": 171
+            },
+            {
+              "demand": 4675,
+              "hits": 1129,
+              "projections": 2432,
+              "waste": 125
+            },
+            {
+              "demand": 4359,
+              "hits": 1076,
+              "projections": 2432,
+              "waste": 171
+            }
+          ],
+          "test_actual": 610116,
+          "test_bound": 568766,
+          "thresholds": [
+            0.74,
+            0.63,
+            0.5849536061286926,
+            0.61,
+            0.5849536061286926,
+            0.5849536061286926,
+            0.65,
+            0.5849536061286926,
+            0.5849536061286926,
+            0.72,
+            0.6,
+            0.65,
+            0.67,
+            0.65,
+            null,
+            0.5849536061286926,
+            0.63,
+            0.63,
+            0.63,
+            0.66,
+            0.63,
+            0.65,
+            0.72,
+            0.7,
+            0.62,
+            0.68,
+            0.59,
+            0.72,
+            0.64,
+            0.63,
+            0.67,
+            0.73,
+            0.61,
+            0.72,
+            0.76,
+            0.81,
+            0.79,
+            0.76,
+            0.74
+          ],
+          "totals": {
+            "demand": 63261,
+            "hits": 16910,
+            "projections": 29184,
+            "waste": 2062
+          },
+          "train_actual": 226672,
+          "train_bound": 220972
+        },
+        {
+          "benefit": 50,
+          "choices": [
+            18,
+            6,
+            1,
+            4,
+            1,
+            1,
+            8,
+            1,
+            1,
+            16,
+            3,
+            8,
+            11,
+            8,
+            0,
+            0,
+            6,
+            6,
+            6,
+            9,
+            6,
+            8,
+            16,
+            14,
+            5,
+            12,
+            2,
+            16,
+            7,
+            6,
+            11,
+            17,
+            4,
+            16,
+            20,
+            25,
+            23,
+            20,
+            18
+          ],
+          "cost": 2,
+          "global_actual": 574646,
+          "global_or_off": 574646,
+          "per_span": [
+            {
+              "demand": 5646,
+              "hits": 1473,
+              "projections": 2368,
+              "waste": 181
+            },
+            {
+              "demand": 6150,
+              "hits": 1645,
+              "projections": 2368,
+              "waste": 177
+            },
+            {
+              "demand": 4919,
+              "hits": 1379,
+              "projections": 2368,
+              "waste": 188
+            },
+            {
+              "demand": 4653,
+              "hits": 1265,
+              "projections": 2368,
+              "waste": 162
+            },
+            {
+              "demand": 6144,
+              "hits": 1609,
+              "projections": 2368,
+              "waste": 183
+            },
+            {
+              "demand": 6009,
+              "hits": 1683,
+              "projections": 2368,
+              "waste": 196
+            },
+            {
+              "demand": 4569,
+              "hits": 1180,
+              "projections": 2368,
+              "waste": 153
+            },
+            {
+              "demand": 4985,
+              "hits": 1357,
+              "projections": 2368,
+              "waste": 184
+            },
+            {
+              "demand": 5300,
+              "hits": 1491,
+              "projections": 2368,
+              "waste": 164
+            },
+            {
+              "demand": 5852,
+              "hits": 1606,
+              "projections": 2368,
+              "waste": 170
+            },
+            {
+              "demand": 4675,
+              "hits": 1128,
+              "projections": 2368,
+              "waste": 122
+            },
+            {
+              "demand": 4359,
+              "hits": 1076,
+              "projections": 2368,
+              "waste": 171
+            }
+          ],
+          "test_actual": 582668,
+          "test_bound": 541318,
+          "thresholds": [
+            0.74,
+            0.63,
+            0.5849536061286926,
+            0.61,
+            0.5849536061286926,
+            0.5849536061286926,
+            0.65,
+            0.5849536061286926,
+            0.5849536061286926,
+            0.72,
+            0.6,
+            0.65,
+            0.67,
+            0.65,
+            null,
+            null,
+            0.63,
+            0.63,
+            0.63,
+            0.66,
+            0.63,
+            0.65,
+            0.72,
+            0.7,
+            0.62,
+            0.68,
+            0.59,
+            0.72,
+            0.64,
+            0.63,
+            0.67,
+            0.73,
+            0.61,
+            0.72,
+            0.76,
+            0.81,
+            0.79,
+            0.76,
+            0.74
+          ],
+          "totals": {
+            "demand": 63261,
+            "hits": 16892,
+            "projections": 28416,
+            "waste": 2051
+          },
+          "train_actual": 217056,
+          "train_bound": 211356
+        },
+        {
+          "benefit": 50,
+          "choices": [
+            0,
+            6,
+            1,
+            4,
+            1,
+            1,
+            0,
+            1,
+            1,
+            16,
+            3,
+            8,
+            11,
+            8,
+            0,
+            0,
+            6,
+            6,
+            6,
+            9,
+            6,
+            8,
+            16,
+            14,
+            5,
+            12,
+            2,
+            16,
+            7,
+            6,
+            11,
+            17,
+            4,
+            16,
+            20,
+            25,
+            23,
+            20,
+            18
+          ],
+          "cost": 5,
+          "global_actual": 484790,
+          "global_or_off": 484790,
+          "per_span": [
+            {
+              "demand": 5646,
+              "hits": 1466,
+              "projections": 2240,
+              "waste": 180
+            },
+            {
+              "demand": 6150,
+              "hits": 1637,
+              "projections": 2240,
+              "waste": 177
+            },
+            {
+              "demand": 4919,
+              "hits": 1365,
+              "projections": 2240,
+              "waste": 188
+            },
+            {
+              "demand": 4653,
+              "hits": 1258,
+              "projections": 2240,
+              "waste": 162
+            },
+            {
+              "demand": 6144,
+              "hits": 1602,
+              "projections": 2240,
+              "waste": 183
+            },
+            {
+              "demand": 6009,
+              "hits": 1675,
+              "projections": 2240,
+              "waste": 195
+            },
+            {
+              "demand": 4569,
+              "hits": 1176,
+              "projections": 2240,
+              "waste": 152
+            },
+            {
+              "demand": 4985,
+              "hits": 1347,
+              "projections": 2240,
+              "waste": 182
+            },
+            {
+              "demand": 5300,
+              "hits": 1477,
+              "projections": 2240,
+              "waste": 164
+            },
+            {
+              "demand": 5852,
+              "hits": 1596,
+              "projections": 2240,
+              "waste": 170
+            },
+            {
+              "demand": 4675,
+              "hits": 1123,
+              "projections": 2240,
+              "waste": 122
+            },
+            {
+              "demand": 4359,
+              "hits": 1074,
+              "projections": 2240,
+              "waste": 171
+            }
+          ],
+          "test_actual": 500800,
+          "test_bound": 459450,
+          "thresholds": [
+            null,
+            0.63,
+            0.5849536061286926,
+            0.61,
+            0.5849536061286926,
+            0.5849536061286926,
+            null,
+            0.5849536061286926,
+            0.5849536061286926,
+            0.72,
+            0.6,
+            0.65,
+            0.67,
+            0.65,
+            null,
+            null,
+            0.63,
+            0.63,
+            0.63,
+            0.66,
+            0.63,
+            0.65,
+            0.72,
+            0.7,
+            0.62,
+            0.68,
+            0.59,
+            0.72,
+            0.64,
+            0.63,
+            0.67,
+            0.73,
+            0.61,
+            0.72,
+            0.76,
+            0.81,
+            0.79,
+            0.76,
+            0.74
+          ],
+          "totals": {
+            "demand": 63261,
+            "hits": 16796,
+            "projections": 26880,
+            "waste": 2046
+          },
+          "train_actual": 189350,
+          "train_bound": 183650
+        },
+        {
+          "benefit": 50,
+          "choices": [
+            0,
+            0,
+            0,
+            4,
+            0,
+            1,
+            0,
+            1,
+            1,
+            16,
+            3,
+            8,
+            11,
+            8,
+            0,
+            0,
+            6,
+            6,
+            6,
+            9,
+            6,
+            8,
+            16,
+            14,
+            5,
+            12,
+            2,
+            16,
+            7,
+            6,
+            11,
+            17,
+            4,
+            16,
+            20,
+            25,
+            23,
+            20,
+            18
+          ],
+          "cost": 10,
+          "global_actual": 335030,
+          "global_or_off": 335030,
+          "per_span": [
+            {
+              "demand": 5646,
+              "hits": 1420,
+              "projections": 2048,
+              "waste": 176
+            },
+            {
+              "demand": 6150,
+              "hits": 1581,
+              "projections": 2048,
+              "waste": 169
+            },
+            {
+              "demand": 4919,
+              "hits": 1324,
+              "projections": 2048,
+              "waste": 185
+            },
+            {
+              "demand": 4653,
+              "hits": 1218,
+              "projections": 2048,
+              "waste": 152
+            },
+            {
+              "demand": 6144,
+              "hits": 1564,
+              "projections": 2048,
+              "waste": 174
+            },
+            {
+              "demand": 6009,
+              "hits": 1625,
+              "projections": 2048,
+              "waste": 189
+            },
+            {
+              "demand": 4569,
+              "hits": 1145,
+              "projections": 2048,
+              "waste": 147
+            },
+            {
+              "demand": 4985,
+              "hits": 1303,
+              "projections": 2048,
+              "waste": 178
+            },
+            {
+              "demand": 5300,
+              "hits": 1434,
+              "projections": 2048,
+              "waste": 161
+            },
+            {
+              "demand": 5852,
+              "hits": 1534,
+              "projections": 2048,
+              "waste": 167
+            },
+            {
+              "demand": 4675,
+              "hits": 1096,
+              "projections": 2048,
+              "waste": 121
+            },
+            {
+              "demand": 4359,
+              "hits": 1064,
+              "projections": 2048,
+              "waste": 170
+            }
+          ],
+          "test_actual": 370740,
+          "test_bound": 330590,
+          "thresholds": [
+            null,
+            null,
+            null,
+            0.61,
+            null,
+            0.5849536061286926,
+            null,
+            0.5849536061286926,
+            0.5849536061286926,
+            0.72,
+            0.6,
+            0.65,
+            0.67,
+            0.65,
+            null,
+            null,
+            0.63,
+            0.63,
+            0.63,
+            0.66,
+            0.63,
+            0.65,
+            0.72,
+            0.7,
+            0.62,
+            0.68,
+            0.59,
+            0.72,
+            0.64,
+            0.63,
+            0.67,
+            0.73,
+            0.61,
+            0.72,
+            0.76,
+            0.81,
+            0.79,
+            0.76,
+            0.74
+          ],
+          "totals": {
+            "demand": 63261,
+            "hits": 16308,
+            "projections": 24576,
+            "waste": 1989
+          },
+          "train_actual": 146280,
+          "train_bound": 140280
+        },
+        {
+          "benefit": 50,
+          "choices": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            8,
+            11,
+            0,
+            0,
+            0,
+            0,
+            6,
+            0,
+            9,
+            6,
+            8,
+            16,
+            14,
+            0,
+            12,
+            2,
+            16,
+            7,
+            6,
+            11,
+            17,
+            4,
+            16,
+            20,
+            25,
+            23,
+            20,
+            18
+          ],
+          "cost": 20,
+          "global_actual": 35510,
+          "global_or_off": 35510,
+          "per_span": [
+            {
+              "demand": 5646,
+              "hits": 1165,
+              "projections": 1408,
+              "waste": 132
+            },
+            {
+              "demand": 6150,
+              "hits": 1311,
+              "projections": 1408,
+              "waste": 119
+            },
+            {
+              "demand": 4919,
+              "hits": 1078,
+              "projections": 1408,
+              "waste": 151
+            },
+            {
+              "demand": 4653,
+              "hits": 1018,
+              "projections": 1408,
+              "waste": 118
+            },
+            {
+              "demand": 6144,
+              "hits": 1307,
+              "projections": 1408,
+              "waste": 127
+            },
+            {
+              "demand": 6009,
+              "hits": 1359,
+              "projections": 1408,
+              "waste": 139
+            },
+            {
+              "demand": 4569,
+              "hits": 913,
+              "projections": 1408,
+              "waste": 106
+            },
+            {
+              "demand": 4985,
+              "hits": 1050,
+              "projections": 1408,
+              "waste": 148
+            },
+            {
+              "demand": 5300,
+              "hits": 1171,
+              "projections": 1408,
+              "waste": 125
+            },
+            {
+              "demand": 5852,
+              "hits": 1250,
+              "projections": 1408,
+              "waste": 131
+            },
+            {
+              "demand": 4675,
+              "hits": 902,
+              "projections": 1408,
+              "waste": 87
+            },
+            {
+              "demand": 4359,
+              "hits": 895,
+              "projections": 1408,
+              "waste": 130
+            }
+          ],
+          "test_actual": 181730,
+          "test_bound": 145330,
+          "thresholds": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.65,
+            0.67,
+            null,
+            null,
+            null,
+            null,
+            0.63,
+            null,
+            0.66,
+            0.63,
+            0.65,
+            0.72,
+            0.7,
+            null,
+            0.68,
+            0.59,
+            0.72,
+            0.64,
+            0.63,
+            0.67,
+            0.73,
+            0.61,
+            0.72,
+            0.76,
+            0.81,
+            0.79,
+            0.76,
+            0.74
+          ],
+          "totals": {
+            "demand": 63261,
+            "hits": 13419,
+            "projections": 16896,
+            "waste": 1513
+          },
+          "train_actual": 77160,
+          "train_bound": 72510
+        }
+      ]
+    }
+  },
+  "provenance": {
+    "calibration_spans": 4,
+    "total_spans": 16
+  },
+  "schema": "staging-utility-study-v1",
+  "scope": "CPU replay of previously captured gate predictions; counts of projections; no live transfers; no speed."
+}

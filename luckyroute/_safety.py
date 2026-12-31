@@ -33,6 +33,32 @@ def ensure_finite(arr: np.ndarray, name: str) -> np.ndarray:
     return out
 
 
+def _ordered_top(keys: np.ndarray, k: int) -> np.ndarray:
+    """Stable top-k for validated floating rows, including masked -inf ties."""
+    experts = keys.shape[-1]
+    if not 1 <= k <= 12 or experts < 64 or keys.size < 8 * experts:
+        return np.argsort(-keys, kind="stable", axis=-1)[..., :k]
+    # Small k, wide gates. Repeated argmax picks the lowest tied index.
+    # Chunk the scratch copy to avoid a full-width array of sort indices.
+    flat = keys.reshape(-1, experts)
+    result = np.empty((len(flat), k), dtype=np.intp)
+    for start in range(0, len(flat), 512):
+        sl = slice(start, start+512)
+        values = flat[sl].copy()
+        row = np.arange(len(values))
+        for j in range(k):
+            index = values.argmax(axis=1)
+            result[sl, j] = index
+            if j+1 < k:
+                values[row, index] = -np.inf
+        # Once all eligible entries are exhausted, argmax returns zero.
+        # Restore the full stable order only for these underfilled rows.
+        short = values[row, index] == -np.inf
+        if short.any():
+            result[sl][short] = np.argsort(-flat[sl][short], kind="stable", axis=1)[:, :k]
+    return result.reshape(*keys.shape[:-1], k)
+
+
 def safe_topk_indices(values: np.ndarray, topk: int, axis: int = -1) -> np.ndarray:
     """Return deterministic top-k indices along ``axis`` with lowest-index tie-breaking.
 
@@ -52,10 +78,10 @@ def safe_topk_indices(values: np.ndarray, topk: int, axis: int = -1) -> np.ndarr
     if k <= 0 or k > size:
         raise ValueError(f"topk={k} out of valid range [1, {size}]")
     clean = np.where(np.isnan(arr), -np.inf, arr)
-    order = np.argsort(-clean, axis=axis, kind="stable")
-    slc = [slice(None)] * arr.ndim
-    slc[axis] = slice(0, k)
-    return np.asarray(order[tuple(slc)], dtype=np.uint32)
+    if axis == -1 or axis == clean.ndim-1:
+        return _ordered_top(clean, k).astype(np.uint32, copy=False)
+    moved = np.moveaxis(clean, axis, -1)
+    return np.moveaxis(_ordered_top(moved, k), -1, axis).astype(np.uint32, copy=False)
 
 
 def greedy_rank_weighted_topk_row(

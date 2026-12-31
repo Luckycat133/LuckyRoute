@@ -1,15 +1,6 @@
-"""QualityBench: Standard Official Benchmark Harness for moe-hotroute (Pristine Official Weights, Zero Steering).
+"""QualityBench uses the quiet runner for full-model evaluation.
 
-Supports official HuggingFace datasets directly via OpenAI-compatible HTTP endpoint:
-  1. HumanEval (`openai/openai_humaneval`, 164 coding problems, sandboxed subprocess execution with timeout)
-  2. GSM8K     (`openai/gsm8k` main/test, 1,319 grade-school math word problems, exact numeric match)
-  3. NIAH      (Needle-in-a-Haystack long-context retrieval across 8k / 16k / 32k / 64k depths)
-
-Usage (dry-run to verify environment without touching GPU):
-  .venv-bench/bin/python benchmarks/quality_bench.py --dry-run
-
-Usage (formal evaluation when ready):
-  .venv-bench/bin/python benchmarks/quality_bench.py --configs E0_stock E4_hr_bal E8_hr_fast_bu_rp --tasks humaneval gsm8k niah
+Programming tasks require the isolated macOS worker. MBPP+ uses the example assertions.
 """
 
 from __future__ import annotations
@@ -17,9 +8,8 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
+import os
 import sys
-import tempfile
 import time
 import urllib.request
 from pathlib import Path
@@ -32,6 +22,8 @@ else:  # pragma: no cover - optional dependency for stats-only imports
     load_dataset = None  # type: ignore[assignment]
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from benchmarks.quality_adapter import exec_humaneval_sandbox, exec_mbpp_sandbox
+from benchmarks import code_judge, extended_judge
 from benchmarks.harness_common import (
     BENCH_OUT_DIR,
     EXPERIMENTS,
@@ -46,7 +38,7 @@ PORT = 18010
 
 
 def wilson_ci95(passed: int, total: int) -> Tuple[float, float]:
-    """Exact 95% Wilson score confidence interval (percentage) for binary benchmark accuracy."""
+    """95% Wilson score confidence interval (percentage) for binary benchmark accuracy."""
     if total <= 0:
         return (0.0, 0.0)
     z = 1.959963984540054
@@ -60,14 +52,16 @@ def wilson_ci95(passed: int, total: int) -> Tuple[float, float]:
 def mcnemar_exact_p(base_outcomes: List[bool], cand_outcomes: List[bool]) -> float:
     """Two-sided exact binomial McNemar p-value on paired item-level pass/fail outcomes."""
     import math
+    if len(base_outcomes) != len(cand_outcomes):
+        raise ValueError("base_outcomes and cand_outcomes must have the same length")
     n01 = sum(1 for b, c in zip(base_outcomes, cand_outcomes) if (not b) and c)
     n10 = sum(1 for b, c in zip(base_outcomes, cand_outcomes) if b and (not c))
     n = n01 + n10
     if n == 0:
         return 1.0
     k = min(n01, n10)
-    p = sum(math.comb(n, i) for i in range(k + 1)) / (2.0 ** (n - 1))
-    return round(min(1.0, p), 5)
+    p = sum(math.comb(n, i) for i in range(k + 1)) / (1 << (n - 1))
+    return min(1.0, p)
 
 
 def openai_chat(
@@ -113,35 +107,6 @@ def extract_python_block(text: str) -> str:
     return m.group(1) if m else text
 
 
-def exec_humaneval_sandbox(prompt_code: str, completion: str, test_code: str, entry_point: str, timeout_s: float = 5.0) -> Tuple[bool, str]:
-    extracted = extract_python_block(completion)
-    # Preserve imports/helper headers from prompt_code even when model re-emits `def <entry_point>`
-    header_lines: List[str] = []
-    for line in prompt_code.splitlines():
-        if line.startswith(f"def {entry_point}"):
-            break
-        header_lines.append(line)
-    header = "\n".join(header_lines).strip()
-    if f"def {entry_point}" in extracted:
-        prefix = f"{header}\n\n" if header else ""
-        program = f"{prefix}{extracted}\n\n{test_code}\n\ncheck({entry_point})\n"
-    else:
-        program = f"{prompt_code}\n{extracted}\n\n{test_code}\n\ncheck({entry_point})\n"
-    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as tf:
-        tf.write(program)
-        tmp_path = tf.name
-    try:
-        proc = subprocess.run([sys.executable, tmp_path], capture_output=True, text=True, timeout=timeout_s)
-        if proc.returncode == 0:
-            return True, "ok"
-        err = (proc.stderr or proc.stdout).strip().splitlines()
-        return False, err[-1][:120] if err else f"rc={proc.returncode}"
-    except subprocess.TimeoutExpired:
-        return False, "timeout"
-    finally:
-        Path(tmp_path).unlink(missing_ok=True)
-
-
 def parse_gsm8k_gold(answer_str: str) -> str:
     m = re.search(r"####\s*([-+]?[\d,\.]+)", answer_str)
     return m.group(1).replace(",", "").strip() if m else ""
@@ -156,26 +121,32 @@ def parse_gsm8k_pred(text: str) -> str:
 
 
 def extract_last_boxed(text: str) -> str:
-    """Extract the innermost balanced content of the final \\boxed{...} or \\fbox{...}."""
-    idx = text.rfind("\\boxed")
-    if idx < 0:
-        idx = text.rfind("\\fbox")
-    if idx < 0:
-        # Fallback: final line after 'Answer:' or '####'
-        m = re.search(r"(?:####|final answer\s*(?:is)?\s*:?)\s*([^\n]+)", text, re.I)
-        return m.group(1).strip().strip("$").rstrip(".") if m else ""
-    i = text.find("{", idx)
-    if i < 0:
+    r"""Extract the last \boxed{...} or \fbox{...} content, or fallback final answer."""
+    matches = list(re.finditer(r"\\(?:boxed|fbox)\b", text))
+    if matches:
+        m = matches[-1]
+        i = m.end()
+        n = len(text)
+        while i < n and text[i] in " \t\r":
+            i += 1
+        if i < n and text[i] == "{":
+            depth = 0
+            start = i + 1
+            for j in range(i, n):
+                ch = text[j]
+                if ch == "{":
+                    depth += 1
+                elif ch == "}":
+                    depth -= 1
+                    if depth == 0:
+                        return text[start:j].strip()
+            return ""
         return ""
-    depth = 0
-    for j in range(i, len(text)):
-        if text[j] == "{":
-            depth += 1
-        elif text[j] == "}":
-            depth -= 1
-            if depth == 0:
-                return text[i + 1 : j].strip()
-    return text[i + 1 :].strip()
+
+    matches = list(re.finditer(r"(?:####|final answer[ 	]*(?:is)?[ 	]*:?)[ 	]*([^\n]*)", text, re.I))
+    if not matches:
+        return ""
+    return matches[-1].group(1).strip().strip("$").rstrip(".")
 
 
 def _norm_math_expr(s: str) -> str:
@@ -189,32 +160,90 @@ def _norm_math_expr(s: str) -> str:
     s = re.sub(r"\\mathrm\{([^}]*)\}", r"\1", s)
     s = re.sub(r"\s+", "", s)
     s = s.strip("$").rstrip(".")
-    # Canonicalize simple \frac{a}{b} -> a/b for numeric eval
     return s
 
 
+
 def _try_eval_math_float(s: str) -> float | None:
-    import math as _m
-    expr = _norm_math_expr(s)
-    if not expr:
+    """Safely evaluate a normalized math expression string to a finite float."""
+    if not isinstance(s, str) or len(s) > 512:
         return None
-    # Replace \frac{a}{b} iteratively
+    import ast
+    import math
+
+    expr = _norm_math_expr(s)
+    if not expr or "_" in expr or "%" in expr or "$" in expr:
+        return None
     for _ in range(4):
-        m = re.search(r"\\frac\{([^{}]+)\}\{([^{}]+)\}", expr)
-        if not m:
+        nxt = re.sub(r"\\frac\{([^{}]+)\}\{([^{}]+)\}", r"((\1)/(\2))", expr)
+        nxt = re.sub(r"\\sqrt\{([^{}]+)\}", r"sqrt(\1)", nxt)
+        if nxt == expr:
             break
-        expr = expr[: m.start()] + f"(({m.group(1)})/({m.group(2)}))" + expr[m.end() :]
-    expr = re.sub(r"\\sqrt\{([^{}]+)\}", r"sqrt(\1)", expr)
-    expr = expr.replace("\\pi", "pi").replace("^", "**").replace(",", "")
-    if re.search(r"[^0-9\.\+\-\*/\(\)eE_a-zA-Z]", expr):
+        expr = nxt
+    expr = expr.replace("\\pi", "pi").replace("^", "**")
+    expr = re.sub(r"(?<!\d)(\d{1,3}(?:,\d{3})+)(?!\d)", lambda m: m.group(1).replace(",", ""), expr)
+    if "," in expr or re.search(r"[^0-9.+\-*/()eEa-zA-Z]", expr):
         return None
     try:
-        val = eval(expr, {"__builtins__": {}}, {"sqrt": _m.sqrt, "pi": _m.pi})
-        if isinstance(val, (int, float)) and _m.isfinite(val):
-            return float(val)
-    except Exception:
+        tree = ast.parse(expr, mode="eval")
+    except (SyntaxError, RecursionError, ValueError):
         return None
-    return None
+    nodes = 0
+
+    def _eval(node: ast.AST) -> float:
+        nonlocal nodes
+        nodes += 1
+        if nodes > 100:
+            raise ValueError("node limit")
+        if isinstance(node, ast.Expression):
+            return _eval(node.body)
+        if isinstance(node, ast.Constant) and not isinstance(node.value, bool):
+            if isinstance(node.value, (int, float)):
+                val = float(node.value)
+                if math.isfinite(val):
+                    return val
+            raise ValueError("bad constant")
+        if isinstance(node, ast.Name) and node.id == "pi":
+            return math.pi
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            val = _eval(node.operand)
+            return val if isinstance(node.op, ast.UAdd) else -val
+        if isinstance(node, ast.BinOp):
+            left, right = _eval(node.left), _eval(node.right)
+            if isinstance(node.op, ast.Add):
+                res = left + right
+            elif isinstance(node.op, ast.Sub):
+                res = left - right
+            elif isinstance(node.op, ast.Mult):
+                res = left * right
+            elif isinstance(node.op, ast.Div):
+                if right == 0.0:
+                    raise ZeroDivisionError
+                res = left / right
+            elif isinstance(node.op, ast.Pow):
+                res = math.pow(left, right)
+            else:
+                raise ValueError("bad op")
+            if not math.isfinite(res):
+                raise ValueError("nonfinite")
+            return res
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "sqrt":
+            if len(node.args) != 1 or node.keywords:
+                raise ValueError("bad sqrt")
+            val = _eval(node.args[0])
+            if val < 0.0:
+                raise ValueError("neg sqrt")
+            res = math.sqrt(val)
+            if not math.isfinite(res):
+                raise ValueError("nonfinite")
+            return res
+        raise ValueError("disallowed")
+
+    try:
+        out = _eval(tree)
+    except (ValueError, ArithmeticError, RecursionError):
+        return None
+    return out if math.isfinite(out) else None
 
 
 def grade_math500(pred_text: str, gold_answer: str) -> Tuple[bool, str]:
@@ -224,9 +253,6 @@ def grade_math500(pred_text: str, gold_answer: str) -> Tuple[bool, str]:
     if not np_:
         return False, pred_raw
     if np_ == ng_:
-        return True, pred_raw
-    # Handle trailing units/percent or outer parens
-    if np_.strip("()") == ng_.strip("()"):
         return True, pred_raw
     fp = _try_eval_math_float(pred_raw)
     fg = _try_eval_math_float(gold_answer)
@@ -259,28 +285,6 @@ def select_stratified_math500(ds: Any, limit: int) -> List[Dict[str, Any]]:
             break
         idx += 1
     return selected
-
-
-def exec_mbpp_sandbox(
-    completion: str, test_imports: List[str], test_list: List[str], timeout_s: float = 5.0
-) -> Tuple[bool, str]:
-    extracted = extract_python_block(completion)
-    imp_block = "\n".join(test_imports or [])
-    tests_block = "\n".join(test_list or [])
-    program = f"{imp_block}\n\n{extracted}\n\n{tests_block}\n"
-    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as tf:
-        tf.write(program)
-        tmp_path = tf.name
-    try:
-        proc = subprocess.run([sys.executable, tmp_path], capture_output=True, text=True, timeout=timeout_s)
-        if proc.returncode == 0:
-            return True, "ok"
-        err = (proc.stderr or proc.stdout).strip().splitlines()
-        return False, err[-1][:120] if err else f"rc={proc.returncode}"
-    except subprocess.TimeoutExpired:
-        return False, "timeout"
-    finally:
-        Path(tmp_path).unlink(missing_ok=True)
 
 
 def _format_length_tag(target_tok: int) -> str:
@@ -365,6 +369,8 @@ def run_eval(
     port: int = PORT,
     timeout: float = 0.0,
 ) -> None:
+    if os.environ.get("LUCKYROUTE_QUIET_GPU") != "1":
+        raise RuntimeError("Full-model evaluation requires scripts/quiet_gpu_runner.sh")
     BENCH_OUT_DIR.mkdir(parents=True, exist_ok=True)
     probe = load_hw_probe()  # noqa: F841
     he_ds = load_dataset("openai/openai_humaneval", split="test") if "humaneval" in tasks else None
@@ -388,6 +394,10 @@ def run_eval(
         swap_before_mb = read_swap_used_mb()
         res: Dict[str, Any] = {"manifest": manifest, "scores": {}, "swap_before_mb": swap_before_mb}
 
+        if "humaneval" in tasks or "mbpp_plus" in tasks:
+            code_judge.preflight()
+        if "humaneval_plus" in tasks:
+            extended_judge.preflight()
         with PristineServerSession(
             exp,
             port,
@@ -426,6 +436,7 @@ def run_eval(
                             flush=True,
                         )
                 res["scores"]["humaneval"] = {
+                    "test_scope": "original tests",
                     "passed": passed,
                     "total": n_he,
                     "truncated": truncated,
@@ -490,7 +501,7 @@ def run_eval(
                     sm = parse_omlx_request_chunk(sess.tail_omlx_log())
                     if sm.get("server_tps"):
                         tps_list.append(sm["server_tps"])
-                    ok, note = exec_humaneval_sandbox(row["prompt"], txt, row["test"], row["entry_point"], timeout_s=10.0)
+                    ok, note = exec_humaneval_sandbox(row["prompt"], txt, row["test"], row["entry_point"], timeout_s=10.0, expanded=True)
                     outcomes.append(bool(ok))
                     if ok:
                         passed += 1
@@ -500,6 +511,7 @@ def run_eval(
                             flush=True,
                         )
                 res["scores"]["humaneval_plus"] = {
+                    "test_scope": "dataset test field",
                     "passed": passed,
                     "total": n_he,
                     "truncated": truncated,
@@ -534,10 +546,11 @@ def run_eval(
                         passed += 1
                     if (idx + 1) % 10 == 0 or idx + 1 == n_m:
                         print(
-                            f"  [{cid}] MBPP+ {idx+1}/{n_m}: pass={passed}/{idx+1} ({100*passed/(idx+1):.1f}%) trunc={truncated}",
+                            f"  [{cid}] MBPP+ examples {idx+1}/{n_m}: pass={passed}/{idx+1} ({100*passed/(idx+1):.1f}%) trunc={truncated}",
                             flush=True,
                         )
                 res["scores"]["mbpp_plus"] = {
+                    "test_scope": "test_list examples only",
                     "passed": passed,
                     "total": n_m,
                     "truncated": truncated,

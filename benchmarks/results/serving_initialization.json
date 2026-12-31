@@ -1,0 +1,574 @@
+{
+  "arms": 265,
+  "excluded": {
+    "arithmetic_first": {
+      "fixed_mass": {
+        "distinct": 1,
+        "miss_range": [
+          1961,
+          1961
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "fixed_token_mass": {
+        "distinct": 1,
+        "miss_range": [
+          1956,
+          1956
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "fixed_uniform": {
+        "distinct": 1,
+        "miss_range": [
+          1954,
+          1954
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "mass": {
+        "distinct": 1,
+        "miss_range": [
+          1703,
+          1703
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "paid": {
+        "distinct": 1,
+        "miss_range": [
+          1692,
+          1692
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "prefix": {
+        "distinct": 1,
+        "miss_range": [
+          1728,
+          1728
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "single": {
+        "distinct": 1,
+        "miss_range": [
+          1741,
+          1741
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "uniform": {
+        "distinct": 1,
+        "miss_range": [
+          1613,
+          1613
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "uniform_recover": {
+        "distinct": 1,
+        "miss_range": [
+          1614,
+          1614
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "unpenalized": {
+        "distinct": 1,
+        "miss_range": [
+          1986,
+          1986
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      }
+    },
+    "arithmetic_groups": {
+      "uniform": {
+        "distinct": 1,
+        "miss_range": [
+          1613,
+          1613
+        ],
+        "runs": 12,
+        "stream_digests": 1
+      },
+      "uniform_recover": {
+        "distinct": 1,
+        "miss_range": [
+          1614,
+          1614
+        ],
+        "runs": 12,
+        "stream_digests": 1
+      },
+      "unpenalized": {
+        "distinct": 1,
+        "miss_range": [
+          1986,
+          1986
+        ],
+        "runs": 12,
+        "stream_digests": 1
+      }
+    },
+    "arithmetic_second": {
+      "fixed_mass": {
+        "distinct": 1,
+        "miss_range": [
+          1961,
+          1961
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "fixed_token_mass": {
+        "distinct": 1,
+        "miss_range": [
+          1956,
+          1956
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "fixed_uniform": {
+        "distinct": 1,
+        "miss_range": [
+          1954,
+          1954
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "mass": {
+        "distinct": 1,
+        "miss_range": [
+          1703,
+          1703
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "paid": {
+        "distinct": 1,
+        "miss_range": [
+          1692,
+          1692
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "prefix": {
+        "distinct": 1,
+        "miss_range": [
+          1728,
+          1728
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "single": {
+        "distinct": 1,
+        "miss_range": [
+          1741,
+          1741
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "uniform": {
+        "distinct": 1,
+        "miss_range": [
+          1613,
+          1613
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "uniform_recover": {
+        "distinct": 1,
+        "miss_range": [
+          1614,
+          1614
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "unpenalized": {
+        "distinct": 1,
+        "miss_range": [
+          1986,
+          1986
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      }
+    },
+    "drafts": {
+      "call": {
+        "distinct": 1,
+        "miss_range": [
+          1953,
+          1953
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "call_short": {
+        "distinct": 1,
+        "miss_range": [
+          1893,
+          1893
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "epoch": {
+        "distinct": 1,
+        "miss_range": [
+          1953,
+          1953
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      },
+      "epoch_short": {
+        "distinct": 1,
+        "miss_range": [
+          1893,
+          1893
+        ],
+        "runs": 1,
+        "stream_digests": 1
+      }
+    },
+    "forecast": {
+      "forecast": {
+        "distinct": 1,
+        "miss_range": [
+          1931,
+          1931
+        ],
+        "runs": 12,
+        "stream_digests": 1
+      },
+      "plain": {
+        "distinct": 1,
+        "miss_range": [
+          1950,
+          1950
+        ],
+        "runs": 12,
+        "stream_digests": 1
+      },
+      "roster": {
+        "distinct": 1,
+        "miss_range": [
+          1931,
+          1931
+        ],
+        "runs": 12,
+        "stream_digests": 1
+      }
+    },
+    "prior": {
+      "carry": {
+        "distinct": 1,
+        "miss_range": [
+          1922,
+          1922
+        ],
+        "runs": 12,
+        "stream_digests": 1
+      },
+      "prior": {
+        "distinct": 1,
+        "miss_range": [
+          1957,
+          1957
+        ],
+        "runs": 12,
+        "stream_digests": 1
+      },
+      "reset": {
+        "distinct": 1,
+        "miss_range": [
+          1920,
+          1920
+        ],
+        "runs": 12,
+        "stream_digests": 1
+      }
+    },
+    "priorities": {
+      "plain": {
+        "distinct": 1,
+        "miss_range": [
+          1950,
+          1950
+        ],
+        "runs": 3,
+        "stream_digests": 1
+      }
+    },
+    "programming": {
+      "uniform": {
+        "distinct": 1,
+        "miss_range": [
+          1613,
+          1613
+        ],
+        "runs": 12,
+        "stream_digests": 1
+      },
+      "uniform_recover": {
+        "distinct": 1,
+        "miss_range": [
+          1614,
+          1614
+        ],
+        "runs": 12,
+        "stream_digests": 1
+      },
+      "unpenalized": {
+        "distinct": 1,
+        "miss_range": [
+          1986,
+          1986
+        ],
+        "runs": 12,
+        "stream_digests": 1
+      }
+    },
+    "repeated": {
+      "fixed_mass": {
+        "distinct": 1,
+        "miss_range": [
+          1961,
+          1961
+        ],
+        "runs": 2,
+        "stream_digests": 1
+      },
+      "fixed_token_mass": {
+        "distinct": 1,
+        "miss_range": [
+          1956,
+          1956
+        ],
+        "runs": 2,
+        "stream_digests": 1
+      },
+      "fixed_uniform": {
+        "distinct": 1,
+        "miss_range": [
+          1954,
+          1954
+        ],
+        "runs": 2,
+        "stream_digests": 1
+      },
+      "full": {
+        "distinct": 1,
+        "miss_range": [
+          1740,
+          1740
+        ],
+        "runs": 2,
+        "stream_digests": 1
+      },
+      "mass": {
+        "distinct": 1,
+        "miss_range": [
+          1703,
+          1703
+        ],
+        "runs": 2,
+        "stream_digests": 1
+      },
+      "paid": {
+        "distinct": 1,
+        "miss_range": [
+          1692,
+          1692
+        ],
+        "runs": 2,
+        "stream_digests": 1
+      },
+      "prefix": {
+        "distinct": 1,
+        "miss_range": [
+          1728,
+          1728
+        ],
+        "runs": 2,
+        "stream_digests": 1
+      },
+      "single": {
+        "distinct": 1,
+        "miss_range": [
+          1741,
+          1741
+        ],
+        "runs": 2,
+        "stream_digests": 1
+      },
+      "uniform": {
+        "distinct": 1,
+        "miss_range": [
+          1613,
+          1613
+        ],
+        "runs": 2,
+        "stream_digests": 1
+      },
+      "uniform_recover": {
+        "distinct": 1,
+        "miss_range": [
+          1614,
+          1614
+        ],
+        "runs": 2,
+        "stream_digests": 1
+      },
+      "unpenalized": {
+        "distinct": 1,
+        "miss_range": [
+          1986,
+          1986
+        ],
+        "runs": 2,
+        "stream_digests": 1
+      }
+    },
+    "slots": {
+      "guard": {
+        "distinct": 1,
+        "miss_range": [
+          1950,
+          1950
+        ],
+        "runs": 12,
+        "stream_digests": 1
+      },
+      "plain": {
+        "distinct": 1,
+        "miss_range": [
+          1950,
+          1950
+        ],
+        "runs": 12,
+        "stream_digests": 1
+      },
+      "short": {
+        "distinct": 1,
+        "miss_range": [
+          1890,
+          1890
+        ],
+        "runs": 12,
+        "stream_digests": 1
+      }
+    },
+    "timed_eviction": {
+      "forecast": {
+        "distinct": 1,
+        "miss_range": [
+          1931,
+          1931
+        ],
+        "runs": 12,
+        "stream_digests": 1
+      },
+      "plain": {
+        "distinct": 1,
+        "miss_range": [
+          1950,
+          1950
+        ],
+        "runs": 12,
+        "stream_digests": 1
+      },
+      "roster": {
+        "distinct": 1,
+        "miss_range": [
+          1931,
+          1931
+        ],
+        "runs": 12,
+        "stream_digests": 1
+      }
+    }
+  },
+  "host_fingerprints": {
+    "absent_extra_digest_studies": [
+      "repeated",
+      "arithmetic_first",
+      "arithmetic_second",
+      "arithmetic_groups",
+      "programming"
+    ],
+    "checkpoint_sha256": {
+      "config.json": "8be45ce0476004a3f529fd896115a4a2e800a129ad2d3ec05b16050f52e21879",
+      "model.safetensors.index.json": "defec104573adef334cdd62afa003f4b939dbfdd5b027c1b429b040a6972e05e",
+      "tokenizer.json": "c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b"
+    },
+    "engine_sha256": {
+      "batch_generator.py": "ec8b4f90a780b6160eb9b76a54eef2b50a79ece85561364a1339ceaf3f56c26a",
+      "decode_moe.py": "3ffba2228fbfc099b79c2314e81e0f96097886d7b5c45084304084ca27baec06",
+      "moe_offload.py": "cdbcd8aa594f88673fdba24799031be3ac1fc76e09b245ab9f2ecb1bd70c4a29",
+      "mtp.py": "860ad22441cbead58b8a350205cee01eaeb1a55b5cf8f6ab74a7ba8e813505f2"
+    },
+    "extra_digest_processes": 151,
+    "extra_digest_studies": [
+      "drafts",
+      "priorities",
+      "timed_eviction",
+      "prior",
+      "slots",
+      "forecast"
+    ],
+    "hardware": {
+      "cpu_brand": "Apple M2 Ultra",
+      "logical_cores": 24,
+      "machine": "arm64",
+      "memory_bytes": 206158430208,
+      "platform": "macOS-27.3.1-arm64-arm-64bit",
+      "python_version": "3.11.18"
+    },
+    "model": "DeepSeek-V4.1",
+    "verified_studies": 11,
+    "versions": {
+      "datasets": "5.2.0",
+      "mlx": "0.32.5",
+      "omlx": "0.8.6"
+    }
+  },
+  "hot_init": 168,
+  "hot_start_sha256": "6fd4a3ed238bc9f6096fb7c7ad359236c3c912e6e9ad5e2fa322d3f26e01c802",
+  "identical_groups": 30,
+  "repeated_groups": 30,
+  "scope": "Groups are within study and policy. Each half is a separate study. Warm-ups are excluded from all measured rates. Their fingerprints and counts do not certify physical identity of every slot or eliminate operating-system cache effects.",
+  "training_probe": {
+    "block_count_l1": 1929,
+    "block_replacements_from_previous": 11,
+    "block_vs_token_replacements": 117,
+    "distinct_block_requests": 555413,
+    "logical_slots": 7040,
+    "observed_positions": 3511,
+    "questions": 24,
+    "token_count_l1": 3236,
+    "token_replacements_from_previous": 12,
+    "tokens": 2895
+  }
+}

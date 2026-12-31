@@ -1,6 +1,6 @@
 # Multi-Tenant Expert-Affinity Co-Scheduling & Shared-Slot Continuous Batching for LuckyRoute
 
-**Module**: [batch_scheduler.py](file:///Users/Shared/projects/LuckyRoute/luckyroute/batch_scheduler.py) | **Verification Suite**: [test_batch_scheduler.py](file:///Users/Shared/projects/LuckyRoute/tests/test_batch_scheduler.py) | **Scope**: Pure-CPU scheduling, shared-RAM caching, and cross-tenant routing for SSD-offloaded MoEs (`B = 2..16` concurrent sessions)
+**Module**: [batch_scheduler.py](../luckyroute/batch_scheduler.py) | **Verification Suite**: [test_batch_scheduler.py](../tests/test_batch_scheduler.py) | **Scope**: Pure-CPU scheduling, shared-RAM caching, and cross-tenant routing for SSD-offloaded MoEs (`B = 2..16` concurrent sessions)
 
 ---
 
@@ -71,7 +71,7 @@ Multiplying by $p_{r,L}(e) \ge 0$ gives $\Delta_{g_{L,e}}(r \mid T) \le \Delta_{
 
 ---
 
-### 3.2 Theorem 1 — Exact $(1 - 1/e)$ Submodular Working-Set Coverage & Curvature-Bounded Greedy Co-Scheduling
+### 3.2 Theorem 1 — Exact $(1 - 1/e)$ Submodular Working-Set Coverage & Multi-Seed Greedy Co-Scheduling
 
 **Theorem 1 (Dual $(1 - 1/e)$ Submodular Coverage & Marginal-SSD-Cost Greedy Optimality).**
 
@@ -143,7 +143,7 @@ Simulating `Q = 16` concurrent agent sessions interleaved across 4 domains (`cod
 | | 8 | FCFS Stock (`0.0-ULP`) | `7.3` | `1.00×` | `729.9` | `0.0%` | `9.82` | `2557.5` | `1 / 1` | `1.000` |
 | | 8 | **Lossless Affinity (`0.0-ULP`)** | **`9.0`** | **`1.23×`** `[1.19, 1.26]` | **`593.3`** | **`-18.7%`** `[+16.1, +21.2]` | `7.98` | `3917.0` | `3 / 5` | **`1.000`** |
 | | 8 | **Affinity + Shared-Slot** | **`16.2`** | **`2.22×`** `[2.14, 2.30]` | **`322.0`** | **`-55.9%`** `[+54.1, +57.6]` | **`4.33`** | **`2224.8`** (`-13.0%`) | `3 / 5` | `0.940` |
-| **Mistral-5-Nano**<br>(`gen_NemoChonk-Nano-95B...json`,<br>`28L, 512E/top-10, score`) | 4 | FCFS Stock (`0.0-ULP`) | `45.4` | `1.00×` | `104.3` | `0.0%` | `4.46` | `419.8` | `3 / 3` | `1.000` |
+| **NemoChonk-Nano-95B**<br>(`gen_NemoChonk-Nano-95B...json`,<br>`28L, 512E/top-10, score`) | 4 | FCFS Stock (`0.0-ULP`) | `45.4` | `1.00×` | `104.3` | `0.0%` | `4.46` | `419.8` | `3 / 3` | `1.000` |
 | | 4 | **Lossless Affinity (`0.0-ULP`)** | **`49.7`** | **`1.10×`** `[1.05, 1.14]` | **`93.8`** | **`-10.0%`** `[+5.5, +14.3]` | `4.01` | `526.4` | `7 / 9` | **`1.000`** |
 | | 4 | **Affinity + Shared-Slot** | **`78.9`** | **`1.74×`** `[1.68, 1.80]` | **`49.6`** | **`-52.5%`** `[+49.7, +55.2]` | **`2.12`** | **`329.7`** (`-21.5%`) | `7 / 9` | `0.960` |
 | | 8 | FCFS Stock (`0.0-ULP`) | `52.4` | `1.00×` | `94.9` | `0.0%` | `8.12` | `372.2` | `1 / 1` | `1.000` |

@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-REPO_ROOT = Path("/Users/Shared/projects/LuckyRoute")
+REPO_ROOT = Path(__file__).resolve().parents[1]
 ARTIFACTS_DIR = REPO_ROOT / "artifacts"
 BENCH_RESULTS_DIR = REPO_ROOT / "benchmarks" / "results"
 GEN_DIR = ARTIFACTS_DIR / "generalization"

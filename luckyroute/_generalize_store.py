@@ -37,11 +37,7 @@ except ImportError:  # pragma: no cover
     nn = None
 import numpy as np
 
-from .hot_router import compute_dynamic_redundancy
-from .joint_allocator import fit_empirical_kl_exponent, solve_model_joint_profiles
-from .prefetch_head import train_single_pair_dlr
-
-REPO_ROOT = Path("/Users/Shared/projects/moe-hotroute")
+REPO_ROOT = Path(__file__).resolve().parents[1]
 OUT_DIR = REPO_ROOT / "artifacts" / "generalization"
 
 EVAL_CORPUS_TEXTS = [

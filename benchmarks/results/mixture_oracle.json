@@ -1,0 +1,22 @@
+{
+  "evidence": "CPU replay at original keys, static source mask, double-precision TV comparisons",
+  "keys_and_masks_sha256": "f9db3890f6e7ab05e1f0139804165737549d77995a44ed4f39d1aa42e3e7ad87",
+  "scores_sha256": "787cbb136f3c22e380f90f18107c0367fea341ae1c7d422854cf00a053a76164",
+  "archive_sha256": "06ed5128fa8e49495216e25a019e2d1a9f2b4bfd35e0a693a67071cb3970459f",
+  "width": 8,
+  "k": 6,
+  "tau": 0.2350778579711914,
+  "counts": {
+    "lower": 295343,
+    "feasible": 295343,
+    "ranked_optimum": 295386,
+    "subset": 319711,
+    "sequential": 320261,
+    "parallel": 353701,
+    "exact": 575169,
+    "unresolved": 0,
+    "subset_better": 570,
+    "subset_worse": 42,
+    "blocks": 40960
+  }
+}

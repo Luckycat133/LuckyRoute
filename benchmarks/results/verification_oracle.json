@@ -1,0 +1,56 @@
+{
+  "evidence": "CPU fixed-key replay, per-row first-pass floors, prefix eligibility. Offline choice of the union may inspect future rows. No serving claims.",
+  "keys_and_masks_sha256": "f9db3890f6e7ab05e1f0139804165737549d77995a44ed4f39d1aa42e3e7ad87",
+  "widths": {
+    "1": {
+      "blocks": 327680,
+      "gaps": 0,
+      "unresolved": 0,
+      "tested_subsets": 0,
+      "necessary": 585675,
+      "offline_lower": 585675,
+      "offline_upper": 585675,
+      "causal": 585675
+    },
+    "2": {
+      "blocks": 163840,
+      "gaps": 27,
+      "unresolved": 0,
+      "tested_subsets": 30,
+      "necessary": 435387,
+      "offline_lower": 435415,
+      "offline_upper": 435415,
+      "causal": 435415
+    },
+    "4": {
+      "blocks": 81920,
+      "gaps": 61,
+      "unresolved": 0,
+      "tested_subsets": 72,
+      "necessary": 331028,
+      "offline_lower": 331083,
+      "offline_upper": 331083,
+      "causal": 331093
+    },
+    "8": {
+      "blocks": 40960,
+      "gaps": 90,
+      "unresolved": 0,
+      "tested_subsets": 115,
+      "necessary": 255204,
+      "offline_lower": 255282,
+      "offline_upper": 255282,
+      "causal": 255303
+    },
+    "16": {
+      "blocks": 20480,
+      "gaps": 116,
+      "unresolved": 0,
+      "tested_subsets": 134,
+      "necessary": 198794,
+      "offline_lower": 198886,
+      "offline_upper": 198886,
+      "causal": 198916
+    }
+  }
+}

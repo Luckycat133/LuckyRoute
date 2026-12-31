@@ -179,3 +179,18 @@ def test_route_elastic_bu_mlx_nb256() -> None:
     assert w.shape == (1, 256, topk)
     assert np.all(np.isfinite(np.array(w)))
 
+
+
+def test_markdown_reads_percentage_field_without_silent_zero():
+    modes = {"calibrated_luckyroute": {"cold_miss_rate_pct": 3.34}}
+    assert "0.03340" in format_summary_markdown({"modes": modes})
+
+
+def test_public_report_distinguishes_margin_and_redacts_model_path():
+    md = format_summary_markdown({
+        "model_dir": "private-root/DeepSeek-V4.1-Flash-1214",
+        "modes": {"cecar_matched": {"cold_miss_rate_pct": 2.14}},
+    })
+    assert "private-root" not in md and "cecar_matched" not in md
+    assert "simulated residency" in md and "Resident margin 0.42" in md
+    assert "0.02140" in md

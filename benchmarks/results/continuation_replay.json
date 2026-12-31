@@ -1,0 +1,222 @@
+{
+  "scope": "CPU comparison at a common cost per expert on the second development passage. The forward study instead uses the prices fitted to a pilot load count.",
+  "evidence": {
+    "key": {
+      "search": {
+        "repeated": 15209,
+        "branches": 19,
+        "leaves": 2579,
+        "blocks": 2560
+      },
+      "exact_cost": "26055044631918992957/4503599627370496",
+      "policies": {
+        "native": {
+          "cost": 7435.050000000001,
+          "loads": 35405,
+          "loss": 0.0,
+          "at_optimum": 48,
+          "ratio": 1.2851441585504138
+        },
+        "purchase": {
+          "cost": 6440.6122472763045,
+          "loads": 21105,
+          "loss": 2008.5622472763062,
+          "at_optimum": 392,
+          "ratio": 1.1132561592827748
+        },
+        "residual": {
+          "cost": 6386.947318763731,
+          "loads": 22507,
+          "loss": 1660.477318763733,
+          "at_optimum": 392,
+          "dual": 5763.773301429832,
+          "ratio": 1.1039802069493059
+        },
+        "half": {
+          "cost": 6219.187718887329,
+          "loads": 26812,
+          "loss": 588.6677188873291,
+          "at_optimum": 207,
+          "dual": 3321.9238139352847,
+          "ratio": 1.0749830556427358
+        },
+        "horizon": {
+          "cost": 6731.242573509215,
+          "loads": 30881,
+          "loss": 246.2325735092163,
+          "at_optimum": 87,
+          "dual": 2026.4961574085987,
+          "ratio": 1.1634914456703345
+        },
+        "value": {
+          "cost": 6113.705916938781,
+          "loads": 24236,
+          "loss": 1024.1459169387817,
+          "at_optimum": 374,
+          "ratio": 1.056750586243398
+        },
+        "clipped": {
+          "cost": 6135.319564514161,
+          "loads": 24508,
+          "loss": 988.6395645141602,
+          "at_optimum": 371,
+          "dual": 4036.0458132309013,
+          "ratio": 1.0604864929187352
+        },
+        "occurrence": {
+          "cost": 6116.874158973694,
+          "loads": 24947,
+          "loss": 878.0041589736938,
+          "at_optimum": 345,
+          "ratio": 1.0572982150749513
+        },
+        "position": {
+          "cost": 6167.475810966491,
+          "loads": 26401,
+          "loss": 623.2658109664917,
+          "at_optimum": 277,
+          "ratio": 1.0660446818063847
+        },
+        "offline": {
+          "cost": 5785.382091598512,
+          "loads": 22248,
+          "loss": 1113.3020915985107,
+          "at_optimum": 2560,
+          "ratio": 1.0000000000000002
+        }
+      }
+    },
+    "augmented": {
+      "search": {
+        "repeated": 15209,
+        "branches": 9,
+        "leaves": 2569,
+        "blocks": 2560
+      },
+      "exact_cost": "5728371203/524288",
+      "policies": {
+        "native": {
+          "cost": 13276.875,
+          "loads": 35405,
+          "loss": 0.0,
+          "at_optimum": 30,
+          "ratio": 1.2151632625264421
+        },
+        "purchase": {
+          "cost": 12641.322052001953,
+          "loads": 19868,
+          "loss": 5190.822052001953,
+          "at_optimum": 271,
+          "ratio": 1.1569944092535442
+        },
+        "residual": {
+          "cost": 12389.94847869873,
+          "loads": 22272,
+          "loss": 4037.9484786987305,
+          "at_optimum": 271,
+          "dual": 10895.992899894714,
+          "ratio": 1.133987494490238
+        },
+        "half": {
+          "cost": 11982.98394203186,
+          "loads": 28590,
+          "loss": 1261.7339420318604,
+          "at_optimum": 118,
+          "dual": 6453.073949328571,
+          "ratio": 1.0967401487022663
+        },
+        "horizon": {
+          "cost": 13018.607526779175,
+          "loads": 33517,
+          "loss": 449.7325267791748,
+          "at_optimum": 32,
+          "dual": 3857.0462777294056,
+          "ratio": 1.1915253849864729
+        },
+        "value": {
+          "cost": 11678.33772945404,
+          "loads": 24559,
+          "loss": 2468.7127294540405,
+          "at_optimum": 263,
+          "ratio": 1.0688574665506012
+        },
+        "clipped": {
+          "cost": 11740.007996559143,
+          "loads": 25126,
+          "loss": 2317.757996559143,
+          "at_optimum": 263,
+          "dual": 7789.825947156176,
+          "ratio": 1.0745018251045768
+        },
+        "occurrence": {
+          "cost": 11675.684789657593,
+          "loads": 25370,
+          "loss": 2161.934789657593,
+          "at_optimum": 244,
+          "ratio": 1.0686146567796018
+        },
+        "offline": {
+          "cost": 10926.000982284546,
+          "loads": 22060,
+          "loss": 2653.500982284546,
+          "at_optimum": 2560,
+          "ratio": 1.0
+        }
+      }
+    }
+  },
+  "fee": {
+    "key": 0.21,
+    "augmented": 0.375
+  },
+  "width": 8,
+  "k": 6,
+  "forward_settings": {
+    "target": 20743,
+    "prices": {
+      "parallel": 0.2350778579711914,
+      "uniform_recover": 0.185,
+      "purchases": 0.18,
+      "residual": 0.21,
+      "mixture": 0.315,
+      "half": 0.385,
+      "position": 0.36,
+      "occurrence": 0.305,
+      "value": 0.27,
+      "clipped": 0.275,
+      "aug_occurrence": 0.525,
+      "aug_value": 0.48,
+      "aug_clipped": 0.5
+    },
+    "predicted": {
+      "parallel": 20743,
+      "uniform_recover": 20745,
+      "purchases": 20664,
+      "residual": 20730,
+      "mixture": 20675,
+      "half": 20767,
+      "position": 20766,
+      "occurrence": 20715,
+      "value": 20743,
+      "clipped": 20804,
+      "aug_occurrence": 20717,
+      "aug_value": 20704,
+      "aug_clipped": 20712
+    },
+    "observations": {
+      "key": 72550,
+      "augmented": 72550
+    }
+  },
+  "sha256": {
+    "priced_shortlists.npz": "9c8e96792a6ce17eaf929f015d7948fb8930213843ef4ec756ea81fea0389999",
+    "priced_replay.json": "80d1b15ed1d3a16df79cc4d8c17fc0bbf35124075247799b124163519056828b",
+    "continuation_price.py": "b081724998ebd7d5ffd86a27167961def92df167fec1073400ac25e72b4a4d84",
+    "finite_price.py": "1c590104169d431e762043dca9d80d7d494b1c81b006f0df3b9cdbbabee421c9",
+    "priced_reuse.py": "0abe37db1a025cbad382222e685ac0b0be6a33b9ccdced70c6792a82492fb992",
+    "priced_oracle.py": "eb8457762f95cb14b551609b98f192389230ece1bdb337e1da8b7ad262495ba4",
+    "audit_priced_optimum.py": "1618d4492d7bc048a5a4483ca95177826bfbe984728d48596f14818e017d0d28",
+    "replay_priced.py": "f63692478e469004e7b31eebffac51a65ba3facdee44acf9f74bb760fbe8e512",
+    "replay_continuation.py": "85d7d28755574993fbd4f32a8b7235661daa91eb2085414a49373fd26db7d436"
+  }
+}

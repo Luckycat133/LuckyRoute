@@ -1,0 +1,55 @@
+{
+  "model": "DeepSeek-V4.1",
+  "evidence": "CPU fixed gate inputs and synthetic rejection schedules",
+  "width": 8,
+  "layers": 40,
+  "top_k": 6,
+  "history_window": 16,
+  "gain": 4,
+  "threshold": 0.2350778579711914,
+  "ordered_id_sha256": "b654b4bc479ce5ac7b4d2a97e7e4115ce12bdda549a18f6e3a6979042303d45d",
+  "sha256": {
+    "committed_shortlists.npz": "a684666d48da0ddd921f364f31f0badcbf17a483b5e3d00dffcfccc8d48d263a",
+    "history_development.npz": "ceffc529fc4d1c03446dc0b45ac1bc91dfd67d48cf8a596ab4dfd72626f356c8",
+    "transfer_counts.npz": "a57b68378be23df7c0cebd65ae2a4eedc38bf5158edc5cb8fc79fe6ff9f7a607",
+    "verification_policy.json": "2a855cbb46214923b324f319e751b8ae7861b119014e53dec1feba3e7f0628f1",
+    "verification_thresholds.npz": "faac87a4acc9a9c50892554d89439033ecac9c86f8115b23369a2a94116e02a7",
+    "replay_history.py": "30b0d86043098954306d4d31d1590c953995383f7a3d771d4614bb01055e8df6",
+    "replay_priced.py": "f63692478e469004e7b31eebffac51a65ba3facdee44acf9f74bb760fbe8e512",
+    "mass_guard.py": "9e29fe70066a9c86522a2d2b4d314e282cbb144ba99a1baaf93bd4db80dcd50a",
+    "prefix_history.py": "f49875ee5b30d46edc8a4a630a6e7cfa4e6bb43d0f62f1ab3e77f9687d934e35",
+    "committed_routing.py": "2fde201d8b335d08b9af9893d3cc14b57e84a975426f5bc5407d428844e181fa"
+  },
+  "partitions": {
+    "whole": {
+      "calls": 32,
+      "accepted": 512,
+      "discarded": 0,
+      "fully_cancelled": 0,
+      "checked_layer_positions": 20480,
+      "partial_rows_avoided_per_layer": 0,
+      "peak_committed_array_bytes": 184320,
+      "peak_staged_array_bytes": 15360
+    },
+    "single": {
+      "calls": 512,
+      "accepted": 512,
+      "discarded": 0,
+      "fully_cancelled": 0,
+      "checked_layer_positions": 20480,
+      "partial_rows_avoided_per_layer": 1792,
+      "peak_committed_array_bytes": 199680,
+      "peak_staged_array_bytes": 960
+    },
+    "interrupted": {
+      "calls": 118,
+      "accepted": 512,
+      "discarded": 499,
+      "fully_cancelled": 17,
+      "checked_layer_positions": 20480,
+      "partial_rows_avoided_per_layer": 412,
+      "peak_committed_array_bytes": 199680,
+      "peak_staged_array_bytes": 15360
+    }
+  }
+}

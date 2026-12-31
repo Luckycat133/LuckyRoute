@@ -1,7 +1,8 @@
-"""One-command vanilla oMLX hook installer and uninstaller for LuckyRoute."""
+"""Manage the LuckyRoute bridge on oMLX hosts that expose routing hooks."""
 
 from __future__ import annotations
 
+import ast
 import glob
 import hashlib
 import importlib.util
@@ -12,12 +13,16 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from ._safety import atomic_write_text, read_text_bounded, reject_symlink, safe_resolve_under
+
 PATCH_TARGETS: tuple[str, ...] = (
     "moe_expert_offload.py",
     "deepseek_v4/moe_offload.py",
+    "deepseek_v41/decode_moe.py",
     "mistral_large5/moe_offload.py",
     "mistral_large5/moe.py",
     "qwen35_moe_router.py",
+    "mlx_vlm_glm5_next_compat/vendor/mlx_vlm/models/glm5_next/language.py",
 )
 
 BRIDGE_REL_PATH = Path("patches/moe_luckyroute.py")
@@ -25,6 +30,7 @@ BACKUP_DIR_NAME = ".luckyroute_backup"
 MANIFEST_NAME = "manifest.json"
 
 DEFAULT_REPO_ROOT = Path(__file__).resolve().parent.parent
+_ENTRY_POINTS = {"get_luckyroute_runtime", "resolve_layer_capacities"}
 
 
 def _sha256_file(path: Path) -> str:
@@ -135,53 +141,108 @@ def _resolve_omlx_dir(omlx_dir: Optional[Path | str]) -> Path:
     return detected.expanduser().resolve()
 
 
-def check_status(omlx_dir: Optional[Path | str] = None) -> Dict[str, Any]:
-    """Report bridge installation, backup manifest, and patch target presence."""
-    root = _resolve_omlx_dir(omlx_dir)
-    bridge_path = root / BRIDGE_REL_PATH
-    backup_dir = root / BACKUP_DIR_NAME
-    manifest_path = backup_dir / MANIFEST_NAME
+def _module_symbols(path: Path) -> tuple[set[str], set[str]]:
+    """Inspect host imports without executing its Python or initializing MLX."""
+    tree = ast.parse(read_text_bounded(path), filename=str(path))
+    provided = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+    provided.update(
+        item.asname or item.name for node in tree.body if isinstance(node, ast.ImportFrom) for item in node.names
+    )
+    required: set[str] = set()
+    aliases: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            aliases.update(
+                item.asname or item.name for item in node.names
+                if item.name.split(".")[-1] == "moe_luckyroute"
+            )
+        if not isinstance(node, ast.ImportFrom):
+            continue
+        if (node.module or "").split(".")[-1] == "moe_luckyroute":
+            required.update(item.name for item in node.names)
+        else:
+            aliases.update(item.asname or item.name for item in node.names if item.name == "moe_luckyroute")
+    if aliases:
+        required.update(
+            node.attr for node in ast.walk(tree)
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in aliases
+        )
+    return provided, required
 
-    manifest: Optional[Dict[str, Any]] = None
+
+def check_status(omlx_dir: Optional[Path | str] = None) -> Dict[str, Any]:
+    """Separate shim presence, native ownership, and statically detected call sites."""
+    root = _resolve_omlx_dir(omlx_dir)
+    bridge_path = safe_resolve_under(root / BRIDGE_REL_PATH, root)
+    backup_dir = reject_symlink(root / BACKUP_DIR_NAME)
+    manifest_path = reject_symlink(backup_dir / MANIFEST_NAME)
+    manifest = None
     if manifest_path.is_file():
         try:
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        except Exception:
-            manifest = None
-
+            manifest = json.loads(read_text_bounded(manifest_path))
+        except (OSError, ValueError):
+            pass
+    required: set[str] = set()
     patch_targets: Dict[str, bool] = {}
     for rel in PATCH_TARGETS:
-        patch_targets[rel] = (root / "patches" / rel).is_file()
-
+        path = root / "patches" / rel
+        patch_targets[rel] = path.is_file()
+        if path.is_file():
+            _, uses = _module_symbols(path)
+            required.update(uses)
     bridge_exists = bridge_path.is_file()
     bridge_sha256 = _sha256_file(bridge_path) if bridge_exists else None
-
+    if manifest_path.is_file():
+        matches = isinstance(manifest, dict) and bridge_exists and manifest.get("installed_sha256") == bridge_sha256
+        owner = "managed" if matches else "modified"
+    elif bridge_exists:
+        provided, _ = _module_symbols(bridge_path)
+        owner = "native" if _ENTRY_POINTS <= provided else "external"
+    else:
+        owner = "absent"
     return {
         "omlx_dir": str(root),
         "bridge_path": str(bridge_path),
         "bridge_installed": bridge_exists,
+        "bridge_ownership": owner,
         "bridge_sha256": bridge_sha256,
         "backup_exists": manifest_path.is_file(),
         "backup_dir": str(backup_dir),
         "manifest": manifest,
         "patch_targets": patch_targets,
+        "host_bridge_references": sorted(required),
+        "unsupported_by_shim": sorted(required - _ENTRY_POINTS),
     }
 
 
-def _atomic_write_text(target: Path, content: str) -> None:
-    target.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
-    tmp_path = Path(tmp_name)
+def _verify_backup(status: Dict[str, Any]) -> Optional[Path]:
+    """Only restore files recorded by this installer and still matching their digest."""
+    if status["bridge_ownership"] != "managed":
+        raise ValueError("Managed bridge was modified or its manifest is invalid. Preserving both files.")
+    manifest = status["manifest"]
+    entries = manifest.get("entries")
+    entry = entries.get(str(BRIDGE_REL_PATH)) if isinstance(entries, dict) else None
+    if manifest.get("schema_version") != 1 or not isinstance(entry, dict) or type(entry.get("existed")) is not bool:
+        raise ValueError("Invalid LuckyRoute bridge backup manifest")
+    if not entry["existed"]:
+        return None
+    if entry.get("backup_rel") != str(BRIDGE_REL_PATH):
+        raise ValueError("Unexpected LuckyRoute backup location")
+    backup = Path(status["backup_dir"])
+    original = safe_resolve_under(backup / BRIDGE_REL_PATH, backup)
+    if not original.is_file() or _sha256_file(original) != entry.get("original_sha256"):
+        raise ValueError("Original bridge backup is missing or modified. Preserving the installed bridge.")
+    return original
+
+
+def _restore_original(original: Path, target: Path) -> None:
+    fd, tmp = tempfile.mkstemp(prefix=f".{target.name}.", dir=target.parent)
+    os.close(fd)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(content)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp_path, target)
-    except Exception:
-        if tmp_path.exists():
-            tmp_path.unlink(missing_ok=True)
-        raise
+        shutil.copy2(original, tmp)
+        os.replace(tmp, target)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
 
 
 def install_omlx_bridge(
@@ -189,145 +250,83 @@ def install_omlx_bridge(
     luckyroute_repo: Optional[Path | str] = DEFAULT_REPO_ROOT,
     dry_run: bool = False,
 ) -> Dict[str, Any]:
-    """Install patches/moe_luckyroute.py with atomic backup and SHA-256 manifest."""
-    root = _resolve_omlx_dir(omlx_dir)
-    repo_path = Path(luckyroute_repo).expanduser().resolve() if luckyroute_repo is not None else None
-    shim_content = _render_bridge_shim(repo_path)
-    shim_sha256 = hashlib.sha256(shim_content.encode("utf-8")).hexdigest()
-
-    bridge_path = root / BRIDGE_REL_PATH
-    backup_dir = root / BACKUP_DIR_NAME
-    manifest_path = backup_dir / MANIFEST_NAME
-    backed_up_bridge = backup_dir / "patches" / "moe_luckyroute.py"
-
-    existing_sha256 = _sha256_file(bridge_path) if bridge_path.is_file() else None
-    already_installed = bridge_path.is_file() and existing_sha256 == shim_sha256
-
-    status = check_status(root)
-    if already_installed and manifest_path.is_file():
-        return {
-            "status": "already_installed",
-            "omlx_dir": str(root),
-            "bridge_path": str(bridge_path),
-            "bridge_sha256": shim_sha256,
-            "backup_exists": True,
-            "dry_run": dry_run,
-            "patch_targets": status["patch_targets"],
-        }
-
+    """Install the two-entry-point bridge. Existing host integrations take precedence."""
+    status = check_status(omlx_dir)
+    target = Path(status["bridge_path"])
+    backup = Path(status["backup_dir"])
+    manifest_path = backup / MANIFEST_NAME
+    status["dry_run"] = dry_run
+    if status["bridge_ownership"] == "native":
+        return {**status, "status": "native_preserved"}
+    if status["unsupported_by_shim"]:
+        return {**status, "status": "unsupported_host_hooks"}
+    manifest = status["manifest"]
+    if status["backup_exists"]:
+        _verify_backup(status)
+    repo = Path(luckyroute_repo).expanduser().resolve() if luckyroute_repo is not None else None
+    shim = _render_bridge_shim(repo)
+    digest = hashlib.sha256(shim.encode("utf-8")).hexdigest()
+    if status["bridge_sha256"] == digest:
+        return {**status, "status": "already_installed"}
     if dry_run:
-        return {
-            "status": "would_install" if not already_installed else "already_installed",
-            "omlx_dir": str(root),
-            "bridge_path": str(bridge_path),
-            "bridge_sha256": shim_sha256,
-            "backup_exists": manifest_path.is_file() or bridge_path.is_file(),
-            "dry_run": True,
-            "patch_targets": status["patch_targets"],
-        }
+        return {**status, "status": "would_install"}
 
-    backup_dir.mkdir(parents=True, exist_ok=True)
-    if manifest_path.is_file():
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    else:
-        manifest = {
-            "schema_version": 1,
-            "entries": {},
+    original = safe_resolve_under(backup / BRIDGE_REL_PATH, backup)
+    if manifest is None:
+        if original.exists():
+            raise ValueError("Existing bridge backup has no manifest. Preserving it.")
+        entry = {
+            "existed": status["bridge_installed"],
+            "backup_rel": str(BRIDGE_REL_PATH) if status["bridge_installed"] else None,
+            "original_sha256": status["bridge_sha256"],
         }
-
-    rel_key = str(BRIDGE_REL_PATH)
-    if rel_key not in manifest["entries"]:
-        if bridge_path.is_file():
-            backed_up_bridge.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(bridge_path, backed_up_bridge)
-            manifest["entries"][rel_key] = {
-                "existed": True,
-                "backup_rel": "patches/moe_luckyroute.py",
-                "original_sha256": _sha256_file(bridge_path),
-            }
+        if entry["existed"]:
+            original.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(target, original)
+        manifest = {"schema_version": 1, "entries": {str(BRIDGE_REL_PATH): entry}}
+    updated = {**manifest, "installed_sha256": digest, "luckyroute_repo": str(repo) if repo else None}
+    # Record ownership before replacing anything. A failed shim write leaves the
+    # previous bridge intact and rolls back only metadata created by this call.
+    try:
+        atomic_write_text(manifest_path, json.dumps(updated, indent=2) + "\n", mode=0o600)
+        atomic_write_text(target, shim)
+    except Exception:
+        if status["backup_exists"]:
+            atomic_write_text(manifest_path, json.dumps(manifest, indent=2) + "\n", mode=0o600)
         else:
-            manifest["entries"][rel_key] = {
-                "existed": False,
-                "backup_rel": None,
-                "original_sha256": None,
-            }
-
-    _atomic_write_text(bridge_path, shim_content)
-    manifest["installed_sha256"] = shim_sha256
-    manifest["luckyroute_repo"] = str(repo_path) if repo_path is not None else None
-    _atomic_write_text(manifest_path, json.dumps(manifest, indent=2) + "\n")
-
-    return {
-        "status": "installed",
-        "omlx_dir": str(root),
-        "bridge_path": str(bridge_path),
-        "bridge_sha256": shim_sha256,
-        "backup_exists": True,
-        "dry_run": False,
-        "patch_targets": status["patch_targets"],
-    }
+            manifest_path.unlink(missing_ok=True)
+            if status["bridge_installed"]:
+                original.unlink(missing_ok=True)
+        raise
+    return {**check_status(omlx_dir), "status": "installed", "dry_run": False}
 
 
 def uninstall_omlx_bridge(
     omlx_dir: Optional[Path | str] = None,
     dry_run: bool = False,
 ) -> Dict[str, Any]:
-    """Restore original backed-up bridge or remove the installed shim cleanly."""
-    root = _resolve_omlx_dir(omlx_dir)
-    bridge_path = root / BRIDGE_REL_PATH
-    backup_dir = root / BACKUP_DIR_NAME
-    manifest_path = backup_dir / MANIFEST_NAME
-
-    if not manifest_path.is_file():
-        if dry_run:
-            return {
-                "status": "would_remove" if bridge_path.exists() else "not_installed",
-                "omlx_dir": str(root),
-                "bridge_path": str(bridge_path),
-                "dry_run": True,
-            }
-        if bridge_path.exists():
-            bridge_path.unlink()
-            return {
-                "status": "removed",
-                "omlx_dir": str(root),
-                "bridge_path": str(bridge_path),
-                "dry_run": False,
-            }
-        return {
-            "status": "not_installed",
-            "omlx_dir": str(root),
-            "bridge_path": str(bridge_path),
-            "dry_run": False,
-        }
-
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    entry = manifest.get("entries", {}).get(str(BRIDGE_REL_PATH), {})
-    existed = bool(entry.get("existed", False))
-    backup_rel = entry.get("backup_rel")
-    backed_up_path = (backup_dir / backup_rel) if backup_rel else None
-
+    """Restore a verified original or remove this installer's unchanged shim."""
+    status = check_status(omlx_dir)
+    status["dry_run"] = dry_run
+    if not status["backup_exists"]:
+        action = "unmanaged_preserved" if status["bridge_installed"] else "not_installed"
+        return {**status, "status": action}
+    original = _verify_backup(status)
     if dry_run:
-        return {
-            "status": "would_restore" if existed else "would_remove",
-            "omlx_dir": str(root),
-            "bridge_path": str(bridge_path),
-            "dry_run": True,
-        }
+        return {**status, "status": "would_restore" if original is not None else "would_remove"}
 
-    if existed and backed_up_path is not None and backed_up_path.is_file():
-        bridge_path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(backed_up_path, bridge_path)
-        action = "restored"
-    else:
-        if bridge_path.exists():
-            bridge_path.unlink()
+    target = Path(status["bridge_path"])
+    backup = Path(status["backup_dir"])
+    if original is None:
+        target.unlink()
         action = "removed"
-
-    shutil.rmtree(backup_dir, ignore_errors=True)
-    return {
-        "status": action,
-        "omlx_dir": str(root),
-        "bridge_path": str(bridge_path),
-        "dry_run": False,
-    }
+    else:
+        _restore_original(original, target)
+        original.unlink()
+        action = "restored"
+    (backup / MANIFEST_NAME).unlink()
+    # Unrelated files in the backup directory belong to the user.
+    for directory in (backup / "patches", backup):
+        if not directory.is_symlink() and directory.is_dir() and not any(directory.iterdir()):
+            directory.rmdir()
+    return {"status": action, "omlx_dir": status["omlx_dir"], "bridge_path": str(target), "dry_run": False}

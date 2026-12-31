@@ -1,0 +1,20 @@
+{
+  "evidence": "CPU replay on fixed exact keys and mixture scores with static masks",
+  "masks": "local block",
+  "rows": 327680,
+  "keys_and_masks_sha256": "3b25604116c81640abf820b4f1459241c2710d529d921615e65e5dc74ac7c609",
+  "tv_limit": 0.2350778579711914,
+  "widths": {
+    "8": {
+      "parallel_union": 42834,
+      "parallel_assignments": 108773,
+      "parallel_regret": 22103.739265441895,
+      "paid_union": 40249,
+      "paid_assignments": 104099,
+      "paid_regret": 23665.123414993286,
+      "changed": 4659,
+      "parallel_mean_tv": 0.0506204025522148,
+      "paid_mean_tv": 0.05275045214154748
+    }
+  }
+}

@@ -1,0 +1,612 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amsthm,newtxtext,newtxmath}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{booktabs,microtype}
+\usepackage[hidelinks,pdfauthor={},pdfcreator={LaTeX}]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newcommand{\opt}{\operatorname{OPT}}
+\newcommand{\pos}[1]{[#1]_+}
+\newcommand{\E}{\mathbb{E}}
+\title{Paying for an Expert Once\\
+\large Finite-horizon routing with a limit on every realized cost}
+\author{LuckyRoute technical note}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+An offloaded expert can serve several positions after one transfer.
+When should the verifier first request it? Charging the omitted
+mixture weight gives a finite rent-or-buy problem. At each step the
+rental charge is revealed before the decision. We derive the smallest
+expected competitive ratio subject to a hard ratio limit on every
+realization, together with the interval of decisions that preserve
+these guarantees. At eight positions the expected factor is 1.5235
+without a hard limit and 1.5801 or better under a fourfold limit.
+For a second objective based on lost selection score, competing
+substitutes couple the decisions. Accounting for the first two
+positions together gives a factor below 6.750867 for six selections
+and eight positions. All guarantees compare local charges on the
+same gate inputs. The note separates these comparisons from effects
+on vocabulary probabilities or serving latency.
+\end{abstract}
+
+
+\section{Two costs for the same sequence of requests}
+
+Consider one layer of an offloaded mixture-of-experts model. The
+verifier visits $w$ positions in order. At position $t$ it sees a
+vector of selection keys $z_t$ and the normalized nonnegative
+mixing weights on the native top-$k$ set $X_t$. A fixed tie rule
+makes this set unique. A fixed resident set $H$ contains at least $k$
+experts. The router chooses $k$ members of $H\cup X_t$. The first
+request for a cold expert $e\notin H$ costs $\lambda>0$ and covers
+all later requests for it in this window. We charge for demand even
+if the verifier eventually rejects the draft.
+
+We study two ways to price substitutions. The first charges a
+nonnegative amount $d_{te}$ per omitted native cold expert, for example
+its weight or the square of its weight. The second charges the decrease
+in the sum of the selected keys. A resident that fills one vacancy
+cannot fill another. This couples the omission costs in the second
+model. In both cases the comparator sees the same keys, weights and
+resident set. The metric includes the cost of first requests. It does
+not include vocabulary loss, eviction or the time needed to fetch an
+expert. Early termination can be modeled by padding with free rows.
+
+\paragraph{Why a finite horizon matters.}
+In the additive model, a request for one expert is a purchase in a
+rent-or-buy problem. The current rental price is visible before the
+decision. This is a special case of a Bahncard that covers the whole
+horizon and reduces later ticket prices to zero~\cite{bahncard}.
+Classical ski rental with a fixed rental rate also exhibits a tradeoff
+between expected cost and tail risk~\cite{risk,twoslope}. In particular,
+Dinitz et al.~\cite[Appendix F]{risk} give an exact result when the
+probability of exceeding a prescribed ratio must be zero. There the
+discrete scale is the purchase price in days of rent. Here the
+parameter $w$ bounds the number of times an arbitrary new rental price
+can arrive. We keep track of the decisions that remain feasible
+after every observed prefix.
+
+\section{One cold expert at a time}
+\label{sec:additive}
+
+In the additive model all purchases can coexist. Retain the requested
+native IDs and fill vacancies from $H$. In hindsight any expert worth
+buying can be purchased at its first appearance. The minimum cost is
+\[
+  \opt=\sum_{e\notin H}\min\left\{\lambda,\ \sum_{t=1}^w d_{te}\right\}.
+\]
+Divide by $\lambda$ and consider a single expert. Its offer $c_t$ is
+$d_{te}/\lambda$, or zero when absent. At a positive offer, an unpaid
+expert can be omitted for $c_t$ or purchased for one, which also covers
+this position. We use the competitive inequality $\mathrm{cost}\le
+R\min(1,\sum_t c_t)$, including when the right side vanishes.
+We assume arbitrary nonnegative offers. A single cold expert suffices
+for lower bounds. For $k\ge2$, any finite witness with bounded offers
+can also be encoded by scaling $\lambda$ so the required native
+weight is below one and splitting the remaining mass among residents.
+
+\begin{lemma}[Deterministic benchmark]\label{lem:det}
+The best deterministic factor $r_w$ solves
+$\sum_{i=1}^w r_w^{-i}=1$.
+\end{lemma}
+\begin{proof}
+Put $r=r_w$. When the unpaid expert has accumulated offers $s$, buy
+on seeing $c$ if $r c+(r-1)s\ge1$. Otherwise the new sum is below
+$(s+1)/r$. Induction bounds the sum after $t$ rentals by
+$\sum_{i=1}^t r^{-i}$. Before any purchase it is at most $r-1$,
+so $1+s\le r$ and the test gives $1+s\le r(s+c)$. If there is no
+purchase the final sum is at most one.
+For the converse offer $r^{-i}$ at positions $1\le i<w$ and one
+at position $w$. Stop at the first purchase by padding with zeros.
+Buying early costs exactly $r$ times the offers so far. Reaching
+the last position costs at least $r$.
+\end{proof}
+
+\subsection{Expected cost on fixed inputs}
+
+A policy may use random bits. Until stated otherwise, the offers and
+any advice are fixed independently of those bits. After a prefix let
+$s$ denote its total offers, $q$ the probability of remaining unpaid
+and $A$ the expected rent incurred so far. Total expected cost is
+$A+1-q$. Thus
+\begin{equation}\label{eq:prefix}
+  A+1-q\le R\min(1,s)
+\end{equation}
+is necessary, as the remaining offers could all vanish. Choosing a
+new survival probability $q'\in[0,q]$ updates the state to
+$(s+c,q',A+cq')$. Only the paths still unpaid after this decision
+pay rent. To implement the choice, purchase with conditional
+probability $1-q'/q$ if still unpaid. A paid path requires no further
+action.
+
+\begin{theorem}[Feasible continuations]\label{thm:mean}
+For $R\ge1$ and $n\ge1$ positions remaining, define
+\[
+ M_n(s)=
+ \begin{cases}
+ \big(1-(1-s)/n\big)^n & s\le1,\\
+ s & s>1,
+ \end{cases}
+ \qquad D_n(s)=R\big(1+s-M_n(s)\big)-1 .
+\]
+A continuation against every future sequence exists precisely when
+\eqref{eq:prefix} holds and $A\le D_n(s)$. The smallest ratio at the
+start is
+\begin{equation}\label{eq:mean}
+ R_w=\big(1-(1-1/w)^w\big)^{-1}.
+\end{equation}
+\end{theorem}
+\begin{proof}
+For $n=1$ an offer of one requires $A+1\le R$. Renting below one
+and buying otherwise suffices, by \eqref{eq:prefix} and $q\le R$.
+This condition also suffices for any $n$ once $s\ge1$, by buying
+at the next positive offer.
+
+Let $s<1$ and $n\ge2$. Buying outright works if $s+c\ge1$.
+For $0<c<1-s$, the new prefix and the induction hypothesis require
+\begin{equation}\label{eq:interval}
+   q'\ge q_*=\max\left(0,\frac{A+1-R(s+c)}{1-c}\right),
+   \qquad A+cq'\le D_{n-1}(s+c).
+\end{equation}
+The lower endpoint is at most $q$ by \eqref{eq:prefix}. Substituting
+the unclipped lower bound into the second inequality gives
+\[
+ A\le R\big(1+s-(1-c)M_{n-1}(s+c)\big)-1.
+\]
+The product has $n$ nonnegative factors of sum $n-1+s$. It attains
+its maximum $M_n(s)$ when $c=(1-s)/n$. This proves necessity.
+For sufficiency the same calculation works at $q_*$, since
+$D_{n-1}(s+c)\ge D_n(s)$ also covers clipping to zero. This monotonicity
+follows from $M_n$ increasing in $n$ on $[0,1]$ and
+$0\le M_n'(s)\le1$ there. An absent offer keeps $q$ unchanged.
+Taking $s=A=0$, $q=1$ and $n=w$ proves \eqref{eq:mean}.
+\end{proof}
+
+The lower bound compares fixed continuations with the same prefix.
+It does not require observing a realized purchase. A policy may
+choose either endpoint in \eqref{eq:interval} or any point between
+them, intersecting with $[0,q]$. It may, for example, project a
+prediction of a future request onto the interval. On the last row
+only the prefix test applies. We always buy for $c\ge1$, which
+weakly dominates further rental.
+
+
+\section{A bound on every realized cost}
+\label{sec:path}
+
+When $w>1$, the smallest feasible survival at an arbitrarily small
+first offer $c>0$ is strictly below one at $R=R_w$. A purchase then
+costs $1/c$ times the optimum if all later offers vanish. To limit this
+risk, require every realization to cost at most $B$ times its own
+offline optimum. This pathwise condition still holds when later
+offers depend on earlier actions. We retain the fixed-input assumption
+for the expected guarantee.
+
+\subsection{When is a purchase legal?}
+
+An unpaid path has incurred exactly $s$ in rent. Buying after seeing
+$c$ is legal if $s\le B-1$ and $s+c\ge f(s)=(1+s)/B$. Put
+\[
+ L_0=1,\qquad L_i=\min(1,BL_{i-1}-1).
+\]
+Consider unpaid states with $s\le1$ and $n\ge1$ positions remaining.
+If $B<2$, pathwise feasibility requires $s\le L_n$. Indeed one
+remaining position could offer one, forcing $1+s\le B$. With $n>1$,
+an absence first requires $s\le L_{n-1}$. If $f(s)>L_{n-1}$,
+a new sum just above $L_{n-1}$ prevents both legal purchase and
+safe continuation. Conversely, $s\le L_n$ permits rental below
+$f(s)$ and purchase from that threshold onwards. This also works
+for $B\ge2$ since then all $L_i=1$. At $s=0$ the necessary and
+sufficient condition on $B$ is $B\ge r_w$ by Lemma~\ref{lem:det}.
+
+\subsection{The best expected factor under this restriction}
+
+For $j,m,h\ge0$ with $m\ge1$ and $j+m+h=n$, write
+\[
+ x_j=\max\{s,f^{\,j}(s)\}, \qquad
+ F_{m,h}(x)=\left(1-\frac{L_h-x}{m}\right)^m .
+\]
+Here $f^j$ is repeated composition and $f^0(s)=s$. We have
+$s\le x_j\le L_{n-j}\le L_h$ for $s\le L_n$. The first $j$
+positions can force an unpaid path to accumulate rent arbitrarily
+close to $x_j$. The following $m$ positions test its expected cost
+while reserving $h$ positions for the pathwise limit.
+
+\begin{theorem}[Joint frontier]\label{thm:joint}
+Let $B\ge r_w$, $q>0$, $s\le1$ and $n\ge1$. A continuation satisfying
+both guarantees exists precisely when $s\le L_n$,
+\eqref{eq:prefix} holds and every such triple satisfies
+\begin{equation}\label{eq:joint}
+ A+1+q(x_j-s)\le R\big(1+x_j-F_{m,h}(x_j)\big).
+\end{equation}
+With $u_j=\sum_{i=1}^j B^{-i}$, the best expected factor at the start is
+\begin{equation}\label{eq:frontier}
+ R_w(B)=\left(1-\max_{\substack{j+m+h=w\\m\ge1}}
+        \frac{F_{m,h}(u_j)}{1+u_j}\right)^{-1}.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+\emph{Necessity.} First take $j=0$. For $m=1$ the next offer can be
+one. When $L_h<1$, an offer raising the sum just above $L_h$ forces
+all surviving paths to buy, as otherwise they cannot meet the
+pathwise limit on all $h$ remaining offers. Stop with zeros and take
+the limit. In either case $A+1\le R L_h$, as required.
+
+If $m>1$, choose $c=(L_h-s)/m$ and write $y=s+c$. Every response
+must satisfy $(1-c)q'\ge A+1-Ry$. Applying the claim for $m-1$
+after this offer gives
+\[
+ A+1+cq'\le R\big(1+y-F_{m-1,h}(y)\big).
+\]
+This holds also when $q'=0$ by the prefix test. Eliminate $q'$ and
+use $(1-c)F_{m-1,h}(y)=F_{m,h}(s)$ to obtain \eqref{eq:joint}.
+For $j>0$, prepend offers raising the sum to just below each legal
+threshold and take limits. If the threshold is already at or below
+$s$, prepend absences. The added expected rent tends to $q(x_j-s)$.
+No offer depends on a random outcome.
+
+\emph{Sufficiency.} The tests hold with any $x\in[s,x_j]$ in place
+of $x_j$. At $x=s$ this follows by taking the $j=0$ test with
+$m+j$ middle positions, since $F$ increases with that count. The slack
+is concave in $x$. Now put $y=s+c$. For a positive offer with
+$y\ge L_{n-1}$, buy with certainty. This is legal by $s\le L_n$ and
+affordable by the $m=1,j=0$ test. For an absence or a smaller offer
+with $y<f(s)$, keep $q'=q$. The prefix constraint persists because
+$q\le R$. The subsequent forced endpoints lie in the intervals for
+one extra forced step at the old state, so the new tests hold.
+
+In the remaining case set
+$q'=\max(0,(A+1-Ry)/(1-c))$. The old prefix test gives $q'\le q$.
+If $q'=0$ we are done. Otherwise consider a new triple $j+m+h=n-1$
+with endpoint $x=y+\delta$. The forced increment
+$\max(0,f^j(v)-v)$ is nonincreasing in $v$, hence
+$s+\delta\le x_j$ at the old state. Apply the old test for
+$(j,m+1,h)$ at $s+\delta$ and use $q\ge A+1-Rs$. This gives
+\[
+ (1+\delta)\left(1+s-\frac{A+1}{R}\right)
+ \ \ge\ F_{m+1,h}(s+\delta)
+ \ \ge\ (1-c)F_{m,h}(y+\delta).
+\]
+The second inequality compares the arithmetic and geometric means
+of $1-c$ and $m$ equal factors. Substituting $q'$ yields
+$A+1+(c+\delta)q'\le R(1+y+\delta-F_{m,h}(y+\delta))$,
+which is the required new test. This proves the induction.
+Substituting the initial state in \eqref{eq:joint} gives
+\eqref{eq:frontier}.
+\end{proof}
+
+\paragraph{Acting on advice.}
+Below saturation, a larger $q'$ is also valid whenever the new tests
+hold. For a future endpoint $x$ the left side becomes
+$A+1+(x-s)q'$. Each such test is a linear upper bound on $q'$.
+Intersect these with $[0,q]$ and the prefix lower bound. If buying
+is illegal, keep $q$. If remaining unpaid would violate pathwise
+feasibility, buy. At $y\ge1$ and with future positions remaining,
+positive survival requires $y\le B-1$ and $A+1+cq'\le R$. These
+conditions suffice by purchasing on the next positive offer. On the
+last row a rental requires just $y\le B$ and the prefix test.
+The construction above can always buy before entering these states.
+
+At $w=8$, $B=4$, the maximizing split is $(2,6,0)$. For a first
+offer of $1/8$, purchase is illegal. For $1/4$, the survival interval
+is approximately $[0.807,1]$. For $1/2$, it is $[0.420,0.859]$.
+An inaccurate prediction can change which endpoint the router uses
+without invalidating either bound.
+
+\begin{table}[t]
+\centering
+\caption{Optimal competitive factors for one expert with arbitrary
+offers. The middle columns require a pathwise cap. The right column
+allows unrestricted realized cost. Values are rounded to four decimals.}
+\label{tab:values}
+\begin{tabular}{rrrrrrr}
+\toprule
+$w$ & Deterministic & $B=2$ & $B=3$ & $B=4$ & $B=8$ & Expected only\\
+\midrule
+ 2 & 1.6180 & 1.5000 & 1.3333 & 1.3333 & 1.3333 & 1.3333\\
+ 4 & 1.9276 & 1.8750 & 1.5652 & 1.5094 & 1.4629 & 1.4629\\
+ 8 & 1.9960 & 1.9922 & 1.6405 & 1.5800 & 1.5362 & 1.5235\\
+16 & 2.0000 & 2.0000 & 1.6648 & 1.6070 & 1.5653 & 1.5530\\
+64 & 2.0000 & 2.0000 & 1.6763 & 1.6222 & 1.5849 & 1.5748\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\section{Computing the frontier}
+
+\begin{theorem}\label{thm:closed}
+A continuation needs at most $2n-1$ tests in \eqref{eq:joint}.
+For $r_w\le B\le2$,
+\begin{equation}\label{eq:closed}
+ R_w(B)=1+\sum_{i=1}^{w-1}B^{-i}.
+\end{equation}
+For $B>2$, the maximization in \eqref{eq:frontier} needs only
+$O(\log(1+w))$ evaluations of the fraction.
+\end{theorem}
+\begin{proof}
+For $B\ge2$, $L_h=1$ and moving spare positions from $h$ to $m$
+only increases $F$. Thus $h=0$ suffices. When $1<B<2$, fix $m$ and
+vary $j$ with $h=n-m-j$. Set $a=1/(B-1)$ and $z=B^{-j}$.
+Since $s\le1<a$, $x_j=a+(s-a)z$. Also
+$L_h=a-(a-1)B^{n-m}z$. Both are affine in $z$, so the slack
+in \eqref{eq:joint} is concave in $z$. Its minimum occurs at
+$j=0$ or $h=0$. The case $B=1$ requires $w=1$ and is immediate.
+
+For \eqref{eq:closed} assume $w\ge2$ and put $y=u_{w-1}$.
+The split $(w-1,1,0)$ forces $R\ge1+y$. We check the two endpoint
+families at $R=1+y$.
+
+\emph{First endpoint, $j=0$.} We need $1-F\ge1/(1+y)$.
+For $m=1$ this is $L_{w-1}(1+y)\ge1$. Substitution of
+$d=B^{1-w}$ and clearing denominators give
+$(1-d)(d-B(2-B))\ge0$, a consequence of $L_w\ge0$.
+For larger $m$, $L_{w-m}\ge u_m\ge1-2^{-m}$ since $B\le2$.
+If $w\ge3$, $1/(1+y)\le4/7$. At $m=2$ we have
+$1-F\ge1-(1-3/8)^2>4/7$. At $m\ge3$,
+$1-F\ge1-\exp(-7/8)>4/7$. The remaining case $w=m=2$
+gives $1-F=3/4\ge1/(1+y)$.
+
+\emph{Second endpoint, $h=0$.} Put $x=u_{w-m}$, $D=1-x$
+and $v=2^{1-m}$. Since $B^{m-w}\ge D$,
+$y=x+B^{m-w}u_{m-1}\ge1-Dv$. Hence
+\[
+ \frac{1-xy}{1+y}\le \frac{D(1+v-Dv)}{2-Dv}
+ \le \frac{D(1+v)}{2}.
+\]
+We need $1-F\ge(1-xy)/(1+y)$. At $m=2$ use
+$1-F=D(1-D/4)\ge3D/4$. At $m\ge3$ use
+$1-F\ge1-\exp(-D)\ge D(1-1/e)\ge5D/8$.
+This leaves just the tight split.
+
+Finally suppose $B>2$. For $w>1$ consider real $1\le j\le w-1$,
+$x=(1-B^{-j})/(B-1)$ and $m=w-j$. The log of the fraction
+in \eqref{eq:frontier} at $h=0$ is
+\[
+  g(j)=\phi(x,m)-\log(1+x),\qquad
+  \phi(x,m)=m\log\big(1-(1-x)/m\big).
+\]
+As the perspective of the logarithm, $\phi$ is jointly concave.
+We have $\phi_x\ge1$, $x''=-(\log B)x'$ and
+$x'/\log B=1/(B-1)-x\le x$ because $j\ge1$. Thus
+\[
+ g''\le x''\big(\phi_x-1/(1+x)\big)+(x')^2/(1+x)^2<0 .
+\]
+Binary search comparing adjacent fractions finds the maximizing
+integer in this interval. Compare against $j=0$ separately.
+\end{proof}
+
+\paragraph{Long horizons.}
+For fixed $B\ge2$ put $u=1/(B-1)$. As $w$ grows,
+\[
+ R_w(B)\longrightarrow \left(1-\frac{\exp(u-1)}{1+u}\right)^{-1}.
+\]
+Indeed $F_{m,0}(x)\le\exp(x-1)$ and
+$\exp(x-1)/(1+x)$ increases on $[0,1]$. Taking
+$j=\lfloor w/2\rfloor$ and $m=w-j$ approaches the upper bound on
+the fraction. This agrees with the limit of the fixed-rent
+expression of Dinitz et al.~\cite[Theorem 25]{risk} where their
+divisibility condition applies. Table~\ref{tab:values} illustrates
+the effect of a short horizon.
+
+\paragraph{Rounding multiple decisions together.}
+The model permits dependence between the experts in a row.
+Sort the still unpaid native experts by nonincreasing weight
+$a_1\ge\cdots\ge a_k\ge0$, padding with zeros. For conditional
+purchase probabilities $p_i$ put $P_j=\sum_{i\le j}p_i$ and
+$P_0=0$. Draw a fresh uniform $U\in[0,1)$ for this row. Buy when
+$\lfloor P_i+U\rfloor-\lfloor P_{i-1}+U\rfloor=1$.
+Each difference has conditional mean $p_i$, so induction preserves
+the required survival of each expert. The count lies on the two
+integers bracketing its conditional mean, giving minimum variance
+at that mean. To see this, let $b$ be the lower integer. For any
+integer count $N$, $(N-b)(N-b-1)\ge0$, with equality on those two
+integers. Furthermore, taking $a_{k+1}=0$, the weighted purchase sum
+is $\sum_i(a_i-a_{i+1})\lfloor P_i+U\rfloor$. Its conditional range
+is at most $a_1$. These are row-level guarantees. Reusing $U$ in the
+next row would condition the draw on earlier survival.
+
+\section{When omissions compete for the same substitute}
+
+Let $V_t(S)=\sum_{e\in S}z_{te}$, and let $\ell_t(S)=V_t(X_t)-V_t(S)$.
+Divide keys by the first-request fee so the objective for choices
+$Y_t$ in this section is
+\[
+  \left|\left(\bigcup_t Y_t\right)\setminus H\right|
+          +\sum_t\ell_t(Y_t).
+\]
+The following construction covers $k\ge3$ and $w=k+2$.
+Unlike the additive result, this is an upper bound.
+
+\subsection{A lower bound computed during routing}
+
+At a position use nonnegative prices $p_e$ on eligible experts,
+with $p_e=0$ for residents and earlier purchases. Select the largest
+$k$ adjusted keys $z_{te}-p_e$. Denote the smallest selected adjusted
+key by $v_t$. Assign a charge $a_{te}=p_e$ on each selection and
+$a_{te}=\min(p_e,\pos{z_{te}-v_t})$ on each eligible omission.
+All other charges are zero. Write
+$b_t=\ell_t(Y_t)+\sum_{e\in Y_t}a_{te}$.
+
+\begin{lemma}\label{lem:charge}
+If each expert accumulates charges of at most one, then
+$\sum_t b_t\le\opt$. Each individual omitted charge is at most $b_t$.
+\end{lemma}
+\begin{proof}
+Replacing prices by charges leaves selected adjusted keys unchanged
+and keeps all other eligible adjusted keys at or below $v_t$.
+Consequently the router minimizes row loss plus selected charges.
+Any offline choice pays at least the charges on its own selections
+over the window, giving the first claim. For the second, replace one
+selected adjusted key of value $v_t$ by an omitted original key.
+The new sum cannot exceed the native top-$k$ key sum. The difference
+between that native sum and the old adjusted sum is $b_t$.
+\end{proof}
+
+\subsection{A joint account for the first two rows}
+
+\begin{theorem}\label{thm:pair}
+Let $k\ge3$ and $w=k+2$. The following deterministic policy has
+competitive ratio at most $R$, where $R$ is the unique root in
+$(k,k+1)$ of
+\begin{equation}\label{eq:root}
+    (R-k)(k+R-1)=k+k^2/(k+R).
+\end{equation}
+Rounding the root upwards within the interval preserves the guarantee.
+For $k=6$ we use the rational upper bound
+$14497376353/2147483648<6.750867$.
+\end{theorem}
+
+For the construction put
+\[
+ D=R-k,\qquad X=\frac{kR}{k+R},\qquad Z=RD,\qquad
+ K=k(1-1/R),\qquad T=Z-D.
+\]
+Prices and charges below are \emph{scaled} by $R$. The actual
+price used for selection is the stated number divided by $R$.
+Only unpaid cold IDs receive a positive price.
+\begin{enumerate}
+\item Use scaled price $X$ in row one.
+\item In row two use $Z-x$ for an ID charged $x$ in row one,
+including $x=0$ for an unseen ID.
+\item For the last $k$ rows freeze the scaled price at $(R-u)/k$
+until first use, where $u$ is the ID's total scaled charge in the
+first two rows.
+\end{enumerate}
+
+
+\begin{proof}
+The left side of \eqref{eq:root} increases and the right side decreases.
+They cross between $D=3/4$ and $D=1$. Thus throughout the claimed range,
+\[
+ \frac{k}{2}\le X\le\frac{k}{2}+\frac{D}{4},\quad
+ Z-X\ge\frac{k}{4}+\frac38>1,\quad
+ KZ=kT,\quad k(X-1)-KX=-X.
+\]
+In particular $X-k+(k-1)D\ge0$, $K>k-1$ and $2(Z-X)+T\ge k$.
+
+Each unpaid ID has $u\le Z\le R$, so the last $k$ rows can add
+at most $R-u$ in scaled charges. Lemma~\ref{lem:charge} applies.
+A first use after row two contributes $(R-u)/k$ to $R\sum_t b_t$.
+Its uncovered fee is at most $A(u)/k$ where $A(u)=\pos{u-D}$.
+Every row loss is already covered by $R$ times its loss. We show
+that the excess of $R(b_1+b_2)$ above actual cost on those two rows
+covers all possible later deficits. In the rest of the proof multiply
+this comparison by $k$. Each unit of scaled loss makes $K$ available,
+each first use at scaled price $v$ makes $k(v-1)$ available, and
+each remaining unpaid ID requires $A(u)$.
+
+\paragraph{Reduction to two charge bounds.}
+If neither row makes a purchase, $A(u)\le(1-1/R)u$ for $u\le Z$.
+Each row has at most $k$ omissions with each charge at most the
+scaled loss. This proves the claim in this case.
+
+Otherwise write $h,l$ for the counts of purchases in the two rows.
+When $h>0$ retain just one purchase in the accounting, discard the
+first row's loss credit and use $a=X$ to bound every first omission.
+This only decreases available credit and allows more omissions.
+When $h=0$ use $a$ equal to the first scaled loss capped at $X$.
+Thus $h\in\{0,1\}$ and there are at most $m=k-h$ first omissions.
+Pad with zero charges where necessary.
+
+Let $p$ of the $l$ second purchases be from the first omissions,
+with total first charge $s$. If $l>0$ and the second scaled loss is
+$v$, Lemma~\ref{lem:charge} bounds each second omission by
+$v+lZ-s$. Reducing $v$ to zero is conservative, since each unit makes
+$K$ available and can increase requirements by at most $k-l<K$.
+Increasing $s$ to $pa$ removes $k$ available units per unit and can
+lower requirements by at most $k-l$. Use $b=lZ-pa$ in this case.
+If $l=0$ set $b$ equal to the second scaled loss capped at $Z$.
+For $o$ omissions shared by the two rows it remains to verify
+\begin{align}
+ &(m-p-o)A(a)+(k-l-o)A(\min(Z,b))
+       +oA(\min(Z,a+b)) \notag\\
+ &\hspace{5mm}\le kh(X-1)+(1-h)Ka
+             +k\big(l(Z-1)-pa\big)+\mathbf 1_{\{l=0\}}Kb.
+ \label{eq:ledger}
+\end{align}
+The left side bounds the total requirement. The right side
+underestimates available credit.
+
+\paragraph{Only the first row purchases.}
+Here $h=1,l=p=0$. By affinity in $o$, check $o=0$ and $o=k-1$.
+At zero use $kA(b)\le Kb$ and
+$(k-1)A(X)\le k(X-1)$. At $k-1$ the requirement is
+$A(b)+(k-1)A(\min(Z,X+b))$. Its excess over the available credit
+is convex up to $b=Z-X$ and nonincreasing thereafter, since $K>1$.
+At zero the previous check applies. At $Z-X$ both sides equal $kT-X$.
+
+\paragraph{The second row purchases.}
+When $l>0$ it is worst to take $p=\min(l,m)$.
+Increasing $p$ by one removes one first omission. If it was shared,
+its second component remains. The reduction in requirement is at most
+$a$ in either case, since $A$ is nondecreasing and 1-Lipschitz.
+Lowering $b$ by $a$ reduces it by at most another $(k-l)a$.
+Available credit falls by $ka$, at least as much. If $l>m$ then
+$h=1,l=k$ and at $p=m$ no omissions remain. Each purchase generates
+nonnegative credit. Otherwise $p=l$.
+
+For $l=1$ put $b_1=Z-a$. A first and a second omission together
+require at most $T$, whether or not they share an ID, since
+$A(a)+A(b_1)\le T$. Pair shared omissions first. For $h=0$ there
+are $k-1$ pairs. The available credit $Ka+k(b_1-1)$ is smallest
+at $a=X$, where it covers $(k-1)T$ by \eqref{eq:root}.
+For $h=1$ we have $a=X$. Available credit drops by $X$.
+There are now $k-2$ pairs and one second omission that requires
+$A(Z-X)=T-X$, so the bound on required credit also drops by $X$.
+
+For $1<l\le m$, remove $l-1$ pairs from this count. At the old
+bound $b_1$ this reduces the bound by $(l-1)T$. Raising the second
+bound to $lb_1$ can add at most $(k-l)(l-1)b_1$ across the remaining
+omissions. Available credit increases by $k(l-1)(b_1-1)$.
+The resulting lower bound on the surplus grows by at least
+$(l-1)(lb_1+T-k)\ge0$. This proves \eqref{eq:ledger} and completes
+the comparison with $R\sum_t b_t$.
+\end{proof}
+
+\section{Checks and scope}
+
+The reference implementation uses rational arithmetic for the
+competitive factors. The continuation tests are checked against an
+unreduced enumeration of $(j,m,h)$. On the stopping sequences, a
+separate linear program assigns unconditional probability to each
+purchase date, subject to every prefix cost and the prohibition on
+illegal dates. It provides numerical lower bounds.
+For Theorem~\ref{thm:pair}, a second check enumerates integer counts
+and breakpoints in \eqref{eq:ledger}. For $k=3$ through $16$ this
+covers 14,434 endpoint inequalities. These checks complement the
+proofs. They do not turn a floating-point implementation into an
+exact one.
+
+All statements concern a single fixed window of expert demand.
+If decisions change hidden states, later offers can change too.
+The expected bounds then have no direct interpretation as comparisons
+of two generated sequences. The pathwise guarantee compares the
+algorithm to hindsight on the offers it actually encountered.
+A price, an omitted gate weight and a change in next-token loss
+are different quantities. Their relationship requires measurement.
+
+\paragraph{Disclosure.}
+AI assistants contributed to the analysis, drafting, implementation
+and test design of this technical note.
+
+\begin{thebibliography}{9}
+\bibitem{bahncard}
+Rudolf Fleischer.
+\href{https://doi.org/10.1016/S0304-3975(00)00266-8}{On the Bahncard problem}.
+\emph{Theoretical Computer Science}, 2001.
+\bibitem{risk}
+Michael Dinitz, Sungjin Im, Thomas Lavastida, Benjamin Moseley and
+Sergei Vassilvitskii.
+\href{https://arxiv.org/abs/2308.05067}{Controlling tail risk in online ski-rental}.
+\emph{SODA}, 2024. The theorem numbering here uses the arXiv version.
+\bibitem{twoslope}
+Qiming Cui and Michael Dinitz.
+\href{https://arxiv.org/abs/2508.06809}{Controlling tail risk in two-slope ski rental}.
+arXiv:2508.06809, 2025.
+\end{thebibliography}
+\end{document}

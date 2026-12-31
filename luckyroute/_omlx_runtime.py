@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from luckyroute._omlx_clique import OmlxCliqueMixin
-from luckyroute._omlx_kernels import OmlxKernelsMixin, _get_mx, _get_nn, _is_mx_array, _env_flag
+from luckyroute._omlx_kernels import OmlxKernelsMixin
 from luckyroute._omlx_config import (
     ENV_CLIQUE_PREFETCH,
     ENV_ELASTIC_K,
@@ -17,7 +17,10 @@ from luckyroute._omlx_config import (
     ENV_ZERO_SHOT_ONLINE,
     EntropyGateConfig,
     HotRouteConfig,
-    PREFILL_BATCH_THRESHOLD,
+    _get_mx,
+    _get_nn,
+    _is_mx_array,
+    _env_flag,
 )
 
 
@@ -56,7 +59,7 @@ class HotRouteRuntime(OmlxCliqueMixin, OmlxKernelsMixin):
         self._rank_scale_cache: Dict[Tuple[int, int, int], Any] = {}
         self._rscale_cache: Dict[Tuple[int, float], Any] = {}
         self._gate_params_mx_cache: Dict[Tuple[int, bool], Any] = {}
-        self._elastic_kmin_cache: Dict[Tuple[int, int, int], Any] = {}
+        self._elastic_kmin_cache: Dict[Tuple[int, int, int, int], Any] = {}
         self._elastic_ep_cache: Dict[Tuple[int, int, int], Any] = {}
         self._ones_pos_1: Optional[Any] = None
         self._miss_ewma: Dict[int, float] = {i: 0.0 for i in range(n_layers)}
@@ -234,7 +237,7 @@ class HotRouteRuntime(OmlxCliqueMixin, OmlxKernelsMixin):
             lam_miss_init=float(self.cfg.online_lam_miss_init),
             target_miss_rate=self.cfg.online_target_miss_rate,
             rebalance_interval=max(1, int(self.cfg.online_rebalance_interval)),
-            batch_union=bool(self.cfg.batch_union or True),
+            batch_union=bool(self.cfg.batch_union),
             gate_cfg=self._softmax_gate_cfg if router_space == "softmax" else self._score_gate_cfg,
         )
         ctrl = OnlineSelfCalibratingLuckyRoute(online_cfg)
@@ -283,6 +286,9 @@ class HotRouteRuntime(OmlxCliqueMixin, OmlxKernelsMixin):
             "n_layers": self.n_layers,
             "n_experts": self.n_experts,
             "topk": self.topk,
+            "batch_union": self.cfg.batch_union,
+            "causal_batch_union": self.cfg.batch_union and self.cfg.causal_batch_union,
+            "prefill_bypass_threshold": self.cfg.prefill_bypass_threshold,
             "entropy_gate_enabled": self.entropy_gate_enabled,
             "zero_shot_online_enabled": self.zero_shot_online_enabled,
             "clique_prefetch_enabled": self.clique_prefetch_enabled,

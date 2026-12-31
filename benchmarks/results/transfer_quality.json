@@ -1,0 +1,2555 @@
+{
+  "evidence": "GPU teacher forcing, fixed simulated residency, no live decode or acceptance",
+  "model": "DeepSeek-V4.1",
+  "hardware": "Apple M2 Ultra",
+  "versions": {
+    "mlx": "0.32.5",
+    "omlx": "0.8.6",
+    "datasets": "5.2.0"
+  },
+  "files": {
+    "verification_quality.py": "bbd933d054fea80f0c0e54405576702d536ccf1c7fda1cba3e21fe6e3dfd63ea",
+    "mass_guard.py": "9e29fe70066a9c86522a2d2b4d314e282cbb144ba99a1baaf93bd4db80dcd50a",
+    "replay_verification.py": "d2ab49d5fbb17655f4df89ae5b8671c9698f68eb888d7783767a39b094cae106",
+    "config.json": "8be45ce0476004a3f529fd896115a4a2e800a129ad2d3ec05b16050f52e21879",
+    "model.safetensors.index.json": "defec104573adef334cdd62afa003f4b939dbfdd5b027c1b429b040a6972e05e",
+    "tokenizer.json": "c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b",
+    "verification_grid.npz": "20e1852e7ee1939257cb9c09f46797edea957a9fd0d2c791f965afd0363488f6",
+    "verification_policy.json": "2a855cbb46214923b324f319e751b8ae7861b119014e53dec1feba3e7f0628f1",
+    "hotroute_head2.safetensors": "c4c0c6cda8a83213d8b7b180891e56a88d71c014944438d823437b22e60d1ba1",
+    "verification_thresholds.npz": "faac87a4acc9a9c50892554d89439033ecac9c86f8115b23369a2a94116e02a7",
+    "transfer_quality.py": "d1b59a169d3014349d47e5c47b7b862a2d5fbd99ad39947f2fd2b4afc39ab534",
+    "transfer_confirmation.npz": "02cee139f3c6c397502cd4fc3b1cdb38686613de7777693c03541c66513eeeee",
+    "transfer_counts.npz": "a57b68378be23df7c0cebd65ae2a4eedc38bf5158edc5cb8fc79fe6ff9f7a607",
+    "numeric_pilot.npz": "9f9a3eb53c5b4e2e800ef35ff341d9540ce7c55feaeebc631d153db41459b5da",
+    "replay_transfer_stress.py": "bd0332eeb1168b99ffd5dee423ddcc281c9b21c7636431bd441ccec1f35e40b1",
+    "tie_transfer.py": "ffaf1f82a3861ccc6da1ce7797b6a18aaddac117576c47a3feebb7622d30bf26",
+    "placement_transfer.py": "25a3fa7d9632f2ee5e7dbf3c707eb3f8649f60824a95ba0ae0b42939cba14f39",
+    "paid_guard.py": "f38d33a2d7464a1c37901649ce0f81eb34c354c49a888b91d47146ecd4c07974",
+    "subset_guard.py": "9d987a9ba94f8c8458d5d5acc73639adfe70716f162934a3a45fc882f2075db0"
+  },
+  "dataset": "WikiText-2 raw test, nonblank rows joined by newline",
+  "text_sha256": "430983e5a711fbc4c6576edffecacf47ff23d58f62f3923d2386d798e0a794c9",
+  "target_sha256_le_i64": "f0db83bfc84ed267a1a1af5c5a2ec93350d4fd411e5bb2467acb14f3ad1546a1",
+  "span_sha256_le_i64": [
+    "90b882d39c5816436163a07171e49ab6ab73e0bbbaf7c1c9583a9f4b6692b115",
+    "fa30f20ff77938957f085368d72a6d7a6bb551a8b4f93b42f0df4c745532beea",
+    "4414234ce33851ef40cc2f4e492fbf8edf48ac0187a9eee875a43618d9bef637",
+    "a934602fa5cf9e66479cd743a8c0aa63a126f41bb7baaee052f313891a4cfd3e",
+    "eedab91134d5d15efb6d53df620027e6a572fdddf0c2a4567a1124d3a9021c12",
+    "47a723f35fd465982225e659b990985a5043d1d985f5a583badcbc81b0a88d28",
+    "f0688abf24d69d911c7e38bc581ca868f5bd9e527189d436c4f36a495f2b39a4",
+    "7020c66926159965eb316d172ee9d87f048b839a25af42ae181848ad202d8915",
+    "7381649d977142d0ea673e080d127cf7c76f945814ad4d9209072e8d5c5489ef",
+    "0094af74c45216bd407fd9d1b5b8a0f8a046f4b8f1ea315806c14b80a50e6a22",
+    "5bd7729ca0484ae65363b716eeeeffc05c96c1ad1f9b847dedbcbaedacc76d9d",
+    "d0f4968e133fa689b0b3f614412d549c03539a08543733db00809658c44e57d7"
+  ],
+  "mask_sha256_u8": "1eddbf18a302156acc558920b8f550f43a44e271267706800823581757cb1f3f",
+  "physical_offload_fraction": 0.4583333333333333,
+  "logical_resident_slots": 7040,
+  "width": 8,
+  "top_k": 6,
+  "span_schedule": {
+    "n_spans": 12,
+    "length": 512,
+    "offset": 47104,
+    "stride": 8192
+  },
+  "tv_limit": 0.2350778579711914,
+  "uniform_penalty": 0.41,
+  "bootstrap": {
+    "unit": "span",
+    "replicates": 10000,
+    "seed": 702
+  },
+  "spans": [
+    {
+      "exact": {
+        "nll": 1.0617221277207136,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 37398,
+        "cold_assignments": 78479,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      },
+      "mass_guard": {
+        "nll": 1.0568774081766605,
+        "kl": 0.08720773506647989,
+        "top1": 456,
+        "cold_union": 23795,
+        "cold_assignments": 56859,
+        "gate_tv": 0.10756625458598137,
+        "max_gate_tv": 0.23506641387939453,
+        "vocab": 129280
+      },
+      "paid": {
+        "nll": 1.1183111146092415,
+        "kl": 0.099870413261946,
+        "top1": 452,
+        "cold_union": 21645,
+        "cold_assignments": 53388,
+        "gate_tv": 0.13208984397351742,
+        "max_gate_tv": 0.2350674867630005,
+        "vocab": 129280
+      },
+      "subset_rank": {
+        "nll": 1.1204664669930935,
+        "kl": 0.10721190810761733,
+        "top1": 453,
+        "cold_union": 21594,
+        "cold_assignments": 53250,
+        "gate_tv": 0.1323039188981056,
+        "max_gate_tv": 0.2350744605064392,
+        "vocab": 129280
+      },
+      "subset_frequency": {
+        "nll": 1.1211828161031008,
+        "kl": 0.11248631850956017,
+        "top1": 455,
+        "cold_union": 21472,
+        "cold_assignments": 53538,
+        "gate_tv": 0.13356531243771314,
+        "max_gate_tv": 0.23507684469223022,
+        "vocab": 129280
+      },
+      "sorted_mass": {
+        "nll": 1.0983641147613525,
+        "kl": 0.11094481492522823,
+        "top1": 458,
+        "cold_union": 21685,
+        "cold_assignments": 53272,
+        "gate_tv": 0.13165631517767906,
+        "max_gate_tv": 0.23507368564605713,
+        "vocab": 129280
+      },
+      "sorted_frequency": {
+        "nll": 1.134868236258626,
+        "kl": 0.10651656030400783,
+        "top1": 446,
+        "cold_union": 21466,
+        "cold_assignments": 53270,
+        "gate_tv": 0.13364103063941002,
+        "max_gate_tv": 0.2350509762763977,
+        "vocab": 129280
+      },
+      "local_short": {
+        "nll": 1.0537158213555813,
+        "kl": 0.07137654931243755,
+        "top1": 471,
+        "cold_union": 4327,
+        "cold_assignments": 9001,
+        "gate_tv": 0.06774352444335818,
+        "max_gate_tv": 0.2350238561630249,
+        "vocab": 129280
+      },
+      "selected_short": {
+        "nll": 1.0623327381908894,
+        "kl": 0.0666840338266523,
+        "top1": 469,
+        "cold_union": 2889,
+        "cold_assignments": 6727,
+        "gate_tv": 0.05399451572448015,
+        "max_gate_tv": 0.23507654666900635,
+        "vocab": 129280
+      },
+      "local_medium": {
+        "nll": 1.069357581436634,
+        "kl": 0.07464000871226412,
+        "top1": 463,
+        "cold_union": 2248,
+        "cold_assignments": 4416,
+        "gate_tv": 0.049129296001046895,
+        "max_gate_tv": 0.23501718044281006,
+        "vocab": 129280
+      },
+      "selected_medium": {
+        "nll": 1.0614611357450485,
+        "kl": 0.0699798702185127,
+        "top1": 463,
+        "cold_union": 2148,
+        "cold_assignments": 4507,
+        "gate_tv": 0.04706209236755967,
+        "max_gate_tv": 0.23506289720535278,
+        "vocab": 129280
+      },
+      "local_long": {
+        "nll": 1.1035091113299131,
+        "kl": 0.06760773566450293,
+        "top1": 464,
+        "cold_union": 1524,
+        "cold_assignments": 3141,
+        "gate_tv": 0.037534774257801475,
+        "max_gate_tv": 0.23480457067489624,
+        "vocab": 129280
+      },
+      "selected_long": {
+        "nll": 1.0651037599891424,
+        "kl": 0.06973821594534421,
+        "top1": 470,
+        "cold_union": 1563,
+        "cold_assignments": 3266,
+        "gate_tv": 0.03838105122558773,
+        "max_gate_tv": 0.2350119948387146,
+        "vocab": 129280
+      },
+      "prior": {
+        "nll": 1.0493392646312714,
+        "kl": 0.08435327339588983,
+        "top1": 468,
+        "cold_union": 3140,
+        "cold_assignments": 7343,
+        "gate_tv": 0.056307057430967686,
+        "max_gate_tv": 0.23502492904663086,
+        "vocab": 129280
+      },
+      "corrupt_raw": {
+        "nll": 1.0713896974921227,
+        "kl": 0.07515375324732099,
+        "top1": 467,
+        "cold_union": 4289,
+        "cold_assignments": 8585,
+        "gate_tv": 0.06792112225666642,
+        "max_gate_tv": 0.23507386445999146,
+        "vocab": 129280
+      },
+      "arithmetic_blocks": {
+        "nll": 1.1339147929102182,
+        "kl": 0.12003635682506429,
+        "top1": 452,
+        "cold_union": 16112,
+        "cold_assignments": 39531,
+        "gate_tv": 0.10056529212743044,
+        "max_gate_tv": 0.23507750034332275,
+        "vocab": 129280
+      },
+      "arithmetic_tokens": {
+        "nll": 1.1130861770361662,
+        "kl": 0.12339014379498486,
+        "top1": 456,
+        "cold_union": 16001,
+        "cold_assignments": 39063,
+        "gate_tv": 0.10015888419002295,
+        "max_gate_tv": 0.2350771427154541,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 2.1254545859992504,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 38725,
+        "cold_assignments": 78147,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      },
+      "mass_guard": {
+        "nll": 2.175166266039014,
+        "kl": 0.0844738783499307,
+        "top1": 443,
+        "cold_union": 25167,
+        "cold_assignments": 57114,
+        "gate_tv": 0.10601133424788714,
+        "max_gate_tv": 0.2350482940673828,
+        "vocab": 129280
+      },
+      "paid": {
+        "nll": 2.18193182349205,
+        "kl": 0.100494869976955,
+        "top1": 443,
+        "cold_union": 22884,
+        "cold_assignments": 53371,
+        "gate_tv": 0.13055995143949986,
+        "max_gate_tv": 0.23505479097366333,
+        "vocab": 129280
+      },
+      "subset_rank": {
+        "nll": 2.1868157666176558,
+        "kl": 0.09740738035668672,
+        "top1": 444,
+        "cold_union": 22826,
+        "cold_assignments": 53223,
+        "gate_tv": 0.13149017952382563,
+        "max_gate_tv": 0.23507201671600342,
+        "vocab": 129280
+      },
+      "subset_frequency": {
+        "nll": 2.2012724559754133,
+        "kl": 0.09878608714373242,
+        "top1": 439,
+        "cold_union": 22805,
+        "cold_assignments": 53653,
+        "gate_tv": 0.13345936965197325,
+        "max_gate_tv": 0.23507320880889893,
+        "vocab": 129280
+      },
+      "sorted_mass": {
+        "nll": 2.2343680672347546,
+        "kl": 0.10027891197938865,
+        "top1": 444,
+        "cold_union": 22776,
+        "cold_assignments": 53008,
+        "gate_tv": 0.13118032608181238,
+        "max_gate_tv": 0.23507720232009888,
+        "vocab": 129280
+      },
+      "sorted_frequency": {
+        "nll": 2.1870695427060127,
+        "kl": 0.08950962374776283,
+        "top1": 443,
+        "cold_union": 22768,
+        "cold_assignments": 53425,
+        "gate_tv": 0.13279845658689737,
+        "max_gate_tv": 0.23507165908813477,
+        "vocab": 129280
+      },
+      "local_short": {
+        "nll": 2.147740364074707,
+        "kl": 0.07305688403306075,
+        "top1": 461,
+        "cold_union": 9673,
+        "cold_assignments": 22699,
+        "gate_tv": 0.08696400001645088,
+        "max_gate_tv": 0.2350083589553833,
+        "vocab": 129280
+      },
+      "selected_short": {
+        "nll": 2.1504726875573397,
+        "kl": 0.07069460102850755,
+        "top1": 458,
+        "cold_union": 4116,
+        "cold_assignments": 9185,
+        "gate_tv": 0.0635348160751164,
+        "max_gate_tv": 0.23500382900238037,
+        "vocab": 129280
+      },
+      "local_medium": {
+        "nll": 2.151690838858485,
+        "kl": 0.06660801565118324,
+        "top1": 459,
+        "cold_union": 8839,
+        "cold_assignments": 23014,
+        "gate_tv": 0.08134100306779146,
+        "max_gate_tv": 0.2350711226463318,
+        "vocab": 129280
+      },
+      "selected_medium": {
+        "nll": 2.1630922332406044,
+        "kl": 0.07364033234614253,
+        "top1": 444,
+        "cold_union": 5625,
+        "cold_assignments": 13099,
+        "gate_tv": 0.07107284227386117,
+        "max_gate_tv": 0.2350691556930542,
+        "vocab": 129280
+      },
+      "local_long": {
+        "nll": 2.134434225037694,
+        "kl": 0.06948441881361078,
+        "top1": 465,
+        "cold_union": 5955,
+        "cold_assignments": 16317,
+        "gate_tv": 0.07127117477357388,
+        "max_gate_tv": 0.23507750034332275,
+        "vocab": 129280
+      },
+      "selected_long": {
+        "nll": 2.1252623442560434,
+        "kl": 0.06746427525173304,
+        "top1": 465,
+        "cold_union": 4512,
+        "cold_assignments": 10884,
+        "gate_tv": 0.06556486873887479,
+        "max_gate_tv": 0.2350723147392273,
+        "vocab": 129280
+      },
+      "prior": {
+        "nll": 2.1480343900620937,
+        "kl": 0.08209210540841094,
+        "top1": 456,
+        "cold_union": 4079,
+        "cold_assignments": 9201,
+        "gate_tv": 0.06328294230625034,
+        "max_gate_tv": 0.2349674105644226,
+        "vocab": 129280
+      },
+      "corrupt_raw": {
+        "nll": 2.1817152332514524,
+        "kl": 0.09382525157055821,
+        "top1": 448,
+        "cold_union": 9359,
+        "cold_assignments": 22547,
+        "gate_tv": 0.08723812736570835,
+        "max_gate_tv": 0.23507726192474365,
+        "vocab": 129280
+      },
+      "arithmetic_blocks": {
+        "nll": 2.16200290620327,
+        "kl": 0.07737037667017876,
+        "top1": 455,
+        "cold_union": 17065,
+        "cold_assignments": 39548,
+        "gate_tv": 0.10050302296876908,
+        "max_gate_tv": 0.2350754737854004,
+        "vocab": 129280
+      },
+      "arithmetic_tokens": {
+        "nll": 2.153504893183708,
+        "kl": 0.07672491961176142,
+        "top1": 459,
+        "cold_union": 16976,
+        "cold_assignments": 38865,
+        "gate_tv": 0.10096904952079058,
+        "max_gate_tv": 0.23505854606628418,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 1.04832374304533,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 35427,
+        "cold_assignments": 75861,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      },
+      "mass_guard": {
+        "nll": 1.0059843976050615,
+        "kl": 0.08319315826222594,
+        "top1": 461,
+        "cold_union": 20270,
+        "cold_assignments": 51945,
+        "gate_tv": 0.10951766110956669,
+        "max_gate_tv": 0.23506969213485718,
+        "vocab": 129280
+      },
+      "paid": {
+        "nll": 1.0071249287575483,
+        "kl": 0.10204266251441166,
+        "top1": 460,
+        "cold_union": 18488,
+        "cold_assignments": 49272,
+        "gate_tv": 0.12814070265740157,
+        "max_gate_tv": 0.23507368564605713,
+        "vocab": 129280
+      },
+      "subset_rank": {
+        "nll": 1.004784181714058,
+        "kl": 0.09821720131631118,
+        "top1": 461,
+        "cold_union": 18449,
+        "cold_assignments": 49127,
+        "gate_tv": 0.12834807205945253,
+        "max_gate_tv": 0.23507648706436157,
+        "vocab": 129280
+      },
+      "subset_frequency": {
+        "nll": 1.030781265348196,
+        "kl": 0.09606042128823461,
+        "top1": 460,
+        "cold_union": 18474,
+        "cold_assignments": 49317,
+        "gate_tv": 0.12990463860332965,
+        "max_gate_tv": 0.23507684469223022,
+        "vocab": 129280
+      },
+      "sorted_mass": {
+        "nll": 1.0099136494100094,
+        "kl": 0.0959319383606293,
+        "top1": 467,
+        "cold_union": 18560,
+        "cold_assignments": 49075,
+        "gate_tv": 0.12869742792099714,
+        "max_gate_tv": 0.23507773876190186,
+        "vocab": 129280
+      },
+      "sorted_frequency": {
+        "nll": 1.0086892396211624,
+        "kl": 0.10980618613500989,
+        "top1": 461,
+        "cold_union": 18347,
+        "cold_assignments": 49248,
+        "gate_tv": 0.13029565382748842,
+        "max_gate_tv": 0.23507368564605713,
+        "vocab": 129280
+      },
+      "local_short": {
+        "nll": 0.9687756150960922,
+        "kl": 0.0904833805953868,
+        "top1": 459,
+        "cold_union": 6457,
+        "cold_assignments": 15842,
+        "gate_tv": 0.08612981038168073,
+        "max_gate_tv": 0.23506343364715576,
+        "vocab": 129280
+      },
+      "selected_short": {
+        "nll": 1.0221253670752048,
+        "kl": 0.07237178853437715,
+        "top1": 469,
+        "cold_union": 5083,
+        "cold_assignments": 15757,
+        "gate_tv": 0.07331787361763417,
+        "max_gate_tv": 0.23507773876190186,
+        "vocab": 129280
+      },
+      "local_medium": {
+        "nll": 0.9697711020708084,
+        "kl": 0.08219814949013726,
+        "top1": 466,
+        "cold_union": 5052,
+        "cold_assignments": 14347,
+        "gate_tv": 0.07368315309286118,
+        "max_gate_tv": 0.2349865436553955,
+        "vocab": 129280
+      },
+      "selected_medium": {
+        "nll": 1.000126201659441,
+        "kl": 0.07704128505475251,
+        "top1": 474,
+        "cold_union": 4699,
+        "cold_assignments": 13473,
+        "gate_tv": 0.07209580847993494,
+        "max_gate_tv": 0.23506170511245728,
+        "vocab": 129280
+      },
+      "local_long": {
+        "nll": 0.9853424429893494,
+        "kl": 0.06531675969131641,
+        "top1": 474,
+        "cold_union": 3539,
+        "cold_assignments": 8803,
+        "gate_tv": 0.06486651278100908,
+        "max_gate_tv": 0.23500174283981323,
+        "vocab": 129280
+      },
+      "selected_long": {
+        "nll": 0.9811917673796415,
+        "kl": 0.06924970472594326,
+        "top1": 474,
+        "cold_union": 3847,
+        "cold_assignments": 10552,
+        "gate_tv": 0.0654095524456352,
+        "max_gate_tv": 0.23507124185562134,
+        "vocab": 129280
+      },
+      "prior": {
+        "nll": 0.9850855581462383,
+        "kl": 0.0768139234783019,
+        "top1": 468,
+        "cold_union": 5387,
+        "cold_assignments": 16350,
+        "gate_tv": 0.07527663842774927,
+        "max_gate_tv": 0.23506563901901245,
+        "vocab": 129280
+      },
+      "corrupt_raw": {
+        "nll": 0.9916362930089235,
+        "kl": 0.0822412639207782,
+        "top1": 460,
+        "cold_union": 7453,
+        "cold_assignments": 19810,
+        "gate_tv": 0.08728676913306117,
+        "max_gate_tv": 0.23505747318267822,
+        "vocab": 129280
+      },
+      "arithmetic_blocks": {
+        "nll": 1.1094601098448038,
+        "kl": 0.08741829758543229,
+        "top1": 458,
+        "cold_union": 14357,
+        "cold_assignments": 33361,
+        "gate_tv": 0.10399778299033642,
+        "max_gate_tv": 0.2350507378578186,
+        "vocab": 129280
+      },
+      "arithmetic_tokens": {
+        "nll": 1.0969892051070929,
+        "kl": 0.106341413647156,
+        "top1": 455,
+        "cold_union": 14118,
+        "cold_assignments": 31690,
+        "gate_tv": 0.10435578674077987,
+        "max_gate_tv": 0.23507332801818848,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 1.397196490317583,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 35376,
+        "cold_assignments": 79917,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      },
+      "mass_guard": {
+        "nll": 1.4546293709427118,
+        "kl": 0.08760193801733251,
+        "top1": 459,
+        "cold_union": 21434,
+        "cold_assignments": 57549,
+        "gate_tv": 0.10552064627408982,
+        "max_gate_tv": 0.23506242036819458,
+        "vocab": 129280
+      },
+      "paid": {
+        "nll": 1.4457437098026276,
+        "kl": 0.09316056977852083,
+        "top1": 456,
+        "cold_union": 19448,
+        "cold_assignments": 54429,
+        "gate_tv": 0.12867556624114512,
+        "max_gate_tv": 0.2350751757621765,
+        "vocab": 129280
+      },
+      "subset_rank": {
+        "nll": 1.4439578298479319,
+        "kl": 0.09891744390605861,
+        "top1": 452,
+        "cold_union": 19311,
+        "cold_assignments": 54102,
+        "gate_tv": 0.1297661880031228,
+        "max_gate_tv": 0.23507559299468994,
+        "vocab": 129280
+      },
+      "subset_frequency": {
+        "nll": 1.4342862032353878,
+        "kl": 0.09327747399739028,
+        "top1": 449,
+        "cold_union": 19135,
+        "cold_assignments": 54442,
+        "gate_tv": 0.13131855428218842,
+        "max_gate_tv": 0.23506945371627808,
+        "vocab": 129280
+      },
+      "sorted_mass": {
+        "nll": 1.4395063314586878,
+        "kl": 0.09234122371480424,
+        "top1": 459,
+        "cold_union": 19424,
+        "cold_assignments": 54096,
+        "gate_tv": 0.1294722430408001,
+        "max_gate_tv": 0.23504775762557983,
+        "vocab": 129280
+      },
+      "sorted_frequency": {
+        "nll": 1.469813222065568,
+        "kl": 0.10894596518792254,
+        "top1": 450,
+        "cold_union": 19158,
+        "cold_assignments": 54422,
+        "gate_tv": 0.1309608031064272,
+        "max_gate_tv": 0.23507750034332275,
+        "vocab": 129280
+      },
+      "local_short": {
+        "nll": 1.4190638549625874,
+        "kl": 0.09902449947196246,
+        "top1": 471,
+        "cold_union": 6605,
+        "cold_assignments": 19997,
+        "gate_tv": 0.0825751862488687,
+        "max_gate_tv": 0.23498106002807617,
+        "vocab": 129280
+      },
+      "selected_short": {
+        "nll": 1.3866902217268944,
+        "kl": 0.07750888335233708,
+        "top1": 466,
+        "cold_union": 2490,
+        "cold_assignments": 8457,
+        "gate_tv": 0.055706208618357775,
+        "max_gate_tv": 0.23507028818130493,
+        "vocab": 129280
+      },
+      "local_medium": {
+        "nll": 1.3848685156553984,
+        "kl": 0.07422344084640375,
+        "top1": 468,
+        "cold_union": 5171,
+        "cold_assignments": 18193,
+        "gate_tv": 0.07609975850209594,
+        "max_gate_tv": 0.23500466346740723,
+        "vocab": 129280
+      },
+      "selected_medium": {
+        "nll": 1.3698664214462042,
+        "kl": 0.06662606188391362,
+        "top1": 467,
+        "cold_union": 3594,
+        "cold_assignments": 13354,
+        "gate_tv": 0.06516572409309447,
+        "max_gate_tv": 0.2349908947944641,
+        "vocab": 129280
+      },
+      "local_long": {
+        "nll": 1.4306051786988974,
+        "kl": 0.11449746859706877,
+        "top1": 468,
+        "cold_union": 3591,
+        "cold_assignments": 13660,
+        "gate_tv": 0.062296579219400884,
+        "max_gate_tv": 0.23503422737121582,
+        "vocab": 129280
+      },
+      "selected_long": {
+        "nll": 1.4437544252723455,
+        "kl": 0.09417563603630263,
+        "top1": 466,
+        "cold_union": 2984,
+        "cold_assignments": 10609,
+        "gate_tv": 0.05901594692841172,
+        "max_gate_tv": 0.23490583896636963,
+        "vocab": 129280
+      },
+      "prior": {
+        "nll": 1.409246863797307,
+        "kl": 0.08731793443871583,
+        "top1": 466,
+        "cold_union": 2594,
+        "cold_assignments": 8602,
+        "gate_tv": 0.05660465289838612,
+        "max_gate_tv": 0.23503237962722778,
+        "vocab": 129280
+      },
+      "corrupt_raw": {
+        "nll": 1.4518959373235703,
+        "kl": 0.08960009842978267,
+        "top1": 470,
+        "cold_union": 5473,
+        "cold_assignments": 16537,
+        "gate_tv": 0.07750182198360563,
+        "max_gate_tv": 0.23502898216247559,
+        "vocab": 129280
+      },
+      "arithmetic_blocks": {
+        "nll": 1.381656102836132,
+        "kl": 0.08513020383212866,
+        "top1": 464,
+        "cold_union": 14222,
+        "cold_assignments": 41588,
+        "gate_tv": 0.09910228196531534,
+        "max_gate_tv": 0.23504918813705444,
+        "vocab": 129280
+      },
+      "arithmetic_tokens": {
+        "nll": 1.3921271674335003,
+        "kl": 0.06692092000821548,
+        "top1": 470,
+        "cold_union": 14182,
+        "cold_assignments": 41463,
+        "gate_tv": 0.09959985204041004,
+        "max_gate_tv": 0.23506563901901245,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 1.1222833767533302,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 34436,
+        "cold_assignments": 77709,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      },
+      "mass_guard": {
+        "nll": 1.2346872333437204,
+        "kl": 0.09708166909609717,
+        "top1": 470,
+        "cold_union": 20203,
+        "cold_assignments": 54404,
+        "gate_tv": 0.10667178686708212,
+        "max_gate_tv": 0.23506546020507812,
+        "vocab": 129280
+      },
+      "paid": {
+        "nll": 1.2325618378818035,
+        "kl": 0.10028285884647603,
+        "top1": 457,
+        "cold_union": 18383,
+        "cold_assignments": 51377,
+        "gate_tv": 0.12779849022626877,
+        "max_gate_tv": 0.23507368564605713,
+        "vocab": 129280
+      },
+      "subset_rank": {
+        "nll": 1.2293796129524708,
+        "kl": 0.10212138832008733,
+        "top1": 461,
+        "cold_union": 18251,
+        "cold_assignments": 51258,
+        "gate_tv": 0.1282771160826087,
+        "max_gate_tv": 0.2350565791130066,
+        "vocab": 129280
+      },
+      "subset_frequency": {
+        "nll": 1.2341217678040266,
+        "kl": 0.10052804116679104,
+        "top1": 469,
+        "cold_union": 18105,
+        "cold_assignments": 51441,
+        "gate_tv": 0.12982002831995487,
+        "max_gate_tv": 0.23506104946136475,
+        "vocab": 129280
+      },
+      "sorted_mass": {
+        "nll": 1.1828141864389181,
+        "kl": 0.0837087972882471,
+        "top1": 464,
+        "cold_union": 18389,
+        "cold_assignments": 51198,
+        "gate_tv": 0.12773763872683047,
+        "max_gate_tv": 0.2350776195526123,
+        "vocab": 129280
+      },
+      "sorted_frequency": {
+        "nll": 1.1871898155659437,
+        "kl": 0.09404203192235405,
+        "top1": 459,
+        "cold_union": 18255,
+        "cold_assignments": 51520,
+        "gate_tv": 0.12944601606577635,
+        "max_gate_tv": 0.23505902290344238,
+        "vocab": 129280
+      },
+      "local_short": {
+        "nll": 1.1720295548439026,
+        "kl": 0.07679833308207701,
+        "top1": 474,
+        "cold_union": 5231,
+        "cold_assignments": 17228,
+        "gate_tv": 0.07592549361288548,
+        "max_gate_tv": 0.23500573635101318,
+        "vocab": 129280
+      },
+      "selected_short": {
+        "nll": 1.1366211399435997,
+        "kl": 0.059046386253442246,
+        "top1": 475,
+        "cold_union": 1756,
+        "cold_assignments": 6538,
+        "gate_tv": 0.04281139702070504,
+        "max_gate_tv": 0.23503994941711426,
+        "vocab": 129280
+      },
+      "local_medium": {
+        "nll": 1.1775095537304878,
+        "kl": 0.0976715019202071,
+        "top1": 458,
+        "cold_union": 3678,
+        "cold_assignments": 13938,
+        "gate_tv": 0.06577127142809332,
+        "max_gate_tv": 0.2349926233291626,
+        "vocab": 129280
+      },
+      "selected_medium": {
+        "nll": 1.1141932010650635,
+        "kl": 0.06800452180290965,
+        "top1": 467,
+        "cold_union": 2420,
+        "cold_assignments": 9617,
+        "gate_tv": 0.05216937076766044,
+        "max_gate_tv": 0.2349655032157898,
+        "vocab": 129280
+      },
+      "local_long": {
+        "nll": 1.1657038200646639,
+        "kl": 0.10465200214479184,
+        "top1": 453,
+        "cold_union": 2572,
+        "cold_assignments": 11061,
+        "gate_tv": 0.052770686871372166,
+        "max_gate_tv": 0.2350359559059143,
+        "vocab": 129280
+      },
+      "selected_long": {
+        "nll": 1.1211187914013863,
+        "kl": 0.07375508166860834,
+        "top1": 468,
+        "cold_union": 1976,
+        "cold_assignments": 8044,
+        "gate_tv": 0.045357579528354106,
+        "max_gate_tv": 0.2349485158920288,
+        "vocab": 129280
+      },
+      "prior": {
+        "nll": 1.1831117235124111,
+        "kl": 0.0721907839174285,
+        "top1": 478,
+        "cold_union": 1703,
+        "cold_assignments": 6181,
+        "gate_tv": 0.042785421130247414,
+        "max_gate_tv": 0.23478543758392334,
+        "vocab": 129280
+      },
+      "corrupt_raw": {
+        "nll": 1.117961497977376,
+        "kl": 0.07346418924448789,
+        "top1": 466,
+        "cold_union": 4064,
+        "cold_assignments": 13091,
+        "gate_tv": 0.0661955495364964,
+        "max_gate_tv": 0.23503559827804565,
+        "vocab": 129280
+      },
+      "arithmetic_blocks": {
+        "nll": 1.17335887812078,
+        "kl": 0.09171120532977617,
+        "top1": 460,
+        "cold_union": 12830,
+        "cold_assignments": 38808,
+        "gate_tv": 0.0962252238765359,
+        "max_gate_tv": 0.23506462574005127,
+        "vocab": 129280
+      },
+      "arithmetic_tokens": {
+        "nll": 1.1753703821450472,
+        "kl": 0.09064793001003887,
+        "top1": 455,
+        "cold_union": 12893,
+        "cold_assignments": 38870,
+        "gate_tv": 0.09663512334227561,
+        "max_gate_tv": 0.23507189750671387,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 0.7140763495117426,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 38346,
+        "cold_assignments": 76910,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      },
+      "mass_guard": {
+        "nll": 0.7644107770174742,
+        "kl": 0.0762122700570736,
+        "top1": 485,
+        "cold_union": 24605,
+        "cold_assignments": 55467,
+        "gate_tv": 0.1068924417719245,
+        "max_gate_tv": 0.23507094383239746,
+        "vocab": 129280
+      },
+      "paid": {
+        "nll": 0.7576765790581703,
+        "kl": 0.07999129948296099,
+        "top1": 476,
+        "cold_union": 22373,
+        "cold_assignments": 52083,
+        "gate_tv": 0.13026636093854904,
+        "max_gate_tv": 0.2350684404373169,
+        "vocab": 129280
+      },
+      "subset_rank": {
+        "nll": 0.7248690146952868,
+        "kl": 0.07159076036957476,
+        "top1": 482,
+        "cold_union": 22356,
+        "cold_assignments": 52082,
+        "gate_tv": 0.13131569065153598,
+        "max_gate_tv": 0.235076904296875,
+        "vocab": 129280
+      },
+      "subset_frequency": {
+        "nll": 0.7452768255025148,
+        "kl": 0.08098110003190584,
+        "top1": 476,
+        "cold_union": 22294,
+        "cold_assignments": 52299,
+        "gate_tv": 0.13311720751225947,
+        "max_gate_tv": 0.2350674271583557,
+        "vocab": 129280
+      },
+      "sorted_mass": {
+        "nll": 0.7620523180812597,
+        "kl": 0.09005350040255557,
+        "top1": 479,
+        "cold_union": 22562,
+        "cold_assignments": 52018,
+        "gate_tv": 0.13047311455011368,
+        "max_gate_tv": 0.23507189750671387,
+        "vocab": 129280
+      },
+      "sorted_frequency": {
+        "nll": 0.7488612160086632,
+        "kl": 0.0962614194775434,
+        "top1": 477,
+        "cold_union": 22299,
+        "cold_assignments": 51849,
+        "gate_tv": 0.13296009488403798,
+        "max_gate_tv": 0.23505538702011108,
+        "vocab": 129280
+      },
+      "local_short": {
+        "nll": 0.7399995103478432,
+        "kl": 0.09278364523928657,
+        "top1": 477,
+        "cold_union": 6202,
+        "cold_assignments": 13053,
+        "gate_tv": 0.08010737895965576,
+        "max_gate_tv": 0.23506081104278564,
+        "vocab": 129280
+      },
+      "selected_short": {
+        "nll": 0.7119676154106855,
+        "kl": 0.0753807741796661,
+        "top1": 483,
+        "cold_union": 2811,
+        "cold_assignments": 6035,
+        "gate_tv": 0.057451323186978695,
+        "max_gate_tv": 0.23505306243896484,
+        "vocab": 129280
+      },
+      "local_medium": {
+        "nll": 0.7334853652864695,
+        "kl": 0.08525951240252432,
+        "top1": 475,
+        "cold_union": 5474,
+        "cold_assignments": 13193,
+        "gate_tv": 0.07384684635326266,
+        "max_gate_tv": 0.23500961065292358,
+        "vocab": 129280
+      },
+      "selected_medium": {
+        "nll": 0.7522218879312277,
+        "kl": 0.0827167895235841,
+        "top1": 479,
+        "cold_union": 3600,
+        "cold_assignments": 7788,
+        "gate_tv": 0.06224503419362008,
+        "max_gate_tv": 0.23507708311080933,
+        "vocab": 129280
+      },
+      "local_long": {
+        "nll": 0.7143808305263519,
+        "kl": 0.060377859314935486,
+        "top1": 479,
+        "cold_union": 3471,
+        "cold_assignments": 8915,
+        "gate_tv": 0.05984106007963419,
+        "max_gate_tv": 0.2350311279296875,
+        "vocab": 129280
+      },
+      "selected_long": {
+        "nll": 0.7344767153263092,
+        "kl": 0.06063763207827743,
+        "top1": 492,
+        "cold_union": 2521,
+        "cold_assignments": 5486,
+        "gate_tv": 0.05171295823529363,
+        "max_gate_tv": 0.23502111434936523,
+        "vocab": 129280
+      },
+      "prior": {
+        "nll": 0.7537382505834103,
+        "kl": 0.0849463007688582,
+        "top1": 484,
+        "cold_union": 2958,
+        "cold_assignments": 6395,
+        "gate_tv": 0.05818278794176877,
+        "max_gate_tv": 0.23505735397338867,
+        "vocab": 129280
+      },
+      "corrupt_raw": {
+        "nll": 0.7362348269671202,
+        "kl": 0.09047805120867927,
+        "top1": 475,
+        "cold_union": 6679,
+        "cold_assignments": 14970,
+        "gate_tv": 0.0804119206033647,
+        "max_gate_tv": 0.23507654666900635,
+        "vocab": 129280
+      },
+      "arithmetic_blocks": {
+        "nll": 0.7401241026818752,
+        "kl": 0.09168173168975095,
+        "top1": 476,
+        "cold_union": 16955,
+        "cold_assignments": 38936,
+        "gate_tv": 0.10225911978632211,
+        "max_gate_tv": 0.23507004976272583,
+        "vocab": 129280
+      },
+      "arithmetic_tokens": {
+        "nll": 0.7545769922435284,
+        "kl": 0.08988706521587539,
+        "top1": 471,
+        "cold_union": 16865,
+        "cold_assignments": 38510,
+        "gate_tv": 0.1027716014534235,
+        "max_gate_tv": 0.2350708246231079,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 2.050029333680868,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 37583,
+        "cold_assignments": 78243,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      },
+      "mass_guard": {
+        "nll": 2.0595912020653486,
+        "kl": 0.08654644402022782,
+        "top1": 451,
+        "cold_union": 25334,
+        "cold_assignments": 58312,
+        "gate_tv": 0.10278289150446654,
+        "max_gate_tv": 0.23505812883377075,
+        "vocab": 129280
+      },
+      "paid": {
+        "nll": 2.110451314598322,
+        "kl": 0.10132828203192082,
+        "top1": 442,
+        "cold_union": 23021,
+        "cold_assignments": 54504,
+        "gate_tv": 0.13033050559461118,
+        "max_gate_tv": 0.2350606918334961,
+        "vocab": 129280
+      },
+      "subset_rank": {
+        "nll": 2.0966220628470182,
+        "kl": 0.10385535739194784,
+        "top1": 436,
+        "cold_union": 22872,
+        "cold_assignments": 54296,
+        "gate_tv": 0.13140158951282502,
+        "max_gate_tv": 0.23507040739059448,
+        "vocab": 129280
+      },
+      "subset_frequency": {
+        "nll": 2.1632665414363146,
+        "kl": 0.11421965063249395,
+        "top1": 425,
+        "cold_union": 22667,
+        "cold_assignments": 54491,
+        "gate_tv": 0.13242283333092927,
+        "max_gate_tv": 0.23507565259933472,
+        "vocab": 129280
+      },
+      "sorted_mass": {
+        "nll": 2.0817686412483454,
+        "kl": 0.10710400112131069,
+        "top1": 446,
+        "cold_union": 23022,
+        "cold_assignments": 54520,
+        "gate_tv": 0.13067027386277913,
+        "max_gate_tv": 0.23506265878677368,
+        "vocab": 129280
+      },
+      "sorted_frequency": {
+        "nll": 2.1098523382097483,
+        "kl": 0.11747743963537466,
+        "top1": 437,
+        "cold_union": 22725,
+        "cold_assignments": 54496,
+        "gate_tv": 0.13245441745966674,
+        "max_gate_tv": 0.23507577180862427,
+        "vocab": 129280
+      },
+      "local_short": {
+        "nll": 2.075325833633542,
+        "kl": 0.10803051093099136,
+        "top1": 454,
+        "cold_union": 5906,
+        "cold_assignments": 12610,
+        "gate_tv": 0.07657386623322963,
+        "max_gate_tv": 0.23506057262420654,
+        "vocab": 129280
+      },
+      "selected_short": {
+        "nll": 2.0610443148761988,
+        "kl": 0.07295053329283041,
+        "top1": 465,
+        "cold_union": 1935,
+        "cold_assignments": 3985,
+        "gate_tv": 0.04563311068341136,
+        "max_gate_tv": 0.23503738641738892,
+        "vocab": 129280
+      },
+      "local_medium": {
+        "nll": 2.060730066150427,
+        "kl": 0.09265078590600595,
+        "top1": 453,
+        "cold_union": 4247,
+        "cold_assignments": 10144,
+        "gate_tv": 0.06696916976943612,
+        "max_gate_tv": 0.2350744605064392,
+        "vocab": 129280
+      },
+      "selected_medium": {
+        "nll": 2.0880029033869505,
+        "kl": 0.10215654829163884,
+        "top1": 452,
+        "cold_union": 2787,
+        "cold_assignments": 6300,
+        "gate_tv": 0.055092584574595094,
+        "max_gate_tv": 0.23507773876190186,
+        "vocab": 129280
+      },
+      "local_long": {
+        "nll": 2.089556520804763,
+        "kl": 0.07996765293942043,
+        "top1": 455,
+        "cold_union": 2481,
+        "cold_assignments": 6363,
+        "gate_tv": 0.048214785289019346,
+        "max_gate_tv": 0.23507201671600342,
+        "vocab": 129280
+      },
+      "selected_long": {
+        "nll": 2.0607975013554096,
+        "kl": 0.07051866130556128,
+        "top1": 458,
+        "cold_union": 2023,
+        "cold_assignments": 4890,
+        "gate_tv": 0.044333855737932026,
+        "max_gate_tv": 0.23491162061691284,
+        "vocab": 129280
+      },
+      "prior": {
+        "nll": 2.0529708936810493,
+        "kl": 0.07662488331048789,
+        "top1": 464,
+        "cold_union": 1953,
+        "cold_assignments": 3969,
+        "gate_tv": 0.04518668546807021,
+        "max_gate_tv": 0.23504507541656494,
+        "vocab": 129280
+      },
+      "corrupt_raw": {
+        "nll": 2.0579327642917633,
+        "kl": 0.07963513012790546,
+        "top1": 457,
+        "cold_union": 3964,
+        "cold_assignments": 7680,
+        "gate_tv": 0.06587147107347846,
+        "max_gate_tv": 0.23506557941436768,
+        "vocab": 129280
+      },
+      "arithmetic_blocks": {
+        "nll": 2.079023702070117,
+        "kl": 0.09618840110209459,
+        "top1": 449,
+        "cold_union": 16650,
+        "cold_assignments": 40166,
+        "gate_tv": 0.09712590239942073,
+        "max_gate_tv": 0.2350693941116333,
+        "vocab": 129280
+      },
+      "arithmetic_tokens": {
+        "nll": 2.077111043035984,
+        "kl": 0.10143370257724005,
+        "top1": 450,
+        "cold_union": 16391,
+        "cold_assignments": 39165,
+        "gate_tv": 0.0976266598328948,
+        "max_gate_tv": 0.2350749969482422,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 1.5043242909014225,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 34841,
+        "cold_assignments": 75177,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      },
+      "mass_guard": {
+        "nll": 1.566957000643015,
+        "kl": 0.07990139888749126,
+        "top1": 452,
+        "cold_union": 20304,
+        "cold_assignments": 51888,
+        "gate_tv": 0.10882329940795898,
+        "max_gate_tv": 0.23506218194961548,
+        "vocab": 129280
+      },
+      "paid": {
+        "nll": 1.578968433663249,
+        "kl": 0.10356779168895683,
+        "top1": 452,
+        "cold_union": 18560,
+        "cold_assignments": 48873,
+        "gate_tv": 0.12959975861012935,
+        "max_gate_tv": 0.2350749969482422,
+        "vocab": 129280
+      },
+      "subset_rank": {
+        "nll": 1.5800553057342768,
+        "kl": 0.10324740058184034,
+        "top1": 444,
+        "cold_union": 18527,
+        "cold_assignments": 48732,
+        "gate_tv": 0.12997094076126814,
+        "max_gate_tv": 0.23507612943649292,
+        "vocab": 129280
+      },
+      "subset_frequency": {
+        "nll": 1.569294136017561,
+        "kl": 0.10269966136499847,
+        "top1": 435,
+        "cold_union": 18387,
+        "cold_assignments": 49119,
+        "gate_tv": 0.13227734807878733,
+        "max_gate_tv": 0.23505133390426636,
+        "vocab": 129280
+      },
+      "sorted_mass": {
+        "nll": 1.5592230558395386,
+        "kl": 0.09250276091076781,
+        "top1": 455,
+        "cold_union": 18680,
+        "cold_assignments": 48725,
+        "gate_tv": 0.13037281930446626,
+        "max_gate_tv": 0.23506176471710205,
+        "vocab": 129280
+      },
+      "sorted_frequency": {
+        "nll": 1.5647194981575012,
+        "kl": 0.10021008966745976,
+        "top1": 445,
+        "cold_union": 18342,
+        "cold_assignments": 48923,
+        "gate_tv": 0.13193310294300317,
+        "max_gate_tv": 0.23507541418075562,
+        "vocab": 129280
+      },
+      "local_short": {
+        "nll": 1.5576771926134825,
+        "kl": 0.08930316837642027,
+        "top1": 449,
+        "cold_union": 4969,
+        "cold_assignments": 12260,
+        "gate_tv": 0.07736961152404546,
+        "max_gate_tv": 0.23507726192474365,
+        "vocab": 129280
+      },
+      "selected_short": {
+        "nll": 1.511542208492756,
+        "kl": 0.06557544725864532,
+        "top1": 464,
+        "cold_union": 1995,
+        "cold_assignments": 5048,
+        "gate_tv": 0.04447021802188829,
+        "max_gate_tv": 0.2349523901939392,
+        "vocab": 129280
+      },
+      "local_medium": {
+        "nll": 1.5436795465648174,
+        "kl": 0.07157569526588661,
+        "top1": 459,
+        "cold_union": 3162,
+        "cold_assignments": 9070,
+        "gate_tv": 0.062390536163002254,
+        "max_gate_tv": 0.23506808280944824,
+        "vocab": 129280
+      },
+      "selected_medium": {
+        "nll": 1.517303565517068,
+        "kl": 0.06583074882906115,
+        "top1": 474,
+        "cold_union": 2114,
+        "cold_assignments": 5278,
+        "gate_tv": 0.04954300613608211,
+        "max_gate_tv": 0.23499435186386108,
+        "vocab": 129280
+      },
+      "local_long": {
+        "nll": 1.5329823456704617,
+        "kl": 0.06380221111981477,
+        "top1": 461,
+        "cold_union": 1467,
+        "cold_assignments": 2467,
+        "gate_tv": 0.04340818675700575,
+        "max_gate_tv": 0.2350682020187378,
+        "vocab": 129280
+      },
+      "selected_long": {
+        "nll": 1.5143400728702545,
+        "kl": 0.06581445634075689,
+        "top1": 469,
+        "cold_union": 1575,
+        "cold_assignments": 2953,
+        "gate_tv": 0.04198601341340691,
+        "max_gate_tv": 0.23506039381027222,
+        "vocab": 129280
+      },
+      "prior": {
+        "nll": 1.515034070238471,
+        "kl": 0.06533391076564832,
+        "top1": 465,
+        "cold_union": 2202,
+        "cold_assignments": 5749,
+        "gate_tv": 0.04532499636989087,
+        "max_gate_tv": 0.23505258560180664,
+        "vocab": 129280
+      },
+      "corrupt_raw": {
+        "nll": 1.5043278466910124,
+        "kl": 0.06657153929704474,
+        "top1": 459,
+        "cold_union": 4019,
+        "cold_assignments": 9501,
+        "gate_tv": 0.06559345894493163,
+        "max_gate_tv": 0.23507684469223022,
+        "vocab": 129280
+      },
+      "arithmetic_blocks": {
+        "nll": 1.572101065889001,
+        "kl": 0.0882371081607709,
+        "top1": 448,
+        "cold_union": 13425,
+        "cold_assignments": 34192,
+        "gate_tv": 0.10032603284344077,
+        "max_gate_tv": 0.23506110906600952,
+        "vocab": 129280
+      },
+      "arithmetic_tokens": {
+        "nll": 1.5906419530510902,
+        "kl": 0.0789000209157602,
+        "top1": 453,
+        "cold_union": 13405,
+        "cold_assignments": 33913,
+        "gate_tv": 0.10005979295819997,
+        "max_gate_tv": 0.23507237434387207,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 1.4218522999435663,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 36050,
+        "cold_assignments": 77415,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      },
+      "mass_guard": {
+        "nll": 1.4817329235374928,
+        "kl": 0.09421521427023372,
+        "top1": 444,
+        "cold_union": 20377,
+        "cold_assignments": 52426,
+        "gate_tv": 0.11104374565184116,
+        "max_gate_tv": 0.23506039381027222,
+        "vocab": 129280
+      },
+      "paid": {
+        "nll": 1.508374460041523,
+        "kl": 0.126410834243325,
+        "top1": 434,
+        "cold_union": 18511,
+        "cold_assignments": 49214,
+        "gate_tv": 0.13106296434998513,
+        "max_gate_tv": 0.23507535457611084,
+        "vocab": 129280
+      },
+      "subset_rank": {
+        "nll": 1.5137255862355232,
+        "kl": 0.11771322492423897,
+        "top1": 440,
+        "cold_union": 18480,
+        "cold_assignments": 49147,
+        "gate_tv": 0.1312550226226449,
+        "max_gate_tv": 0.2350633144378662,
+        "vocab": 129280
+      },
+      "subset_frequency": {
+        "nll": 1.5258734580129385,
+        "kl": 0.1173514321833109,
+        "top1": 432,
+        "cold_union": 18459,
+        "cold_assignments": 49662,
+        "gate_tv": 0.13321255668997764,
+        "max_gate_tv": 0.2350648045539856,
+        "vocab": 129280
+      },
+      "sorted_mass": {
+        "nll": 1.5293917562812567,
+        "kl": 0.10358667043765557,
+        "top1": 434,
+        "cold_union": 18561,
+        "cold_assignments": 49295,
+        "gate_tv": 0.13128714505583047,
+        "max_gate_tv": 0.2350749969482422,
+        "vocab": 129280
+      },
+      "sorted_frequency": {
+        "nll": 1.533485122025013,
+        "kl": 0.12215692299386038,
+        "top1": 433,
+        "cold_union": 18308,
+        "cold_assignments": 49299,
+        "gate_tv": 0.13365281596779824,
+        "max_gate_tv": 0.23505181074142456,
+        "vocab": 129280
+      },
+      "local_short": {
+        "nll": 1.4605320487171412,
+        "kl": 0.08196705819926381,
+        "top1": 455,
+        "cold_union": 5275,
+        "cold_assignments": 13198,
+        "gate_tv": 0.0743455651216209,
+        "max_gate_tv": 0.23501282930374146,
+        "vocab": 129280
+      },
+      "selected_short": {
+        "nll": 1.4471563287079334,
+        "kl": 0.05888164562821485,
+        "top1": 466,
+        "cold_union": 1650,
+        "cold_assignments": 4433,
+        "gate_tv": 0.038942420901730654,
+        "max_gate_tv": 0.23507452011108398,
+        "vocab": 129280
+      },
+      "local_medium": {
+        "nll": 1.4705102443695068,
+        "kl": 0.07039723277349019,
+        "top1": 448,
+        "cold_union": 3107,
+        "cold_assignments": 9358,
+        "gate_tv": 0.05777380256913602,
+        "max_gate_tv": 0.23504960536956787,
+        "vocab": 129280
+      },
+      "selected_medium": {
+        "nll": 1.4589674919843674,
+        "kl": 0.06626029316858761,
+        "top1": 461,
+        "cold_union": 2015,
+        "cold_assignments": 5004,
+        "gate_tv": 0.0451706166844815,
+        "max_gate_tv": 0.2349758744239807,
+        "vocab": 129280
+      },
+      "local_long": {
+        "nll": 1.4231832884252071,
+        "kl": 0.0673313263802684,
+        "top1": 460,
+        "cold_union": 1254,
+        "cold_assignments": 1978,
+        "gate_tv": 0.03962318609701469,
+        "max_gate_tv": 0.2348434329032898,
+        "vocab": 129280
+      },
+      "selected_long": {
+        "nll": 1.442767422646284,
+        "kl": 0.058767913772737046,
+        "top1": 455,
+        "cold_union": 1323,
+        "cold_assignments": 2426,
+        "gate_tv": 0.03839815305545926,
+        "max_gate_tv": 0.2350459098815918,
+        "vocab": 129280
+      },
+      "prior": {
+        "nll": 1.429453995078802,
+        "kl": 0.061484762611025756,
+        "top1": 453,
+        "cold_union": 1768,
+        "cold_assignments": 5042,
+        "gate_tv": 0.03981362832710147,
+        "max_gate_tv": 0.2349332571029663,
+        "vocab": 129280
+      },
+      "corrupt_raw": {
+        "nll": 1.4687656965106726,
+        "kl": 0.08132067432598711,
+        "top1": 455,
+        "cold_union": 3324,
+        "cold_assignments": 7994,
+        "gate_tv": 0.06139770983718336,
+        "max_gate_tv": 0.2350330352783203,
+        "vocab": 129280
+      },
+      "arithmetic_blocks": {
+        "nll": 1.486347632482648,
+        "kl": 0.09722375357929547,
+        "top1": 441,
+        "cold_union": 12584,
+        "cold_assignments": 33139,
+        "gate_tv": 0.10080299433320761,
+        "max_gate_tv": 0.23505687713623047,
+        "vocab": 129280
+      },
+      "arithmetic_tokens": {
+        "nll": 1.4504528380930424,
+        "kl": 0.09064201568647245,
+        "top1": 444,
+        "cold_union": 12464,
+        "cold_assignments": 32751,
+        "gate_tv": 0.09993716198951005,
+        "max_gate_tv": 0.2350383996963501,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 1.9621909782290459,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 36808,
+        "cold_assignments": 78363,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      },
+      "mass_guard": {
+        "nll": 2.018506782129407,
+        "kl": 0.09825136242756072,
+        "top1": 451,
+        "cold_union": 23793,
+        "cold_assignments": 56940,
+        "gate_tv": 0.10618584118783474,
+        "max_gate_tv": 0.23504424095153809,
+        "vocab": 129280
+      },
+      "paid": {
+        "nll": 2.067596508190036,
+        "kl": 0.12901089528113485,
+        "top1": 443,
+        "cold_union": 21446,
+        "cold_assignments": 53174,
+        "gate_tv": 0.13106772750616075,
+        "max_gate_tv": 0.2350466251373291,
+        "vocab": 129280
+      },
+      "subset_rank": {
+        "nll": 2.086947051808238,
+        "kl": 0.12345343839566691,
+        "top1": 447,
+        "cold_union": 21356,
+        "cold_assignments": 53072,
+        "gate_tv": 0.13158545456826687,
+        "max_gate_tv": 0.23507726192474365,
+        "vocab": 129280
+      },
+      "subset_frequency": {
+        "nll": 2.0542010329663754,
+        "kl": 0.12579318385313443,
+        "top1": 442,
+        "cold_union": 21375,
+        "cold_assignments": 53416,
+        "gate_tv": 0.13328544404357673,
+        "max_gate_tv": 0.23507529497146606,
+        "vocab": 129280
+      },
+      "sorted_mass": {
+        "nll": 2.058292156085372,
+        "kl": 0.12137200539068393,
+        "top1": 438,
+        "cold_union": 21596,
+        "cold_assignments": 53259,
+        "gate_tv": 0.13139069732278585,
+        "max_gate_tv": 0.235071063041687,
+        "vocab": 129280
+      },
+      "sorted_frequency": {
+        "nll": 2.048757368698716,
+        "kl": 0.11524258624194805,
+        "top1": 444,
+        "cold_union": 21325,
+        "cold_assignments": 53408,
+        "gate_tv": 0.13347129262983798,
+        "max_gate_tv": 0.23507118225097656,
+        "vocab": 129280
+      },
+      "local_short": {
+        "nll": 2.0197683181613684,
+        "kl": 0.10032669501738983,
+        "top1": 450,
+        "cold_union": 6509,
+        "cold_assignments": 16361,
+        "gate_tv": 0.0778004358522594,
+        "max_gate_tv": 0.23507308959960938,
+        "vocab": 129280
+      },
+      "selected_short": {
+        "nll": 1.9987654983997345,
+        "kl": 0.07652565300678607,
+        "top1": 463,
+        "cold_union": 2926,
+        "cold_assignments": 8498,
+        "gate_tv": 0.053129603946581484,
+        "max_gate_tv": 0.23506098985671997,
+        "vocab": 129280
+      },
+      "local_medium": {
+        "nll": 2.046282036229968,
+        "kl": 0.1079825350378445,
+        "top1": 460,
+        "cold_union": 4455,
+        "cold_assignments": 13035,
+        "gate_tv": 0.06667278190143407,
+        "max_gate_tv": 0.23507195711135864,
+        "vocab": 129280
+      },
+      "selected_medium": {
+        "nll": 2.031874744221568,
+        "kl": 0.08803025247052326,
+        "top1": 458,
+        "cold_union": 3603,
+        "cold_assignments": 10811,
+        "gate_tv": 0.057299537025392054,
+        "max_gate_tv": 0.2350403070449829,
+        "vocab": 129280
+      },
+      "local_long": {
+        "nll": 2.018363267183304,
+        "kl": 0.07933221946823266,
+        "top1": 454,
+        "cold_union": 2408,
+        "cold_assignments": 6253,
+        "gate_tv": 0.04849354361649603,
+        "max_gate_tv": 0.2350655198097229,
+        "vocab": 129280
+      },
+      "selected_long": {
+        "nll": 2.0196567438542843,
+        "kl": 0.08023677269906093,
+        "top1": 463,
+        "cold_union": 2293,
+        "cold_assignments": 5899,
+        "gate_tv": 0.046827392163686456,
+        "max_gate_tv": 0.23504406213760376,
+        "vocab": 129280
+      },
+      "prior": {
+        "nll": 2.0368642900139093,
+        "kl": 0.10958249387472163,
+        "top1": 448,
+        "cold_union": 2946,
+        "cold_assignments": 8189,
+        "gate_tv": 0.053254628041759136,
+        "max_gate_tv": 0.23503988981246948,
+        "vocab": 129280
+      },
+      "corrupt_raw": {
+        "nll": 2.0070827808231115,
+        "kl": 0.10208921124430859,
+        "top1": 447,
+        "cold_union": 4835,
+        "cold_assignments": 12174,
+        "gate_tv": 0.06745754992589355,
+        "max_gate_tv": 0.23506563901901245,
+        "vocab": 129280
+      },
+      "arithmetic_blocks": {
+        "nll": 2.014467814937234,
+        "kl": 0.14295164731254317,
+        "top1": 437,
+        "cold_union": 15907,
+        "cold_assignments": 39428,
+        "gate_tv": 0.09898171480745077,
+        "max_gate_tv": 0.23507344722747803,
+        "vocab": 129280
+      },
+      "arithmetic_tokens": {
+        "nll": 2.0208346843719482,
+        "kl": 0.13039733071098575,
+        "top1": 441,
+        "cold_union": 15481,
+        "cold_assignments": 38164,
+        "gate_tv": 0.09934413768351077,
+        "max_gate_tv": 0.23507720232009888,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 1.7861924208700657,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 37284,
+        "cold_assignments": 81996,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      },
+      "mass_guard": {
+        "nll": 1.8637797739356756,
+        "kl": 0.1064522765188645,
+        "top1": 443,
+        "cold_union": 23847,
+        "cold_assignments": 59880,
+        "gate_tv": 0.10543739963322878,
+        "max_gate_tv": 0.2350614070892334,
+        "vocab": 129280
+      },
+      "paid": {
+        "nll": 1.8302874509245157,
+        "kl": 0.11066334007511729,
+        "top1": 437,
+        "cold_union": 21621,
+        "cold_assignments": 56208,
+        "gate_tv": 0.13070534095168113,
+        "max_gate_tv": 0.23507505655288696,
+        "vocab": 129280
+      },
+      "subset_rank": {
+        "nll": 1.8169209640473127,
+        "kl": 0.1116833356261174,
+        "top1": 433,
+        "cold_union": 21584,
+        "cold_assignments": 56178,
+        "gate_tv": 0.13088822271674871,
+        "max_gate_tv": 0.23506617546081543,
+        "vocab": 129280
+      },
+      "subset_frequency": {
+        "nll": 1.8789480105042458,
+        "kl": 0.12667691753341315,
+        "top1": 434,
+        "cold_union": 21321,
+        "cold_assignments": 56192,
+        "gate_tv": 0.13260679841041564,
+        "max_gate_tv": 0.23507165908813477,
+        "vocab": 129280
+      },
+      "sorted_mass": {
+        "nll": 1.8542973268777132,
+        "kl": 0.10852264866651128,
+        "top1": 434,
+        "cold_union": 21571,
+        "cold_assignments": 56072,
+        "gate_tv": 0.13050851095467805,
+        "max_gate_tv": 0.23507225513458252,
+        "vocab": 129280
+      },
+      "sorted_frequency": {
+        "nll": 1.8236262649297714,
+        "kl": 0.11286352438524058,
+        "top1": 440,
+        "cold_union": 21506,
+        "cold_assignments": 56364,
+        "gate_tv": 0.13265618979930877,
+        "max_gate_tv": 0.23505401611328125,
+        "vocab": 129280
+      },
+      "local_short": {
+        "nll": 1.80836589820683,
+        "kl": 0.0836539177813794,
+        "top1": 449,
+        "cold_union": 6525,
+        "cold_assignments": 18187,
+        "gate_tv": 0.07915802486240864,
+        "max_gate_tv": 0.23501086235046387,
+        "vocab": 129280
+      },
+      "selected_short": {
+        "nll": 1.8099110703915358,
+        "kl": 0.05574687982192433,
+        "top1": 449,
+        "cold_union": 1818,
+        "cold_assignments": 5352,
+        "gate_tv": 0.04301763640251011,
+        "max_gate_tv": 0.23506903648376465,
+        "vocab": 129280
+      },
+      "local_medium": {
+        "nll": 1.7959010396152735,
+        "kl": 0.08365178233574089,
+        "top1": 443,
+        "cold_union": 5303,
+        "cold_assignments": 17149,
+        "gate_tv": 0.07385039422661066,
+        "max_gate_tv": 0.2350449562072754,
+        "vocab": 129280
+      },
+      "selected_medium": {
+        "nll": 1.8106422405689955,
+        "kl": 0.07878128893355546,
+        "top1": 438,
+        "cold_union": 2874,
+        "cold_assignments": 9090,
+        "gate_tv": 0.058166899671778086,
+        "max_gate_tv": 0.23506957292556763,
+        "vocab": 129280
+      },
+      "local_long": {
+        "nll": 1.8218860998749733,
+        "kl": 0.06809734897997076,
+        "top1": 456,
+        "cold_union": 3477,
+        "cold_assignments": 11835,
+        "gate_tv": 0.06605965169146658,
+        "max_gate_tv": 0.23505544662475586,
+        "vocab": 129280
+      },
+      "selected_long": {
+        "nll": 1.8273790888488293,
+        "kl": 0.08574735915671211,
+        "top1": 446,
+        "cold_union": 2317,
+        "cold_assignments": 7139,
+        "gate_tv": 0.055853292159736154,
+        "max_gate_tv": 0.23493093252182007,
+        "vocab": 129280
+      },
+      "prior": {
+        "nll": 1.831728471443057,
+        "kl": 0.07451002290392926,
+        "top1": 453,
+        "cold_union": 1849,
+        "cold_assignments": 5499,
+        "gate_tv": 0.04480404532514513,
+        "max_gate_tv": 0.23493224382400513,
+        "vocab": 129280
+      },
+      "corrupt_raw": {
+        "nll": 1.7998327352106571,
+        "kl": 0.068434046935574,
+        "top1": 447,
+        "cold_union": 5767,
+        "cold_assignments": 17606,
+        "gate_tv": 0.07545710057020187,
+        "max_gate_tv": 0.2350720763206482,
+        "vocab": 129280
+      },
+      "arithmetic_blocks": {
+        "nll": 1.8169974610209465,
+        "kl": 0.07981332089269755,
+        "top1": 446,
+        "cold_union": 15513,
+        "cold_assignments": 39891,
+        "gate_tv": 0.10002140887081623,
+        "max_gate_tv": 0.2350630760192871,
+        "vocab": 129280
+      },
+      "arithmetic_tokens": {
+        "nll": 1.7929864544421434,
+        "kl": 0.07652133014375083,
+        "top1": 446,
+        "cold_union": 15364,
+        "cold_assignments": 39818,
+        "gate_tv": 0.09948500161990523,
+        "max_gate_tv": 0.23507064580917358,
+        "vocab": 129280
+      }
+    },
+    {
+      "exact": {
+        "nll": 1.6809122320264578,
+        "kl": 0.0,
+        "top1": 512,
+        "cold_union": 36842,
+        "cold_assignments": 79508,
+        "gate_tv": 0.0,
+        "max_gate_tv": 0.0,
+        "vocab": 129280
+      },
+      "mass_guard": {
+        "nll": 1.7356029246002436,
+        "kl": 0.10525700540858507,
+        "top1": 447,
+        "cold_union": 24332,
+        "cold_assignments": 58838,
+        "gate_tv": 0.1028294263407588,
+        "max_gate_tv": 0.2350711226463318,
+        "vocab": 129280
+      },
+      "paid": {
+        "nll": 1.76741105876863,
+        "kl": 0.14723233909454042,
+        "top1": 441,
+        "cold_union": 22135,
+        "cold_assignments": 54868,
+        "gate_tv": 0.13008807208389045,
+        "max_gate_tv": 0.2350746989250183,
+        "vocab": 129280
+      },
+      "subset_rank": {
+        "nll": 1.7582990173250437,
+        "kl": 0.13134786593187497,
+        "top1": 434,
+        "cold_union": 21865,
+        "cold_assignments": 54634,
+        "gate_tv": 0.130043613165617,
+        "max_gate_tv": 0.23505324125289917,
+        "vocab": 129280
+      },
+      "subset_frequency": {
+        "nll": 1.7876396421343088,
+        "kl": 0.14366072689773635,
+        "top1": 432,
+        "cold_union": 21848,
+        "cold_assignments": 54886,
+        "gate_tv": 0.13270987197756767,
+        "max_gate_tv": 0.23505526781082153,
+        "vocab": 129280
+      },
+      "sorted_mass": {
+        "nll": 1.7410555072128773,
+        "kl": 0.12235187458869823,
+        "top1": 432,
+        "cold_union": 21984,
+        "cold_assignments": 54518,
+        "gate_tv": 0.13009760547429322,
+        "max_gate_tv": 0.23506319522857666,
+        "vocab": 129280
+      },
+      "sorted_frequency": {
+        "nll": 1.7629070617258549,
+        "kl": 0.13840000827534116,
+        "top1": 437,
+        "cold_union": 21775,
+        "cold_assignments": 54738,
+        "gate_tv": 0.13222478944808244,
+        "max_gate_tv": 0.23507308959960938,
+        "vocab": 129280
+      },
+      "local_short": {
+        "nll": 1.7546652238816023,
+        "kl": 0.12368622961145515,
+        "top1": 449,
+        "cold_union": 8861,
+        "cold_assignments": 23810,
+        "gate_tv": 0.08434292869642376,
+        "max_gate_tv": 0.23506838083267212,
+        "vocab": 129280
+      },
+      "selected_short": {
+        "nll": 1.7012320943176746,
+        "kl": 0.07876658262366643,
+        "top1": 444,
+        "cold_union": 3465,
+        "cold_assignments": 10306,
+        "gate_tv": 0.056490426417440176,
+        "max_gate_tv": 0.23503226041793823,
+        "vocab": 129280
+      },
+      "local_medium": {
+        "nll": 1.7385181169956923,
+        "kl": 0.09473630495519458,
+        "top1": 445,
+        "cold_union": 7647,
+        "cold_assignments": 22623,
+        "gate_tv": 0.07839905228465796,
+        "max_gate_tv": 0.23507553339004517,
+        "vocab": 129280
+      },
+      "selected_medium": {
+        "nll": 1.7368695829063654,
+        "kl": 0.10231120964173446,
+        "top1": 447,
+        "cold_union": 4889,
+        "cold_assignments": 14387,
+        "gate_tv": 0.06719666104763747,
+        "max_gate_tv": 0.2350718379020691,
+        "vocab": 129280
+      },
+      "local_long": {
+        "nll": 1.6949496734887362,
+        "kl": 0.09537041267610558,
+        "top1": 449,
+        "cold_union": 5022,
+        "cold_assignments": 15422,
+        "gate_tv": 0.06828851946629584,
+        "max_gate_tv": 0.2350572943687439,
+        "vocab": 129280
+      },
+      "selected_long": {
+        "nll": 1.6914866510778666,
+        "kl": 0.08560914732230296,
+        "top1": 459,
+        "cold_union": 3892,
+        "cold_assignments": 11689,
+        "gate_tv": 0.06129240579903126,
+        "max_gate_tv": 0.2350044846534729,
+        "vocab": 129280
+      },
+      "prior": {
+        "nll": 1.6878384351730347,
+        "kl": 0.08552787032758025,
+        "top1": 449,
+        "cold_union": 3486,
+        "cold_assignments": 10264,
+        "gate_tv": 0.057123123295605184,
+        "max_gate_tv": 0.235052227973938,
+        "vocab": 129280
+      },
+      "corrupt_raw": {
+        "nll": 1.687892833724618,
+        "kl": 0.08540103659676135,
+        "top1": 448,
+        "cold_union": 7743,
+        "cold_assignments": 20835,
+        "gate_tv": 0.0813842908013612,
+        "max_gate_tv": 0.23505669832229614,
+        "vocab": 129280
+      },
+      "arithmetic_blocks": {
+        "nll": 1.7631036434322596,
+        "kl": 0.09265912608118276,
+        "top1": 449,
+        "cold_union": 15046,
+        "cold_assignments": 37442,
+        "gate_tv": 0.09729738011956215,
+        "max_gate_tv": 0.23507505655288696,
+        "vocab": 129280
+      },
+      "arithmetic_tokens": {
+        "nll": 1.7587463203817606,
+        "kl": 0.10820632363880503,
+        "top1": 442,
+        "cold_union": 15037,
+        "cold_assignments": 37269,
+        "gate_tv": 0.09674753304570913,
+        "max_gate_tv": 0.23505568504333496,
+        "vocab": 129280
+      }
+    }
+  ],
+  "complete": true,
+  "layout_for": {
+    "local_short": "local_short",
+    "selected_short": "selected_short",
+    "local_medium": "local_medium",
+    "selected_medium": "selected_medium",
+    "local_long": "local_long",
+    "selected_long": "selected_long",
+    "prior": "prior",
+    "corrupt_raw": "corrupt_raw",
+    "arithmetic_blocks": "arithmetic_blocks",
+    "arithmetic_tokens": "arithmetic_tokens"
+  },
+  "extra_masks_sha256_u8": {
+    "local_short": "dfc34f41bd3e4fa248406423d33dbeac1fdf2c9fcce89c62f106fbc436ebac23",
+    "selected_short": "f80d38a9de40558d5fd16b3c7a0577568563521eb0780a2410a88178848dbf3e",
+    "local_medium": "4e03408281d895037a6e8d7c0c436bb9e4a3b6ae8415a4076037adbc8936807f",
+    "selected_medium": "6d31499c92ceff19eb6f4cd8a13d4385e77b2988b836ed5715ddc9c3ebfa7bab",
+    "local_long": "2f55f428deffb74d2f7853b3e50b3d62cdd2baf129da7292e3da16a53922d754",
+    "selected_long": "548eb43e63566b9c927c6013da70534ec0a7c2f5647a37b68fa363e4d71795b4",
+    "prior": "09da0237101771deb92badd351ee50af6691215e3142a5bba5470c5f77514a05",
+    "corrupt_raw": "2632b55f482660ca81eca459cc1f57d831488b096fa7c4f54daaeb69c04e6a21",
+    "arithmetic_blocks": "f9efcdff75131ee3926710f82113e5c73b8c4cd7b1635054d452d90ad1069e47",
+    "arithmetic_tokens": "99d4ae126522133bc6f231d5e2f4ad39bc4187ca082a8c9d0582aff066d18dbc"
+  },
+  "fixed_key_matching": {
+    "aliases": {
+      "local_short": "local_short",
+      "selected_short": "selected_short",
+      "local_medium": "local_medium",
+      "selected_medium": "selected_medium",
+      "local_long": "local_long",
+      "selected_long": "selected_long",
+      "prior": "prior",
+      "corrupt_raw": "corrupt_raw",
+      "corrupt_selected": "local_medium",
+      "arithmetic_blocks": "arithmetic_blocks",
+      "arithmetic_tokens": "arithmetic_tokens"
+    },
+    "fit": {
+      "short": {
+        "admitted": true,
+        "excess_fraction": 0.7889277257864472,
+        "weight": 0.9375,
+        "fold_totals": {
+          "0.0": 3963,
+          "0.25": 2009,
+          "0.5": 1997,
+          "0.75": 1885,
+          "0.9375": 1844,
+          "1.0": 1954
+        }
+      },
+      "medium": {
+        "admitted": true,
+        "excess_fraction": 0.8683576772169475,
+        "weight": 0.25,
+        "fold_totals": {
+          "0.0": 4877,
+          "0.25": 4485,
+          "0.5": 4559,
+          "0.75": 4868,
+          "0.9375": 5622,
+          "1.0": 6164
+        }
+      },
+      "long": {
+        "admitted": true,
+        "excess_fraction": 0.9017929526247821,
+        "weight": 0.25,
+        "fold_totals": {
+          "0.0": 20612,
+          "0.25": 20532,
+          "0.5": 21413,
+          "0.75": 23255,
+          "0.9375": 26890,
+          "1.0": 28432
+        }
+      },
+      "corrupt": {
+        "admitted": true,
+        "excess_fraction": 0.6176847220478908,
+        "weight": 0.0,
+        "fold_totals": {
+          "0.0": 4877,
+          "0.25": 5295,
+          "0.5": 6369,
+          "0.75": 8021,
+          "0.9375": 11320,
+          "1.0": 14194
+        }
+      }
+    },
+    "probe_sha256": "d3d6b3acb8dca1db1ef70fc3b03215041c91d6f287c370a0cd3454917953de7a",
+    "fit_positions": 2048,
+    "scored_positions": 6144
+  },
+  "summary": {
+    "exact": {
+      "tokens": 6144,
+      "ppl": 4.435083837024306,
+      "kl": 0.0,
+      "relative_ppl_pct": 0.0,
+      "ppl_change_span_bootstrap_pct": [
+        0.0,
+        0.0
+      ],
+      "kl_span_bootstrap": [
+        0.0,
+        0.0
+      ],
+      "top1_agreement": 1.0,
+      "cold_union": 439116,
+      "cold_assignments": 937725,
+      "gate_tv": 0.0,
+      "max_gate_tv": 0.0
+    },
+    "mass_guard": {
+      "tokens": 6144,
+      "ppl": 4.640523446725367,
+      "kl": 0.0905328625318419,
+      "relative_ppl_pct": 4.632147153251973,
+      "ppl_change_span_bootstrap_pct": [
+        2.3015014022962017,
+        6.841885169655821
+      ],
+      "kl_span_bootstrap": [
+        0.08550463451039833,
+        0.09576969984263173
+      ],
+      "top1_agreement": 0.8889973958333334,
+      "cold_union": 273461,
+      "cold_assignments": 671622,
+      "gate_tv": 0.10660689404855171,
+      "max_gate_tv": 0.2350711226463318
+    },
+    "paid": {
+      "tokens": 6144,
+      "ppl": 4.7139990436946615,
+      "kl": 0.10783801302302215,
+      "relative_ppl_pct": 6.288837300931181,
+      "ppl_change_span_bootstrap_pct": [
+        3.847928867299911,
+        8.357194705868288
+      ],
+      "kl_span_bootstrap": [
+        0.0987043689893357,
+        0.11811926326652192
+      ],
+      "top1_agreement": 0.8777669270833334,
+      "cold_union": 248515,
+      "cold_assignments": 630761,
+      "gate_tv": 0.13003210704773666,
+      "max_gate_tv": 0.23507535457611084
+    },
+    "subset_rank": {
+      "tokens": 6144,
+      "ppl": 4.69690401632951,
+      "kl": 0.10556389210233519,
+      "relative_ppl_pct": 5.903387374991977,
+      "ppl_change_span_bootstrap_pct": [
+        3.2340847650910796,
+        8.391236294163068
+      ],
+      "kl_span_bootstrap": [
+        0.0973706790052367,
+        0.11351347796531616
+      ],
+      "top1_agreement": 0.8767903645833334,
+      "cold_union": 247471,
+      "cold_assignments": 629101,
+      "gate_tv": 0.1305538340471685,
+      "max_gate_tv": 0.23507726192474365
+    },
+    "subset_frequency": {
+      "tokens": 6144,
+      "ppl": 4.769200494264932,
+      "kl": 0.10937675121689179,
+      "relative_ppl_pct": 7.533491350296524,
+      "ppl_change_span_bootstrap_pct": [
+        5.097226569883367,
+        9.727000381247718
+      ],
+      "kl_span_bootstrap": [
+        0.10044472026899594,
+        0.11907205791241293
+      ],
+      "top1_agreement": 0.8704427083333334,
+      "cold_union": 246342,
+      "cold_assignments": 632456,
+      "gate_tv": 0.13230833027822272,
+      "max_gate_tv": 0.23507684469223022
+    },
+    "sorted_mass": {
+      "tokens": 6144,
+      "ppl": 4.692289326021304,
+      "kl": 0.10239159564887339,
+      "relative_ppl_pct": 5.7993377002218764,
+      "ppl_change_span_bootstrap_pct": [
+        3.3959211106389304,
+        7.983239260112141
+      ],
+      "kl_span_bootstrap": [
+        0.09601129624064313,
+        0.10917354963134265
+      ],
+      "top1_agreement": 0.8805338541666666,
+      "cold_union": 248810,
+      "cold_assignments": 629056,
+      "gate_tv": 0.13029534312275548,
+      "max_gate_tv": 0.23507773876190186
+    },
+    "sorted_frequency": {
+      "tokens": 6144,
+      "ppl": 4.7035611368094425,
+      "kl": 0.1092860298311521,
+      "relative_ppl_pct": 6.053488719736787,
+      "ppl_change_span_bootstrap_pct": [
+        3.7211232357149133,
+        7.964456230017078
+      ],
+      "kl_span_bootstrap": [
+        0.10229055591560857,
+        0.11686920525823041
+      ],
+      "top1_agreement": 0.8743489583333334,
+      "cold_union": 246274,
+      "cold_assignments": 630962,
+      "gate_tv": 0.13220788861314456,
+      "max_gate_tv": 0.23507750034332275
+    },
+    "local_short": {
+      "tokens": 6144,
+      "ppl": 4.548533786586243,
+      "kl": 0.09087423930425924,
+      "relative_ppl_pct": 2.5580113867262257,
+      "ppl_change_span_bootstrap_pct": [
+        0.17080897448931295,
+        4.501932049329738
+      ],
+      "kl_span_bootstrap": [
+        0.08300037292108975,
+        0.09942585031468511
+      ],
+      "top1_agreement": 0.8982747395833334,
+      "cold_union": 76540,
+      "cold_assignments": 194246,
+      "gate_tv": 0.0790863188294073,
+      "max_gate_tv": 0.23507726192474365
+    },
+    "selected_short": {
+      "tokens": 6144,
+      "ppl": 4.48163726421299,
+      "kl": 0.06917776740058748,
+      "relative_ppl_pct": 1.049662845154202,
+      "ppl_change_span_bootstrap_pct": [
+        0.054317349383654095,
+        1.9807344580536284
+      ],
+      "kl_span_bootstrap": [
+        0.06483237969054273,
+        0.07327242701778275
+      ],
+      "top1_agreement": 0.90673828125,
+      "cold_union": 32934,
+      "cold_assignments": 90321,
+      "gate_tv": 0.05237496255140286,
+      "max_gate_tv": 0.23507773876190186
+    },
+    "local_medium": {
+      "tokens": 6144,
+      "ppl": 4.535152304545794,
+      "kl": 0.08346624710807354,
+      "relative_ppl_pct": 2.256292579772908,
+      "ppl_change_span_bootstrap_pct": [
+        -0.1699905296674665,
+        4.434893156248985
+      ],
+      "kl_span_bootstrap": [
+        0.07690313916578444,
+        0.09066559235974662
+      ],
+      "top1_agreement": 0.8946940104166666,
+      "cold_union": 58383,
+      "cold_assignments": 168480,
+      "gate_tv": 0.06882725544661904,
+      "max_gate_tv": 0.23507553339004517
+    },
+    "selected_medium": {
+      "tokens": 6144,
+      "ppl": 4.520933357154785,
+      "kl": 0.07844826684707633,
+      "relative_ppl_pct": 1.9356910328008232,
+      "ppl_change_span_bootstrap_pct": [
+        -0.018177042656879944,
+        3.7652597520516298
+      ],
+      "kl_span_bootstrap": [
+        0.07184128377282885,
+        0.08600257399713689
+      ],
+      "top1_agreement": 0.8990885416666666,
+      "cold_union": 40368,
+      "cold_assignments": 112708,
+      "gate_tv": 0.05852334810964142,
+      "max_gate_tv": 0.23507773876190186
+    },
+    "local_long": {
+      "tokens": 6144,
+      "ppl": 4.524806137417834,
+      "kl": 0.07798645131583656,
+      "relative_ppl_pct": 2.0230124996628294,
+      "ppl_change_span_bootstrap_pct": [
+        0.13656934844970134,
+        3.578564071732035
+      ],
+      "kl_span_bootstrap": [
+        0.06918714251825951,
+        0.088165051313701
+      ],
+      "top1_agreement": 0.9013671875,
+      "cold_union": 36761,
+      "cold_assignments": 106215,
+      "gate_tv": 0.055222388408340824,
+      "max_gate_tv": 0.23507750034332275
+    },
+    "selected_long": {
+      "tokens": 6144,
+      "ppl": 4.491909727340532,
+      "kl": 0.07347623802527835,
+      "relative_ppl_pct": 1.2812810851925682,
+      "ppl_change_span_bootstrap_pct": [
+        -0.5379849268874187,
+        2.879365023146922
+      ],
+      "kl_span_bootstrap": [
+        0.06789593338040145,
+        0.07929757120746592
+      ],
+      "top1_agreement": 0.9090169270833334,
+      "cold_union": 30826,
+      "cold_assignments": 83837,
+      "gate_tv": 0.051177755785950775,
+      "max_gate_tv": 0.2350723147392273
+    },
+    "prior": {
+      "tokens": 6144,
+      "ppl": 4.512586611670311,
+      "kl": 0.08006485543341653,
+      "relative_ppl_pct": 1.7474928883870497,
+      "ppl_change_span_bootstrap_pct": [
+        -0.2796402621614185,
+        3.7104512813052444
+      ],
+      "kl_span_bootstrap": [
+        0.07379017721750081,
+        0.08722749686802306
+      ],
+      "top1_agreement": 0.9036458333333334,
+      "cold_union": 34065,
+      "cold_assignments": 92784,
+      "gate_tv": 0.0531622172469118,
+      "max_gate_tv": 0.23506563901901245
+    },
+    "corrupt_raw": {
+      "tokens": 6144,
+      "ppl": 4.510414300523961,
+      "kl": 0.08235118717909903,
+      "relative_ppl_pct": 1.698512728683777,
+      "ppl_change_span_bootstrap_pct": [
+        -0.1477617791787161,
+        3.3461087524869892
+      ],
+      "kl_span_bootstrap": [
+        0.07677587745334674,
+        0.08826914488551461
+      ],
+      "top1_agreement": 0.89501953125,
+      "cold_union": 66969,
+      "cold_assignments": 171330,
+      "gate_tv": 0.07364307433599607,
+      "max_gate_tv": 0.23507726192474365
+    },
+    "arithmetic_blocks": {
+      "tokens": 6144,
+      "ppl": 4.646185301758924,
+      "kl": 0.09586846075507631,
+      "relative_ppl_pct": 4.759807762196749,
+      "ppl_change_span_bootstrap_pct": [
+        3.184760368708381,
+        6.184326202063889
+      ],
+      "kl_span_bootstrap": [
+        0.08731067885474367,
+        0.1070212622057121
+      ],
+      "top1_agreement": 0.8846028645833334,
+      "cold_union": 180666,
+      "cold_assignments": 456030,
+      "gate_tv": 0.09976734642405065,
+      "max_gate_tv": 0.23507750034332275
+    },
+    "arithmetic_tokens": {
+      "tokens": 6144,
+      "ppl": 4.62450347854207,
+      "kl": 0.09500109299675387,
+      "relative_ppl_pct": 4.270937111413253,
+      "ppl_change_span_bootstrap_pct": [
+        2.7908001186803255,
+        5.790381085211387
+      ],
+      "kl_span_bootstrap": [
+        0.08486509197283745,
+        0.10597336213878418
+      ],
+      "top1_agreement": 0.8857421875,
+      "cold_union": 179177,
+      "cold_assignments": 449541,
+      "gate_tv": 0.0998075487014527,
+      "max_gate_tv": 0.23507720232009888
+    }
+  },
+  "native_consistency_checks": 480
+}

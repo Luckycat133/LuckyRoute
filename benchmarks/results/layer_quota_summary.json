@@ -1,0 +1,4732 @@
+{
+  "candidate": "extra",
+  "contrasts": {
+    "extra": {
+      "change": -86,
+      "fewer": 34,
+      "groups": [
+        -8,
+        5,
+        2,
+        -6,
+        5,
+        -28,
+        -15,
+        -5,
+        -21,
+        -8,
+        -5,
+        -2
+      ],
+      "more": 29,
+      "omit_one_group": [
+        -91,
+        -58
+      ],
+      "tied": 9
+    },
+    "pool": {
+      "change": -75,
+      "fewer": 23,
+      "groups": [
+        -9,
+        1,
+        0,
+        0,
+        3,
+        -9,
+        -14,
+        -4,
+        -40,
+        -1,
+        5,
+        -7
+      ],
+      "more": 41,
+      "omit_one_group": [
+        -80,
+        -35
+      ],
+      "tied": 8
+    },
+    "split": {
+      "change": -79,
+      "fewer": 24,
+      "groups": [
+        -10,
+        3,
+        -1,
+        0,
+        -1,
+        -9,
+        -17,
+        0,
+        -40,
+        -2,
+        4,
+        -6
+      ],
+      "more": 41,
+      "omit_one_group": [
+        -83,
+        -39
+      ],
+      "tied": 7
+    },
+    "tail": {
+      "change": 14,
+      "fewer": 21,
+      "groups": [
+        4,
+        14,
+        17,
+        18,
+        11,
+        -8,
+        -23,
+        7,
+        -27,
+        3,
+        9,
+        -11
+      ],
+      "more": 48,
+      "omit_one_group": [
+        -4,
+        41
+      ],
+      "tied": 3
+    },
+    "wide": {
+      "change": -113,
+      "fewer": 40,
+      "groups": [
+        -8,
+        0,
+        -8,
+        -3,
+        -4,
+        -9,
+        -20,
+        -6,
+        -28,
+        -12,
+        -6,
+        -9
+      ],
+      "more": 24,
+      "omit_one_group": [
+        -113,
+        -85
+      ],
+      "tied": 8
+    }
+  },
+  "limit": 16,
+  "per_request": {
+    "1020": {
+      "extra": {
+        "area": 272,
+        "favorable": 6,
+        "misses": 387,
+        "opened": 22,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 197,
+        "favorable": 3,
+        "misses": 391,
+        "opened": 21,
+        "peak": 14,
+        "saved": 2,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "reference": 393,
+      "shared": {
+        "area": 293,
+        "favorable": 4,
+        "misses": 389,
+        "opened": 20,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 195,
+        "favorable": 3,
+        "misses": 391,
+        "opened": 20,
+        "peak": 13,
+        "saved": 2,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "tail": {
+        "area": 133,
+        "favorable": 3,
+        "misses": 390,
+        "opened": 16,
+        "peak": 10,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 275,
+        "favorable": 5,
+        "misses": 388,
+        "opened": 21,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1043": {
+      "extra": {
+        "area": 412,
+        "favorable": 8,
+        "misses": 563,
+        "opened": 22,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 330,
+        "favorable": 7,
+        "misses": 563,
+        "opened": 21,
+        "peak": 14,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 570,
+      "shared": {
+        "area": 481,
+        "favorable": 7,
+        "misses": 563,
+        "opened": 27,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 330,
+        "favorable": 7,
+        "misses": 563,
+        "opened": 21,
+        "peak": 14,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 379,
+        "favorable": 6,
+        "misses": 564,
+        "opened": 22,
+        "peak": 15,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 453,
+        "favorable": 8,
+        "misses": 562,
+        "opened": 28,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1070": {
+      "extra": {
+        "area": 768,
+        "favorable": 7,
+        "misses": 596,
+        "opened": 31,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 512,
+        "favorable": 2,
+        "misses": 601,
+        "opened": 25,
+        "peak": 14,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 603,
+      "shared": {
+        "area": 809,
+        "favorable": 5,
+        "misses": 598,
+        "opened": 30,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 512,
+        "favorable": 2,
+        "misses": 601,
+        "opened": 25,
+        "peak": 14,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 424,
+        "favorable": 5,
+        "misses": 598,
+        "opened": 21,
+        "peak": 13,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 805,
+        "favorable": 6,
+        "misses": 597,
+        "opened": 27,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1077": {
+      "extra": {
+        "area": 754,
+        "favorable": 12,
+        "misses": 695,
+        "opened": 32,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 502,
+        "favorable": 6,
+        "misses": 701,
+        "opened": 26,
+        "peak": 13,
+        "saved": 5,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "reference": 706,
+      "shared": {
+        "area": 857,
+        "favorable": 12,
+        "misses": 694,
+        "opened": 29,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 502,
+        "favorable": 6,
+        "misses": 701,
+        "opened": 26,
+        "peak": 13,
+        "saved": 5,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "tail": {
+        "area": 567,
+        "favorable": 6,
+        "misses": 701,
+        "opened": 27,
+        "peak": 14,
+        "saved": 5,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "wide": {
+        "area": 830,
+        "favorable": 8,
+        "misses": 698,
+        "opened": 26,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1109": {
+      "extra": {
+        "area": 338,
+        "favorable": 7,
+        "misses": 637,
+        "opened": 29,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 302,
+        "favorable": 8,
+        "misses": 636,
+        "opened": 27,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 1,
+        "worst_interval": 0
+      },
+      "reference": 643,
+      "shared": {
+        "area": 429,
+        "favorable": 13,
+        "misses": 630,
+        "opened": 25,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 302,
+        "favorable": 8,
+        "misses": 636,
+        "opened": 27,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 1,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 313,
+        "favorable": 4,
+        "misses": 639,
+        "opened": 26,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 372,
+        "favorable": 13,
+        "misses": 631,
+        "opened": 28,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 1,
+        "worst_interval": 1
+      }
+    },
+    "1110": {
+      "extra": {
+        "area": 934,
+        "favorable": 16,
+        "misses": 1020,
+        "opened": 43,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 5,
+        "worst_interval": 2
+      },
+      "pool": {
+        "area": 727,
+        "favorable": 14,
+        "misses": 1024,
+        "opened": 45,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 7,
+        "worst_interval": 4
+      },
+      "reference": 1031,
+      "shared": {
+        "area": 995,
+        "favorable": 7,
+        "misses": 1024,
+        "opened": 23,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 703,
+        "favorable": 14,
+        "misses": 1022,
+        "opened": 40,
+        "peak": 14,
+        "saved": 9,
+        "unfavorable": 5,
+        "worst_interval": 2
+      },
+      "tail": {
+        "area": 709,
+        "favorable": 18,
+        "misses": 1016,
+        "opened": 39,
+        "peak": 14,
+        "saved": 15,
+        "unfavorable": 3,
+        "worst_interval": 1
+      },
+      "wide": {
+        "area": 968,
+        "favorable": 18,
+        "misses": 1017,
+        "opened": 38,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 4,
+        "worst_interval": 2
+      }
+    },
+    "1111": {
+      "extra": {
+        "area": 292,
+        "favorable": 7,
+        "misses": 252,
+        "opened": 20,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 222,
+        "favorable": 5,
+        "misses": 254,
+        "opened": 17,
+        "peak": 13,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 259,
+      "shared": {
+        "area": 310,
+        "favorable": 7,
+        "misses": 252,
+        "opened": 18,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 222,
+        "favorable": 5,
+        "misses": 254,
+        "opened": 17,
+        "peak": 13,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 208,
+        "favorable": 3,
+        "misses": 256,
+        "opened": 16,
+        "peak": 12,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 303,
+        "favorable": 7,
+        "misses": 252,
+        "opened": 20,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1114": {
+      "extra": {
+        "area": 313,
+        "favorable": 7,
+        "misses": 705,
+        "opened": 21,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 303,
+        "favorable": 6,
+        "misses": 706,
+        "opened": 18,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 712,
+      "shared": {
+        "area": 328,
+        "favorable": 7,
+        "misses": 705,
+        "opened": 20,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 303,
+        "favorable": 6,
+        "misses": 706,
+        "opened": 18,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 293,
+        "favorable": 5,
+        "misses": 707,
+        "opened": 18,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 317,
+        "favorable": 6,
+        "misses": 706,
+        "opened": 19,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1115": {
+      "extra": {
+        "area": 568,
+        "favorable": 8,
+        "misses": 577,
+        "opened": 25,
+        "peak": 15,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 332,
+        "favorable": 5,
+        "misses": 580,
+        "opened": 15,
+        "peak": 9,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 585,
+      "shared": {
+        "area": 705,
+        "favorable": 14,
+        "misses": 571,
+        "opened": 18,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 332,
+        "favorable": 5,
+        "misses": 580,
+        "opened": 15,
+        "peak": 9,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 369,
+        "favorable": 3,
+        "misses": 582,
+        "opened": 15,
+        "peak": 10,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 665,
+        "favorable": 14,
+        "misses": 571,
+        "opened": 22,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1144": {
+      "extra": {
+        "area": 407,
+        "favorable": 13,
+        "misses": 728,
+        "opened": 27,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 359,
+        "favorable": 13,
+        "misses": 728,
+        "opened": 28,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 741,
+      "shared": {
+        "area": 447,
+        "favorable": 13,
+        "misses": 728,
+        "opened": 21,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 359,
+        "favorable": 13,
+        "misses": 728,
+        "opened": 28,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 346,
+        "favorable": 11,
+        "misses": 730,
+        "opened": 28,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 422,
+        "favorable": 16,
+        "misses": 725,
+        "opened": 24,
+        "peak": 16,
+        "saved": 16,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1154": {
+      "extra": {
+        "area": 195,
+        "favorable": 2,
+        "misses": 243,
+        "opened": 13,
+        "peak": 12,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 140,
+        "favorable": 0,
+        "misses": 245,
+        "opened": 8,
+        "peak": 8,
+        "saved": 0,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 245,
+      "shared": {
+        "area": 305,
+        "favorable": 4,
+        "misses": 241,
+        "opened": 18,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 140,
+        "favorable": 0,
+        "misses": 245,
+        "opened": 8,
+        "peak": 8,
+        "saved": 0,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 121,
+        "favorable": 0,
+        "misses": 245,
+        "opened": 9,
+        "peak": 8,
+        "saved": 0,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 286,
+        "favorable": 2,
+        "misses": 243,
+        "opened": 18,
+        "peak": 16,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1156": {
+      "extra": {
+        "area": 516,
+        "favorable": 4,
+        "misses": 549,
+        "opened": 27,
+        "peak": 16,
+        "saved": 2,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 403,
+        "favorable": 1,
+        "misses": 554,
+        "opened": 27,
+        "peak": 16,
+        "saved": -3,
+        "unfavorable": 4,
+        "worst_interval": 3
+      },
+      "reference": 551,
+      "shared": {
+        "area": 528,
+        "favorable": 4,
+        "misses": 548,
+        "opened": 22,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "split": {
+        "area": 361,
+        "favorable": 1,
+        "misses": 554,
+        "opened": 24,
+        "peak": 14,
+        "saved": -3,
+        "unfavorable": 4,
+        "worst_interval": 3
+      },
+      "tail": {
+        "area": 340,
+        "favorable": 1,
+        "misses": 552,
+        "opened": 24,
+        "peak": 13,
+        "saved": -1,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "wide": {
+        "area": 517,
+        "favorable": 6,
+        "misses": 547,
+        "opened": 25,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 2,
+        "worst_interval": 2
+      }
+    },
+    "1185": {
+      "extra": {
+        "area": 706,
+        "favorable": 13,
+        "misses": 972,
+        "opened": 34,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 653,
+        "favorable": 15,
+        "misses": 971,
+        "opened": 33,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "reference": 985,
+      "shared": {
+        "area": 753,
+        "favorable": 12,
+        "misses": 973,
+        "opened": 28,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 653,
+        "favorable": 15,
+        "misses": 971,
+        "opened": 33,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "tail": {
+        "area": 687,
+        "favorable": 21,
+        "misses": 964,
+        "opened": 33,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 717,
+        "favorable": 14,
+        "misses": 971,
+        "opened": 34,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1198": {
+      "extra": {
+        "area": 855,
+        "favorable": 17,
+        "misses": 1256,
+        "opened": 63,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 9,
+        "worst_interval": 4
+      },
+      "pool": {
+        "area": 787,
+        "favorable": 19,
+        "misses": 1254,
+        "opened": 60,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 9,
+        "worst_interval": 3
+      },
+      "reference": 1264,
+      "shared": {
+        "area": 966,
+        "favorable": 20,
+        "misses": 1246,
+        "opened": 48,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "split": {
+        "area": 654,
+        "favorable": 17,
+        "misses": 1255,
+        "opened": 48,
+        "peak": 14,
+        "saved": 9,
+        "unfavorable": 8,
+        "worst_interval": 3
+      },
+      "tail": {
+        "area": 750,
+        "favorable": 17,
+        "misses": 1253,
+        "opened": 47,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 6,
+        "worst_interval": 3
+      },
+      "wide": {
+        "area": 936,
+        "favorable": 17,
+        "misses": 1253,
+        "opened": 56,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 6,
+        "worst_interval": 2
+      }
+    },
+    "1204": {
+      "extra": {
+        "area": 704,
+        "favorable": 32,
+        "misses": 2470,
+        "opened": 23,
+        "peak": 16,
+        "saved": 32,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 703,
+        "favorable": 51,
+        "misses": 2451,
+        "opened": 31,
+        "peak": 16,
+        "saved": 51,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 2502,
+      "shared": {
+        "area": 704,
+        "favorable": 25,
+        "misses": 2477,
+        "opened": 23,
+        "peak": 16,
+        "saved": 25,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 703,
+        "favorable": 51,
+        "misses": 2451,
+        "opened": 31,
+        "peak": 16,
+        "saved": 51,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 703,
+        "favorable": 49,
+        "misses": 2453,
+        "opened": 27,
+        "peak": 16,
+        "saved": 49,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 704,
+        "favorable": 36,
+        "misses": 2466,
+        "opened": 19,
+        "peak": 16,
+        "saved": 36,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1210": {
+      "extra": {
+        "area": 183,
+        "favorable": 1,
+        "misses": 278,
+        "opened": 24,
+        "peak": 15,
+        "saved": 1,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 134,
+        "favorable": 1,
+        "misses": 278,
+        "opened": 19,
+        "peak": 10,
+        "saved": 1,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 279,
+      "shared": {
+        "area": 237,
+        "favorable": 6,
+        "misses": 273,
+        "opened": 19,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 134,
+        "favorable": 1,
+        "misses": 278,
+        "opened": 19,
+        "peak": 10,
+        "saved": 1,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 126,
+        "favorable": 1,
+        "misses": 278,
+        "opened": 16,
+        "peak": 11,
+        "saved": 1,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 219,
+        "favorable": 2,
+        "misses": 277,
+        "opened": 22,
+        "peak": 16,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1223": {
+      "extra": {
+        "area": 511,
+        "favorable": 15,
+        "misses": 1075,
+        "opened": 41,
+        "peak": 16,
+        "saved": 15,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 460,
+        "favorable": 13,
+        "misses": 1077,
+        "opened": 31,
+        "peak": 15,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1090,
+      "shared": {
+        "area": 539,
+        "favorable": 11,
+        "misses": 1079,
+        "opened": 32,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 460,
+        "favorable": 13,
+        "misses": 1077,
+        "opened": 31,
+        "peak": 15,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 472,
+        "favorable": 13,
+        "misses": 1077,
+        "opened": 25,
+        "peak": 15,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 518,
+        "favorable": 14,
+        "misses": 1076,
+        "opened": 31,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1227": {
+      "extra": {
+        "area": 462,
+        "favorable": 15,
+        "misses": 653,
+        "opened": 26,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 392,
+        "favorable": 11,
+        "misses": 657,
+        "opened": 23,
+        "peak": 14,
+        "saved": 10,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "reference": 667,
+      "shared": {
+        "area": 474,
+        "favorable": 14,
+        "misses": 654,
+        "opened": 28,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "split": {
+        "area": 364,
+        "favorable": 11,
+        "misses": 657,
+        "opened": 22,
+        "peak": 13,
+        "saved": 10,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "tail": {
+        "area": 456,
+        "favorable": 10,
+        "misses": 658,
+        "opened": 25,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "wide": {
+        "area": 467,
+        "favorable": 15,
+        "misses": 653,
+        "opened": 28,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 1,
+        "worst_interval": 1
+      }
+    },
+    "1236": {
+      "extra": {
+        "area": 624,
+        "favorable": 32,
+        "misses": 2268,
+        "opened": 21,
+        "peak": 16,
+        "saved": 32,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 620,
+        "favorable": 43,
+        "misses": 2257,
+        "opened": 28,
+        "peak": 16,
+        "saved": 43,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 2300,
+      "shared": {
+        "area": 624,
+        "favorable": 31,
+        "misses": 2269,
+        "opened": 19,
+        "peak": 16,
+        "saved": 31,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 620,
+        "favorable": 43,
+        "misses": 2257,
+        "opened": 28,
+        "peak": 16,
+        "saved": 43,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 623,
+        "favorable": 36,
+        "misses": 2264,
+        "opened": 22,
+        "peak": 16,
+        "saved": 36,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 624,
+        "favorable": 35,
+        "misses": 2265,
+        "opened": 20,
+        "peak": 16,
+        "saved": 35,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1241": {
+      "extra": {
+        "area": 494,
+        "favorable": 10,
+        "misses": 430,
+        "opened": 25,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 315,
+        "favorable": 6,
+        "misses": 434,
+        "opened": 21,
+        "peak": 13,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 440,
+      "shared": {
+        "area": 542,
+        "favorable": 12,
+        "misses": 428,
+        "opened": 25,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 315,
+        "favorable": 6,
+        "misses": 434,
+        "opened": 21,
+        "peak": 13,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 298,
+        "favorable": 4,
+        "misses": 436,
+        "opened": 15,
+        "peak": 11,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 513,
+        "favorable": 8,
+        "misses": 432,
+        "opened": 24,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1250": {
+      "extra": {
+        "area": 368,
+        "favorable": 22,
+        "misses": 1411,
+        "opened": 17,
+        "peak": 16,
+        "saved": 22,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 368,
+        "favorable": 33,
+        "misses": 1400,
+        "opened": 19,
+        "peak": 16,
+        "saved": 33,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1433,
+      "shared": {
+        "area": 368,
+        "favorable": 15,
+        "misses": 1418,
+        "opened": 21,
+        "peak": 16,
+        "saved": 15,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 368,
+        "favorable": 33,
+        "misses": 1400,
+        "opened": 19,
+        "peak": 16,
+        "saved": 33,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 368,
+        "favorable": 32,
+        "misses": 1401,
+        "opened": 18,
+        "peak": 16,
+        "saved": 32,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 368,
+        "favorable": 22,
+        "misses": 1411,
+        "opened": 17,
+        "peak": 16,
+        "saved": 22,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1259": {
+      "extra": {
+        "area": 672,
+        "favorable": 34,
+        "misses": 2058,
+        "opened": 23,
+        "peak": 16,
+        "saved": 34,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 671,
+        "favorable": 38,
+        "misses": 2054,
+        "opened": 27,
+        "peak": 16,
+        "saved": 38,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 2092,
+      "shared": {
+        "area": 672,
+        "favorable": 25,
+        "misses": 2067,
+        "opened": 21,
+        "peak": 16,
+        "saved": 25,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 671,
+        "favorable": 38,
+        "misses": 2054,
+        "opened": 27,
+        "peak": 16,
+        "saved": 38,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 668,
+        "favorable": 31,
+        "misses": 2062,
+        "opened": 24,
+        "peak": 16,
+        "saved": 30,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "wide": {
+        "area": 672,
+        "favorable": 35,
+        "misses": 2057,
+        "opened": 21,
+        "peak": 16,
+        "saved": 35,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1274": {
+      "extra": {
+        "area": 698,
+        "favorable": 29,
+        "misses": 2169,
+        "opened": 26,
+        "peak": 16,
+        "saved": 27,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 687,
+        "favorable": 44,
+        "misses": 2154,
+        "opened": 26,
+        "peak": 16,
+        "saved": 42,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "reference": 2196,
+      "shared": {
+        "area": 704,
+        "favorable": 26,
+        "misses": 2170,
+        "opened": 21,
+        "peak": 16,
+        "saved": 26,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 649,
+        "favorable": 44,
+        "misses": 2154,
+        "opened": 24,
+        "peak": 16,
+        "saved": 42,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "tail": {
+        "area": 695,
+        "favorable": 36,
+        "misses": 2162,
+        "opened": 25,
+        "peak": 16,
+        "saved": 34,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "wide": {
+        "area": 700,
+        "favorable": 32,
+        "misses": 2165,
+        "opened": 22,
+        "peak": 16,
+        "saved": 31,
+        "unfavorable": 1,
+        "worst_interval": 1
+      }
+    },
+    "1275": {
+      "extra": {
+        "area": 672,
+        "favorable": 14,
+        "misses": 1224,
+        "opened": 30,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 633,
+        "favorable": 13,
+        "misses": 1227,
+        "opened": 34,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "reference": 1238,
+      "shared": {
+        "area": 685,
+        "favorable": 20,
+        "misses": 1218,
+        "opened": 19,
+        "peak": 16,
+        "saved": 20,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 618,
+        "favorable": 13,
+        "misses": 1226,
+        "opened": 32,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "tail": {
+        "area": 642,
+        "favorable": 15,
+        "misses": 1223,
+        "opened": 25,
+        "peak": 16,
+        "saved": 15,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 676,
+        "favorable": 17,
+        "misses": 1221,
+        "opened": 26,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1298": {
+      "extra": {
+        "area": 527,
+        "favorable": 8,
+        "misses": 454,
+        "opened": 21,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 334,
+        "favorable": 4,
+        "misses": 458,
+        "opened": 16,
+        "peak": 13,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 462,
+      "shared": {
+        "area": 562,
+        "favorable": 8,
+        "misses": 455,
+        "opened": 19,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "split": {
+        "area": 334,
+        "favorable": 4,
+        "misses": 458,
+        "opened": 16,
+        "peak": 13,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 290,
+        "favorable": 1,
+        "misses": 461,
+        "opened": 16,
+        "peak": 12,
+        "saved": 1,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 546,
+        "favorable": 7,
+        "misses": 456,
+        "opened": 23,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 1,
+        "worst_interval": 1
+      }
+    },
+    "1305": {
+      "extra": {
+        "area": 384,
+        "favorable": 20,
+        "misses": 1357,
+        "opened": 17,
+        "peak": 16,
+        "saved": 20,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 384,
+        "favorable": 24,
+        "misses": 1353,
+        "opened": 16,
+        "peak": 16,
+        "saved": 24,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1377,
+      "shared": {
+        "area": 384,
+        "favorable": 14,
+        "misses": 1363,
+        "opened": 18,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 384,
+        "favorable": 24,
+        "misses": 1353,
+        "opened": 16,
+        "peak": 16,
+        "saved": 24,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 382,
+        "favorable": 22,
+        "misses": 1355,
+        "opened": 17,
+        "peak": 16,
+        "saved": 22,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 384,
+        "favorable": 19,
+        "misses": 1358,
+        "opened": 17,
+        "peak": 16,
+        "saved": 19,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1306": {
+      "extra": {
+        "area": 1902,
+        "favorable": 35,
+        "misses": 1500,
+        "opened": 103,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 14,
+        "worst_interval": 3
+      },
+      "pool": {
+        "area": 1723,
+        "favorable": 28,
+        "misses": 1509,
+        "opened": 101,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 16,
+        "worst_interval": 3
+      },
+      "reference": 1521,
+      "shared": {
+        "area": 2100,
+        "favorable": 25,
+        "misses": 1498,
+        "opened": 44,
+        "peak": 16,
+        "saved": 23,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "split": {
+        "area": 1462,
+        "favorable": 25,
+        "misses": 1509,
+        "opened": 82,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 13,
+        "worst_interval": 4
+      },
+      "tail": {
+        "area": 1669,
+        "favorable": 22,
+        "misses": 1509,
+        "opened": 82,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 10,
+        "worst_interval": 4
+      },
+      "wide": {
+        "area": 1894,
+        "favorable": 23,
+        "misses": 1510,
+        "opened": 70,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 12,
+        "worst_interval": 3
+      }
+    },
+    "1308": {
+      "extra": {
+        "area": 362,
+        "favorable": 3,
+        "misses": 646,
+        "opened": 21,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 297,
+        "favorable": 7,
+        "misses": 642,
+        "opened": 22,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 649,
+      "shared": {
+        "area": 400,
+        "favorable": 6,
+        "misses": 643,
+        "opened": 21,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 297,
+        "favorable": 7,
+        "misses": 642,
+        "opened": 22,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 320,
+        "favorable": 8,
+        "misses": 641,
+        "opened": 21,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 366,
+        "favorable": 6,
+        "misses": 643,
+        "opened": 23,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "258": {
+      "extra": {
+        "area": 704,
+        "favorable": 34,
+        "misses": 2015,
+        "opened": 23,
+        "peak": 16,
+        "saved": 34,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 693,
+        "favorable": 46,
+        "misses": 2004,
+        "opened": 26,
+        "peak": 16,
+        "saved": 45,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "reference": 2049,
+      "shared": {
+        "area": 704,
+        "favorable": 23,
+        "misses": 2026,
+        "opened": 17,
+        "peak": 16,
+        "saved": 23,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 673,
+        "favorable": 45,
+        "misses": 2005,
+        "opened": 24,
+        "peak": 16,
+        "saved": 44,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "tail": {
+        "area": 695,
+        "favorable": 46,
+        "misses": 2004,
+        "opened": 24,
+        "peak": 16,
+        "saved": 45,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "wide": {
+        "area": 704,
+        "favorable": 31,
+        "misses": 2018,
+        "opened": 19,
+        "peak": 16,
+        "saved": 31,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "265": {
+      "extra": {
+        "area": 420,
+        "favorable": 4,
+        "misses": 427,
+        "opened": 22,
+        "peak": 15,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 233,
+        "favorable": 2,
+        "misses": 429,
+        "opened": 13,
+        "peak": 8,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 431,
+      "shared": {
+        "area": 591,
+        "favorable": 6,
+        "misses": 425,
+        "opened": 25,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 233,
+        "favorable": 2,
+        "misses": 429,
+        "opened": 13,
+        "peak": 8,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 213,
+        "favorable": 2,
+        "misses": 429,
+        "opened": 11,
+        "peak": 9,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 506,
+        "favorable": 4,
+        "misses": 427,
+        "opened": 23,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "285": {
+      "extra": {
+        "area": 373,
+        "favorable": 6,
+        "misses": 434,
+        "opened": 24,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 269,
+        "favorable": 4,
+        "misses": 436,
+        "opened": 22,
+        "peak": 14,
+        "saved": 3,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "reference": 439,
+      "shared": {
+        "area": 402,
+        "favorable": 5,
+        "misses": 435,
+        "opened": 24,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "split": {
+        "area": 246,
+        "favorable": 4,
+        "misses": 436,
+        "opened": 21,
+        "peak": 13,
+        "saved": 3,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "tail": {
+        "area": 263,
+        "favorable": 4,
+        "misses": 435,
+        "opened": 21,
+        "peak": 14,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 390,
+        "favorable": 7,
+        "misses": 433,
+        "opened": 24,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 1,
+        "worst_interval": 1
+      }
+    },
+    "291": {
+      "extra": {
+        "area": 367,
+        "favorable": 8,
+        "misses": 408,
+        "opened": 29,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 277,
+        "favorable": 5,
+        "misses": 411,
+        "opened": 22,
+        "peak": 14,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 416,
+      "shared": {
+        "area": 413,
+        "favorable": 11,
+        "misses": 405,
+        "opened": 24,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 277,
+        "favorable": 5,
+        "misses": 411,
+        "opened": 22,
+        "peak": 14,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 280,
+        "favorable": 3,
+        "misses": 413,
+        "opened": 23,
+        "peak": 13,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 393,
+        "favorable": 6,
+        "misses": 410,
+        "opened": 26,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "293": {
+      "extra": {
+        "area": 1286,
+        "favorable": 25,
+        "misses": 1064,
+        "opened": 44,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 4,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 1078,
+        "favorable": 17,
+        "misses": 1073,
+        "opened": 38,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 5,
+        "worst_interval": 2
+      },
+      "reference": 1085,
+      "shared": {
+        "area": 1356,
+        "favorable": 28,
+        "misses": 1058,
+        "opened": 33,
+        "peak": 16,
+        "saved": 27,
+        "unfavorable": 1,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 1077,
+        "favorable": 18,
+        "misses": 1070,
+        "opened": 37,
+        "peak": 15,
+        "saved": 15,
+        "unfavorable": 3,
+        "worst_interval": 1
+      },
+      "tail": {
+        "area": 1030,
+        "favorable": 11,
+        "misses": 1075,
+        "opened": 34,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 1,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 1339,
+        "favorable": 24,
+        "misses": 1062,
+        "opened": 32,
+        "peak": 16,
+        "saved": 23,
+        "unfavorable": 1,
+        "worst_interval": 0
+      }
+    },
+    "295": {
+      "extra": {
+        "area": 543,
+        "favorable": 12,
+        "misses": 527,
+        "opened": 43,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 391,
+        "favorable": 8,
+        "misses": 531,
+        "opened": 34,
+        "peak": 13,
+        "saved": 7,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "reference": 538,
+      "shared": {
+        "area": 665,
+        "favorable": 13,
+        "misses": 525,
+        "opened": 33,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 391,
+        "favorable": 8,
+        "misses": 531,
+        "opened": 34,
+        "peak": 13,
+        "saved": 7,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "tail": {
+        "area": 425,
+        "favorable": 2,
+        "misses": 536,
+        "opened": 31,
+        "peak": 14,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 645,
+        "favorable": 13,
+        "misses": 525,
+        "opened": 33,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "296": {
+      "extra": {
+        "area": 485,
+        "favorable": 9,
+        "misses": 401,
+        "opened": 25,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 321,
+        "favorable": 4,
+        "misses": 406,
+        "opened": 21,
+        "peak": 13,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 410,
+      "shared": {
+        "area": 531,
+        "favorable": 12,
+        "misses": 398,
+        "opened": 23,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 321,
+        "favorable": 4,
+        "misses": 406,
+        "opened": 21,
+        "peak": 13,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 266,
+        "favorable": 6,
+        "misses": 404,
+        "opened": 18,
+        "peak": 11,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 497,
+        "favorable": 10,
+        "misses": 400,
+        "opened": 21,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "321": {
+      "extra": {
+        "area": 183,
+        "favorable": 4,
+        "misses": 294,
+        "opened": 21,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 119,
+        "favorable": 3,
+        "misses": 295,
+        "opened": 16,
+        "peak": 12,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 298,
+      "shared": {
+        "area": 248,
+        "favorable": 6,
+        "misses": 292,
+        "opened": 19,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 119,
+        "favorable": 3,
+        "misses": 295,
+        "opened": 16,
+        "peak": 12,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 111,
+        "favorable": 5,
+        "misses": 293,
+        "opened": 12,
+        "peak": 10,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 208,
+        "favorable": 4,
+        "misses": 294,
+        "opened": 18,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "352": {
+      "extra": {
+        "area": 594,
+        "favorable": 11,
+        "misses": 658,
+        "opened": 38,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 487,
+        "favorable": 6,
+        "misses": 663,
+        "opened": 37,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "reference": 667,
+      "shared": {
+        "area": 621,
+        "favorable": 10,
+        "misses": 658,
+        "opened": 29,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "split": {
+        "area": 422,
+        "favorable": 6,
+        "misses": 663,
+        "opened": 30,
+        "peak": 14,
+        "saved": 4,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "tail": {
+        "area": 430,
+        "favorable": 3,
+        "misses": 664,
+        "opened": 26,
+        "peak": 14,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 617,
+        "favorable": 7,
+        "misses": 661,
+        "opened": 27,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 1,
+        "worst_interval": 1
+      }
+    },
+    "364": {
+      "extra": {
+        "area": 532,
+        "favorable": 8,
+        "misses": 533,
+        "opened": 29,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 356,
+        "favorable": 5,
+        "misses": 536,
+        "opened": 24,
+        "peak": 13,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 541,
+      "shared": {
+        "area": 614,
+        "favorable": 14,
+        "misses": 527,
+        "opened": 22,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 356,
+        "favorable": 5,
+        "misses": 536,
+        "opened": 24,
+        "peak": 13,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 414,
+        "favorable": 5,
+        "misses": 536,
+        "opened": 25,
+        "peak": 15,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 588,
+        "favorable": 11,
+        "misses": 530,
+        "opened": 22,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "400": {
+      "extra": {
+        "area": 368,
+        "favorable": 24,
+        "misses": 1220,
+        "opened": 17,
+        "peak": 16,
+        "saved": 24,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 367,
+        "favorable": 31,
+        "misses": 1213,
+        "opened": 17,
+        "peak": 16,
+        "saved": 31,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1244,
+      "shared": {
+        "area": 368,
+        "favorable": 12,
+        "misses": 1232,
+        "opened": 17,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 367,
+        "favorable": 31,
+        "misses": 1213,
+        "opened": 17,
+        "peak": 16,
+        "saved": 31,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 367,
+        "favorable": 20,
+        "misses": 1224,
+        "opened": 18,
+        "peak": 16,
+        "saved": 20,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 368,
+        "favorable": 24,
+        "misses": 1220,
+        "opened": 17,
+        "peak": 16,
+        "saved": 24,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "404": {
+      "extra": {
+        "area": 524,
+        "favorable": 12,
+        "misses": 614,
+        "opened": 24,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 389,
+        "favorable": 11,
+        "misses": 615,
+        "opened": 20,
+        "peak": 13,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 626,
+      "shared": {
+        "area": 557,
+        "favorable": 13,
+        "misses": 613,
+        "opened": 19,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 389,
+        "favorable": 11,
+        "misses": 615,
+        "opened": 20,
+        "peak": 13,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 365,
+        "favorable": 5,
+        "misses": 621,
+        "opened": 19,
+        "peak": 13,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 552,
+        "favorable": 14,
+        "misses": 612,
+        "opened": 21,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "405": {
+      "extra": {
+        "area": 409,
+        "favorable": 5,
+        "misses": 558,
+        "opened": 30,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 325,
+        "favorable": 5,
+        "misses": 558,
+        "opened": 29,
+        "peak": 15,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 563,
+      "shared": {
+        "area": 444,
+        "favorable": 6,
+        "misses": 557,
+        "opened": 27,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 325,
+        "favorable": 5,
+        "misses": 558,
+        "opened": 29,
+        "peak": 15,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 306,
+        "favorable": 4,
+        "misses": 559,
+        "opened": 25,
+        "peak": 15,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 413,
+        "favorable": 6,
+        "misses": 557,
+        "opened": 31,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "423": {
+      "extra": {
+        "area": 2126,
+        "favorable": 38,
+        "misses": 2421,
+        "opened": 90,
+        "peak": 16,
+        "saved": 30,
+        "unfavorable": 8,
+        "worst_interval": 2
+      },
+      "pool": {
+        "area": 1877,
+        "favorable": 42,
+        "misses": 2421,
+        "opened": 103,
+        "peak": 16,
+        "saved": 30,
+        "unfavorable": 12,
+        "worst_interval": 4
+      },
+      "reference": 2451,
+      "shared": {
+        "area": 2234,
+        "favorable": 25,
+        "misses": 2429,
+        "opened": 51,
+        "peak": 16,
+        "saved": 22,
+        "unfavorable": 3,
+        "worst_interval": 1
+      },
+      "split": {
+        "area": 1717,
+        "favorable": 37,
+        "misses": 2420,
+        "opened": 89,
+        "peak": 16,
+        "saved": 31,
+        "unfavorable": 6,
+        "worst_interval": 2
+      },
+      "tail": {
+        "area": 2065,
+        "favorable": 31,
+        "misses": 2425,
+        "opened": 69,
+        "peak": 16,
+        "saved": 26,
+        "unfavorable": 5,
+        "worst_interval": 2
+      },
+      "wide": {
+        "area": 2208,
+        "favorable": 35,
+        "misses": 2419,
+        "opened": 71,
+        "peak": 16,
+        "saved": 32,
+        "unfavorable": 3,
+        "worst_interval": 2
+      }
+    },
+    "445": {
+      "extra": {
+        "area": 530,
+        "favorable": 9,
+        "misses": 662,
+        "opened": 32,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 385,
+        "favorable": 9,
+        "misses": 665,
+        "opened": 30,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 4,
+        "worst_interval": 3
+      },
+      "reference": 670,
+      "shared": {
+        "area": 583,
+        "favorable": 11,
+        "misses": 659,
+        "opened": 22,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 369,
+        "favorable": 9,
+        "misses": 664,
+        "opened": 27,
+        "peak": 14,
+        "saved": 6,
+        "unfavorable": 3,
+        "worst_interval": 2
+      },
+      "tail": {
+        "area": 416,
+        "favorable": 6,
+        "misses": 666,
+        "opened": 28,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "wide": {
+        "area": 579,
+        "favorable": 13,
+        "misses": 657,
+        "opened": 26,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "451": {
+      "extra": {
+        "area": 361,
+        "favorable": 7,
+        "misses": 584,
+        "opened": 33,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 259,
+        "favorable": 5,
+        "misses": 586,
+        "opened": 27,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 591,
+      "shared": {
+        "area": 477,
+        "favorable": 5,
+        "misses": 586,
+        "opened": 21,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 259,
+        "favorable": 5,
+        "misses": 586,
+        "opened": 27,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 264,
+        "favorable": 2,
+        "misses": 589,
+        "opened": 32,
+        "peak": 16,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 407,
+        "favorable": 6,
+        "misses": 585,
+        "opened": 28,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "473": {
+      "extra": {
+        "area": 597,
+        "favorable": 8,
+        "misses": 517,
+        "opened": 28,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 414,
+        "favorable": 5,
+        "misses": 520,
+        "opened": 19,
+        "peak": 12,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 525,
+      "shared": {
+        "area": 661,
+        "favorable": 9,
+        "misses": 516,
+        "opened": 17,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 414,
+        "favorable": 5,
+        "misses": 520,
+        "opened": 19,
+        "peak": 12,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 355,
+        "favorable": 3,
+        "misses": 522,
+        "opened": 21,
+        "peak": 12,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 640,
+        "favorable": 11,
+        "misses": 514,
+        "opened": 25,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "485": {
+      "extra": {
+        "area": 170,
+        "favorable": 3,
+        "misses": 196,
+        "opened": 14,
+        "peak": 14,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 112,
+        "favorable": 1,
+        "misses": 198,
+        "opened": 8,
+        "peak": 8,
+        "saved": 1,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 199,
+      "shared": {
+        "area": 234,
+        "favorable": 3,
+        "misses": 196,
+        "opened": 17,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 112,
+        "favorable": 1,
+        "misses": 198,
+        "opened": 8,
+        "peak": 8,
+        "saved": 1,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 66,
+        "favorable": 0,
+        "misses": 199,
+        "opened": 5,
+        "peak": 5,
+        "saved": 0,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 192,
+        "favorable": 3,
+        "misses": 196,
+        "opened": 15,
+        "peak": 15,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "563": {
+      "extra": {
+        "area": 905,
+        "favorable": 10,
+        "misses": 781,
+        "opened": 41,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 653,
+        "favorable": 8,
+        "misses": 785,
+        "opened": 41,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 3,
+        "worst_interval": 3
+      },
+      "reference": 790,
+      "shared": {
+        "area": 1010,
+        "favorable": 14,
+        "misses": 776,
+        "opened": 25,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 632,
+        "favorable": 7,
+        "misses": 786,
+        "opened": 38,
+        "peak": 15,
+        "saved": 4,
+        "unfavorable": 3,
+        "worst_interval": 3
+      },
+      "tail": {
+        "area": 655,
+        "favorable": 6,
+        "misses": 785,
+        "opened": 37,
+        "peak": 15,
+        "saved": 5,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "wide": {
+        "area": 959,
+        "favorable": 10,
+        "misses": 781,
+        "opened": 38,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 1,
+        "worst_interval": 1
+      }
+    },
+    "597": {
+      "extra": {
+        "area": 308,
+        "favorable": 2,
+        "misses": 455,
+        "opened": 21,
+        "peak": 16,
+        "saved": 1,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 238,
+        "favorable": 1,
+        "misses": 456,
+        "opened": 23,
+        "peak": 16,
+        "saved": 0,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "reference": 456,
+      "shared": {
+        "area": 409,
+        "favorable": 4,
+        "misses": 452,
+        "opened": 20,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 233,
+        "favorable": 1,
+        "misses": 456,
+        "opened": 21,
+        "peak": 15,
+        "saved": 0,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "tail": {
+        "area": 275,
+        "favorable": 3,
+        "misses": 454,
+        "opened": 24,
+        "peak": 16,
+        "saved": 2,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "wide": {
+        "area": 393,
+        "favorable": 4,
+        "misses": 452,
+        "opened": 20,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "624": {
+      "extra": {
+        "area": 328,
+        "favorable": 10,
+        "misses": 844,
+        "opened": 24,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 286,
+        "favorable": 13,
+        "misses": 841,
+        "opened": 25,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 854,
+      "shared": {
+        "area": 352,
+        "favorable": 10,
+        "misses": 844,
+        "opened": 21,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 286,
+        "favorable": 13,
+        "misses": 841,
+        "opened": 25,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 300,
+        "favorable": 12,
+        "misses": 842,
+        "opened": 20,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 336,
+        "favorable": 8,
+        "misses": 846,
+        "opened": 22,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "630": {
+      "extra": {
+        "area": 368,
+        "favorable": 4,
+        "misses": 385,
+        "opened": 18,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 239,
+        "favorable": 4,
+        "misses": 385,
+        "opened": 13,
+        "peak": 12,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 389,
+      "shared": {
+        "area": 438,
+        "favorable": 6,
+        "misses": 383,
+        "opened": 16,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 239,
+        "favorable": 4,
+        "misses": 385,
+        "opened": 13,
+        "peak": 12,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 251,
+        "favorable": 4,
+        "misses": 385,
+        "opened": 17,
+        "peak": 13,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 398,
+        "favorable": 5,
+        "misses": 384,
+        "opened": 17,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "641": {
+      "extra": {
+        "area": 1053,
+        "favorable": 26,
+        "misses": 1198,
+        "opened": 52,
+        "peak": 16,
+        "saved": 26,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 952,
+        "favorable": 24,
+        "misses": 1200,
+        "opened": 49,
+        "peak": 16,
+        "saved": 24,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1224,
+      "shared": {
+        "area": 1093,
+        "favorable": 26,
+        "misses": 1198,
+        "opened": 39,
+        "peak": 16,
+        "saved": 26,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 952,
+        "favorable": 24,
+        "misses": 1200,
+        "opened": 49,
+        "peak": 16,
+        "saved": 24,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 988,
+        "favorable": 21,
+        "misses": 1203,
+        "opened": 38,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 1065,
+        "favorable": 28,
+        "misses": 1196,
+        "opened": 49,
+        "peak": 16,
+        "saved": 28,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "659": {
+      "extra": {
+        "area": 679,
+        "favorable": 9,
+        "misses": 611,
+        "opened": 40,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 494,
+        "favorable": 8,
+        "misses": 612,
+        "opened": 34,
+        "peak": 14,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 620,
+      "shared": {
+        "area": 701,
+        "favorable": 8,
+        "misses": 612,
+        "opened": 33,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 494,
+        "favorable": 8,
+        "misses": 612,
+        "opened": 34,
+        "peak": 14,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 547,
+        "favorable": 5,
+        "misses": 615,
+        "opened": 32,
+        "peak": 15,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 691,
+        "favorable": 12,
+        "misses": 608,
+        "opened": 30,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "707": {
+      "extra": {
+        "area": 624,
+        "favorable": 40,
+        "misses": 1971,
+        "opened": 23,
+        "peak": 16,
+        "saved": 40,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 622,
+        "favorable": 42,
+        "misses": 1969,
+        "opened": 23,
+        "peak": 16,
+        "saved": 42,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 2011,
+      "shared": {
+        "area": 624,
+        "favorable": 17,
+        "misses": 1994,
+        "opened": 20,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 622,
+        "favorable": 42,
+        "misses": 1969,
+        "opened": 23,
+        "peak": 16,
+        "saved": 42,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 624,
+        "favorable": 39,
+        "misses": 1972,
+        "opened": 20,
+        "peak": 16,
+        "saved": 39,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 624,
+        "favorable": 28,
+        "misses": 1983,
+        "opened": 18,
+        "peak": 16,
+        "saved": 28,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "709": {
+      "extra": {
+        "area": 1469,
+        "favorable": 27,
+        "misses": 1456,
+        "opened": 60,
+        "peak": 16,
+        "saved": 24,
+        "unfavorable": 3,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 1256,
+        "favorable": 26,
+        "misses": 1462,
+        "opened": 60,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 8,
+        "worst_interval": 4
+      },
+      "reference": 1480,
+      "shared": {
+        "area": 1506,
+        "favorable": 29,
+        "misses": 1454,
+        "opened": 40,
+        "peak": 16,
+        "saved": 26,
+        "unfavorable": 3,
+        "worst_interval": 1
+      },
+      "split": {
+        "area": 1220,
+        "favorable": 24,
+        "misses": 1461,
+        "opened": 52,
+        "peak": 15,
+        "saved": 19,
+        "unfavorable": 5,
+        "worst_interval": 2
+      },
+      "tail": {
+        "area": 1295,
+        "favorable": 22,
+        "misses": 1463,
+        "opened": 50,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 5,
+        "worst_interval": 3
+      },
+      "wide": {
+        "area": 1493,
+        "favorable": 30,
+        "misses": 1453,
+        "opened": 47,
+        "peak": 16,
+        "saved": 27,
+        "unfavorable": 3,
+        "worst_interval": 1
+      }
+    },
+    "714": {
+      "extra": {
+        "area": 451,
+        "favorable": 16,
+        "misses": 799,
+        "opened": 24,
+        "peak": 16,
+        "saved": 15,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 433,
+        "favorable": 14,
+        "misses": 802,
+        "opened": 22,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "reference": 814,
+      "shared": {
+        "area": 464,
+        "favorable": 11,
+        "misses": 803,
+        "opened": 21,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 432,
+        "favorable": 14,
+        "misses": 801,
+        "opened": 21,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "tail": {
+        "area": 437,
+        "favorable": 11,
+        "misses": 804,
+        "opened": 20,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "wide": {
+        "area": 454,
+        "favorable": 14,
+        "misses": 801,
+        "opened": 22,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 1,
+        "worst_interval": 1
+      }
+    },
+    "726": {
+      "extra": {
+        "area": 480,
+        "favorable": 6,
+        "misses": 372,
+        "opened": 26,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 335,
+        "favorable": 4,
+        "misses": 375,
+        "opened": 22,
+        "peak": 13,
+        "saved": 3,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "reference": 378,
+      "shared": {
+        "area": 523,
+        "favorable": 3,
+        "misses": 375,
+        "opened": 20,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 335,
+        "favorable": 4,
+        "misses": 375,
+        "opened": 22,
+        "peak": 13,
+        "saved": 3,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "tail": {
+        "area": 343,
+        "favorable": 3,
+        "misses": 376,
+        "opened": 19,
+        "peak": 13,
+        "saved": 2,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "wide": {
+        "area": 512,
+        "favorable": 4,
+        "misses": 374,
+        "opened": 19,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "753": {
+      "extra": {
+        "area": 858,
+        "favorable": 30,
+        "misses": 1512,
+        "opened": 44,
+        "peak": 16,
+        "saved": 28,
+        "unfavorable": 2,
+        "worst_interval": 2
+      },
+      "pool": {
+        "area": 793,
+        "favorable": 23,
+        "misses": 1520,
+        "opened": 44,
+        "peak": 16,
+        "saved": 20,
+        "unfavorable": 3,
+        "worst_interval": 2
+      },
+      "reference": 1540,
+      "shared": {
+        "area": 875,
+        "favorable": 20,
+        "misses": 1522,
+        "opened": 33,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 2,
+        "worst_interval": 2
+      },
+      "split": {
+        "area": 779,
+        "favorable": 23,
+        "misses": 1520,
+        "opened": 43,
+        "peak": 16,
+        "saved": 20,
+        "unfavorable": 3,
+        "worst_interval": 2
+      },
+      "tail": {
+        "area": 834,
+        "favorable": 26,
+        "misses": 1516,
+        "opened": 34,
+        "peak": 16,
+        "saved": 24,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "wide": {
+        "area": 864,
+        "favorable": 23,
+        "misses": 1519,
+        "opened": 37,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 2,
+        "worst_interval": 2
+      }
+    },
+    "754": {
+      "extra": {
+        "area": 2123,
+        "favorable": 33,
+        "misses": 1368,
+        "opened": 82,
+        "peak": 16,
+        "saved": 29,
+        "unfavorable": 4,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 1632,
+        "favorable": 26,
+        "misses": 1376,
+        "opened": 69,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 5,
+        "worst_interval": 1
+      },
+      "reference": 1397,
+      "shared": {
+        "area": 2228,
+        "favorable": 20,
+        "misses": 1379,
+        "opened": 48,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "split": {
+        "area": 1611,
+        "favorable": 25,
+        "misses": 1377,
+        "opened": 67,
+        "peak": 15,
+        "saved": 20,
+        "unfavorable": 5,
+        "worst_interval": 1
+      },
+      "tail": {
+        "area": 1661,
+        "favorable": 19,
+        "misses": 1381,
+        "opened": 58,
+        "peak": 15,
+        "saved": 16,
+        "unfavorable": 3,
+        "worst_interval": 1
+      },
+      "wide": {
+        "area": 2176,
+        "favorable": 25,
+        "misses": 1374,
+        "opened": 73,
+        "peak": 16,
+        "saved": 23,
+        "unfavorable": 2,
+        "worst_interval": 1
+      }
+    },
+    "760": {
+      "extra": {
+        "area": 411,
+        "favorable": 12,
+        "misses": 629,
+        "opened": 28,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 329,
+        "favorable": 8,
+        "misses": 633,
+        "opened": 28,
+        "peak": 14,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 641,
+      "shared": {
+        "area": 434,
+        "favorable": 8,
+        "misses": 633,
+        "opened": 22,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 329,
+        "favorable": 8,
+        "misses": 633,
+        "opened": 28,
+        "peak": 14,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 361,
+        "favorable": 7,
+        "misses": 634,
+        "opened": 27,
+        "peak": 15,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 420,
+        "favorable": 13,
+        "misses": 628,
+        "opened": 26,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "799": {
+      "extra": {
+        "area": 343,
+        "favorable": 6,
+        "misses": 663,
+        "opened": 24,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 280,
+        "favorable": 5,
+        "misses": 664,
+        "opened": 20,
+        "peak": 14,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 669,
+      "shared": {
+        "area": 397,
+        "favorable": 5,
+        "misses": 664,
+        "opened": 21,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 280,
+        "favorable": 5,
+        "misses": 664,
+        "opened": 20,
+        "peak": 14,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 355,
+        "favorable": 5,
+        "misses": 664,
+        "opened": 23,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 369,
+        "favorable": 4,
+        "misses": 665,
+        "opened": 21,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "803": {
+      "extra": {
+        "area": 528,
+        "favorable": 27,
+        "misses": 1715,
+        "opened": 21,
+        "peak": 16,
+        "saved": 27,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 525,
+        "favorable": 39,
+        "misses": 1703,
+        "opened": 21,
+        "peak": 16,
+        "saved": 39,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1742,
+      "shared": {
+        "area": 528,
+        "favorable": 12,
+        "misses": 1730,
+        "opened": 19,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 525,
+        "favorable": 39,
+        "misses": 1703,
+        "opened": 21,
+        "peak": 16,
+        "saved": 39,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 520,
+        "favorable": 43,
+        "misses": 1701,
+        "opened": 22,
+        "peak": 16,
+        "saved": 41,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "wide": {
+        "area": 528,
+        "favorable": 28,
+        "misses": 1714,
+        "opened": 20,
+        "peak": 16,
+        "saved": 28,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "805": {
+      "extra": {
+        "area": 522,
+        "favorable": 10,
+        "misses": 521,
+        "opened": 32,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 5,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 439,
+        "favorable": 10,
+        "misses": 520,
+        "opened": 29,
+        "peak": 15,
+        "saved": 6,
+        "unfavorable": 4,
+        "worst_interval": 1
+      },
+      "reference": 526,
+      "shared": {
+        "area": 635,
+        "favorable": 9,
+        "misses": 517,
+        "opened": 19,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 417,
+        "favorable": 10,
+        "misses": 519,
+        "opened": 26,
+        "peak": 13,
+        "saved": 7,
+        "unfavorable": 3,
+        "worst_interval": 1
+      },
+      "tail": {
+        "area": 349,
+        "favorable": 6,
+        "misses": 523,
+        "opened": 28,
+        "peak": 15,
+        "saved": 3,
+        "unfavorable": 3,
+        "worst_interval": 2
+      },
+      "wide": {
+        "area": 570,
+        "favorable": 11,
+        "misses": 518,
+        "opened": 28,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 3,
+        "worst_interval": 1
+      }
+    },
+    "819": {
+      "extra": {
+        "area": 496,
+        "favorable": 27,
+        "misses": 1705,
+        "opened": 20,
+        "peak": 16,
+        "saved": 26,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 495,
+        "favorable": 43,
+        "misses": 1688,
+        "opened": 22,
+        "peak": 16,
+        "saved": 43,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1731,
+      "shared": {
+        "area": 496,
+        "favorable": 16,
+        "misses": 1715,
+        "opened": 19,
+        "peak": 16,
+        "saved": 16,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 495,
+        "favorable": 43,
+        "misses": 1688,
+        "opened": 22,
+        "peak": 16,
+        "saved": 43,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 496,
+        "favorable": 45,
+        "misses": 1686,
+        "opened": 20,
+        "peak": 16,
+        "saved": 45,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 496,
+        "favorable": 30,
+        "misses": 1701,
+        "opened": 16,
+        "peak": 16,
+        "saved": 30,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "844": {
+      "extra": {
+        "area": 978,
+        "favorable": 23,
+        "misses": 1363,
+        "opened": 40,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 2,
+        "worst_interval": 2
+      },
+      "pool": {
+        "area": 878,
+        "favorable": 19,
+        "misses": 1367,
+        "opened": 39,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 2,
+        "worst_interval": 2
+      },
+      "reference": 1384,
+      "shared": {
+        "area": 1001,
+        "favorable": 13,
+        "misses": 1371,
+        "opened": 27,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 878,
+        "favorable": 19,
+        "misses": 1367,
+        "opened": 39,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 2,
+        "worst_interval": 2
+      },
+      "tail": {
+        "area": 919,
+        "favorable": 17,
+        "misses": 1368,
+        "opened": 32,
+        "peak": 16,
+        "saved": 16,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "wide": {
+        "area": 983,
+        "favorable": 19,
+        "misses": 1367,
+        "opened": 37,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 2,
+        "worst_interval": 2
+      }
+    },
+    "851": {
+      "extra": {
+        "area": 259,
+        "favorable": 4,
+        "misses": 397,
+        "opened": 20,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 221,
+        "favorable": 3,
+        "misses": 398,
+        "opened": 18,
+        "peak": 15,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 401,
+      "shared": {
+        "area": 336,
+        "favorable": 7,
+        "misses": 394,
+        "opened": 17,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 221,
+        "favorable": 3,
+        "misses": 398,
+        "opened": 18,
+        "peak": 15,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 252,
+        "favorable": 5,
+        "misses": 396,
+        "opened": 17,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 283,
+        "favorable": 3,
+        "misses": 398,
+        "opened": 19,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "870": {
+      "extra": {
+        "area": 433,
+        "favorable": 12,
+        "misses": 576,
+        "opened": 33,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 345,
+        "favorable": 11,
+        "misses": 577,
+        "opened": 29,
+        "peak": 14,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 588,
+      "shared": {
+        "area": 478,
+        "favorable": 12,
+        "misses": 576,
+        "opened": 27,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 345,
+        "favorable": 11,
+        "misses": 577,
+        "opened": 29,
+        "peak": 14,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 299,
+        "favorable": 6,
+        "misses": 582,
+        "opened": 27,
+        "peak": 14,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 466,
+        "favorable": 11,
+        "misses": 577,
+        "opened": 33,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "898": {
+      "extra": {
+        "area": 927,
+        "favorable": 22,
+        "misses": 1143,
+        "opened": 37,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "pool": {
+        "area": 881,
+        "favorable": 34,
+        "misses": 1132,
+        "opened": 43,
+        "peak": 16,
+        "saved": 32,
+        "unfavorable": 2,
+        "worst_interval": 2
+      },
+      "reference": 1164,
+      "shared": {
+        "area": 955,
+        "favorable": 18,
+        "misses": 1146,
+        "opened": 39,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 879,
+        "favorable": 34,
+        "misses": 1132,
+        "opened": 42,
+        "peak": 16,
+        "saved": 32,
+        "unfavorable": 2,
+        "worst_interval": 2
+      },
+      "tail": {
+        "area": 893,
+        "favorable": 21,
+        "misses": 1144,
+        "opened": 40,
+        "peak": 16,
+        "saved": 20,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "wide": {
+        "area": 948,
+        "favorable": 19,
+        "misses": 1145,
+        "opened": 38,
+        "peak": 16,
+        "saved": 19,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "907": {
+      "extra": {
+        "area": 400,
+        "favorable": 27,
+        "misses": 1570,
+        "opened": 20,
+        "peak": 16,
+        "saved": 27,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 398,
+        "favorable": 40,
+        "misses": 1557,
+        "opened": 19,
+        "peak": 16,
+        "saved": 40,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1597,
+      "shared": {
+        "area": 400,
+        "favorable": 20,
+        "misses": 1577,
+        "opened": 19,
+        "peak": 16,
+        "saved": 20,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 398,
+        "favorable": 40,
+        "misses": 1557,
+        "opened": 19,
+        "peak": 16,
+        "saved": 40,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 399,
+        "favorable": 43,
+        "misses": 1554,
+        "opened": 18,
+        "peak": 16,
+        "saved": 43,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 400,
+        "favorable": 33,
+        "misses": 1564,
+        "opened": 18,
+        "peak": 16,
+        "saved": 33,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "918": {
+      "extra": {
+        "area": 380,
+        "favorable": 14,
+        "misses": 562,
+        "opened": 29,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 236,
+        "favorable": 9,
+        "misses": 567,
+        "opened": 21,
+        "peak": 12,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 576,
+      "shared": {
+        "area": 417,
+        "favorable": 11,
+        "misses": 565,
+        "opened": 22,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 236,
+        "favorable": 9,
+        "misses": 567,
+        "opened": 21,
+        "peak": 12,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 243,
+        "favorable": 4,
+        "misses": 572,
+        "opened": 19,
+        "peak": 12,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 380,
+        "favorable": 12,
+        "misses": 564,
+        "opened": 28,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "919": {
+      "extra": {
+        "area": 382,
+        "favorable": 8,
+        "misses": 456,
+        "opened": 25,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 304,
+        "favorable": 9,
+        "misses": 456,
+        "opened": 22,
+        "peak": 14,
+        "saved": 8,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "reference": 464,
+      "shared": {
+        "area": 443,
+        "favorable": 7,
+        "misses": 457,
+        "opened": 23,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 300,
+        "favorable": 9,
+        "misses": 456,
+        "opened": 21,
+        "peak": 14,
+        "saved": 8,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "tail": {
+        "area": 318,
+        "favorable": 6,
+        "misses": 458,
+        "opened": 17,
+        "peak": 13,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 421,
+        "favorable": 11,
+        "misses": 453,
+        "opened": 24,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "929": {
+      "extra": {
+        "area": 304,
+        "favorable": 6,
+        "misses": 725,
+        "opened": 25,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pool": {
+        "area": 273,
+        "favorable": 5,
+        "misses": 726,
+        "opened": 25,
+        "peak": 15,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 731,
+      "shared": {
+        "area": 327,
+        "favorable": 11,
+        "misses": 720,
+        "opened": 21,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "split": {
+        "area": 273,
+        "favorable": 5,
+        "misses": 726,
+        "opened": 25,
+        "peak": 15,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "tail": {
+        "area": 296,
+        "favorable": 8,
+        "misses": 723,
+        "opened": 24,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "wide": {
+        "area": 309,
+        "favorable": 11,
+        "misses": 720,
+        "opened": 23,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "982": {
+      "extra": {
+        "area": 1084,
+        "favorable": 27,
+        "misses": 1141,
+        "opened": 59,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 9,
+        "worst_interval": 3
+      },
+      "pool": {
+        "area": 927,
+        "favorable": 24,
+        "misses": 1145,
+        "opened": 57,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 10,
+        "worst_interval": 2
+      },
+      "reference": 1159,
+      "shared": {
+        "area": 1171,
+        "favorable": 18,
+        "misses": 1142,
+        "opened": 29,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "split": {
+        "area": 716,
+        "favorable": 18,
+        "misses": 1148,
+        "opened": 42,
+        "peak": 12,
+        "saved": 11,
+        "unfavorable": 7,
+        "worst_interval": 2
+      },
+      "tail": {
+        "area": 826,
+        "favorable": 15,
+        "misses": 1152,
+        "opened": 40,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 8,
+        "worst_interval": 3
+      },
+      "wide": {
+        "area": 1157,
+        "favorable": 22,
+        "misses": 1141,
+        "opened": 38,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 4,
+        "worst_interval": 1
+      }
+    }
+  },
+  "primary": "Total verifier misses with one extra local slot per active layer minus shared only, global limit 16.",
+  "questions": 72,
+  "reference": 66603,
+  "scope": "CPU replay on measured ordinary verifier demands. No prefill or timing claim.",
+  "test": "bba5718a5fff9bf07ecae04d1312c7d3622a58010a88106824aaaedf3f72fc66",
+  "totals": {
+    "extra": {
+      "area": 43558,
+      "favorable": 1062,
+      "misses": 65624,
+      "opened": 2261,
+      "peak": 16,
+      "saved": 979,
+      "unfavorable": 83,
+      "worst_interval": 4
+    },
+    "pool": {
+      "area": 36306,
+      "favorable": 1081,
+      "misses": 65635,
+      "opened": 2109,
+      "peak": 16,
+      "saved": 968,
+      "unfavorable": 113,
+      "worst_interval": 4
+    },
+    "shared": {
+      "area": 47145,
+      "favorable": 914,
+      "misses": 65710,
+      "opened": 1777,
+      "peak": 16,
+      "saved": 893,
+      "unfavorable": 21,
+      "worst_interval": 2
+    },
+    "split": {
+      "area": 35141,
+      "favorable": 1061,
+      "misses": 65631,
+      "opened": 1999,
+      "peak": 16,
+      "saved": 972,
+      "unfavorable": 89,
+      "worst_interval": 4
+    },
+    "tail": {
+      "area": 36418,
+      "favorable": 943,
+      "misses": 65724,
+      "opened": 1864,
+      "peak": 16,
+      "saved": 879,
+      "unfavorable": 64,
+      "worst_interval": 4
+    },
+    "wide": {
+      "area": 45458,
+      "favorable": 1058,
+      "misses": 65597,
+      "opened": 1989,
+      "peak": 16,
+      "saved": 1006,
+      "unfavorable": 52,
+      "worst_interval": 3
+    }
+  },
+  "training": "71a82987feb01a61a8ddc5b552630ca9f459aae2e7e3a51d4c78940835eb59e0"
+}

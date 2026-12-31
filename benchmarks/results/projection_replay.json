@@ -1,0 +1,148 @@
+{
+  "evidence": "CPU replay on two fixed passages. Logical requests and coefficient errors.",
+  "layer_rows_per_passage": 20480,
+  "settings": {
+    "tight": {
+      "cap": 0.2350778579711914,
+      "fee": 1.5320029258728027,
+      "forced": 20750,
+      "predicted": 20750
+    },
+    "bounded": {
+      "cap": 0.3,
+      "fee": 0.02482188493013382,
+      "forced": 17395,
+      "predicted": 20743
+    },
+    "free": {
+      "cap": 1.0,
+      "fee": 0.024184700101614,
+      "forced": 0,
+      "predicted": 20743
+    }
+  },
+  "pilot": {
+    "parallel_gate": {
+      "requests": 20743,
+      "tv": 0.10310054,
+      "squared": 0.01819438,
+      "peak": 0.2350675
+    },
+    "parallel_uniform": {
+      "requests": 20743,
+      "tv": 0.10293185,
+      "squared": 0.01394736,
+      "peak": 0.23506753
+    },
+    "uniform_recover_gate": {
+      "requests": 20745,
+      "tv": 0.11023668,
+      "squared": 0.02243025,
+      "peak": 0.99999996
+    },
+    "uniform_recover_uniform": {
+      "requests": 20745,
+      "tv": 0.11010743,
+      "squared": 0.01761566,
+      "peak": 1.00000001
+    },
+    "tight_gate": {
+      "requests": 20750,
+      "tv": 0.10316328,
+      "squared": 0.01812218,
+      "peak": 0.25876396
+    },
+    "tight_uniform": {
+      "requests": 20750,
+      "tv": 0.10298019,
+      "squared": 0.01383605,
+      "peak": 0.23505852
+    },
+    "bounded_gate": {
+      "requests": 20743,
+      "tv": 0.09809585,
+      "squared": 0.01645931,
+      "peak": 0.2998002
+    },
+    "bounded_uniform": {
+      "requests": 20743,
+      "tv": 0.09793036,
+      "squared": 0.01265068,
+      "peak": 0.29980017
+    },
+    "free_gate": {
+      "requests": 20743,
+      "tv": 0.09775514,
+      "squared": 0.0163233,
+      "peak": 0.40879195
+    },
+    "free_uniform": {
+      "requests": 20743,
+      "tv": 0.09759026,
+      "squared": 0.01259721,
+      "peak": 0.40879192
+    }
+  },
+  "second": {
+    "parallel_gate": {
+      "requests": 21579,
+      "tv": 0.10687027,
+      "squared": 0.01801599,
+      "peak": 0.23507682
+    },
+    "parallel_uniform": {
+      "requests": 21579,
+      "tv": 0.10672021,
+      "squared": 0.01411043,
+      "peak": 0.23507685
+    },
+    "uniform_recover_gate": {
+      "requests": 22542,
+      "tv": 0.10604054,
+      "squared": 0.02099271,
+      "peak": 0.88159435
+    },
+    "uniform_recover_uniform": {
+      "requests": 22542,
+      "tv": 0.10592,
+      "squared": 0.0166762,
+      "peak": 0.88159435
+    },
+    "tight_gate": {
+      "requests": 21509,
+      "tv": 0.10778212,
+      "squared": 0.01809778,
+      "peak": 0.23700791
+    },
+    "tight_uniform": {
+      "requests": 21509,
+      "tv": 0.10761406,
+      "squared": 0.0141269,
+      "peak": 0.23507685
+    },
+    "bounded_gate": {
+      "requests": 21305,
+      "tv": 0.10610076,
+      "squared": 0.0171176,
+      "peak": 0.29981446
+    },
+    "bounded_uniform": {
+      "requests": 21305,
+      "tv": 0.10594737,
+      "squared": 0.01352007,
+      "peak": 0.29981447
+    },
+    "free_gate": {
+      "requests": 21255,
+      "tv": 0.10609386,
+      "squared": 0.01706195,
+      "peak": 0.40739243
+    },
+    "free_uniform": {
+      "requests": 21255,
+      "tv": 0.10593813,
+      "squared": 0.01353256,
+      "peak": 0.40739241
+    }
+  }
+}

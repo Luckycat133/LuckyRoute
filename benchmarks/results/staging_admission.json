@@ -1,0 +1,5714 @@
+{
+  "policies": {
+    "code:exact": [
+      {
+        "baseline": {
+          "demand": 69565,
+          "hits": 12686,
+          "j100": 239150,
+          "negative": 0,
+          "projections": 29952,
+          "waste": 780
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 69565,
+            "hits": 12687,
+            "j100": 239075,
+            "negative": 0,
+            "projections": 29919,
+            "waste": 781
+          },
+          "1": {
+            "demand": 69565,
+            "hits": 12687,
+            "j100": 239075,
+            "negative": 0,
+            "projections": 29919,
+            "waste": 781
+          },
+          "16": {
+            "demand": 69565,
+            "hits": 12687,
+            "j100": 239075,
+            "negative": 0,
+            "projections": 29919,
+            "waste": 781
+          },
+          "4": {
+            "demand": 69565,
+            "hits": 12687,
+            "j100": 239075,
+            "negative": 0,
+            "projections": 29919,
+            "waste": 781
+          },
+          "64": {
+            "demand": 69565,
+            "hits": 12687,
+            "j100": 239075,
+            "negative": 0,
+            "projections": 29919,
+            "waste": 781
+          },
+          "8": {
+            "demand": 69565,
+            "hits": 12687,
+            "j100": 239075,
+            "negative": 0,
+            "projections": 29919,
+            "waste": 781
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 69565,
+            "hits": 12687,
+            "j100": 239075,
+            "negative": 0,
+            "projections": 29919,
+            "waste": 781
+          },
+          "limited_pending100": -225,
+          "limited_resolved100": -100,
+          "mask_hits": 12686,
+          "mask_waste": 780,
+          "open_pending100": -225,
+          "open_resolved100": -100
+        },
+        "cost": 0,
+        "global_or_off": 238500
+      },
+      {
+        "baseline": {
+          "demand": 69565,
+          "hits": 12676,
+          "j100": 210784,
+          "negative": 0,
+          "projections": 28416,
+          "waste": 777
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 69565,
+            "hits": 12677,
+            "j100": 210742,
+            "negative": 0,
+            "projections": 28383,
+            "waste": 778
+          },
+          "1": {
+            "demand": 69565,
+            "hits": 11318,
+            "j100": 187909,
+            "negative": 0,
+            "projections": 22141,
+            "waste": 729
+          },
+          "16": {
+            "demand": 69565,
+            "hits": 12660,
+            "j100": 210455,
+            "negative": 0,
+            "projections": 28245,
+            "waste": 778
+          },
+          "4": {
+            "demand": 69565,
+            "hits": 12537,
+            "j100": 208608,
+            "negative": 0,
+            "projections": 27217,
+            "waste": 776
+          },
+          "64": {
+            "demand": 69565,
+            "hits": 12677,
+            "j100": 210744,
+            "negative": 0,
+            "projections": 28381,
+            "waste": 778
+          },
+          "8": {
+            "demand": 69565,
+            "hits": 12625,
+            "j100": 209865,
+            "negative": 0,
+            "projections": 27960,
+            "waste": 778
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 69565,
+            "hits": 12625,
+            "j100": 209865,
+            "negative": 0,
+            "projections": 27960,
+            "waste": 778
+          },
+          "limited_pending100": -244,
+          "limited_resolved100": -101,
+          "mask_hits": 12624,
+          "mask_waste": 775,
+          "open_pending100": -244,
+          "open_resolved100": -101
+        },
+        "cost": 1,
+        "global_or_off": 208548
+      },
+      {
+        "baseline": {
+          "demand": 69565,
+          "hits": 12555,
+          "j100": 181379,
+          "negative": 0,
+          "projections": 27648,
+          "waste": 772
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 69565,
+            "hits": 12556,
+            "j100": 181352,
+            "negative": 0,
+            "projections": 27624,
+            "waste": 773
+          },
+          "1": {
+            "demand": 69565,
+            "hits": 11239,
+            "j100": 165097,
+            "negative": 0,
+            "projections": 21589,
+            "waste": 727
+          },
+          "16": {
+            "demand": 69565,
+            "hits": 12490,
+            "j100": 181610,
+            "negative": 0,
+            "projections": 26820,
+            "waste": 770
+          },
+          "4": {
+            "demand": 69565,
+            "hits": 12276,
+            "j100": 181502,
+            "negative": 0,
+            "projections": 25099,
+            "waste": 752
+          },
+          "64": {
+            "demand": 69565,
+            "hits": 12554,
+            "j100": 181310,
+            "negative": 0,
+            "projections": 27620,
+            "waste": 773
+          },
+          "8": {
+            "demand": 69565,
+            "hits": 12442,
+            "j100": 182140,
+            "negative": 0,
+            "projections": 26105,
+            "waste": 767
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 69565,
+            "hits": 12442,
+            "j100": 182140,
+            "negative": 0,
+            "projections": 26105,
+            "waste": 767
+          },
+          "limited_pending100": -268,
+          "limited_resolved100": -102,
+          "mask_hits": 12437,
+          "mask_waste": 764,
+          "open_pending100": -268,
+          "open_resolved100": -102
+        },
+        "cost": 2,
+        "global_or_off": 178596
+      },
+      {
+        "baseline": {
+          "demand": 69565,
+          "hits": 12349,
+          "j100": 103065,
+          "negative": 0,
+          "projections": 26112,
+          "waste": 751
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 69565,
+            "hits": 12349,
+            "j100": 103120,
+            "negative": 0,
+            "projections": 26101,
+            "waste": 751
+          },
+          "1": {
+            "demand": 69565,
+            "hits": 10274,
+            "j100": 111265,
+            "negative": 0,
+            "projections": 16357,
+            "waste": 638
+          },
+          "16": {
+            "demand": 69565,
+            "hits": 11673,
+            "j100": 119340,
+            "negative": 0,
+            "projections": 20377,
+            "waste": 706
+          },
+          "4": {
+            "demand": 69565,
+            "hits": 11178,
+            "j100": 120460,
+            "negative": 0,
+            "projections": 18458,
+            "waste": 667
+          },
+          "64": {
+            "demand": 69565,
+            "hits": 12086,
+            "j100": 111805,
+            "negative": 0,
+            "projections": 23289,
+            "waste": 739
+          },
+          "8": {
+            "demand": 69565,
+            "hits": 11512,
+            "j100": 122135,
+            "negative": 0,
+            "projections": 19373,
+            "waste": 688
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 69565,
+            "hits": 11512,
+            "j100": 122135,
+            "negative": 0,
+            "projections": 19373,
+            "waste": 688
+          },
+          "limited_pending100": -315,
+          "limited_resolved100": -110,
+          "mask_hits": 11510,
+          "mask_waste": 688,
+          "open_pending100": -315,
+          "open_resolved100": -110
+        },
+        "cost": 5,
+        "global_or_off": 88740
+      },
+      {
+        "baseline": {
+          "demand": 69565,
+          "hits": 10876,
+          "j100": 29760,
+          "negative": 1,
+          "projections": 17664,
+          "waste": 655
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 69565,
+            "hits": 10876,
+            "j100": 29760,
+            "negative": 1,
+            "projections": 17664,
+            "waste": 655
+          },
+          "1": {
+            "demand": 69565,
+            "hits": 8135,
+            "j100": 55705,
+            "negative": 0,
+            "projections": 10017,
+            "waste": 475
+          },
+          "16": {
+            "demand": 69565,
+            "hits": 9678,
+            "j100": 55750,
+            "negative": 0,
+            "projections": 12750,
+            "waste": 587
+          },
+          "4": {
+            "demand": 69565,
+            "hits": 8932,
+            "j100": 58240,
+            "negative": 0,
+            "projections": 11096,
+            "waste": 541
+          },
+          "64": {
+            "demand": 69565,
+            "hits": 10357,
+            "j100": 46505,
+            "negative": 0,
+            "projections": 15042,
+            "waste": 620
+          },
+          "8": {
+            "demand": 69565,
+            "hits": 9335,
+            "j100": 59625,
+            "negative": 0,
+            "projections": 11805,
+            "waste": 557
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 69565,
+            "hits": 9335,
+            "j100": 59625,
+            "negative": 0,
+            "projections": 11805,
+            "waste": 557
+          },
+          "limited_pending100": -410,
+          "limited_resolved100": -200,
+          "mask_hits": 9332,
+          "mask_waste": 554,
+          "open_pending100": -410,
+          "open_resolved100": -200
+        },
+        "cost": 10,
+        "global_or_off": 0
+      },
+      {
+        "baseline": {
+          "demand": 69565,
+          "hits": 4686,
+          "j100": -2710,
+          "negative": 6,
+          "projections": 4608,
+          "waste": 277
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 69565,
+            "hits": 4686,
+            "j100": -2710,
+            "negative": 6,
+            "projections": 4608,
+            "waste": 277
+          },
+          "1": {
+            "demand": 69565,
+            "hits": 3076,
+            "j100": 9140,
+            "negative": 2,
+            "projections": 2543,
+            "waste": 169
+          },
+          "16": {
+            "demand": 69565,
+            "hits": 3857,
+            "j100": 8105,
+            "negative": 2,
+            "projections": 3356,
+            "waste": 212
+          },
+          "4": {
+            "demand": 69565,
+            "hits": 3363,
+            "j100": 9555,
+            "negative": 1,
+            "projections": 2816,
+            "waste": 182
+          },
+          "64": {
+            "demand": 69565,
+            "hits": 4508,
+            "j100": 1120,
+            "negative": 4,
+            "projections": 4259,
+            "waste": 264
+          },
+          "8": {
+            "demand": 69565,
+            "hits": 3602,
+            "j100": 9150,
+            "negative": 2,
+            "projections": 3025,
+            "waste": 204
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 69565,
+            "hits": 3602,
+            "j100": 9150,
+            "negative": 2,
+            "projections": 3025,
+            "waste": 204
+          },
+          "limited_pending100": -755,
+          "limited_resolved100": -630,
+          "mask_hits": 3598,
+          "mask_waste": 203,
+          "open_pending100": -755,
+          "open_resolved100": -630
+        },
+        "cost": 20,
+        "global_or_off": 0
+      },
+      {
+        "baseline": {
+          "demand": 69565,
+          "hits": 15573,
+          "j100": 585650,
+          "negative": 0,
+          "projections": 29952,
+          "waste": 1930
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 69565,
+            "hits": 15573,
+            "j100": 585550,
+            "negative": 0,
+            "projections": 29919,
+            "waste": 1931
+          },
+          "1": {
+            "demand": 69565,
+            "hits": 15573,
+            "j100": 585550,
+            "negative": 0,
+            "projections": 29919,
+            "waste": 1931
+          },
+          "16": {
+            "demand": 69565,
+            "hits": 15573,
+            "j100": 585550,
+            "negative": 0,
+            "projections": 29919,
+            "waste": 1931
+          },
+          "4": {
+            "demand": 69565,
+            "hits": 15573,
+            "j100": 585550,
+            "negative": 0,
+            "projections": 29919,
+            "waste": 1931
+          },
+          "64": {
+            "demand": 69565,
+            "hits": 15573,
+            "j100": 585550,
+            "negative": 0,
+            "projections": 29919,
+            "waste": 1931
+          },
+          "8": {
+            "demand": 69565,
+            "hits": 15573,
+            "j100": 585550,
+            "negative": 0,
+            "projections": 29919,
+            "waste": 1931
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 69565,
+            "hits": 15573,
+            "j100": 585550,
+            "negative": 0,
+            "projections": 29919,
+            "waste": 1931
+          },
+          "limited_pending100": -200,
+          "limited_resolved100": -100,
+          "mask_hits": 15573,
+          "mask_waste": 1930,
+          "open_pending100": -200,
+          "open_resolved100": -100
+        },
+        "cost": 0,
+        "global_or_off": 598550
+      },
+      {
+        "baseline": {
+          "demand": 69565,
+          "hits": 15543,
+          "j100": 557834,
+          "negative": 0,
+          "projections": 28416,
+          "waste": 1909
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 69565,
+            "hits": 15543,
+            "j100": 557767,
+            "negative": 0,
+            "projections": 28383,
+            "waste": 1910
+          },
+          "1": {
+            "demand": 69565,
+            "hits": 13862,
+            "j100": 497242,
+            "negative": 0,
+            "projections": 22358,
+            "waste": 1735
+          },
+          "16": {
+            "demand": 69565,
+            "hits": 15542,
+            "j100": 557721,
+            "negative": 0,
+            "projections": 28379,
+            "waste": 1910
+          },
+          "4": {
+            "demand": 69565,
+            "hits": 15476,
+            "j100": 554859,
+            "negative": 0,
+            "projections": 28041,
+            "waste": 1909
+          },
+          "64": {
+            "demand": 69565,
+            "hits": 15542,
+            "j100": 557719,
+            "negative": 0,
+            "projections": 28381,
+            "waste": 1910
+          },
+          "8": {
+            "demand": 69565,
+            "hits": 15541,
+            "j100": 557699,
+            "negative": 0,
+            "projections": 28351,
+            "waste": 1910
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 69565,
+            "hits": 15541,
+            "j100": 557699,
+            "negative": 0,
+            "projections": 28351,
+            "waste": 1910
+          },
+          "limited_pending100": -206,
+          "limited_resolved100": -101,
+          "mask_hits": 15541,
+          "mask_waste": 1909,
+          "open_pending100": -206,
+          "open_resolved100": -101
+        },
+        "cost": 1,
+        "global_or_off": 568598
+      },
+      {
+        "baseline": {
+          "demand": 69565,
+          "hits": 15543,
+          "j100": 529418,
+          "negative": 0,
+          "projections": 28416,
+          "waste": 1909
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 69565,
+            "hits": 15543,
+            "j100": 529384,
+            "negative": 0,
+            "projections": 28383,
+            "waste": 1910
+          },
+          "1": {
+            "demand": 69565,
+            "hits": 13862,
+            "j100": 474884,
+            "negative": 0,
+            "projections": 22358,
+            "waste": 1735
+          },
+          "16": {
+            "demand": 69565,
+            "hits": 15539,
+            "j100": 529254,
+            "negative": 0,
+            "projections": 28348,
+            "waste": 1910
+          },
+          "4": {
+            "demand": 69565,
+            "hits": 15442,
+            "j100": 525514,
+            "negative": 0,
+            "projections": 27793,
+            "waste": 1910
+          },
+          "64": {
+            "demand": 69565,
+            "hits": 15542,
+            "j100": 529338,
+            "negative": 0,
+            "projections": 28381,
+            "waste": 1910
+          },
+          "8": {
+            "demand": 69565,
+            "hits": 15517,
+            "j100": 528488,
+            "negative": 0,
+            "projections": 28231,
+            "waste": 1909
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 69565,
+            "hits": 15517,
+            "j100": 528488,
+            "negative": 0,
+            "projections": 28231,
+            "waste": 1909
+          },
+          "limited_pending100": -212,
+          "limited_resolved100": -102,
+          "mask_hits": 15517,
+          "mask_waste": 1908,
+          "open_pending100": -212,
+          "open_resolved100": -102
+        },
+        "cost": 2,
+        "global_or_off": 538646
+      },
+      {
+        "baseline": {
+          "demand": 69565,
+          "hits": 15543,
+          "j100": 444170,
+          "negative": 0,
+          "projections": 28416,
+          "waste": 1909
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 69565,
+            "hits": 15543,
+            "j100": 444235,
+            "negative": 0,
+            "projections": 28383,
+            "waste": 1910
+          },
+          "1": {
+            "demand": 69565,
+            "hits": 13798,
+            "j100": 407690,
+            "negative": 0,
+            "projections": 21782,
+            "waste": 1733
+          },
+          "16": {
+            "demand": 69565,
+            "hits": 15391,
+            "j100": 444245,
+            "negative": 0,
+            "projections": 27001,
+            "waste": 1903
+          },
+          "4": {
+            "demand": 69565,
+            "hits": 15047,
+            "j100": 441645,
+            "negative": 0,
+            "projections": 25061,
+            "waste": 1854
+          },
+          "64": {
+            "demand": 69565,
+            "hits": 15492,
+            "j100": 443265,
+            "negative": 0,
+            "projections": 28067,
+            "waste": 1910
+          },
+          "8": {
+            "demand": 69565,
+            "hits": 15301,
+            "j100": 445625,
+            "negative": 0,
+            "projections": 26185,
+            "waste": 1885
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 69565,
+            "hits": 15301,
+            "j100": 445625,
+            "negative": 0,
+            "projections": 26185,
+            "waste": 1885
+          },
+          "limited_pending100": -230,
+          "limited_resolved100": -105,
+          "mask_hits": 15295,
+          "mask_waste": 1882,
+          "open_pending100": -230,
+          "open_resolved100": -105
+        },
+        "cost": 5,
+        "global_or_off": 448790
+      },
+      {
+        "baseline": {
+          "demand": 69565,
+          "hits": 15303,
+          "j100": 306850,
+          "negative": 0,
+          "projections": 26880,
+          "waste": 1895
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 69565,
+            "hits": 15303,
+            "j100": 306970,
+            "negative": 0,
+            "projections": 26868,
+            "waste": 1895
+          },
+          "1": {
+            "demand": 69565,
+            "hits": 13142,
+            "j100": 309070,
+            "negative": 0,
+            "projections": 18423,
+            "waste": 1638
+          },
+          "16": {
+            "demand": 69565,
+            "hits": 14669,
+            "j100": 330170,
+            "negative": 0,
+            "projections": 22348,
+            "waste": 1798
+          },
+          "4": {
+            "demand": 69565,
+            "hits": 14173,
+            "j100": 331150,
+            "negative": 0,
+            "projections": 20530,
+            "waste": 1722
+          },
+          "64": {
+            "demand": 69565,
+            "hits": 15121,
+            "j100": 318540,
+            "negative": 0,
+            "projections": 24911,
+            "waste": 1884
+          },
+          "8": {
+            "demand": 69565,
+            "hits": 14489,
+            "j100": 335020,
+            "negative": 0,
+            "projections": 21393,
+            "waste": 1755
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 69565,
+            "hits": 14489,
+            "j100": 335020,
+            "negative": 0,
+            "projections": 21393,
+            "waste": 1755
+          },
+          "limited_pending100": -260,
+          "limited_resolved100": -110,
+          "mask_hits": 14485,
+          "mask_waste": 1752,
+          "open_pending100": -260,
+          "open_resolved100": -110
+        },
+        "cost": 10,
+        "global_or_off": 299030
+      },
+      {
+        "baseline": {
+          "demand": 69565,
+          "hits": 14243,
+          "j100": 122330,
+          "negative": 0,
+          "projections": 20736,
+          "waste": 1751
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 69565,
+            "hits": 14243,
+            "j100": 122330,
+            "negative": 0,
+            "projections": 20736,
+            "waste": 1751
+          },
+          "1": {
+            "demand": 69565,
+            "hits": 10603,
+            "j100": 167070,
+            "negative": 0,
+            "projections": 11909,
+            "waste": 1249
+          },
+          "16": {
+            "demand": 69565,
+            "hits": 12588,
+            "j100": 185840,
+            "negative": 0,
+            "projections": 14843,
+            "waste": 1467
+          },
+          "4": {
+            "demand": 69565,
+            "hits": 11825,
+            "j100": 188970,
+            "negative": 0,
+            "projections": 13294,
+            "waste": 1364
+          },
+          "64": {
+            "demand": 69565,
+            "hits": 13555,
+            "j100": 160070,
+            "negative": 0,
+            "projections": 17804,
+            "waste": 1616
+          },
+          "8": {
+            "demand": 69565,
+            "hits": 12206,
+            "j100": 190820,
+            "negative": 0,
+            "projections": 13899,
+            "waste": 1415
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 69565,
+            "hits": 12206,
+            "j100": 190820,
+            "negative": 0,
+            "projections": 13899,
+            "waste": 1415
+          },
+          "limited_pending100": -340,
+          "limited_resolved100": -120,
+          "mask_hits": 12203,
+          "mask_waste": 1411,
+          "open_pending100": -340,
+          "open_resolved100": -120
+        },
+        "cost": 20,
+        "global_or_off": 0
+      }
+    ],
+    "code:mass_guard": [
+      {
+        "baseline": {
+          "demand": 34356,
+          "hits": 7490,
+          "j100": 117550,
+          "negative": 0,
+          "projections": 29952,
+          "waste": 697
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 34356,
+            "hits": 7491,
+            "j100": 117575,
+            "negative": 0,
+            "projections": 29817,
+            "waste": 697
+          },
+          "1": {
+            "demand": 34356,
+            "hits": 7491,
+            "j100": 117575,
+            "negative": 0,
+            "projections": 29817,
+            "waste": 697
+          },
+          "16": {
+            "demand": 34356,
+            "hits": 7491,
+            "j100": 117575,
+            "negative": 0,
+            "projections": 29817,
+            "waste": 697
+          },
+          "4": {
+            "demand": 34356,
+            "hits": 7491,
+            "j100": 117575,
+            "negative": 0,
+            "projections": 29817,
+            "waste": 697
+          },
+          "64": {
+            "demand": 34356,
+            "hits": 7491,
+            "j100": 117575,
+            "negative": 0,
+            "projections": 29817,
+            "waste": 697
+          },
+          "8": {
+            "demand": 34356,
+            "hits": 7491,
+            "j100": 117575,
+            "negative": 0,
+            "projections": 29817,
+            "waste": 697
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 34356,
+            "hits": 7491,
+            "j100": 117575,
+            "negative": 0,
+            "projections": 29817,
+            "waste": 697
+          },
+          "limited_pending100": -350,
+          "limited_resolved100": -250,
+          "mask_hits": 7490,
+          "mask_waste": 697,
+          "open_pending100": -350,
+          "open_resolved100": -250
+        },
+        "cost": 0,
+        "global_or_off": 114200
+      },
+      {
+        "baseline": {
+          "demand": 34356,
+          "hits": 7484,
+          "j100": 89384,
+          "negative": 0,
+          "projections": 28416,
+          "waste": 693
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 34356,
+            "hits": 7485,
+            "j100": 89534,
+            "negative": 0,
+            "projections": 28291,
+            "waste": 693
+          },
+          "1": {
+            "demand": 34356,
+            "hits": 5604,
+            "j100": 74805,
+            "negative": 0,
+            "projections": 16095,
+            "waste": 492
+          },
+          "16": {
+            "demand": 34356,
+            "hits": 7372,
+            "j100": 89837,
+            "negative": 0,
+            "projections": 26463,
+            "waste": 680
+          },
+          "4": {
+            "demand": 34356,
+            "hits": 7137,
+            "j100": 89519,
+            "negative": 0,
+            "projections": 24206,
+            "waste": 647
+          },
+          "64": {
+            "demand": 34356,
+            "hits": 7443,
+            "j100": 89742,
+            "negative": 0,
+            "projections": 27733,
+            "waste": 686
+          },
+          "8": {
+            "demand": 34356,
+            "hits": 7280,
+            "j100": 89416,
+            "negative": 0,
+            "projections": 25584,
+            "waste": 670
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 34356,
+            "hits": 7280,
+            "j100": 89416,
+            "negative": 0,
+            "projections": 25584,
+            "waste": 670
+          },
+          "limited_pending100": -417,
+          "limited_resolved100": -316,
+          "mask_hits": 7280,
+          "mask_waste": 667,
+          "open_pending100": -417,
+          "open_resolved100": -316
+        },
+        "cost": 1,
+        "global_or_off": 84248
+      },
+      {
+        "baseline": {
+          "demand": 34356,
+          "hits": 7431,
+          "j100": 61379,
+          "negative": 0,
+          "projections": 27648,
+          "waste": 691
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 34356,
+            "hits": 7431,
+            "j100": 61605,
+            "negative": 0,
+            "projections": 27535,
+            "waste": 691
+          },
+          "1": {
+            "demand": 34356,
+            "hits": 5557,
+            "j100": 59015,
+            "negative": 0,
+            "projections": 15605,
+            "waste": 487
+          },
+          "16": {
+            "demand": 34356,
+            "hits": 7010,
+            "j100": 66672,
+            "negative": 0,
+            "projections": 22189,
+            "waste": 642
+          },
+          "4": {
+            "demand": 34356,
+            "hits": 6573,
+            "j100": 65581,
+            "negative": 0,
+            "projections": 19672,
+            "waste": 594
+          },
+          "64": {
+            "demand": 34356,
+            "hits": 7207,
+            "j100": 65583,
+            "negative": 0,
+            "projections": 24246,
+            "waste": 661
+          },
+          "8": {
+            "demand": 34356,
+            "hits": 6844,
+            "j100": 67058,
+            "negative": 0,
+            "projections": 20771,
+            "waste": 625
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 34356,
+            "hits": 6844,
+            "j100": 67058,
+            "negative": 0,
+            "projections": 20771,
+            "waste": 625
+          },
+          "limited_pending100": -457,
+          "limited_resolved100": -355,
+          "mask_hits": 6840,
+          "mask_waste": 621,
+          "open_pending100": -457,
+          "open_resolved100": -355
+        },
+        "cost": 2,
+        "global_or_off": 54296
+      },
+      {
+        "baseline": {
+          "demand": 34356,
+          "hits": 7099,
+          "j100": -5025,
+          "negative": 6,
+          "projections": 23040,
+          "waste": 673
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 34356,
+            "hits": 7099,
+            "j100": -4705,
+            "negative": 6,
+            "projections": 22976,
+            "waste": 673
+          },
+          "1": {
+            "demand": 34356,
+            "hits": 4792,
+            "j100": 27595,
+            "negative": 0,
+            "projections": 10401,
+            "waste": 402
+          },
+          "16": {
+            "demand": 34356,
+            "hits": 5411,
+            "j100": 29875,
+            "negative": 0,
+            "projections": 11820,
+            "waste": 463
+          },
+          "4": {
+            "demand": 34356,
+            "hits": 5042,
+            "j100": 28920,
+            "negative": 0,
+            "projections": 10726,
+            "waste": 435
+          },
+          "64": {
+            "demand": 34356,
+            "hits": 5861,
+            "j100": 24240,
+            "negative": 1,
+            "projections": 14077,
+            "waste": 519
+          },
+          "8": {
+            "demand": 34356,
+            "hits": 5260,
+            "j100": 30965,
+            "negative": 0,
+            "projections": 11067,
+            "waste": 452
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 34356,
+            "hits": 5260,
+            "j100": 30965,
+            "negative": 0,
+            "projections": 11067,
+            "waste": 452
+          },
+          "limited_pending100": -450,
+          "limited_resolved100": -265,
+          "mask_hits": 5248,
+          "mask_waste": 451,
+          "open_pending100": -450,
+          "open_resolved100": -265
+        },
+        "cost": 5,
+        "global_or_off": 0
+      },
+      {
+        "baseline": {
+          "demand": 34356,
+          "hits": 5708,
+          "j100": -44840,
+          "negative": 12,
+          "projections": 13824,
+          "waste": 493
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 34356,
+            "hits": 5708,
+            "j100": -44810,
+            "negative": 12,
+            "projections": 13821,
+            "waste": 493
+          },
+          "1": {
+            "demand": 34356,
+            "hits": 3027,
+            "j100": 5265,
+            "negative": 3,
+            "projections": 4751,
+            "waste": 229
+          },
+          "16": {
+            "demand": 34356,
+            "hits": 3535,
+            "j100": 11995,
+            "negative": 3,
+            "projections": 5118,
+            "waste": 252
+          },
+          "4": {
+            "demand": 34356,
+            "hits": 3077,
+            "j100": 12415,
+            "negative": 2,
+            "projections": 4381,
+            "waste": 207
+          },
+          "64": {
+            "demand": 34356,
+            "hits": 3866,
+            "j100": 10670,
+            "negative": 3,
+            "projections": 5888,
+            "waste": 271
+          },
+          "8": {
+            "demand": 34356,
+            "hits": 3321,
+            "j100": 11775,
+            "negative": 1,
+            "projections": 4695,
+            "waste": 243
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 34356,
+            "hits": 3321,
+            "j100": 11775,
+            "negative": 1,
+            "projections": 4695,
+            "waste": 243
+          },
+          "limited_pending100": -720,
+          "limited_resolved100": -575,
+          "mask_hits": 3319,
+          "mask_waste": 241,
+          "open_pending100": -720,
+          "open_resolved100": -575
+        },
+        "cost": 10,
+        "global_or_off": 0
+      },
+      {
+        "baseline": {
+          "demand": 34356,
+          "hits": 1228,
+          "j100": -9920,
+          "negative": 12,
+          "projections": 1536,
+          "waste": 99
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 34356,
+            "hits": 1228,
+            "j100": -9920,
+            "negative": 12,
+            "projections": 1536,
+            "waste": 99
+          },
+          "1": {
+            "demand": 34356,
+            "hits": 433,
+            "j100": 745,
+            "negative": 4,
+            "projections": 369,
+            "waste": 27
+          },
+          "16": {
+            "demand": 34356,
+            "hits": 393,
+            "j100": -415,
+            "negative": 6,
+            "projections": 332,
+            "waste": 36
+          },
+          "4": {
+            "demand": 34356,
+            "hits": 405,
+            "j100": -275,
+            "negative": 7,
+            "projections": 355,
+            "waste": 33
+          },
+          "64": {
+            "demand": 34356,
+            "hits": 430,
+            "j100": -1470,
+            "negative": 7,
+            "projections": 406,
+            "waste": 41
+          },
+          "8": {
+            "demand": 34356,
+            "hits": 391,
+            "j100": -165,
+            "negative": 7,
+            "projections": 332,
+            "waste": 33
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 34356,
+            "hits": 391,
+            "j100": -165,
+            "negative": 7,
+            "projections": 332,
+            "waste": 33
+          },
+          "limited_pending100": -585,
+          "limited_resolved100": -365,
+          "mask_hits": 391,
+          "mask_waste": 33,
+          "open_pending100": -585,
+          "open_resolved100": -365
+        },
+        "cost": 20,
+        "global_or_off": 0
+      },
+      {
+        "baseline": {
+          "demand": 34356,
+          "hits": 8998,
+          "j100": 311200,
+          "negative": 0,
+          "projections": 29952,
+          "waste": 1387
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 34356,
+            "hits": 8998,
+            "j100": 311200,
+            "negative": 0,
+            "projections": 29566,
+            "waste": 1387
+          },
+          "1": {
+            "demand": 34356,
+            "hits": 8998,
+            "j100": 311200,
+            "negative": 0,
+            "projections": 29566,
+            "waste": 1387
+          },
+          "16": {
+            "demand": 34356,
+            "hits": 8998,
+            "j100": 311200,
+            "negative": 0,
+            "projections": 29566,
+            "waste": 1387
+          },
+          "4": {
+            "demand": 34356,
+            "hits": 8998,
+            "j100": 311200,
+            "negative": 0,
+            "projections": 29566,
+            "waste": 1387
+          },
+          "64": {
+            "demand": 34356,
+            "hits": 8998,
+            "j100": 311200,
+            "negative": 0,
+            "projections": 29566,
+            "waste": 1387
+          },
+          "8": {
+            "demand": 34356,
+            "hits": 8998,
+            "j100": 311200,
+            "negative": 0,
+            "projections": 29566,
+            "waste": 1387
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 34356,
+            "hits": 8998,
+            "j100": 311200,
+            "negative": 0,
+            "projections": 29566,
+            "waste": 1387
+          },
+          "limited_pending100": -200,
+          "limited_resolved100": -100,
+          "mask_hits": 8998,
+          "mask_waste": 1387,
+          "open_pending100": -200,
+          "open_resolved100": -100
+        },
+        "cost": 0,
+        "global_or_off": 304750
+      },
+      {
+        "baseline": {
+          "demand": 34356,
+          "hits": 8996,
+          "j100": 282016,
+          "negative": 0,
+          "projections": 29184,
+          "waste": 1386
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 34356,
+            "hits": 8996,
+            "j100": 282391,
+            "negative": 0,
+            "projections": 28809,
+            "waste": 1386
+          },
+          "1": {
+            "demand": 34356,
+            "hits": 6793,
+            "j100": 224009,
+            "negative": 0,
+            "projections": 16541,
+            "waste": 991
+          },
+          "16": {
+            "demand": 34356,
+            "hits": 8986,
+            "j100": 283587,
+            "negative": 0,
+            "projections": 27913,
+            "waste": 1378
+          },
+          "4": {
+            "demand": 34356,
+            "hits": 8748,
+            "j100": 278404,
+            "negative": 0,
+            "projections": 25996,
+            "waste": 1330
+          },
+          "64": {
+            "demand": 34356,
+            "hits": 8997,
+            "j100": 283883,
+            "negative": 0,
+            "projections": 28067,
+            "waste": 1379
+          },
+          "8": {
+            "demand": 34356,
+            "hits": 8962,
+            "j100": 283405,
+            "negative": 0,
+            "projections": 27495,
+            "waste": 1372
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 34356,
+            "hits": 8962,
+            "j100": 283405,
+            "negative": 0,
+            "projections": 27495,
+            "waste": 1372
+          },
+          "limited_pending100": -207,
+          "limited_resolved100": -106,
+          "mask_hits": 8961,
+          "mask_waste": 1372,
+          "open_pending100": -207,
+          "open_resolved100": -106
+        },
+        "cost": 1,
+        "global_or_off": 274798
+      },
+      {
+        "baseline": {
+          "demand": 34356,
+          "hits": 8988,
+          "j100": 254368,
+          "negative": 0,
+          "projections": 28416,
+          "waste": 1382
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 34356,
+            "hits": 8988,
+            "j100": 255098,
+            "negative": 0,
+            "projections": 28051,
+            "waste": 1382
+          },
+          "1": {
+            "demand": 34356,
+            "hits": 6775,
+            "j100": 207524,
+            "negative": 0,
+            "projections": 16063,
+            "waste": 991
+          },
+          "16": {
+            "demand": 34356,
+            "hits": 8920,
+            "j100": 255736,
+            "negative": 0,
+            "projections": 26782,
+            "waste": 1367
+          },
+          "4": {
+            "demand": 34356,
+            "hits": 8677,
+            "j100": 252190,
+            "negative": 0,
+            "projections": 24780,
+            "waste": 1321
+          },
+          "64": {
+            "demand": 34356,
+            "hits": 8978,
+            "j100": 255822,
+            "negative": 0,
+            "projections": 27689,
+            "waste": 1377
+          },
+          "8": {
+            "demand": 34356,
+            "hits": 8829,
+            "j100": 255044,
+            "negative": 0,
+            "projections": 26003,
+            "waste": 1344
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 34356,
+            "hits": 8829,
+            "j100": 255044,
+            "negative": 0,
+            "projections": 26003,
+            "waste": 1344
+          },
+          "limited_pending100": -212,
+          "limited_resolved100": -110,
+          "mask_hits": 8826,
+          "mask_waste": 1342,
+          "open_pending100": -212,
+          "open_resolved100": -110
+        },
+        "cost": 2,
+        "global_or_off": 244846
+      },
+      {
+        "baseline": {
+          "demand": 34356,
+          "hits": 8910,
+          "j100": 173100,
+          "negative": 0,
+          "projections": 26880,
+          "waste": 1380
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 34356,
+            "hits": 8909,
+            "j100": 174740,
+            "negative": 0,
+            "projections": 26542,
+            "waste": 1380
+          },
+          "1": {
+            "demand": 34356,
+            "hits": 6706,
+            "j100": 160575,
+            "negative": 0,
+            "projections": 15325,
+            "waste": 981
+          },
+          "16": {
+            "demand": 34356,
+            "hits": 8412,
+            "j100": 184100,
+            "negative": 0,
+            "projections": 21660,
+            "waste": 1282
+          },
+          "4": {
+            "demand": 34356,
+            "hits": 7846,
+            "j100": 180520,
+            "negative": 0,
+            "projections": 18896,
+            "waste": 1173
+          },
+          "64": {
+            "demand": 34356,
+            "hits": 8663,
+            "j100": 182630,
+            "negative": 0,
+            "projections": 23684,
+            "waste": 1321
+          },
+          "8": {
+            "demand": 34356,
+            "hits": 8210,
+            "j100": 184925,
+            "negative": 0,
+            "projections": 20315,
+            "waste": 1240
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 34356,
+            "hits": 8210,
+            "j100": 184925,
+            "negative": 0,
+            "projections": 20315,
+            "waste": 1240
+          },
+          "limited_pending100": -295,
+          "limited_resolved100": -120,
+          "mask_hits": 8202,
+          "mask_waste": 1236,
+          "open_pending100": -295,
+          "open_resolved100": -120
+        },
+        "cost": 5,
+        "global_or_off": 154990
+      },
+      {
+        "baseline": {
+          "demand": 34356,
+          "hits": 8699,
+          "j100": 55290,
+          "negative": 2,
+          "projections": 24576,
+          "waste": 1339
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 34356,
+            "hits": 8698,
+            "j100": 57370,
+            "negative": 2,
+            "projections": 24363,
+            "waste": 1339
+          },
+          "1": {
+            "demand": 34356,
+            "hits": 6265,
+            "j100": 101260,
+            "negative": 0,
+            "projections": 12239,
+            "waste": 896
+          },
+          "16": {
+            "demand": 34356,
+            "hits": 7147,
+            "j100": 107650,
+            "negative": 0,
+            "projections": 14430,
+            "waste": 1054
+          },
+          "4": {
+            "demand": 34356,
+            "hits": 6596,
+            "j100": 105950,
+            "negative": 0,
+            "projections": 12765,
+            "waste": 962
+          },
+          "64": {
+            "demand": 34356,
+            "hits": 7824,
+            "j100": 97310,
+            "negative": 0,
+            "projections": 17809,
+            "waste": 1158
+          },
+          "8": {
+            "demand": 34356,
+            "hits": 6888,
+            "j100": 110020,
+            "negative": 0,
+            "projections": 13438,
+            "waste": 1000
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 34356,
+            "hits": 6888,
+            "j100": 110020,
+            "negative": 0,
+            "projections": 13438,
+            "waste": 1000
+          },
+          "limited_pending100": -400,
+          "limited_resolved100": -190,
+          "mask_hits": 6879,
+          "mask_waste": 995,
+          "open_pending100": -400,
+          "open_resolved100": -190
+        },
+        "cost": 10,
+        "global_or_off": 5230
+      },
+      {
+        "baseline": {
+          "demand": 34356,
+          "hits": 7608,
+          "j100": -72520,
+          "negative": 12,
+          "projections": 16896,
+          "waste": 1150
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 34356,
+            "hits": 7608,
+            "j100": -71780,
+            "negative": 12,
+            "projections": 16859,
+            "waste": 1150
+          },
+          "1": {
+            "demand": 34356,
+            "hits": 4090,
+            "j100": 32660,
+            "negative": 2,
+            "projections": 5927,
+            "waste": 533
+          },
+          "16": {
+            "demand": 34356,
+            "hits": 4858,
+            "j100": 47120,
+            "negative": 0,
+            "projections": 6569,
+            "waste": 644
+          },
+          "4": {
+            "demand": 34356,
+            "hits": 4427,
+            "j100": 47410,
+            "negative": 0,
+            "projections": 5867,
+            "waste": 566
+          },
+          "64": {
+            "demand": 34356,
+            "hits": 5175,
+            "j100": 40770,
+            "negative": 0,
+            "projections": 7419,
+            "waste": 696
+          },
+          "8": {
+            "demand": 34356,
+            "hits": 4678,
+            "j100": 47860,
+            "negative": 0,
+            "projections": 6232,
+            "waste": 614
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 34356,
+            "hits": 4678,
+            "j100": 47860,
+            "negative": 0,
+            "projections": 6232,
+            "waste": 614
+          },
+          "limited_pending100": -330,
+          "limited_resolved100": -210,
+          "mask_hits": 4675,
+          "mask_waste": 614,
+          "open_pending100": -330,
+          "open_resolved100": -210
+        },
+        "cost": 20,
+        "global_or_off": 0
+      }
+    ],
+    "math:exact": [
+      {
+        "baseline": {
+          "demand": 70748,
+          "hits": 12547,
+          "j100": 221475,
+          "negative": 0,
+          "projections": 29952,
+          "waste": 922
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 70748,
+            "hits": 12547,
+            "j100": 221475,
+            "negative": 0,
+            "projections": 29927,
+            "waste": 922
+          },
+          "1": {
+            "demand": 70748,
+            "hits": 12547,
+            "j100": 221475,
+            "negative": 0,
+            "projections": 29927,
+            "waste": 922
+          },
+          "16": {
+            "demand": 70748,
+            "hits": 12547,
+            "j100": 221475,
+            "negative": 0,
+            "projections": 29927,
+            "waste": 922
+          },
+          "4": {
+            "demand": 70748,
+            "hits": 12547,
+            "j100": 221475,
+            "negative": 0,
+            "projections": 29927,
+            "waste": 922
+          },
+          "64": {
+            "demand": 70748,
+            "hits": 12547,
+            "j100": 221475,
+            "negative": 0,
+            "projections": 29927,
+            "waste": 922
+          },
+          "8": {
+            "demand": 70748,
+            "hits": 12547,
+            "j100": 221475,
+            "negative": 0,
+            "projections": 29927,
+            "waste": 922
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 70748,
+            "hits": 12547,
+            "j100": 221475,
+            "negative": 0,
+            "projections": 29927,
+            "waste": 922
+          },
+          "limited_pending100": -275,
+          "limited_resolved100": -100,
+          "mask_hits": 12547,
+          "mask_waste": 922,
+          "open_pending100": -275,
+          "open_resolved100": -100
+        },
+        "cost": 0,
+        "global_or_off": 215700
+      },
+      {
+        "baseline": {
+          "demand": 70748,
+          "hits": 12529,
+          "j100": 192909,
+          "negative": 0,
+          "projections": 28416,
+          "waste": 919
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 70748,
+            "hits": 12529,
+            "j100": 192934,
+            "negative": 0,
+            "projections": 28391,
+            "waste": 919
+          },
+          "1": {
+            "demand": 70748,
+            "hits": 11519,
+            "j100": 183970,
+            "negative": 0,
+            "projections": 21505,
+            "waste": 825
+          },
+          "16": {
+            "demand": 70748,
+            "hits": 12492,
+            "j100": 192558,
+            "negative": 0,
+            "projections": 27842,
+            "waste": 919
+          },
+          "4": {
+            "demand": 70748,
+            "hits": 12386,
+            "j100": 191806,
+            "negative": 0,
+            "projections": 26544,
+            "waste": 913
+          },
+          "64": {
+            "demand": 70748,
+            "hits": 12515,
+            "j100": 192825,
+            "negative": 0,
+            "projections": 28250,
+            "waste": 918
+          },
+          "8": {
+            "demand": 70748,
+            "hits": 12455,
+            "j100": 192152,
+            "negative": 0,
+            "projections": 27423,
+            "waste": 918
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 70748,
+            "hits": 12455,
+            "j100": 192152,
+            "negative": 0,
+            "projections": 27423,
+            "waste": 918
+          },
+          "limited_pending100": -285,
+          "limited_resolved100": -101,
+          "mask_hits": 12454,
+          "mask_waste": 917,
+          "open_pending100": -285,
+          "open_resolved100": -101
+        },
+        "cost": 1,
+        "global_or_off": 185748
+      },
+      {
+        "baseline": {
+          "demand": 70748,
+          "hits": 12423,
+          "j100": 163979,
+          "negative": 0,
+          "projections": 27648,
+          "waste": 913
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 70748,
+            "hits": 12423,
+            "j100": 164009,
+            "negative": 0,
+            "projections": 27633,
+            "waste": 913
+          },
+          "1": {
+            "demand": 70748,
+            "hits": 11429,
+            "j100": 161705,
+            "negative": 0,
+            "projections": 21060,
+            "waste": 819
+          },
+          "16": {
+            "demand": 70748,
+            "hits": 12340,
+            "j100": 165296,
+            "negative": 0,
+            "projections": 26252,
+            "waste": 907
+          },
+          "4": {
+            "demand": 70748,
+            "hits": 12133,
+            "j100": 165553,
+            "negative": 0,
+            "projections": 24386,
+            "waste": 890
+          },
+          "64": {
+            "demand": 70748,
+            "hits": 12420,
+            "j100": 164010,
+            "negative": 0,
+            "projections": 27595,
+            "waste": 913
+          },
+          "8": {
+            "demand": 70748,
+            "hits": 12258,
+            "j100": 166014,
+            "negative": 0,
+            "projections": 25418,
+            "waste": 896
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 70748,
+            "hits": 12258,
+            "j100": 166014,
+            "negative": 0,
+            "projections": 25418,
+            "waste": 896
+          },
+          "limited_pending100": -295,
+          "limited_resolved100": -102,
+          "mask_hits": 12257,
+          "mask_waste": 894,
+          "open_pending100": -295,
+          "open_resolved100": -102
+        },
+        "cost": 2,
+        "global_or_off": 155796
+      },
+      {
+        "baseline": {
+          "demand": 70748,
+          "hits": 12252,
+          "j100": 86040,
+          "negative": 2,
+          "projections": 26112,
+          "waste": 897
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 70748,
+            "hits": 12252,
+            "j100": 86055,
+            "negative": 2,
+            "projections": 26109,
+            "waste": 897
+          },
+          "1": {
+            "demand": 70748,
+            "hits": 10615,
+            "j100": 109520,
+            "negative": 1,
+            "projections": 16231,
+            "waste": 747
+          },
+          "16": {
+            "demand": 70748,
+            "hits": 11557,
+            "j100": 102495,
+            "negative": 1,
+            "projections": 20426,
+            "waste": 843
+          },
+          "4": {
+            "demand": 70748,
+            "hits": 11185,
+            "j100": 107295,
+            "negative": 1,
+            "projections": 18246,
+            "waste": 811
+          },
+          "64": {
+            "demand": 70748,
+            "hits": 12005,
+            "j100": 90300,
+            "negative": 2,
+            "projections": 24145,
+            "waste": 891
+          },
+          "8": {
+            "demand": 70748,
+            "hits": 11386,
+            "j100": 106170,
+            "negative": 1,
+            "projections": 19196,
+            "waste": 825
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 70748,
+            "hits": 11369,
+            "j100": 106205,
+            "negative": 1,
+            "projections": 19144,
+            "waste": 823
+          },
+          "limited_pending100": -980,
+          "limited_resolved100": -980,
+          "mask_hits": 11385,
+          "mask_waste": 821,
+          "open_pending100": -1320,
+          "open_resolved100": -1105
+        },
+        "cost": 5,
+        "global_or_off": 65940
+      },
+      {
+        "baseline": {
+          "demand": 70748,
+          "hits": 10370,
+          "j100": 7410,
+          "negative": 4,
+          "projections": 17664,
+          "waste": 752
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 70748,
+            "hits": 10370,
+            "j100": 7410,
+            "negative": 4,
+            "projections": 17664,
+            "waste": 752
+          },
+          "1": {
+            "demand": 70748,
+            "hits": 8155,
+            "j100": 54335,
+            "negative": 2,
+            "projections": 9654,
+            "waste": 530
+          },
+          "16": {
+            "demand": 70748,
+            "hits": 9085,
+            "j100": 38955,
+            "negative": 3,
+            "projections": 12347,
+            "waste": 647
+          },
+          "4": {
+            "demand": 70748,
+            "hits": 8653,
+            "j100": 54585,
+            "negative": 2,
+            "projections": 10584,
+            "waste": 559
+          },
+          "64": {
+            "demand": 70748,
+            "hits": 9957,
+            "j100": 19585,
+            "negative": 4,
+            "projections": 15684,
+            "waste": 725
+          },
+          "8": {
+            "demand": 70748,
+            "hits": 8909,
+            "j100": 48105,
+            "negative": 2,
+            "projections": 11442,
+            "waste": 602
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 70748,
+            "hits": 8779,
+            "j100": 50265,
+            "negative": 2,
+            "projections": 11151,
+            "waste": 577
+          },
+          "limited_pending100": -995,
+          "limited_resolved100": -960,
+          "mask_hits": 8904,
+          "mask_waste": 601,
+          "open_pending100": -3305,
+          "open_resolved100": -3035
+        },
+        "cost": 10,
+        "global_or_off": 0
+      },
+      {
+        "baseline": {
+          "demand": 70748,
+          "hits": 3807,
+          "j100": -28785,
+          "negative": 11,
+          "projections": 4608,
+          "waste": 318
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 70748,
+            "hits": 3807,
+            "j100": -28785,
+            "negative": 11,
+            "projections": 4608,
+            "waste": 318
+          },
+          "1": {
+            "demand": 70748,
+            "hits": 2608,
+            "j100": 4780,
+            "negative": 5,
+            "projections": 2256,
+            "waste": 153
+          },
+          "16": {
+            "demand": 70748,
+            "hits": 2952,
+            "j100": -5460,
+            "negative": 8,
+            "projections": 2923,
+            "waste": 208
+          },
+          "4": {
+            "demand": 70748,
+            "hits": 2701,
+            "j100": 3845,
+            "negative": 4,
+            "projections": 2399,
+            "waste": 157
+          },
+          "64": {
+            "demand": 70748,
+            "hits": 3433,
+            "j100": -21715,
+            "negative": 11,
+            "projections": 3957,
+            "waste": 284
+          },
+          "8": {
+            "demand": 70748,
+            "hits": 2812,
+            "j100": 80,
+            "negative": 6,
+            "projections": 2606,
+            "waste": 181
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 70748,
+            "hits": 2726,
+            "j100": 930,
+            "negative": 6,
+            "projections": 2521,
+            "waste": 168
+          },
+          "limited_pending100": -1000,
+          "limited_resolved100": -960,
+          "mask_hits": 2810,
+          "mask_waste": 180,
+          "open_pending100": -1600,
+          "open_resolved100": -1600
+        },
+        "cost": 20,
+        "global_or_off": 0
+      },
+      {
+        "baseline": {
+          "demand": 70748,
+          "hits": 15167,
+          "j100": 540250,
+          "negative": 0,
+          "projections": 29952,
+          "waste": 2181
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 70748,
+            "hits": 15168,
+            "j100": 540300,
+            "negative": 0,
+            "projections": 29629,
+            "waste": 2181
+          },
+          "1": {
+            "demand": 70748,
+            "hits": 15168,
+            "j100": 540300,
+            "negative": 0,
+            "projections": 29629,
+            "waste": 2181
+          },
+          "16": {
+            "demand": 70748,
+            "hits": 15168,
+            "j100": 540300,
+            "negative": 0,
+            "projections": 29629,
+            "waste": 2181
+          },
+          "4": {
+            "demand": 70748,
+            "hits": 15168,
+            "j100": 540300,
+            "negative": 0,
+            "projections": 29629,
+            "waste": 2181
+          },
+          "64": {
+            "demand": 70748,
+            "hits": 15168,
+            "j100": 540300,
+            "negative": 0,
+            "projections": 29629,
+            "waste": 2181
+          },
+          "8": {
+            "demand": 70748,
+            "hits": 15168,
+            "j100": 540300,
+            "negative": 0,
+            "projections": 29629,
+            "waste": 2181
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 70748,
+            "hits": 15168,
+            "j100": 540300,
+            "negative": 0,
+            "projections": 29629,
+            "waste": 2181
+          },
+          "limited_pending100": -200,
+          "limited_resolved100": -100,
+          "mask_hits": 15167,
+          "mask_waste": 2181,
+          "open_pending100": -200,
+          "open_resolved100": -100
+        },
+        "cost": 0,
+        "global_or_off": 555600
+      },
+      {
+        "baseline": {
+          "demand": 70748,
+          "hits": 15132,
+          "j100": 511484,
+          "negative": 0,
+          "projections": 28416,
+          "waste": 2167
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 70748,
+            "hits": 15133,
+            "j100": 511845,
+            "negative": 0,
+            "projections": 28105,
+            "waste": 2167
+          },
+          "1": {
+            "demand": 70748,
+            "hits": 13861,
+            "j100": 476750,
+            "negative": 0,
+            "projections": 21700,
+            "waste": 1946
+          },
+          "16": {
+            "demand": 70748,
+            "hits": 15132,
+            "j100": 511884,
+            "negative": 0,
+            "projections": 28016,
+            "waste": 2167
+          },
+          "4": {
+            "demand": 70748,
+            "hits": 15063,
+            "j100": 509381,
+            "negative": 0,
+            "projections": 27369,
+            "waste": 2164
+          },
+          "64": {
+            "demand": 70748,
+            "hits": 15133,
+            "j100": 511845,
+            "negative": 0,
+            "projections": 28105,
+            "waste": 2167
+          },
+          "8": {
+            "demand": 70748,
+            "hits": 15126,
+            "j100": 511911,
+            "negative": 0,
+            "projections": 27889,
+            "waste": 2165
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 70748,
+            "hits": 15126,
+            "j100": 511911,
+            "negative": 0,
+            "projections": 27889,
+            "waste": 2165
+          },
+          "limited_pending100": -207,
+          "limited_resolved100": -101,
+          "mask_hits": 15124,
+          "mask_waste": 2165,
+          "open_pending100": -207,
+          "open_resolved100": -101
+        },
+        "cost": 1,
+        "global_or_off": 525648
+      },
+      {
+        "baseline": {
+          "demand": 70748,
+          "hits": 15132,
+          "j100": 483068,
+          "negative": 0,
+          "projections": 28416,
+          "waste": 2167
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 70748,
+            "hits": 15133,
+            "j100": 483740,
+            "negative": 0,
+            "projections": 28105,
+            "waste": 2167
+          },
+          "1": {
+            "demand": 70748,
+            "hits": 13861,
+            "j100": 455050,
+            "negative": 0,
+            "projections": 21700,
+            "waste": 1946
+          },
+          "16": {
+            "demand": 70748,
+            "hits": 15113,
+            "j100": 483386,
+            "negative": 0,
+            "projections": 27782,
+            "waste": 2167
+          },
+          "4": {
+            "demand": 70748,
+            "hits": 15029,
+            "j100": 481658,
+            "negative": 0,
+            "projections": 26946,
+            "waste": 2159
+          },
+          "64": {
+            "demand": 70748,
+            "hits": 15130,
+            "j100": 483628,
+            "negative": 0,
+            "projections": 28086,
+            "waste": 2167
+          },
+          "8": {
+            "demand": 70748,
+            "hits": 15092,
+            "j100": 483600,
+            "negative": 0,
+            "projections": 27500,
+            "waste": 2160
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 70748,
+            "hits": 15092,
+            "j100": 483600,
+            "negative": 0,
+            "projections": 27500,
+            "waste": 2160
+          },
+          "limited_pending100": -214,
+          "limited_resolved100": -102,
+          "mask_hits": 15090,
+          "mask_waste": 2159,
+          "open_pending100": -214,
+          "open_resolved100": -102
+        },
+        "cost": 2,
+        "global_or_off": 495696
+      },
+      {
+        "baseline": {
+          "demand": 70748,
+          "hits": 15132,
+          "j100": 397820,
+          "negative": 0,
+          "projections": 28416,
+          "waste": 2167
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 70748,
+            "hits": 15133,
+            "j100": 399425,
+            "negative": 0,
+            "projections": 28105,
+            "waste": 2167
+          },
+          "1": {
+            "demand": 70748,
+            "hits": 13808,
+            "j100": 390240,
+            "negative": 0,
+            "projections": 21192,
+            "waste": 1942
+          },
+          "16": {
+            "demand": 70748,
+            "hits": 14963,
+            "j100": 402270,
+            "negative": 0,
+            "projections": 26216,
+            "waste": 2148
+          },
+          "4": {
+            "demand": 70748,
+            "hits": 14677,
+            "j100": 403510,
+            "negative": 0,
+            "projections": 24188,
+            "waste": 2094
+          },
+          "64": {
+            "demand": 70748,
+            "hits": 15069,
+            "j100": 399695,
+            "negative": 0,
+            "projections": 27471,
+            "waste": 2164
+          },
+          "8": {
+            "demand": 70748,
+            "hits": 14865,
+            "j100": 404515,
+            "negative": 0,
+            "projections": 25327,
+            "waste": 2121
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 70748,
+            "hits": 14865,
+            "j100": 404515,
+            "negative": 0,
+            "projections": 25327,
+            "waste": 2121
+          },
+          "limited_pending100": -235,
+          "limited_resolved100": -105,
+          "mask_hits": 14861,
+          "mask_waste": 2118,
+          "open_pending100": -235,
+          "open_resolved100": -105
+        },
+        "cost": 5,
+        "global_or_off": 405840
+      },
+      {
+        "baseline": {
+          "demand": 70748,
+          "hits": 14938,
+          "j100": 262700,
+          "negative": 1,
+          "projections": 26880,
+          "waste": 2154
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 70748,
+            "hits": 14939,
+            "j100": 265410,
+            "negative": 1,
+            "projections": 26614,
+            "waste": 2154
+          },
+          "1": {
+            "demand": 70748,
+            "hits": 13239,
+            "j100": 294820,
+            "negative": 0,
+            "projections": 18183,
+            "waste": 1853
+          },
+          "16": {
+            "demand": 70748,
+            "hits": 14317,
+            "j100": 291290,
+            "negative": 0,
+            "projections": 22056,
+            "waste": 2040
+          },
+          "4": {
+            "demand": 70748,
+            "hits": 13918,
+            "j100": 301540,
+            "negative": 0,
+            "projections": 20046,
+            "waste": 1939
+          },
+          "64": {
+            "demand": 70748,
+            "hits": 14811,
+            "j100": 271320,
+            "negative": 1,
+            "projections": 25513,
+            "waste": 2141
+          },
+          "8": {
+            "demand": 70748,
+            "hits": 14132,
+            "j100": 297020,
+            "negative": 0,
+            "projections": 20978,
+            "waste": 1998
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 70748,
+            "hits": 14132,
+            "j100": 297020,
+            "negative": 0,
+            "projections": 20978,
+            "waste": 1998
+          },
+          "limited_pending100": -260,
+          "limited_resolved100": -110,
+          "mask_hits": 14126,
+          "mask_waste": 1988,
+          "open_pending100": -260,
+          "open_resolved100": -110
+        },
+        "cost": 10,
+        "global_or_off": 256080
+      },
+      {
+        "baseline": {
+          "demand": 70748,
+          "hits": 13546,
+          "j100": 72380,
+          "negative": 4,
+          "projections": 20736,
+          "waste": 1902
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 70748,
+            "hits": 13546,
+            "j100": 74360,
+            "negative": 4,
+            "projections": 20637,
+            "waste": 1902
+          },
+          "1": {
+            "demand": 70748,
+            "hits": 10695,
+            "j100": 170090,
+            "negative": 1,
+            "projections": 11528,
+            "waste": 1341
+          },
+          "16": {
+            "demand": 70748,
+            "hits": 11965,
+            "j100": 144770,
+            "negative": 1,
+            "projections": 14594,
+            "waste": 1616
+          },
+          "4": {
+            "demand": 70748,
+            "hits": 11442,
+            "j100": 169400,
+            "negative": 1,
+            "projections": 12770,
+            "waste": 1473
+          },
+          "64": {
+            "demand": 70748,
+            "hits": 12981,
+            "j100": 101690,
+            "negative": 3,
+            "projections": 18308,
+            "waste": 1812
+          },
+          "8": {
+            "demand": 70748,
+            "hits": 11772,
+            "j100": 161080,
+            "negative": 1,
+            "projections": 13586,
+            "waste": 1558
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 70748,
+            "hits": 11735,
+            "j100": 164110,
+            "negative": 1,
+            "projections": 13472,
+            "waste": 1532
+          },
+          "limited_pending100": -900,
+          "limited_resolved100": -900,
+          "mask_hits": 11767,
+          "mask_waste": 1549,
+          "open_pending100": -4490,
+          "open_resolved100": -4260
+        },
+        "cost": 20,
+        "global_or_off": 0
+      }
+    ],
+    "math:mass_guard": [
+      {
+        "baseline": {
+          "demand": 44287,
+          "hits": 8918,
+          "j100": 156950,
+          "negative": 0,
+          "projections": 29952,
+          "waste": 660
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 44287,
+            "hits": 8918,
+            "j100": 156950,
+            "negative": 0,
+            "projections": 29904,
+            "waste": 660
+          },
+          "1": {
+            "demand": 44287,
+            "hits": 8918,
+            "j100": 156950,
+            "negative": 0,
+            "projections": 29904,
+            "waste": 660
+          },
+          "16": {
+            "demand": 44287,
+            "hits": 8918,
+            "j100": 156950,
+            "negative": 0,
+            "projections": 29904,
+            "waste": 660
+          },
+          "4": {
+            "demand": 44287,
+            "hits": 8918,
+            "j100": 156950,
+            "negative": 0,
+            "projections": 29904,
+            "waste": 660
+          },
+          "64": {
+            "demand": 44287,
+            "hits": 8918,
+            "j100": 156950,
+            "negative": 0,
+            "projections": 29904,
+            "waste": 660
+          },
+          "8": {
+            "demand": 44287,
+            "hits": 8918,
+            "j100": 156950,
+            "negative": 0,
+            "projections": 29904,
+            "waste": 660
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 44287,
+            "hits": 8918,
+            "j100": 156950,
+            "negative": 0,
+            "projections": 29904,
+            "waste": 660
+          },
+          "limited_pending100": -225,
+          "limited_resolved100": -100,
+          "mask_hits": 8918,
+          "mask_waste": 660,
+          "open_pending100": -225,
+          "open_resolved100": -100
+        },
+        "cost": 0,
+        "global_or_off": 145900
+      },
+      {
+        "baseline": {
+          "demand": 44287,
+          "hits": 8902,
+          "j100": 128834,
+          "negative": 0,
+          "projections": 28416,
+          "waste": 653
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 44287,
+            "hits": 8902,
+            "j100": 128882,
+            "negative": 0,
+            "projections": 28368,
+            "waste": 653
+          },
+          "1": {
+            "demand": 44287,
+            "hits": 7664,
+            "j100": 121041,
+            "negative": 0,
+            "projections": 17859,
+            "waste": 527
+          },
+          "16": {
+            "demand": 44287,
+            "hits": 8822,
+            "j100": 129271,
+            "negative": 0,
+            "projections": 26579,
+            "waste": 647
+          },
+          "4": {
+            "demand": 44287,
+            "hits": 8713,
+            "j100": 129589,
+            "negative": 0,
+            "projections": 24736,
+            "waste": 635
+          },
+          "64": {
+            "demand": 44287,
+            "hits": 8882,
+            "j100": 129156,
+            "negative": 0,
+            "projections": 27894,
+            "waste": 650
+          },
+          "8": {
+            "demand": 44287,
+            "hits": 8774,
+            "j100": 129180,
+            "negative": 0,
+            "projections": 25770,
+            "waste": 644
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 44287,
+            "hits": 8774,
+            "j100": 129180,
+            "negative": 0,
+            "projections": 25770,
+            "waste": 644
+          },
+          "limited_pending100": -234,
+          "limited_resolved100": -102,
+          "mask_hits": 8772,
+          "mask_waste": 642,
+          "open_pending100": -234,
+          "open_resolved100": -102
+        },
+        "cost": 1,
+        "global_or_off": 115948
+      },
+      {
+        "baseline": {
+          "demand": 44287,
+          "hits": 8870,
+          "j100": 101654,
+          "negative": 0,
+          "projections": 27648,
+          "waste": 648
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 44287,
+            "hits": 8870,
+            "j100": 101726,
+            "negative": 0,
+            "projections": 27612,
+            "waste": 648
+          },
+          "1": {
+            "demand": 44287,
+            "hits": 7627,
+            "j100": 103247,
+            "negative": 0,
+            "projections": 17464,
+            "waste": 525
+          },
+          "16": {
+            "demand": 44287,
+            "hits": 8579,
+            "j100": 105661,
+            "negative": 0,
+            "projections": 23307,
+            "waste": 622
+          },
+          "4": {
+            "demand": 44287,
+            "hits": 8376,
+            "j100": 105176,
+            "negative": 0,
+            "projections": 21262,
+            "waste": 617
+          },
+          "64": {
+            "demand": 44287,
+            "hits": 8779,
+            "j100": 102357,
+            "negative": 0,
+            "projections": 26259,
+            "waste": 646
+          },
+          "8": {
+            "demand": 44287,
+            "hits": 8496,
+            "j100": 106566,
+            "negative": 0,
+            "projections": 22117,
+            "waste": 616
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 44287,
+            "hits": 8496,
+            "j100": 106566,
+            "negative": 0,
+            "projections": 22117,
+            "waste": 616
+          },
+          "limited_pending100": -243,
+          "limited_resolved100": -104,
+          "mask_hits": 8494,
+          "mask_waste": 615,
+          "open_pending100": -243,
+          "open_resolved100": -104
+        },
+        "cost": 2,
+        "global_or_off": 85996
+      },
+      {
+        "baseline": {
+          "demand": 44287,
+          "hits": 8427,
+          "j100": 32875,
+          "negative": 4,
+          "projections": 23040,
+          "waste": 626
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 44287,
+            "hits": 8427,
+            "j100": 32875,
+            "negative": 4,
+            "projections": 23040,
+            "waste": 626
+          },
+          "1": {
+            "demand": 44287,
+            "hits": 6674,
+            "j100": 59300,
+            "negative": 0,
+            "projections": 12270,
+            "waste": 462
+          },
+          "16": {
+            "demand": 44287,
+            "hits": 7466,
+            "j100": 54495,
+            "negative": 0,
+            "projections": 15751,
+            "waste": 534
+          },
+          "4": {
+            "demand": 44287,
+            "hits": 7135,
+            "j100": 62045,
+            "negative": 0,
+            "projections": 13486,
+            "waste": 489
+          },
+          "64": {
+            "demand": 44287,
+            "hits": 7944,
+            "j100": 44505,
+            "negative": 2,
+            "projections": 19239,
+            "waste": 579
+          },
+          "8": {
+            "demand": 44287,
+            "hits": 7295,
+            "j100": 58485,
+            "negative": 0,
+            "projections": 14538,
+            "waste": 512
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 44287,
+            "hits": 7295,
+            "j100": 58485,
+            "negative": 0,
+            "projections": 14538,
+            "waste": 512
+          },
+          "limited_pending100": -290,
+          "limited_resolved100": -85,
+          "mask_hits": 7292,
+          "mask_waste": 510,
+          "open_pending100": -290,
+          "open_resolved100": -85
+        },
+        "cost": 5,
+        "global_or_off": 0
+      },
+      {
+        "baseline": {
+          "demand": 44287,
+          "hits": 6386,
+          "j100": -25090,
+          "negative": 10,
+          "projections": 13824,
+          "waste": 465
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 44287,
+            "hits": 6386,
+            "j100": -25090,
+            "negative": 10,
+            "projections": 13824,
+            "waste": 465
+          },
+          "1": {
+            "demand": 44287,
+            "hits": 4386,
+            "j100": 25340,
+            "negative": 1,
+            "projections": 5861,
+            "waste": 257
+          },
+          "16": {
+            "demand": 44287,
+            "hits": 4775,
+            "j100": 13855,
+            "negative": 2,
+            "projections": 7352,
+            "waste": 320
+          },
+          "4": {
+            "demand": 44287,
+            "hits": 4433,
+            "j100": 23645,
+            "negative": 1,
+            "projections": 5928,
+            "waste": 279
+          },
+          "64": {
+            "demand": 44287,
+            "hits": 5368,
+            "j100": -610,
+            "negative": 5,
+            "projections": 9731,
+            "waste": 375
+          },
+          "8": {
+            "demand": 44287,
+            "hits": 4564,
+            "j100": 19350,
+            "negative": 1,
+            "projections": 6505,
+            "waste": 297
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 44287,
+            "hits": 4564,
+            "j100": 19350,
+            "negative": 1,
+            "projections": 6505,
+            "waste": 297
+          },
+          "limited_pending100": -385,
+          "limited_resolved100": -230,
+          "mask_hits": 4563,
+          "mask_waste": 293,
+          "open_pending100": -385,
+          "open_resolved100": -230
+        },
+        "cost": 10,
+        "global_or_off": 0
+      },
+      {
+        "baseline": {
+          "demand": 44287,
+          "hits": 1063,
+          "j100": -12745,
+          "negative": 12,
+          "projections": 1536,
+          "waste": 86
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 44287,
+            "hits": 1063,
+            "j100": -12745,
+            "negative": 12,
+            "projections": 1536,
+            "waste": 86
+          },
+          "1": {
+            "demand": 44287,
+            "hits": 519,
+            "j100": 2715,
+            "negative": 3,
+            "projections": 373,
+            "waste": 28
+          },
+          "16": {
+            "demand": 44287,
+            "hits": 470,
+            "j100": 970,
+            "negative": 3,
+            "projections": 399,
+            "waste": 28
+          },
+          "4": {
+            "demand": 44287,
+            "hits": 506,
+            "j100": 2050,
+            "negative": 4,
+            "projections": 375,
+            "waste": 31
+          },
+          "64": {
+            "demand": 44287,
+            "hits": 424,
+            "j100": -80,
+            "negative": 6,
+            "projections": 399,
+            "waste": 27
+          },
+          "8": {
+            "demand": 44287,
+            "hits": 456,
+            "j100": 1140,
+            "negative": 4,
+            "projections": 378,
+            "waste": 27
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 44287,
+            "hits": 456,
+            "j100": 1140,
+            "negative": 4,
+            "projections": 378,
+            "waste": 27
+          },
+          "limited_pending100": -610,
+          "limited_resolved100": -410,
+          "mask_hits": 455,
+          "mask_waste": 27,
+          "open_pending100": -610,
+          "open_resolved100": -410
+        },
+        "cost": 20,
+        "global_or_off": 0
+      },
+      {
+        "baseline": {
+          "demand": 44287,
+          "hits": 11075,
+          "j100": 397550,
+          "negative": 0,
+          "projections": 29952,
+          "waste": 1562
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 44287,
+            "hits": 11075,
+            "j100": 397550,
+            "negative": 0,
+            "projections": 29899,
+            "waste": 1562
+          },
+          "1": {
+            "demand": 44287,
+            "hits": 11075,
+            "j100": 397550,
+            "negative": 0,
+            "projections": 29899,
+            "waste": 1562
+          },
+          "16": {
+            "demand": 44287,
+            "hits": 11075,
+            "j100": 397550,
+            "negative": 0,
+            "projections": 29899,
+            "waste": 1562
+          },
+          "4": {
+            "demand": 44287,
+            "hits": 11075,
+            "j100": 397550,
+            "negative": 0,
+            "projections": 29899,
+            "waste": 1562
+          },
+          "64": {
+            "demand": 44287,
+            "hits": 11075,
+            "j100": 397550,
+            "negative": 0,
+            "projections": 29899,
+            "waste": 1562
+          },
+          "8": {
+            "demand": 44287,
+            "hits": 11075,
+            "j100": 397550,
+            "negative": 0,
+            "projections": 29899,
+            "waste": 1562
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 44287,
+            "hits": 11075,
+            "j100": 397550,
+            "negative": 0,
+            "projections": 29899,
+            "waste": 1562
+          },
+          "limited_pending100": -150,
+          "limited_resolved100": -50,
+          "mask_hits": 11075,
+          "mask_waste": 1562,
+          "open_pending100": -150,
+          "open_resolved100": -50
+        },
+        "cost": 0,
+        "global_or_off": 395600
+      },
+      {
+        "baseline": {
+          "demand": 44287,
+          "hits": 11074,
+          "j100": 368316,
+          "negative": 0,
+          "projections": 29184,
+          "waste": 1562
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 44287,
+            "hits": 11074,
+            "j100": 368369,
+            "negative": 0,
+            "projections": 29131,
+            "waste": 1562
+          },
+          "1": {
+            "demand": 44287,
+            "hits": 9407,
+            "j100": 330721,
+            "negative": 0,
+            "projections": 18429,
+            "waste": 1212
+          },
+          "16": {
+            "demand": 44287,
+            "hits": 11042,
+            "j100": 368716,
+            "negative": 0,
+            "projections": 28184,
+            "waste": 1552
+          },
+          "4": {
+            "demand": 44287,
+            "hits": 10892,
+            "j100": 366358,
+            "negative": 0,
+            "projections": 26442,
+            "waste": 1518
+          },
+          "64": {
+            "demand": 44287,
+            "hits": 11064,
+            "j100": 368596,
+            "negative": 0,
+            "projections": 28904,
+            "waste": 1557
+          },
+          "8": {
+            "demand": 44287,
+            "hits": 11016,
+            "j100": 368612,
+            "negative": 0,
+            "projections": 27688,
+            "waste": 1545
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 44287,
+            "hits": 11016,
+            "j100": 368612,
+            "negative": 0,
+            "projections": 27688,
+            "waste": 1545
+          },
+          "limited_pending100": -159,
+          "limited_resolved100": -52,
+          "mask_hits": 11015,
+          "mask_waste": 1544,
+          "open_pending100": -159,
+          "open_resolved100": -52
+        },
+        "cost": 1,
+        "global_or_off": 365648
+      },
+      {
+        "baseline": {
+          "demand": 44287,
+          "hits": 11049,
+          "j100": 340218,
+          "negative": 0,
+          "projections": 28416,
+          "waste": 1554
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 44287,
+            "hits": 11049,
+            "j100": 340324,
+            "negative": 0,
+            "projections": 28363,
+            "waste": 1554
+          },
+          "1": {
+            "demand": 44287,
+            "hits": 9385,
+            "j100": 313042,
+            "negative": 0,
+            "projections": 17854,
+            "waste": 1205
+          },
+          "16": {
+            "demand": 44287,
+            "hits": 10976,
+            "j100": 341162,
+            "negative": 0,
+            "projections": 26869,
+            "waste": 1539
+          },
+          "4": {
+            "demand": 44287,
+            "hits": 10839,
+            "j100": 340478,
+            "negative": 0,
+            "projections": 25236,
+            "waste": 1510
+          },
+          "64": {
+            "demand": 44287,
+            "hits": 11030,
+            "j100": 340584,
+            "negative": 0,
+            "projections": 27958,
+            "waste": 1550
+          },
+          "8": {
+            "demand": 44287,
+            "hits": 10901,
+            "j100": 340138,
+            "negative": 0,
+            "projections": 26056,
+            "waste": 1528
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 44287,
+            "hits": 10901,
+            "j100": 340138,
+            "negative": 0,
+            "projections": 26056,
+            "waste": 1528
+          },
+          "limited_pending100": -168,
+          "limited_resolved100": -54,
+          "mask_hits": 10898,
+          "mask_waste": 1525,
+          "open_pending100": -168,
+          "open_resolved100": -54
+        },
+        "cost": 2,
+        "global_or_off": 335696
+      },
+      {
+        "baseline": {
+          "demand": 44287,
+          "hits": 10986,
+          "j100": 260100,
+          "negative": 0,
+          "projections": 26880,
+          "waste": 1548
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 44287,
+            "hits": 10986,
+            "j100": 260300,
+            "negative": 0,
+            "projections": 26840,
+            "waste": 1548
+          },
+          "1": {
+            "demand": 44287,
+            "hits": 9318,
+            "j100": 259770,
+            "negative": 0,
+            "projections": 17166,
+            "waste": 1203
+          },
+          "16": {
+            "demand": 44287,
+            "hits": 10592,
+            "j100": 268205,
+            "negative": 0,
+            "projections": 22899,
+            "waste": 1469
+          },
+          "4": {
+            "demand": 44287,
+            "hits": 10266,
+            "j100": 269370,
+            "negative": 0,
+            "projections": 20546,
+            "waste": 1412
+          },
+          "64": {
+            "demand": 44287,
+            "hits": 10863,
+            "j100": 261530,
+            "negative": 0,
+            "projections": 25724,
+            "waste": 1530
+          },
+          "8": {
+            "demand": 44287,
+            "hits": 10469,
+            "j100": 270480,
+            "negative": 0,
+            "projections": 21774,
+            "waste": 1441
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 44287,
+            "hits": 10469,
+            "j100": 270480,
+            "negative": 0,
+            "projections": 21774,
+            "waste": 1441
+          },
+          "limited_pending100": -190,
+          "limited_resolved100": -60,
+          "mask_hits": 10467,
+          "mask_waste": 1434,
+          "open_pending100": -190,
+          "open_resolved100": -60
+        },
+        "cost": 5,
+        "global_or_off": 245840
+      },
+      {
+        "baseline": {
+          "demand": 44287,
+          "hits": 10676,
+          "j100": 136940,
+          "negative": 1,
+          "projections": 24576,
+          "waste": 1511
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 44287,
+            "hits": 10676,
+            "j100": 137020,
+            "negative": 1,
+            "projections": 24568,
+            "waste": 1511
+          },
+          "1": {
+            "demand": 44287,
+            "hits": 8699,
+            "j100": 182340,
+            "negative": 0,
+            "projections": 14091,
+            "waste": 1117
+          },
+          "16": {
+            "demand": 44287,
+            "hits": 9679,
+            "j100": 173340,
+            "negative": 0,
+            "projections": 17871,
+            "waste": 1319
+          },
+          "4": {
+            "demand": 44287,
+            "hits": 9186,
+            "j100": 186810,
+            "negative": 0,
+            "projections": 15339,
+            "waste": 1191
+          },
+          "64": {
+            "demand": 44287,
+            "hits": 10209,
+            "j100": 151350,
+            "negative": 0,
+            "projections": 21510,
+            "waste": 1440
+          },
+          "8": {
+            "demand": 44287,
+            "hits": 9449,
+            "j100": 181590,
+            "negative": 0,
+            "projections": 16576,
+            "waste": 1251
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 44287,
+            "hits": 9449,
+            "j100": 181590,
+            "negative": 0,
+            "projections": 16576,
+            "waste": 1251
+          },
+          "limited_pending100": -220,
+          "limited_resolved100": -110,
+          "mask_hits": 9447,
+          "mask_waste": 1250,
+          "open_pending100": -220,
+          "open_resolved100": -110
+        },
+        "cost": 10,
+        "global_or_off": 96080
+      },
+      {
+        "baseline": {
+          "demand": 44287,
+          "hits": 8898,
+          "j100": -12420,
+          "negative": 7,
+          "projections": 16896,
+          "waste": 1194
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 44287,
+            "hits": 8898,
+            "j100": -12420,
+            "negative": 7,
+            "projections": 16896,
+            "waste": 1194
+          },
+          "1": {
+            "demand": 44287,
+            "hits": 6102,
+            "j100": 93280,
+            "negative": 0,
+            "projections": 7316,
+            "waste": 655
+          },
+          "16": {
+            "demand": 44287,
+            "hits": 7023,
+            "j100": 67690,
+            "negative": 0,
+            "projections": 9808,
+            "waste": 873
+          },
+          "4": {
+            "demand": 44287,
+            "hits": 6577,
+            "j100": 93170,
+            "negative": 0,
+            "projections": 8124,
+            "waste": 732
+          },
+          "64": {
+            "demand": 44287,
+            "hits": 7877,
+            "j100": 29050,
+            "negative": 4,
+            "projections": 13035,
+            "waste": 1041
+          },
+          "8": {
+            "demand": 44287,
+            "hits": 6761,
+            "j100": 81130,
+            "negative": 0,
+            "projections": 8871,
+            "waste": 795
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 44287,
+            "hits": 6761,
+            "j100": 81130,
+            "negative": 0,
+            "projections": 8871,
+            "waste": 795
+          },
+          "limited_pending100": -320,
+          "limited_resolved100": -150,
+          "mask_hits": 6758,
+          "mask_waste": 795,
+          "open_pending100": -320,
+          "open_resolved100": -150
+        },
+        "cost": 20,
+        "global_or_off": 0
+      }
+    ],
+    "wiki:exact": [
+      {
+        "baseline": {
+          "demand": 83081,
+          "hits": 17416,
+          "j100": 338600,
+          "negative": 0,
+          "projections": 29952,
+          "waste": 968
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 83081,
+            "hits": 17416,
+            "j100": 338600,
+            "negative": 0,
+            "projections": 29940,
+            "waste": 968
+          },
+          "1": {
+            "demand": 83081,
+            "hits": 17416,
+            "j100": 338600,
+            "negative": 0,
+            "projections": 29940,
+            "waste": 968
+          },
+          "16": {
+            "demand": 83081,
+            "hits": 17416,
+            "j100": 338600,
+            "negative": 0,
+            "projections": 29940,
+            "waste": 968
+          },
+          "4": {
+            "demand": 83081,
+            "hits": 17416,
+            "j100": 338600,
+            "negative": 0,
+            "projections": 29940,
+            "waste": 968
+          },
+          "64": {
+            "demand": 83081,
+            "hits": 17416,
+            "j100": 338600,
+            "negative": 0,
+            "projections": 29940,
+            "waste": 968
+          },
+          "8": {
+            "demand": 83081,
+            "hits": 17416,
+            "j100": 338600,
+            "negative": 0,
+            "projections": 29940,
+            "waste": 968
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 83081,
+            "hits": 17416,
+            "j100": 338600,
+            "negative": 0,
+            "projections": 29940,
+            "waste": 968
+          },
+          "limited_pending100": -300,
+          "limited_resolved100": -50,
+          "mask_hits": 17416,
+          "mask_waste": 968,
+          "open_pending100": -300,
+          "open_resolved100": -50
+        },
+        "cost": 0,
+        "global_or_off": 334825
+      },
+      {
+        "baseline": {
+          "demand": 83081,
+          "hits": 17393,
+          "j100": 310309,
+          "negative": 0,
+          "projections": 28416,
+          "waste": 961
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 83081,
+            "hits": 17393,
+            "j100": 310321,
+            "negative": 0,
+            "projections": 28404,
+            "waste": 961
+          },
+          "1": {
+            "demand": 83081,
+            "hits": 16147,
+            "j100": 292049,
+            "negative": 0,
+            "projections": 23526,
+            "waste": 881
+          },
+          "16": {
+            "demand": 83081,
+            "hits": 17383,
+            "j100": 310361,
+            "negative": 0,
+            "projections": 28214,
+            "waste": 960
+          },
+          "4": {
+            "demand": 83081,
+            "hits": 17318,
+            "j100": 310139,
+            "negative": 0,
+            "projections": 27611,
+            "waste": 952
+          },
+          "64": {
+            "demand": 83081,
+            "hits": 17393,
+            "j100": 310321,
+            "negative": 0,
+            "projections": 28404,
+            "waste": 961
+          },
+          "8": {
+            "demand": 83081,
+            "hits": 17372,
+            "j100": 310581,
+            "negative": 0,
+            "projections": 28019,
+            "waste": 957
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 83081,
+            "hits": 17372,
+            "j100": 310581,
+            "negative": 0,
+            "projections": 28019,
+            "waste": 957
+          },
+          "limited_pending100": -309,
+          "limited_resolved100": -56,
+          "mask_hits": 17372,
+          "mask_waste": 957,
+          "open_pending100": -309,
+          "open_resolved100": -56
+        },
+        "cost": 1,
+        "global_or_off": 304873
+      },
+      {
+        "baseline": {
+          "demand": 83081,
+          "hits": 17249,
+          "j100": 280729,
+          "negative": 0,
+          "projections": 27648,
+          "waste": 952
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 83081,
+            "hits": 17249,
+            "j100": 280751,
+            "negative": 0,
+            "projections": 27637,
+            "waste": 952
+          },
+          "1": {
+            "demand": 83081,
+            "hits": 16026,
+            "j100": 267532,
+            "negative": 0,
+            "projections": 22959,
+            "waste": 872
+          },
+          "16": {
+            "demand": 83081,
+            "hits": 17227,
+            "j100": 281425,
+            "negative": 0,
+            "projections": 27175,
+            "waste": 949
+          },
+          "4": {
+            "demand": 83081,
+            "hits": 17061,
+            "j100": 281069,
+            "negative": 0,
+            "projections": 26078,
+            "waste": 933
+          },
+          "64": {
+            "demand": 83081,
+            "hits": 17249,
+            "j100": 280751,
+            "negative": 0,
+            "projections": 27637,
+            "waste": 952
+          },
+          "8": {
+            "demand": 83081,
+            "hits": 17185,
+            "j100": 281649,
+            "negative": 0,
+            "projections": 26788,
+            "waste": 944
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 83081,
+            "hits": 17185,
+            "j100": 281649,
+            "negative": 0,
+            "projections": 26788,
+            "waste": 944
+          },
+          "limited_pending100": -335,
+          "limited_resolved100": -85,
+          "mask_hits": 17185,
+          "mask_waste": 944,
+          "open_pending100": -335,
+          "open_resolved100": -85
+        },
+        "cost": 2,
+        "global_or_off": 274921
+      },
+      {
+        "baseline": {
+          "demand": 83081,
+          "hits": 17055,
+          "j100": 203615,
+          "negative": 0,
+          "projections": 26112,
+          "waste": 922
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 83081,
+            "hits": 17055,
+            "j100": 203615,
+            "negative": 0,
+            "projections": 26112,
+            "waste": 922
+          },
+          "1": {
+            "demand": 83081,
+            "hits": 14904,
+            "j100": 203095,
+            "negative": 0,
+            "projections": 18301,
+            "waste": 780
+          },
+          "16": {
+            "demand": 83081,
+            "hits": 16599,
+            "j100": 212715,
+            "negative": 0,
+            "projections": 22732,
+            "waste": 886
+          },
+          "4": {
+            "demand": 83081,
+            "hits": 15990,
+            "j100": 211280,
+            "negative": 0,
+            "projections": 20794,
+            "waste": 845
+          },
+          "64": {
+            "demand": 83081,
+            "hits": 17047,
+            "j100": 204185,
+            "negative": 0,
+            "projections": 25958,
+            "waste": 922
+          },
+          "8": {
+            "demand": 83081,
+            "hits": 16340,
+            "j100": 213855,
+            "negative": 0,
+            "projections": 21769,
+            "waste": 858
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 83081,
+            "hits": 16340,
+            "j100": 213855,
+            "negative": 0,
+            "projections": 21769,
+            "waste": 858
+          },
+          "limited_pending100": -405,
+          "limited_resolved100": -100,
+          "mask_hits": 16333,
+          "mask_waste": 857,
+          "open_pending100": -405,
+          "open_resolved100": -100
+        },
+        "cost": 5,
+        "global_or_off": 185065
+      },
+      {
+        "baseline": {
+          "demand": 83081,
+          "hits": 14015,
+          "j100": 103335,
+          "negative": 0,
+          "projections": 17664,
+          "waste": 704
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 83081,
+            "hits": 14015,
+            "j100": 103335,
+            "negative": 0,
+            "projections": 17664,
+            "waste": 704
+          },
+          "1": {
+            "demand": 83081,
+            "hits": 10932,
+            "j100": 115590,
+            "negative": 0,
+            "projections": 10631,
+            "waste": 514
+          },
+          "16": {
+            "demand": 83081,
+            "hits": 12873,
+            "j100": 121265,
+            "negative": 0,
+            "projections": 13846,
+            "waste": 621
+          },
+          "4": {
+            "demand": 83081,
+            "hits": 11890,
+            "j100": 122340,
+            "negative": 0,
+            "projections": 11871,
+            "waste": 562
+          },
+          "64": {
+            "demand": 83081,
+            "hits": 13959,
+            "j100": 105985,
+            "negative": 0,
+            "projections": 17289,
+            "waste": 701
+          },
+          "8": {
+            "demand": 83081,
+            "hits": 12354,
+            "j100": 122820,
+            "negative": 0,
+            "projections": 12723,
+            "waste": 588
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 83081,
+            "hits": 12354,
+            "j100": 122820,
+            "negative": 0,
+            "projections": 12723,
+            "waste": 588
+          },
+          "limited_pending100": -430,
+          "limited_resolved100": -120,
+          "mask_hits": 12349,
+          "mask_waste": 585,
+          "open_pending100": -430,
+          "open_resolved100": -120
+        },
+        "cost": 10,
+        "global_or_off": 35305
+      },
+      {
+        "baseline": {
+          "demand": 83081,
+          "hits": 5013,
+          "j100": 8365,
+          "negative": 4,
+          "projections": 4608,
+          "waste": 248
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 83081,
+            "hits": 5013,
+            "j100": 8365,
+            "negative": 4,
+            "projections": 4608,
+            "waste": 248
+          },
+          "1": {
+            "demand": 83081,
+            "hits": 3015,
+            "j100": 18455,
+            "negative": 1,
+            "projections": 2151,
+            "waste": 139
+          },
+          "16": {
+            "demand": 83081,
+            "hits": 3366,
+            "j100": 18950,
+            "negative": 1,
+            "projections": 2535,
+            "waste": 145
+          },
+          "4": {
+            "demand": 83081,
+            "hits": 3133,
+            "j100": 20345,
+            "negative": 0,
+            "projections": 2219,
+            "waste": 136
+          },
+          "64": {
+            "demand": 83081,
+            "hits": 4853,
+            "j100": 10665,
+            "negative": 3,
+            "projections": 4363,
+            "waste": 234
+          },
+          "8": {
+            "demand": 83081,
+            "hits": 3151,
+            "j100": 20595,
+            "negative": 0,
+            "projections": 2274,
+            "waste": 127
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 83081,
+            "hits": 3151,
+            "j100": 20595,
+            "negative": 0,
+            "projections": 2274,
+            "waste": 127
+          },
+          "limited_pending100": -320,
+          "limited_resolved100": 0,
+          "mask_hits": 3150,
+          "mask_waste": 124,
+          "open_pending100": -320,
+          "open_resolved100": 0
+        },
+        "cost": 20,
+        "global_or_off": 0
+      },
+      {
+        "baseline": {
+          "demand": 83081,
+          "hits": 20634,
+          "j100": 822200,
+          "negative": 0,
+          "projections": 29952,
+          "waste": 2095
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 83081,
+            "hits": 20634,
+            "j100": 822200,
+            "negative": 0,
+            "projections": 29940,
+            "waste": 2095
+          },
+          "1": {
+            "demand": 83081,
+            "hits": 20634,
+            "j100": 822200,
+            "negative": 0,
+            "projections": 29940,
+            "waste": 2095
+          },
+          "16": {
+            "demand": 83081,
+            "hits": 20634,
+            "j100": 822200,
+            "negative": 0,
+            "projections": 29940,
+            "waste": 2095
+          },
+          "4": {
+            "demand": 83081,
+            "hits": 20634,
+            "j100": 822200,
+            "negative": 0,
+            "projections": 29940,
+            "waste": 2095
+          },
+          "64": {
+            "demand": 83081,
+            "hits": 20634,
+            "j100": 822200,
+            "negative": 0,
+            "projections": 29940,
+            "waste": 2095
+          },
+          "8": {
+            "demand": 83081,
+            "hits": 20634,
+            "j100": 822200,
+            "negative": 0,
+            "projections": 29940,
+            "waste": 2095
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 83081,
+            "hits": 20634,
+            "j100": 822200,
+            "negative": 0,
+            "projections": 29940,
+            "waste": 2095
+          },
+          "limited_pending100": -200,
+          "limited_resolved100": 0,
+          "mask_hits": 20634,
+          "mask_waste": 2095,
+          "open_pending100": -200,
+          "open_resolved100": 0
+        },
+        "cost": 0,
+        "global_or_off": 822250
+      },
+      {
+        "baseline": {
+          "demand": 83081,
+          "hits": 20580,
+          "j100": 793484,
+          "negative": 0,
+          "projections": 28416,
+          "waste": 2071
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 83081,
+            "hits": 20580,
+            "j100": 793496,
+            "negative": 0,
+            "projections": 28404,
+            "waste": 2071
+          },
+          "1": {
+            "demand": 83081,
+            "hits": 19054,
+            "j100": 739258,
+            "negative": 0,
+            "projections": 23742,
+            "waste": 1897
+          },
+          "16": {
+            "demand": 83081,
+            "hits": 20580,
+            "j100": 793496,
+            "negative": 0,
+            "projections": 28404,
+            "waste": 2071
+          },
+          "4": {
+            "demand": 83081,
+            "hits": 20542,
+            "j100": 792322,
+            "negative": 0,
+            "projections": 28178,
+            "waste": 2066
+          },
+          "64": {
+            "demand": 83081,
+            "hits": 20580,
+            "j100": 793496,
+            "negative": 0,
+            "projections": 28404,
+            "waste": 2071
+          },
+          "8": {
+            "demand": 83081,
+            "hits": 20576,
+            "j100": 793430,
+            "negative": 0,
+            "projections": 28370,
+            "waste": 2070
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 83081,
+            "hits": 20576,
+            "j100": 793430,
+            "negative": 0,
+            "projections": 28370,
+            "waste": 2070
+          },
+          "limited_pending100": -206,
+          "limited_resolved100": -8,
+          "mask_hits": 20576,
+          "mask_waste": 2070,
+          "open_pending100": -206,
+          "open_resolved100": -8
+        },
+        "cost": 1,
+        "global_or_off": 792298
+      },
+      {
+        "baseline": {
+          "demand": 83081,
+          "hits": 20580,
+          "j100": 765068,
+          "negative": 0,
+          "projections": 28416,
+          "waste": 2071
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 83081,
+            "hits": 20580,
+            "j100": 765092,
+            "negative": 0,
+            "projections": 28404,
+            "waste": 2071
+          },
+          "1": {
+            "demand": 83081,
+            "hits": 19054,
+            "j100": 715516,
+            "negative": 0,
+            "projections": 23742,
+            "waste": 1897
+          },
+          "16": {
+            "demand": 83081,
+            "hits": 20576,
+            "j100": 765162,
+            "negative": 0,
+            "projections": 28319,
+            "waste": 2070
+          },
+          "4": {
+            "demand": 83081,
+            "hits": 20523,
+            "j100": 763726,
+            "negative": 0,
+            "projections": 27912,
+            "waste": 2066
+          },
+          "64": {
+            "demand": 83081,
+            "hits": 20580,
+            "j100": 765092,
+            "negative": 0,
+            "projections": 28404,
+            "waste": 2071
+          },
+          "8": {
+            "demand": 83081,
+            "hits": 20567,
+            "j100": 765030,
+            "negative": 0,
+            "projections": 28210,
+            "waste": 2069
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 83081,
+            "hits": 20567,
+            "j100": 765030,
+            "negative": 0,
+            "projections": 28210,
+            "waste": 2069
+          },
+          "limited_pending100": -212,
+          "limited_resolved100": -16,
+          "mask_hits": 20567,
+          "mask_waste": 2069,
+          "open_pending100": -212,
+          "open_resolved100": -16
+        },
+        "cost": 2,
+        "global_or_off": 762346
+      },
+      {
+        "baseline": {
+          "demand": 83081,
+          "hits": 20580,
+          "j100": 679820,
+          "negative": 0,
+          "projections": 28416,
+          "waste": 2071
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 83081,
+            "hits": 20580,
+            "j100": 679880,
+            "negative": 0,
+            "projections": 28404,
+            "waste": 2071
+          },
+          "1": {
+            "demand": 83081,
+            "hits": 19014,
+            "j100": 645590,
+            "negative": 0,
+            "projections": 23182,
+            "waste": 1892
+          },
+          "16": {
+            "demand": 83081,
+            "hits": 20529,
+            "j100": 683215,
+            "negative": 0,
+            "projections": 27347,
+            "waste": 2065
+          },
+          "4": {
+            "demand": 83081,
+            "hits": 20272,
+            "j100": 680185,
+            "negative": 0,
+            "projections": 26083,
+            "waste": 2030
+          },
+          "64": {
+            "demand": 83081,
+            "hits": 20575,
+            "j100": 680330,
+            "negative": 0,
+            "projections": 28264,
+            "waste": 2071
+          },
+          "8": {
+            "demand": 83081,
+            "hits": 20468,
+            "j100": 683880,
+            "negative": 0,
+            "projections": 26884,
+            "waste": 2051
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 83081,
+            "hits": 20468,
+            "j100": 683880,
+            "negative": 0,
+            "projections": 26884,
+            "waste": 2051
+          },
+          "limited_pending100": -230,
+          "limited_resolved100": -40,
+          "mask_hits": 20467,
+          "mask_waste": 2049,
+          "open_pending100": -230,
+          "open_resolved100": -40
+        },
+        "cost": 5,
+        "global_or_off": 672490
+      },
+      {
+        "baseline": {
+          "demand": 83081,
+          "hits": 20376,
+          "j100": 544500,
+          "negative": 0,
+          "projections": 26880,
+          "waste": 2055
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 83081,
+            "hits": 20376,
+            "j100": 544500,
+            "negative": 0,
+            "projections": 26880,
+            "waste": 2055
+          },
+          "1": {
+            "demand": 83081,
+            "hits": 18267,
+            "j100": 531410,
+            "negative": 0,
+            "projections": 20264,
+            "waste": 1793
+          },
+          "16": {
+            "demand": 83081,
+            "hits": 20019,
+            "j100": 556290,
+            "negative": 0,
+            "projections": 24496,
+            "waste": 1997
+          },
+          "4": {
+            "demand": 83081,
+            "hits": 19444,
+            "j100": 552270,
+            "negative": 0,
+            "projections": 22693,
+            "waste": 1930
+          },
+          "64": {
+            "demand": 83081,
+            "hits": 20369,
+            "j100": 544800,
+            "negative": 0,
+            "projections": 26815,
+            "waste": 2055
+          },
+          "8": {
+            "demand": 83081,
+            "hits": 19789,
+            "j100": 556270,
+            "negative": 0,
+            "projections": 23678,
+            "waste": 1964
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 83081,
+            "hits": 19789,
+            "j100": 556270,
+            "negative": 0,
+            "projections": 23678,
+            "waste": 1964
+          },
+          "limited_pending100": -300,
+          "limited_resolved100": -120,
+          "mask_hits": 19786,
+          "mask_waste": 1960,
+          "open_pending100": -300,
+          "open_resolved100": -120
+        },
+        "cost": 10,
+        "global_or_off": 522730
+      },
+      {
+        "baseline": {
+          "demand": 83081,
+          "hits": 18153,
+          "j100": 323930,
+          "negative": 0,
+          "projections": 20736,
+          "waste": 1690
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 83081,
+            "hits": 18153,
+            "j100": 323930,
+            "negative": 0,
+            "projections": 20736,
+            "waste": 1690
+          },
+          "1": {
+            "demand": 83081,
+            "hits": 14314,
+            "j100": 327980,
+            "negative": 0,
+            "projections": 13016,
+            "waste": 1274
+          },
+          "16": {
+            "demand": 83081,
+            "hits": 16796,
+            "j100": 357800,
+            "negative": 0,
+            "projections": 16460,
+            "waste": 1528
+          },
+          "4": {
+            "demand": 83081,
+            "hits": 15712,
+            "j100": 355400,
+            "negative": 0,
+            "projections": 14595,
+            "waste": 1383
+          },
+          "64": {
+            "demand": 83081,
+            "hits": 18130,
+            "j100": 326840,
+            "negative": 0,
+            "projections": 20563,
+            "waste": 1684
+          },
+          "8": {
+            "demand": 83081,
+            "hits": 16248,
+            "j100": 357440,
+            "negative": 0,
+            "projections": 15378,
+            "waste": 1474
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 83081,
+            "hits": 16248,
+            "j100": 357440,
+            "negative": 0,
+            "projections": 15378,
+            "waste": 1474
+          },
+          "limited_pending100": -340,
+          "limited_resolved100": -20,
+          "mask_hits": 16240,
+          "mask_waste": 1466,
+          "open_pending100": -340,
+          "open_resolved100": -20
+        },
+        "cost": 20,
+        "global_or_off": 223210
+      }
+    ],
+    "wiki:mass_guard": [
+      {
+        "baseline": {
+          "demand": 63261,
+          "hits": 13828,
+          "j100": 244400,
+          "negative": 0,
+          "projections": 29952,
+          "waste": 1013
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 63261,
+            "hits": 13828,
+            "j100": 244400,
+            "negative": 0,
+            "projections": 29925,
+            "waste": 1013
+          },
+          "1": {
+            "demand": 63261,
+            "hits": 13828,
+            "j100": 244400,
+            "negative": 0,
+            "projections": 29925,
+            "waste": 1013
+          },
+          "16": {
+            "demand": 63261,
+            "hits": 13828,
+            "j100": 244400,
+            "negative": 0,
+            "projections": 29925,
+            "waste": 1013
+          },
+          "4": {
+            "demand": 63261,
+            "hits": 13828,
+            "j100": 244400,
+            "negative": 0,
+            "projections": 29925,
+            "waste": 1013
+          },
+          "64": {
+            "demand": 63261,
+            "hits": 13828,
+            "j100": 244400,
+            "negative": 0,
+            "projections": 29925,
+            "waste": 1013
+          },
+          "8": {
+            "demand": 63261,
+            "hits": 13828,
+            "j100": 244400,
+            "negative": 0,
+            "projections": 29925,
+            "waste": 1013
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 63261,
+            "hits": 13828,
+            "j100": 244400,
+            "negative": 0,
+            "projections": 29925,
+            "waste": 1013
+          },
+          "limited_pending100": -275,
+          "limited_resolved100": -100,
+          "mask_hits": 13828,
+          "mask_waste": 1013,
+          "open_pending100": -275,
+          "open_resolved100": -100
+        },
+        "cost": 0,
+        "global_or_off": 242400
+      },
+      {
+        "baseline": {
+          "demand": 63261,
+          "hits": 13819,
+          "j100": 217059,
+          "negative": 0,
+          "projections": 28416,
+          "waste": 1000
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 63261,
+            "hits": 13819,
+            "j100": 217086,
+            "negative": 0,
+            "projections": 28389,
+            "waste": 1000
+          },
+          "1": {
+            "demand": 63261,
+            "hits": 12447,
+            "j100": 200374,
+            "negative": 0,
+            "projections": 21901,
+            "waste": 889
+          },
+          "16": {
+            "demand": 63261,
+            "hits": 13805,
+            "j100": 217411,
+            "negative": 0,
+            "projections": 27814,
+            "waste": 999
+          },
+          "4": {
+            "demand": 63261,
+            "hits": 13712,
+            "j100": 216905,
+            "negative": 0,
+            "projections": 26895,
+            "waste": 990
+          },
+          "64": {
+            "demand": 63261,
+            "hits": 13817,
+            "j100": 217071,
+            "negative": 0,
+            "projections": 28354,
+            "waste": 1000
+          },
+          "8": {
+            "demand": 63261,
+            "hits": 13782,
+            "j100": 217232,
+            "negative": 0,
+            "projections": 27518,
+            "waste": 998
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 63261,
+            "hits": 13782,
+            "j100": 217232,
+            "negative": 0,
+            "projections": 27518,
+            "waste": 998
+          },
+          "limited_pending100": -289,
+          "limited_resolved100": -105,
+          "mask_hits": 13781,
+          "mask_waste": 998,
+          "open_pending100": -289,
+          "open_resolved100": -105
+        },
+        "cost": 1,
+        "global_or_off": 212448
+      },
+      {
+        "baseline": {
+          "demand": 63261,
+          "hits": 13793,
+          "j100": 189729,
+          "negative": 0,
+          "projections": 27648,
+          "waste": 998
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 63261,
+            "hits": 13793,
+            "j100": 189759,
+            "negative": 0,
+            "projections": 27633,
+            "waste": 998
+          },
+          "1": {
+            "demand": 63261,
+            "hits": 12413,
+            "j100": 179147,
+            "negative": 0,
+            "projections": 21439,
+            "waste": 883
+          },
+          "16": {
+            "demand": 63261,
+            "hits": 13713,
+            "j100": 190765,
+            "negative": 0,
+            "projections": 26380,
+            "waste": 993
+          },
+          "4": {
+            "demand": 63261,
+            "hits": 13490,
+            "j100": 189884,
+            "negative": 0,
+            "projections": 24983,
+            "waste": 974
+          },
+          "64": {
+            "demand": 63261,
+            "hits": 13789,
+            "j100": 189813,
+            "negative": 0,
+            "projections": 27556,
+            "waste": 998
+          },
+          "8": {
+            "demand": 63261,
+            "hits": 13632,
+            "j100": 190690,
+            "negative": 0,
+            "projections": 25705,
+            "waste": 987
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 63261,
+            "hits": 13632,
+            "j100": 190690,
+            "negative": 0,
+            "projections": 25705,
+            "waste": 987
+          },
+          "limited_pending100": -303,
+          "limited_resolved100": -110,
+          "mask_hits": 13632,
+          "mask_waste": 985,
+          "open_pending100": -303,
+          "open_resolved100": -110
+        },
+        "cost": 2,
+        "global_or_off": 182496
+      },
+      {
+        "baseline": {
+          "demand": 63261,
+          "hits": 13037,
+          "j100": 117525,
+          "negative": 0,
+          "projections": 23040,
+          "waste": 932
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 63261,
+            "hits": 13037,
+            "j100": 117525,
+            "negative": 0,
+            "projections": 23040,
+            "waste": 932
+          },
+          "1": {
+            "demand": 63261,
+            "hits": 11028,
+            "j100": 122890,
+            "negative": 0,
+            "projections": 15522,
+            "waste": 752
+          },
+          "16": {
+            "demand": 63261,
+            "hits": 12574,
+            "j100": 128125,
+            "negative": 0,
+            "projections": 19685,
+            "waste": 878
+          },
+          "4": {
+            "demand": 63261,
+            "hits": 11965,
+            "j100": 127020,
+            "negative": 0,
+            "projections": 17761,
+            "waste": 833
+          },
+          "64": {
+            "demand": 63261,
+            "hits": 12965,
+            "j100": 118690,
+            "negative": 0,
+            "projections": 22527,
+            "waste": 928
+          },
+          "8": {
+            "demand": 63261,
+            "hits": 12272,
+            "j100": 127340,
+            "negative": 0,
+            "projections": 18732,
+            "waste": 858
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 63261,
+            "hits": 12272,
+            "j100": 127340,
+            "negative": 0,
+            "projections": 18732,
+            "waste": 858
+          },
+          "limited_pending100": -380,
+          "limited_resolved100": -180,
+          "mask_hits": 12264,
+          "mask_waste": 855,
+          "open_pending100": -380,
+          "open_resolved100": -180
+        },
+        "cost": 5,
+        "global_or_off": 92640
+      },
+      {
+        "baseline": {
+          "demand": 63261,
+          "hits": 9786,
+          "j100": 45410,
+          "negative": 1,
+          "projections": 13824,
+          "waste": 610
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 63261,
+            "hits": 9786,
+            "j100": 45410,
+            "negative": 1,
+            "projections": 13824,
+            "waste": 610
+          },
+          "1": {
+            "demand": 63261,
+            "hits": 7264,
+            "j100": 58250,
+            "negative": 0,
+            "projections": 8025,
+            "waste": 431
+          },
+          "16": {
+            "demand": 63261,
+            "hits": 8667,
+            "j100": 61985,
+            "negative": 0,
+            "projections": 10289,
+            "waste": 518
+          },
+          "4": {
+            "demand": 63261,
+            "hits": 7872,
+            "j100": 65070,
+            "negative": 0,
+            "projections": 8723,
+            "waste": 445
+          },
+          "64": {
+            "demand": 63261,
+            "hits": 9635,
+            "j100": 49985,
+            "negative": 0,
+            "projections": 13139,
+            "waste": 595
+          },
+          "8": {
+            "demand": 63261,
+            "hits": 8288,
+            "j100": 65760,
+            "negative": 0,
+            "projections": 9424,
+            "waste": 472
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 63261,
+            "hits": 8288,
+            "j100": 65760,
+            "negative": 0,
+            "projections": 9424,
+            "waste": 472
+          },
+          "limited_pending100": -455,
+          "limited_resolved100": -145,
+          "mask_hits": 8281,
+          "mask_waste": 470,
+          "open_pending100": -455,
+          "open_resolved100": -145
+        },
+        "cost": 10,
+        "global_or_off": 0
+      },
+      {
+        "baseline": {
+          "demand": 63261,
+          "hits": 1582,
+          "j100": 1130,
+          "negative": 6,
+          "projections": 1536,
+          "waste": 77
+        },
+        "benefit": 25,
+        "by_window": {
+          "0": {
+            "demand": 63261,
+            "hits": 1582,
+            "j100": 1130,
+            "negative": 6,
+            "projections": 1536,
+            "waste": 77
+          },
+          "1": {
+            "demand": 63261,
+            "hits": 780,
+            "j100": 3560,
+            "negative": 1,
+            "projections": 607,
+            "waste": 38
+          },
+          "16": {
+            "demand": 63261,
+            "hits": 1001,
+            "j100": 5705,
+            "negative": 0,
+            "projections": 766,
+            "waste": 40
+          },
+          "4": {
+            "demand": 63261,
+            "hits": 890,
+            "j100": 4870,
+            "negative": 0,
+            "projections": 684,
+            "waste": 37
+          },
+          "64": {
+            "demand": 63261,
+            "hits": 1416,
+            "j100": 3140,
+            "negative": 3,
+            "projections": 1288,
+            "waste": 65
+          },
+          "8": {
+            "demand": 63261,
+            "hits": 928,
+            "j100": 5620,
+            "negative": 0,
+            "projections": 684,
+            "waste": 39
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 63261,
+            "hits": 928,
+            "j100": 5620,
+            "negative": 0,
+            "projections": 684,
+            "waste": 39
+          },
+          "limited_pending100": -335,
+          "limited_resolved100": -15,
+          "mask_hits": 927,
+          "mask_waste": 39,
+          "open_pending100": -335,
+          "open_resolved100": -15
+        },
+        "cost": 20,
+        "global_or_off": 0
+      },
+      {
+        "baseline": {
+          "demand": 63261,
+          "hits": 16910,
+          "j100": 638800,
+          "negative": 0,
+          "projections": 29952,
+          "waste": 2067
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 63261,
+            "hits": 16910,
+            "j100": 638800,
+            "negative": 0,
+            "projections": 29917,
+            "waste": 2067
+          },
+          "1": {
+            "demand": 63261,
+            "hits": 16910,
+            "j100": 638800,
+            "negative": 0,
+            "projections": 29917,
+            "waste": 2067
+          },
+          "16": {
+            "demand": 63261,
+            "hits": 16910,
+            "j100": 638800,
+            "negative": 0,
+            "projections": 29917,
+            "waste": 2067
+          },
+          "4": {
+            "demand": 63261,
+            "hits": 16910,
+            "j100": 638800,
+            "negative": 0,
+            "projections": 29917,
+            "waste": 2067
+          },
+          "64": {
+            "demand": 63261,
+            "hits": 16910,
+            "j100": 638800,
+            "negative": 0,
+            "projections": 29917,
+            "waste": 2067
+          },
+          "8": {
+            "demand": 63261,
+            "hits": 16910,
+            "j100": 638800,
+            "negative": 0,
+            "projections": 29917,
+            "waste": 2067
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 63261,
+            "hits": 16910,
+            "j100": 638800,
+            "negative": 0,
+            "projections": 29917,
+            "waste": 2067
+          },
+          "limited_pending100": -350,
+          "limited_resolved100": -250,
+          "mask_hits": 16910,
+          "mask_waste": 2067,
+          "open_pending100": -350,
+          "open_resolved100": -250
+        },
+        "cost": 0,
+        "global_or_off": 634550
+      },
+      {
+        "baseline": {
+          "demand": 63261,
+          "hits": 16910,
+          "j100": 610116,
+          "negative": 0,
+          "projections": 29184,
+          "waste": 2062
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 63261,
+            "hits": 16910,
+            "j100": 610150,
+            "negative": 0,
+            "projections": 29150,
+            "waste": 2062
+          },
+          "1": {
+            "demand": 63261,
+            "hits": 15157,
+            "j100": 554927,
+            "negative": 0,
+            "projections": 22623,
+            "waste": 1803
+          },
+          "16": {
+            "demand": 63261,
+            "hits": 16904,
+            "j100": 610657,
+            "negative": 0,
+            "projections": 28843,
+            "waste": 2057
+          },
+          "4": {
+            "demand": 63261,
+            "hits": 16848,
+            "j100": 609908,
+            "negative": 0,
+            "projections": 28192,
+            "waste": 2043
+          },
+          "64": {
+            "demand": 63261,
+            "hits": 16907,
+            "j100": 610009,
+            "negative": 0,
+            "projections": 29141,
+            "waste": 2062
+          },
+          "8": {
+            "demand": 63261,
+            "hits": 16893,
+            "j100": 610703,
+            "negative": 0,
+            "projections": 28647,
+            "waste": 2053
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 63261,
+            "hits": 16893,
+            "j100": 610703,
+            "negative": 0,
+            "projections": 28647,
+            "waste": 2053
+          },
+          "limited_pending100": -357,
+          "limited_resolved100": -256,
+          "mask_hits": 16893,
+          "mask_waste": 2053,
+          "open_pending100": -357,
+          "open_resolved100": -256
+        },
+        "cost": 1,
+        "global_or_off": 604598
+      },
+      {
+        "baseline": {
+          "demand": 63261,
+          "hits": 16892,
+          "j100": 582668,
+          "negative": 0,
+          "projections": 28416,
+          "waste": 2051
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 63261,
+            "hits": 16892,
+            "j100": 582734,
+            "negative": 0,
+            "projections": 28383,
+            "waste": 2051
+          },
+          "1": {
+            "demand": 63261,
+            "hits": 15133,
+            "j100": 533160,
+            "negative": 0,
+            "projections": 21895,
+            "waste": 1797
+          },
+          "16": {
+            "demand": 63261,
+            "hits": 16876,
+            "j100": 583044,
+            "negative": 0,
+            "projections": 27878,
+            "waste": 2050
+          },
+          "4": {
+            "demand": 63261,
+            "hits": 16794,
+            "j100": 582108,
+            "negative": 0,
+            "projections": 27096,
+            "waste": 2034
+          },
+          "64": {
+            "demand": 63261,
+            "hits": 16889,
+            "j100": 582654,
+            "negative": 0,
+            "projections": 28348,
+            "waste": 2051
+          },
+          "8": {
+            "demand": 63261,
+            "hits": 16853,
+            "j100": 582648,
+            "negative": 0,
+            "projections": 27601,
+            "waste": 2048
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 63261,
+            "hits": 16853,
+            "j100": 582648,
+            "negative": 0,
+            "projections": 27601,
+            "waste": 2048
+          },
+          "limited_pending100": -364,
+          "limited_resolved100": -262,
+          "mask_hits": 16852,
+          "mask_waste": 2048,
+          "open_pending100": -364,
+          "open_resolved100": -262
+        },
+        "cost": 2,
+        "global_or_off": 574646
+      },
+      {
+        "baseline": {
+          "demand": 63261,
+          "hits": 16796,
+          "j100": 500800,
+          "negative": 0,
+          "projections": 26880,
+          "waste": 2046
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 63261,
+            "hits": 16796,
+            "j100": 500905,
+            "negative": 0,
+            "projections": 26859,
+            "waste": 2046
+          },
+          "1": {
+            "demand": 63261,
+            "hits": 15044,
+            "j100": 468220,
+            "negative": 0,
+            "projections": 21036,
+            "waste": 1788
+          },
+          "16": {
+            "demand": 63261,
+            "hits": 16702,
+            "j100": 502970,
+            "negative": 0,
+            "projections": 25826,
+            "waste": 2030
+          },
+          "4": {
+            "demand": 63261,
+            "hits": 16350,
+            "j100": 497950,
+            "negative": 0,
+            "projections": 24270,
+            "waste": 1982
+          },
+          "64": {
+            "demand": 63261,
+            "hits": 16792,
+            "j100": 500900,
+            "negative": 0,
+            "projections": 26820,
+            "waste": 2046
+          },
+          "8": {
+            "demand": 63261,
+            "hits": 16589,
+            "j100": 502300,
+            "negative": 0,
+            "projections": 25210,
+            "waste": 2011
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 63261,
+            "hits": 16589,
+            "j100": 502300,
+            "negative": 0,
+            "projections": 25210,
+            "waste": 2011
+          },
+          "limited_pending100": -380,
+          "limited_resolved100": -275,
+          "mask_hits": 16589,
+          "mask_waste": 2008,
+          "open_pending100": -380,
+          "open_resolved100": -275
+        },
+        "cost": 5,
+        "global_or_off": 484790
+      },
+      {
+        "baseline": {
+          "demand": 63261,
+          "hits": 16308,
+          "j100": 370740,
+          "negative": 0,
+          "projections": 24576,
+          "waste": 1989
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 63261,
+            "hits": 16308,
+            "j100": 370810,
+            "negative": 0,
+            "projections": 24569,
+            "waste": 1989
+          },
+          "1": {
+            "demand": 63261,
+            "hits": 14117,
+            "j100": 364240,
+            "negative": 0,
+            "projections": 17601,
+            "waste": 1656
+          },
+          "16": {
+            "demand": 63261,
+            "hits": 15829,
+            "j100": 384840,
+            "negative": 0,
+            "projections": 21721,
+            "waste": 1894
+          },
+          "4": {
+            "demand": 63261,
+            "hits": 15204,
+            "j100": 382060,
+            "negative": 0,
+            "projections": 19814,
+            "waste": 1800
+          },
+          "64": {
+            "demand": 63261,
+            "hits": 16288,
+            "j100": 371410,
+            "negative": 0,
+            "projections": 24469,
+            "waste": 1983
+          },
+          "8": {
+            "demand": 63261,
+            "hits": 15564,
+            "j100": 384370,
+            "negative": 0,
+            "projections": 20893,
+            "waste": 1849
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 63261,
+            "hits": 15564,
+            "j100": 384370,
+            "negative": 0,
+            "projections": 20893,
+            "waste": 1849
+          },
+          "limited_pending100": -420,
+          "limited_resolved100": -300,
+          "mask_hits": 15562,
+          "mask_waste": 1846,
+          "open_pending100": -420,
+          "open_resolved100": -300
+        },
+        "cost": 10,
+        "global_or_off": 335030
+      },
+      {
+        "baseline": {
+          "demand": 63261,
+          "hits": 13419,
+          "j100": 181730,
+          "negative": 0,
+          "projections": 16896,
+          "waste": 1513
+        },
+        "benefit": 50,
+        "by_window": {
+          "0": {
+            "demand": 63261,
+            "hits": 13419,
+            "j100": 181730,
+            "negative": 0,
+            "projections": 16896,
+            "waste": 1513
+          },
+          "1": {
+            "demand": 63261,
+            "hits": 10124,
+            "j100": 196620,
+            "negative": 0,
+            "projections": 10129,
+            "waste": 1070
+          },
+          "16": {
+            "demand": 63261,
+            "hits": 12231,
+            "j100": 211510,
+            "negative": 0,
+            "projections": 13322,
+            "waste": 1336
+          },
+          "4": {
+            "demand": 63261,
+            "hits": 11273,
+            "j100": 213770,
+            "negative": 0,
+            "projections": 11584,
+            "waste": 1182
+          },
+          "64": {
+            "demand": 63261,
+            "hits": 13343,
+            "j100": 186070,
+            "negative": 0,
+            "projections": 16599,
+            "waste": 1491
+          },
+          "8": {
+            "demand": 63261,
+            "hits": 11751,
+            "j100": 215170,
+            "negative": 0,
+            "projections": 12319,
+            "waste": 1260
+          }
+        },
+        "controls": {
+          "limited": {
+            "demand": 63261,
+            "hits": 11751,
+            "j100": 215170,
+            "negative": 0,
+            "projections": 12319,
+            "waste": 1260
+          },
+          "limited_pending100": -360,
+          "limited_resolved100": -40,
+          "mask_hits": 11747,
+          "mask_waste": 1255,
+          "open_pending100": -360,
+          "open_resolved100": -40
+        },
+        "cost": 20,
+        "global_or_off": 35510
+      }
+    ]
+  },
+  "schema": "luckyroute.staging_admission.replay.v1",
+  "scope": "CPU replay on previously inspected forecasts with hypothetical prices.",
+  "windows": [
+    0,
+    1,
+    4,
+    8,
+    16,
+    64
+  ]
+}

@@ -13,6 +13,8 @@ from typing import Tuple
 
 import mlx.core as mx
 
+from ._dynamic_metal import _UNION_COMMIT, _UNION_INIT, _UNION_STAGE2, _validate_metal_shape
+
 _BATCH_UNION_SRC = r"""
     constexpr int PER = (NE + 31) / 32;
     const uint lane = thread_index_in_simdgroup;
@@ -20,15 +22,9 @@ _BATCH_UNION_SRC = r"""
     const uint tid = thread_index_in_threadgroup;
     const uint nthreads = threads_per_threadgroup.x;
 
-    threadgroup atomic_uint first_pos[NE];
-    threadgroup uint has_cold;
-    for (uint e = tid; e < uint(NE); e += nthreads) {
-        atomic_store_explicit(&first_pos[e], 0xFFFFFFFFu, memory_order_relaxed);
-    }
-    if (tid == 0) has_cold = 0u;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
+""" + _UNION_INIT + r"""
 
-    const device float* sc = scores + b * NE;
+    const auto sc = scores + b * NE;
     const float ps = pos_scale[b];
 
     float base_v[PER];
@@ -74,44 +70,22 @@ _BATCH_UNION_SRC = r"""
             }
         }
         chosen[k] = bi;
-        if (lane == 0 && bi < NE) {
-            atomic_fetch_min_explicit(&first_pos[bi], b, memory_order_relaxed);
-            if (slot_table[bi] < 0) has_cold = 1u;
-        }
+""" + _UNION_COMMIT + r"""
         #pragma clang loop unroll(full)
         for (int i = 0; i < PER; ++i) {
             if (int(lane) + 32 * i == bi) taken[i] = true;
         }
     }
 
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-
-    // Fast exit: if NO token in the batch picked a cold expert (90%+ of layers under HotRoute!),
-    // Stage 2 is mathematically identical to Stage 1 -> skip Stage 2 completely!
-    if (has_cold != 0u) {
-        float pen2[PER];
-        #pragma clang loop unroll(full)
-        for (int i = 0; i < PER; ++i) {
-            const uint e = lane + 32u * uint(i);
-            if (e < uint(NE)) {
-                const uint fp = atomic_load_explicit(&first_pos[e], memory_order_relaxed);
-                const bool is_free = (slot_table[e] >= 0) || ((CAUSAL_UNION != 0) ? (fp <= b) : (fp != 0xFFFFFFFFu));
-                pen2[i] = is_free ? 0.0f : pen1[i];
-            } else {
-                pen2[i] = 0.0f;
-            }
-            taken[i] = false;
-        }
-
+""" + _UNION_STAGE2 + r"""
         for (int k = 0; k < TOPK; ++k) {
-            const float rs = rank_scale[k];
             float best = -INFINITY;
             int bi = 0x7FFFFFFF;
             #pragma clang loop unroll(full)
             for (int i = 0; i < PER; ++i) {
                 const int e = int(lane) + 32 * i;
                 if (e < NE && !taken[i]) {
-                    const float val = base_v[i] - rs * pen2[i];
+                    const float val = base_v[i];
                     if (val > best || (val == best && e < bi)) {
                         best = val;
                         bi = e;
@@ -178,14 +152,19 @@ def route_batch_union_metal(
     ne: int,
     topk: int,
     causal_batch_union: bool = False,
+    batch_union: bool = True,
 ) -> Tuple[mx.array, mx.array]:
     """Launch fused 1-TG Metal kernel for NB <= 16 speculative verify tokens."""
-    if nb > 16:
-        raise ValueError(f"hotroute_spec_batch_union requires nb <= 16, got {nb}")
+    _validate_metal_shape(nb, ne, topk)
     k = _batch_union_metal_kernel()
     return k(
         inputs=[scores_flat, bias, cold_pen, slot_table, pos_scale, rank_scale, route_scale_arr],
-        template=[("NE", ne), ("TOPK", topk), ("CAUSAL_UNION", 1 if causal_batch_union else 0)],
+        template=[
+            ("NE", ne),
+            ("TOPK", topk),
+            ("BATCH_UNION", int(batch_union and (nb > 1 or causal_batch_union))),
+            ("CAUSAL_UNION", int(causal_batch_union)),
+        ],
         grid=(nb * 32, 1, 1),
         threadgroup=(nb * 32, 1, 1),
         output_shapes=[(nb, topk), (nb, topk)],
@@ -200,15 +179,9 @@ _SOFTMAX_BATCH_UNION_SRC = r"""
     const uint tid = thread_index_in_threadgroup;
     const uint nthreads = threads_per_threadgroup.x;
 
-    threadgroup atomic_uint first_pos[NE];
-    threadgroup uint has_cold;
-    for (uint e = tid; e < uint(NE); e += nthreads) {
-        atomic_store_explicit(&first_pos[e], 0xFFFFFFFFu, memory_order_relaxed);
-    }
-    if (tid == 0) has_cold = 0u;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
+""" + _UNION_INIT + r"""
 
-    const device float* lg = logits + b * NE;
+    const auto lg = logits + b * NE;
     const float ps = pos_scale[b];
 
     float lval[PER];
@@ -283,65 +256,44 @@ _SOFTMAX_BATCH_UNION_SRC = r"""
         }
         chosen[k] = bi;
         chosen_p[k] = bp;
-        if (lane == 0 && bi < NE) {
-            atomic_fetch_min_explicit(&first_pos[bi], b, memory_order_relaxed);
-            if (slot_table[bi] < 0) has_cold = 1u;
-        }
+""" + _UNION_COMMIT + r"""
         #pragma clang loop unroll(full)
         for (int i = 0; i < PER; ++i) {
             if (int(lane) + 32 * i == bi) taken[i] = true;
         }
     }
 
-    if (BATCH_UNION != 0) {
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-        if (has_cold != 0u) {
-            float pen2[PER];
+""" + _UNION_STAGE2 + r"""        for (int k = 0; k < TOPK; ++k) {
+            float best = -INFINITY;
+            int bi = 0x7FFFFFFF;
+            float bp = 0.0f;
             #pragma clang loop unroll(full)
             for (int i = 0; i < PER; ++i) {
-                const uint e = lane + 32u * uint(i);
-                if (e < uint(NE)) {
-                    const uint fp = atomic_load_explicit(&first_pos[e], memory_order_relaxed);
-                    const bool is_free = (slot_table[e] >= 0) || ((CAUSAL_UNION != 0) ? (fp <= b) : (fp != 0xFFFFFFFFu));
-                    pen2[i] = is_free ? 0.0f : pen1[i];
-                } else {
-                    pen2[i] = 0.0f;
+                const int e = int(lane) + 32 * i;
+                if (e < NE && !taken[i]) {
+                    const float val = lval[i];
+                    if (val > best || (val == best && e < bi)) {
+                        best = val;
+                        bi = e;
+                        bp = pval[i];
+                    }
                 }
-                taken[i] = false;
             }
-            for (int k = 0; k < TOPK; ++k) {
-                const float rs = rank_scale[k];
-                float best = -INFINITY;
-                int bi = 0x7FFFFFFF;
-                float bp = 0.0f;
-                #pragma clang loop unroll(full)
-                for (int i = 0; i < PER; ++i) {
-                    const int e = int(lane) + 32 * i;
-                    if (e < NE && !taken[i]) {
-                        const float val = lval[i] - rs * pen2[i];
-                        if (val > best || (val == best && e < bi)) {
-                            best = val;
-                            bi = e;
-                            bp = pval[i];
-                        }
-                    }
+            for (uint off = 16; off > 0; off >>= 1) {
+                const float ov = simd_shuffle_xor(best, off);
+                const int oi = simd_shuffle_xor(bi, off);
+                const float op = simd_shuffle_xor(bp, off);
+                if (ov > best || (ov == best && oi < bi)) {
+                    best = ov;
+                    bi = oi;
+                    bp = op;
                 }
-                for (uint off = 16; off > 0; off >>= 1) {
-                    const float ov = simd_shuffle_xor(best, off);
-                    const int oi = simd_shuffle_xor(bi, off);
-                    const float op = simd_shuffle_xor(bp, off);
-                    if (ov > best || (ov == best && oi < bi)) {
-                        best = ov;
-                        bi = oi;
-                        bp = op;
-                    }
-                }
-                chosen[k] = bi;
-                chosen_p[k] = bp;
-                #pragma clang loop unroll(full)
-                for (int i = 0; i < PER; ++i) {
-                    if (int(lane) + 32 * i == bi) taken[i] = true;
-                }
+            }
+            chosen[k] = bi;
+            chosen_p[k] = bp;
+            #pragma clang loop unroll(full)
+            for (int i = 0; i < PER; ++i) {
+                if (int(lane) + 32 * i == bi) taken[i] = true;
             }
         }
     }
@@ -392,17 +344,16 @@ def route_softmax_batch_union_metal(
     causal_batch_union: bool = False,
 ) -> Tuple[mx.array, mx.array]:
     """Launch fused 1-TG Metal kernel for softmax logit-space routing (NB <= 16)."""
-    if nb > 16:
-        raise ValueError(f"hotroute_softmax_spec_batch_union requires nb <= 16, got {nb}")
+    _validate_metal_shape(nb, ne, topk)
     k = _softmax_batch_union_metal_kernel()
     return k(
         inputs=[logits_flat, cold_pen, slot_table, pos_scale, rank_scale],
         template=[
             ("NE", ne),
             ("TOPK", topk),
-            ("BATCH_UNION", 1 if (batch_union and nb > 1) else 0),
+            ("BATCH_UNION", int(batch_union and (nb > 1 or causal_batch_union))),
+            ("CAUSAL_UNION", int(causal_batch_union)),
             ("NORM_TOPK", 1 if norm_topk_prob else 0),
-            ("CAUSAL_UNION", 1 if causal_batch_union else 0),
         ],
         grid=(nb * 32, 1, 1),
         threadgroup=(nb * 32, 1, 1),
@@ -418,15 +369,9 @@ _ELASTIC_BATCH_UNION_SRC = r"""
     const uint tid = thread_index_in_threadgroup;
     const uint nthreads = threads_per_threadgroup.x;
 
-    threadgroup uint picked[NE];
-    threadgroup uint has_cold;
-    for (uint e = tid; e < uint(NE); e += nthreads) {
-        picked[e] = 0u;
-    }
-    if (tid == 0) has_cold = 0u;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
+""" + _UNION_INIT + r"""
 
-    const device float* sc = scores + b * NE;
+    const auto sc = scores + b * NE;
     const float ps = pos_scale[b];
     const int k_min = int(k_min_per_token[b]);
     const float lam_ssd = elastic_params[0];
@@ -440,7 +385,6 @@ _ELASTIC_BATCH_UNION_SRC = r"""
     float base_v[PER];
     float raw_sc[PER];
     float pen1[PER];
-    bool is_res[PER];
     bool taken[PER];
     float exact_sum = 0.0f;
 
@@ -452,19 +396,18 @@ _ELASTIC_BATCH_UNION_SRC = r"""
             raw_sc[i] = s_val;
             base_v[i] = s_val + bias[e];
             const bool res = (slot_table[e] >= 0);
-            is_res[i] = res;
             pen1[i] = res ? 0.0f : (cold_pen[e] * ps);
         } else {
             raw_sc[i] = 0.0f;
             base_v[i] = -INFINITY;
             pen1[i] = 0.0f;
-            is_res[i] = false;
         }
         taken[i] = false;
     }
 
     int chosen[TOPK];
     float chosen_sc[TOPK];
+    // SIMD winners are already broadcast to each lane. Sum each winner once.
     float sum_local = 0.0f;
 
     // Stage 1: Exact-order Top-K selection with cold-penalty bias & Rank-0 protection
@@ -498,36 +441,16 @@ _ELASTIC_BATCH_UNION_SRC = r"""
         chosen[k] = bi;
         chosen_sc[k] = (bi < NE) ? bsc : 0.0f;
         sum_local += (bi < NE) ? bsc : 0.0f;
-        if (lane == 0 && bi < NE) {
-            picked[bi] = 1u;
-            if (!is_res[0] && slot_table[bi] < 0) has_cold = 1u;
-        }
+""" + _UNION_COMMIT + r"""
         #pragma clang loop unroll(full)
         for (int i = 0; i < PER; ++i) {
             if (int(lane) + 32 * i == bi) taken[i] = true;
         }
     }
-    exact_sum = simd_sum(sum_local) + 1e-20f;
+    exact_sum = sum_local + 1e-20f;
 
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-
-    // Stage 2: Batch-Union Free-Ride recovery when another token in batch committed cold/tail experts
-    if (BATCH_UNION != 0 && has_cold != 0u) {
-        float pen2[PER];
-        #pragma clang loop unroll(full)
-        for (int i = 0; i < PER; ++i) {
-            const uint e = lane + 32u * uint(i);
-            if (e < uint(NE)) {
-                const bool is_free = is_res[i] || (picked[e] != 0u);
-                pen2[i] = is_free ? 0.0f : pen1[i];
-            } else {
-                pen2[i] = 0.0f;
-            }
-            taken[i] = false;
-        }
-        sum_local = 0.0f;
+""" + _UNION_STAGE2 + r"""        sum_local = 0.0f;
         for (int k = 0; k < TOPK; ++k) {
-            const float rs = (k == 0 && r0_prot > 0.5f) ? 0.0f : rank_scale[k];
             float best = -INFINITY;
             int bi = 0x7FFFFFFF;
             float bsc = 0.0f;
@@ -535,7 +458,7 @@ _ELASTIC_BATCH_UNION_SRC = r"""
             for (int i = 0; i < PER; ++i) {
                 const int e = int(lane) + 32 * i;
                 if (e < NE && !taken[i]) {
-                    const float val = base_v[i] - rs * pen2[i];
+                    const float val = base_v[i];
                     if (val > best || (val == best && e < bi)) {
                         best = val;
                         bi = e;
@@ -561,7 +484,7 @@ _ELASTIC_BATCH_UNION_SRC = r"""
                 if (int(lane) + 32 * i == bi) taken[i] = true;
             }
         }
-        exact_sum = simd_sum(sum_local) + 1e-20f;
+        exact_sum = sum_local + 1e-20f;
     }
 
     // 3-Action Elastic-K tail pruning (KEEP/FETCH vs SUBSTITUTE vs DROP) with Rank-0 protection
@@ -584,7 +507,7 @@ _ELASTIC_BATCH_UNION_SRC = r"""
             const bool can_drop = (k >= k_min) && (w_norm <= max_drop_w) && (drop_scale > 0.0f);
             const bool cold_miss = (eid < NE) && (slot_table[eid] < 0);
             const float drop_cost = sens_gate * metal::pow(metal::max(drop_scale * w_norm, 1e-9f), kl_pow);
-            const float keep_cost = (lam_ram + (cold_miss ? lam_ssd : 0.0f)) * (picked[eid] > 1u ? 0.0f : 1.0f);
+            const float keep_cost = lam_ram + (cold_miss ? lam_ssd : 0.0f);
 
             if (can_drop && drop_cost < keep_cost && (lam_ssd > 0.0f || lam_ram > 0.0f)) {
                 // Action 2 (DROP): point to Rank-0 active expert and mask weight to 0.0
@@ -643,10 +566,10 @@ def route_elastic_batch_union_metal(
     ne: int,
     topk: int,
     batch_union: bool = True,
+    causal_batch_union: bool = False,
 ) -> Tuple[mx.array, mx.array, mx.array]:
     """Launch fused 1-TG 3-Action Elastic-K Metal kernel (NB <= 16)."""
-    if nb > 16:
-        raise ValueError(f"hotroute_elastic_batch_union requires nb <= 16, got {nb}")
+    _validate_metal_shape(nb, ne, topk)
     k = _elastic_batch_union_metal_kernel()
     return k(
         inputs=[
@@ -663,7 +586,8 @@ def route_elastic_batch_union_metal(
         template=[
             ("NE", ne),
             ("TOPK", topk),
-            ("BATCH_UNION", 1 if (batch_union and nb > 1) else 0),
+            ("BATCH_UNION", int(batch_union and (nb > 1 or causal_batch_union))),
+            ("CAUSAL_UNION", int(causal_batch_union)),
         ],
         grid=(nb * 32, 1, 1),
         threadgroup=(nb * 32, 1, 1),

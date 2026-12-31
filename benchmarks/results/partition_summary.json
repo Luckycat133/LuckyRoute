@@ -1,0 +1,210 @@
+{
+  "frozen": "20b9143008a3239c50a3b76188f3f93dc6a6e17e6f37655cac5ec0073d21c6c9",
+  "primary": "Carry minus Reset in the share of questions with equal fingerprints across draft schedules. Equality requires matching streamed text digest, visible content digest, token count and stop status. Include every question, even if truncated.",
+  "runs": {
+    "epoch_short": {
+      "calls": 3054,
+      "verified": 6108,
+      "retained": 5626,
+      "dropped": 482,
+      "rejections": 482,
+      "wide": 0,
+      "trailing": 0,
+      "above_eight": 0,
+      "copied_above_eight": 0,
+      "questions": 40,
+      "correct": 38,
+      "truncated": 2,
+      "missing": 2,
+      "tokens": 5628
+    },
+    "call": {
+      "calls": 1682,
+      "verified": 6789,
+      "retained": 5530,
+      "dropped": 1259,
+      "rejections": 689,
+      "wide": 1081,
+      "trailing": 0,
+      "above_eight": 0,
+      "copied_above_eight": 0,
+      "questions": 40,
+      "correct": 40,
+      "truncated": 0,
+      "missing": 0,
+      "tokens": 5530
+    },
+    "call_short": {
+      "calls": 3032,
+      "verified": 6064,
+      "retained": 5592,
+      "dropped": 472,
+      "rejections": 472,
+      "wide": 0,
+      "trailing": 0,
+      "above_eight": 0,
+      "copied_above_eight": 0,
+      "questions": 40,
+      "correct": 38,
+      "truncated": 2,
+      "missing": 2,
+      "tokens": 5594
+    },
+    "epoch": {
+      "calls": 1730,
+      "verified": 6913,
+      "retained": 5626,
+      "dropped": 1287,
+      "rejections": 698,
+      "wide": 1107,
+      "trailing": 0,
+      "above_eight": 0,
+      "copied_above_eight": 0,
+      "questions": 40,
+      "correct": 38,
+      "truncated": 2,
+      "missing": 2,
+      "tokens": 5628
+    }
+  },
+  "complete": true,
+  "evidence": "Scored greedy generation on four fresh servers. Fixed order. No timing inference.",
+  "schedules": {
+    "call": {
+      "match": 14,
+      "both_stopped": 38,
+      "stopped_match": 14,
+      "stopped_visible_match": 24,
+      "stopped_numeric_match": 38,
+      "both_correct": 38,
+      "changed_verdict": 2
+    },
+    "epoch": {
+      "match": 40,
+      "both_stopped": 38,
+      "stopped_match": 38,
+      "stopped_visible_match": 38,
+      "stopped_numeric_match": 38,
+      "both_correct": 38,
+      "changed_verdict": 0
+    }
+  },
+  "carry_vs_reset": {
+    "n": 40,
+    "baseline_passed": 14,
+    "candidate_passed": 40,
+    "wins": 26,
+    "losses": 0,
+    "both_passed": 14,
+    "both_failed": 0,
+    "delta_pp": 65.0,
+    "bonferroni_cp95_pp": [
+      35.72519004,
+      81.01384604
+    ],
+    "mcnemar_two_sided_p": 2.9802322387695312e-08
+  },
+  "engine_counters": {
+    "call": {
+      "all": {
+        "questions": 40,
+        "usual": {
+          "lookups": 1310726,
+          "hits": 1220445,
+          "misses": 90281,
+          "calls": 1682,
+          "tokens": 5530
+        },
+        "short": {
+          "lookups": 1472969,
+          "hits": 1384643,
+          "misses": 88326,
+          "calls": 3032,
+          "tokens": 5594
+        },
+        "miss_delta": -1955,
+        "fewer": 26,
+        "more": 13,
+        "omit_one_delta": [
+          -2067,
+          -1520
+        ]
+      },
+      "matched": {
+        "questions": 14,
+        "usual": {
+          "lookups": 361164,
+          "hits": 330305,
+          "misses": 30859,
+          "calls": 418,
+          "tokens": 1442
+        },
+        "short": {
+          "lookups": 405953,
+          "hits": 375725,
+          "misses": 30228,
+          "calls": 782,
+          "tokens": 1442
+        },
+        "miss_delta": -631,
+        "fewer": 12,
+        "more": 2,
+        "omit_one_delta": [
+          -695,
+          -493
+        ]
+      }
+    },
+    "epoch": {
+      "all": {
+        "questions": 40,
+        "usual": {
+          "lookups": 1335339,
+          "hits": 1244784,
+          "misses": 90555,
+          "calls": 1730,
+          "tokens": 5628
+        },
+        "short": {
+          "lookups": 1480910,
+          "hits": 1391916,
+          "misses": 88994,
+          "calls": 3054,
+          "tokens": 5628
+        },
+        "miss_delta": -1561,
+        "fewer": 33,
+        "more": 7,
+        "omit_one_delta": [
+          -1625,
+          -1425
+        ]
+      },
+      "matched": {
+        "questions": 40,
+        "usual": {
+          "lookups": 1335339,
+          "hits": 1244784,
+          "misses": 90555,
+          "calls": 1730,
+          "tokens": 5628
+        },
+        "short": {
+          "lookups": 1480910,
+          "hits": 1391916,
+          "misses": 88994,
+          "calls": 3054,
+          "tokens": 5628
+        },
+        "miss_delta": -1561,
+        "fewer": 33,
+        "more": 7,
+        "omit_one_delta": [
+          -1625,
+          -1425
+        ]
+      }
+    }
+  },
+  "caveat": "Question-level binomial intervals and paired tests assume independent questions. Serving order and within-run cache state may induce dependence."
+}

@@ -1,0 +1,70 @@
+{
+  "scope": "Fixed-input deterministic online key loss plus unit cost per cold ID. No model runs.",
+  "rank": 6,
+  "loss_grid_denominator": 128,
+  "bounds": [
+    {
+      "width": 1,
+      "nested_game": "1",
+      "lower": 1.0,
+      "half_discount": 4.0,
+      "upper": 1.0,
+      "exact_upper": "1",
+      "dual_budget": "1"
+    },
+    {
+      "width": 2,
+      "nested_game": "2",
+      "lower": 2.0,
+      "half_discount": 5.5,
+      "upper": 2.0,
+      "exact_upper": "2",
+      "dual_budget": "1"
+    },
+    {
+      "width": 4,
+      "nested_game": "4",
+      "lower": 4.0,
+      "half_discount": 6.625,
+      "upper": 4.0,
+      "exact_upper": "4",
+      "dual_budget": "1"
+    },
+    {
+      "width": 6,
+      "nested_game": "6",
+      "lower": 6.0,
+      "half_discount": 6.90625,
+      "upper": 6.0,
+      "exact_upper": "6",
+      "dual_budget": "1"
+    },
+    {
+      "width": 7,
+      "nested_game": "197/32",
+      "lower": 6.15625,
+      "half_discount": 6.953125,
+      "upper": 6.520797289442271,
+      "exact_upper": "14003305551/2147483648",
+      "dual_budget": "38494657199522971648/38494657199807562649"
+    },
+    {
+      "width": 8,
+      "nested_game": "805/128",
+      "lower": 6.2890625,
+      "half_discount": 6.9765625,
+      "upper": 6.769665895961225,
+      "exact_upper": "7268873407/1073741824",
+      "dual_budget": "128988979027856771222159228928/128988979032455338343433960967"
+    },
+    {
+      "width": 16,
+      "nested_game": "850/127",
+      "lower": 6.692913385826771,
+      "half_discount": 6.999908447265625,
+      "upper": 6.999162261607125,
+      "exact_upper": "30061173013/4294967296",
+      "dual_budget": "67282365308718203291365473890843038640899710760643768163116129627994673777832545807045586046185336425694365745152/67282365308952210753078476701437395475107107285977636834499165496106924351557119458609527881672685592396170377413"
+    }
+  ]
+}

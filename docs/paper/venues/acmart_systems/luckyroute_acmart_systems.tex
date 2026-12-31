@@ -1,0 +1,48 @@
+\documentclass[sigplan,review,anonymous]{acmart}
+
+% Standard ACM SIGOPS (ATC / SOSP) double-blind review header cleanup
+\settopmatter{printacmref=false,printccs=false,printfolios=true}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\acmConference[Review Submission]{Anonymous Systems Submission}{2027}{}
+\acmBooktitle{Anonymous Systems Submission}
+\acmYear{2027}
+\pagestyle{plain}
+\setlength{\emergencystretch}{1.5em}
+
+\usepackage{amsmath,amsthm}
+\usepackage{booktabs,array,graphicx,microtype}
+
+\newtheorem{proposition}{Proposition}
+\newcommand{\LR}{LuckyRoute}
+\newcommand{\DS}{DeepSeek-V4.1}
+\newcommand{\HH}{\mathcal{H}}
+\newcommand{\PP}{\mathcal{P}}
+\newcommand{\KK}{\mathcal{K}}
+\newcommand{\topk}{\operatorname{Top}_k}
+\newcommand{\TV}{\operatorname{TV}}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\inputfig}[1]{\includegraphics[width=\columnwidth]{../../figures/#1.pdf}}
+
+\input{../../evidence}
+
+\begin{document}
+
+\title{LuckyRoute for Speculative MoE Inference with Prefix-Constrained Expert Reuse}
+
+\author{Anonymous Author(s)}
+\affiliation{\institution{Anonymous Institution}}
+
+\begin{abstract}
+A rejected draft token can change which experts a mixture-of-experts (MoE) verifier uses for an earlier token. \LR{} uses two GPU passes to penalize nonresident experts and restrict reuse to causal prefixes. It can group requests across calls by committed position. In fixed-input replay of 248 \DS{} calls, dropping rejected suffixes changes a retained route in 63 calls with full-block sharing and none with prefix sharing. Under a frozen roster, shortening live drafts preserves 14/40 GSM8K fingerprints with per-call reset versus 40/40 with committed grouping. In width-eight CPU replay with fixed proposals and score floors, offline optimization saves 0.42\% of cold requests over prefix recovery. With a gate total-variation ceiling, crediting earlier requests before selection saves 9.45\% over parallel selection. Adding reuse to a uniform cold penalty lowers teacher-forced WikiText-2 perplexity by 2.56\%. Perplexity remains above that of the original model. Across 288 live GSM8K questions, per-call reuse changes throughput relative to that penalty alone by $-0.11$ correct answers per minute (95\% interval $[-0.37,0.13]$).
+\end{abstract}
+
+\maketitle
+
+\input{body_full}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{../../references}
+
+\end{document}

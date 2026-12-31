@@ -1,0 +1,1547 @@
+{
+  "arms": 36,
+  "complete": true,
+  "frozen": "bba5718a5fff9bf07ecae04d1312c7d3622a58010a88106824aaaedf3f72fc66",
+  "live": {
+    "forecast": {
+      "above_eight": 1,
+      "calls": 3017,
+      "cold": 36038,
+      "cold_misses": 7103,
+      "compulsory": 52123,
+      "copied_above_eight": 1,
+      "correct": 69,
+      "dropped": 2226,
+      "engine_lookups": 2382870,
+      "engine_misses": 194001,
+      "lookups": 1913308,
+      "misses": 54109,
+      "missing_at_entry": 13697,
+      "pin_lookups": 24451,
+      "pin_misses": 248,
+      "pin_victims": 814,
+      "pins": 331069,
+      "questions": 72,
+      "rejections": 1202,
+      "retained": 10234,
+      "tokens": 10237,
+      "trailing": 0,
+      "truncated": 3,
+      "verified": 12460,
+      "victims": 54097,
+      "wide": 1995
+    },
+    "plain": {
+      "above_eight": 1,
+      "calls": 3029,
+      "cold": 36037,
+      "cold_misses": 7702,
+      "compulsory": 55371,
+      "copied_above_eight": 1,
+      "correct": 69,
+      "dropped": 2204,
+      "engine_lookups": 2383536,
+      "engine_misses": 206279,
+      "lookups": 1913974,
+      "misses": 66603,
+      "missing_at_entry": 24985,
+      "pin_lookups": 24481,
+      "pin_misses": 517,
+      "pin_victims": 1472,
+      "pins": 331630,
+      "questions": 72,
+      "rejections": 1197,
+      "retained": 10234,
+      "tokens": 10237,
+      "trailing": 0,
+      "truncated": 3,
+      "verified": 12438,
+      "victims": 66591,
+      "wide": 2002
+    },
+    "roster": {
+      "above_eight": 1,
+      "calls": 3017,
+      "cold": 36020,
+      "cold_misses": 9253,
+      "compulsory": 52691,
+      "copied_above_eight": 1,
+      "correct": 69,
+      "dropped": 2223,
+      "engine_lookups": 2382603,
+      "engine_misses": 197656,
+      "lookups": 1913041,
+      "misses": 56031,
+      "missing_at_entry": 51011,
+      "pin_lookups": 24443,
+      "pin_misses": 1633,
+      "pin_victims": 3194,
+      "pins": 331058,
+      "questions": 72,
+      "rejections": 1202,
+      "retained": 10234,
+      "tokens": 10237,
+      "trailing": 0,
+      "truncated": 3,
+      "verified": 12457,
+      "victims": 56019,
+      "wide": 1995
+    }
+  },
+  "paired": {
+    "forecast_vs_plain": {
+      "both_correct": 69,
+      "both_stopped": 69,
+      "changed_verdict": 0,
+      "emitted": 72,
+      "fewer": 71,
+      "initial": 0,
+      "match": 72,
+      "more": 1,
+      "other": 216,
+      "partition": 60,
+      "per_group": [
+        {
+          "other": -255,
+          "verifier": -1137,
+          "whole": -1392
+        },
+        {
+          "other": 25,
+          "verifier": -1375,
+          "whole": -1350
+        },
+        {
+          "other": 120,
+          "verifier": -1229,
+          "whole": -1109
+        },
+        {
+          "other": 135,
+          "verifier": -1004,
+          "whole": -869
+        },
+        {
+          "other": -52,
+          "verifier": -1068,
+          "whole": -1120
+        },
+        {
+          "other": 57,
+          "verifier": -1106,
+          "whole": -1049
+        },
+        {
+          "other": -35,
+          "verifier": -931,
+          "whole": -966
+        },
+        {
+          "other": 116,
+          "verifier": -1012,
+          "whole": -896
+        },
+        {
+          "other": 47,
+          "verifier": -958,
+          "whole": -911
+        },
+        {
+          "other": -82,
+          "verifier": -721,
+          "whole": -803
+        },
+        {
+          "other": -89,
+          "verifier": -800,
+          "whole": -889
+        },
+        {
+          "other": 229,
+          "verifier": -1153,
+          "whole": -924
+        }
+      ],
+      "per_position": [
+        {
+          "both_correct": 12,
+          "both_stopped": 12,
+          "change": -6247,
+          "changed_verdict": 0,
+          "emitted": 12,
+          "fewer": 12,
+          "initial": 0,
+          "match": 12,
+          "more": 0,
+          "other": -2518,
+          "partition": 2,
+          "position": 1,
+          "questions": 12,
+          "retained": 12,
+          "same_calls_and_ids": 2,
+          "selected": 3,
+          "stopped_match": 12,
+          "stopped_numeric_match": 12,
+          "stopped_visible_match": 12,
+          "tied": 0,
+          "verifier": -6247,
+          "whole": -8765
+        },
+        {
+          "both_correct": 11,
+          "both_stopped": 11,
+          "change": -2921,
+          "changed_verdict": 0,
+          "emitted": 12,
+          "fewer": 12,
+          "initial": 0,
+          "match": 12,
+          "more": 0,
+          "other": -3693,
+          "partition": 10,
+          "position": 2,
+          "questions": 12,
+          "retained": 12,
+          "same_calls_and_ids": 10,
+          "selected": 10,
+          "stopped_match": 11,
+          "stopped_numeric_match": 11,
+          "stopped_visible_match": 11,
+          "tied": 0,
+          "verifier": -2921,
+          "whole": -6614
+        },
+        {
+          "both_correct": 12,
+          "both_stopped": 12,
+          "change": -973,
+          "changed_verdict": 0,
+          "emitted": 12,
+          "fewer": 12,
+          "initial": 0,
+          "match": 12,
+          "more": 0,
+          "other": 1330,
+          "partition": 12,
+          "position": 3,
+          "questions": 12,
+          "retained": 12,
+          "same_calls_and_ids": 12,
+          "selected": 12,
+          "stopped_match": 12,
+          "stopped_numeric_match": 12,
+          "stopped_visible_match": 12,
+          "tied": 0,
+          "verifier": -973,
+          "whole": 357
+        },
+        {
+          "both_correct": 11,
+          "both_stopped": 11,
+          "change": -913,
+          "changed_verdict": 0,
+          "emitted": 12,
+          "fewer": 12,
+          "initial": 0,
+          "match": 12,
+          "more": 0,
+          "other": 1746,
+          "partition": 12,
+          "position": 4,
+          "questions": 12,
+          "retained": 12,
+          "same_calls_and_ids": 12,
+          "selected": 12,
+          "stopped_match": 11,
+          "stopped_numeric_match": 11,
+          "stopped_visible_match": 11,
+          "tied": 0,
+          "verifier": -913,
+          "whole": 833
+        },
+        {
+          "both_correct": 12,
+          "both_stopped": 12,
+          "change": -480,
+          "changed_verdict": 0,
+          "emitted": 12,
+          "fewer": 11,
+          "initial": 0,
+          "match": 12,
+          "more": 1,
+          "other": 1914,
+          "partition": 12,
+          "position": 5,
+          "questions": 12,
+          "retained": 12,
+          "same_calls_and_ids": 12,
+          "selected": 12,
+          "stopped_match": 12,
+          "stopped_numeric_match": 12,
+          "stopped_visible_match": 12,
+          "tied": 0,
+          "verifier": -480,
+          "whole": 1434
+        },
+        {
+          "both_correct": 11,
+          "both_stopped": 11,
+          "change": -960,
+          "changed_verdict": 0,
+          "emitted": 12,
+          "fewer": 12,
+          "initial": 0,
+          "match": 12,
+          "more": 0,
+          "other": 1437,
+          "partition": 12,
+          "position": 6,
+          "questions": 12,
+          "retained": 12,
+          "same_calls_and_ids": 12,
+          "selected": 12,
+          "stopped_match": 11,
+          "stopped_numeric_match": 11,
+          "stopped_visible_match": 11,
+          "tied": 0,
+          "verifier": -960,
+          "whole": 477
+        }
+      ],
+      "retained": 72,
+      "same_calls_and_ids": 60,
+      "selected": 61,
+      "stopped_match": 69,
+      "stopped_numeric_match": 69,
+      "stopped_visible_match": 69,
+      "tied": 0,
+      "verifier": -12494,
+      "whole": -12278
+    },
+    "forecast_vs_roster": {
+      "both_correct": 69,
+      "both_stopped": 69,
+      "changed_verdict": 0,
+      "emitted": 72,
+      "fewer": 63,
+      "initial": 0,
+      "match": 72,
+      "more": 9,
+      "other": -1733,
+      "partition": 71,
+      "per_group": [
+        {
+          "other": -37,
+          "verifier": -803,
+          "whole": -840
+        },
+        {
+          "other": -119,
+          "verifier": -157,
+          "whole": -276
+        },
+        {
+          "other": -97,
+          "verifier": -99,
+          "whole": -196
+        },
+        {
+          "other": -161,
+          "verifier": -95,
+          "whole": -256
+        },
+        {
+          "other": -211,
+          "verifier": -108,
+          "whole": -319
+        },
+        {
+          "other": -99,
+          "verifier": -104,
+          "whole": -203
+        },
+        {
+          "other": -199,
+          "verifier": -104,
+          "whole": -303
+        },
+        {
+          "other": -144,
+          "verifier": -76,
+          "whole": -220
+        },
+        {
+          "other": -204,
+          "verifier": -108,
+          "whole": -312
+        },
+        {
+          "other": -149,
+          "verifier": -85,
+          "whole": -234
+        },
+        {
+          "other": -230,
+          "verifier": -92,
+          "whole": -322
+        },
+        {
+          "other": -83,
+          "verifier": -91,
+          "whole": -174
+        }
+      ],
+      "per_position": [
+        {
+          "both_correct": 12,
+          "both_stopped": 12,
+          "change": -214,
+          "changed_verdict": 0,
+          "emitted": 12,
+          "fewer": 12,
+          "initial": 0,
+          "match": 12,
+          "more": 0,
+          "other": -167,
+          "partition": 12,
+          "position": 1,
+          "questions": 12,
+          "retained": 12,
+          "same_calls_and_ids": 12,
+          "selected": 12,
+          "stopped_match": 12,
+          "stopped_numeric_match": 12,
+          "stopped_visible_match": 12,
+          "tied": 0,
+          "verifier": -214,
+          "whole": -381
+        },
+        {
+          "both_correct": 11,
+          "both_stopped": 11,
+          "change": -743,
+          "changed_verdict": 0,
+          "emitted": 12,
+          "fewer": 12,
+          "initial": 0,
+          "match": 12,
+          "more": 0,
+          "other": -867,
+          "partition": 11,
+          "position": 2,
+          "questions": 12,
+          "retained": 12,
+          "same_calls_and_ids": 11,
+          "selected": 11,
+          "stopped_match": 11,
+          "stopped_numeric_match": 11,
+          "stopped_visible_match": 11,
+          "tied": 0,
+          "verifier": -743,
+          "whole": -1610
+        },
+        {
+          "both_correct": 12,
+          "both_stopped": 12,
+          "change": -324,
+          "changed_verdict": 0,
+          "emitted": 12,
+          "fewer": 12,
+          "initial": 0,
+          "match": 12,
+          "more": 0,
+          "other": -668,
+          "partition": 12,
+          "position": 3,
+          "questions": 12,
+          "retained": 12,
+          "same_calls_and_ids": 12,
+          "selected": 12,
+          "stopped_match": 12,
+          "stopped_numeric_match": 12,
+          "stopped_visible_match": 12,
+          "tied": 0,
+          "verifier": -324,
+          "whole": -992
+        },
+        {
+          "both_correct": 11,
+          "both_stopped": 11,
+          "change": -558,
+          "changed_verdict": 0,
+          "emitted": 12,
+          "fewer": 11,
+          "initial": 0,
+          "match": 12,
+          "more": 1,
+          "other": -168,
+          "partition": 12,
+          "position": 4,
+          "questions": 12,
+          "retained": 12,
+          "same_calls_and_ids": 12,
+          "selected": 12,
+          "stopped_match": 11,
+          "stopped_numeric_match": 11,
+          "stopped_visible_match": 11,
+          "tied": 0,
+          "verifier": -558,
+          "whole": -726
+        },
+        {
+          "both_correct": 12,
+          "both_stopped": 12,
+          "change": -55,
+          "changed_verdict": 0,
+          "emitted": 12,
+          "fewer": 11,
+          "initial": 0,
+          "match": 12,
+          "more": 1,
+          "other": 47,
+          "partition": 12,
+          "position": 5,
+          "questions": 12,
+          "retained": 12,
+          "same_calls_and_ids": 12,
+          "selected": 12,
+          "stopped_match": 12,
+          "stopped_numeric_match": 12,
+          "stopped_visible_match": 12,
+          "tied": 0,
+          "verifier": -55,
+          "whole": -8
+        },
+        {
+          "both_correct": 11,
+          "both_stopped": 11,
+          "change": -28,
+          "changed_verdict": 0,
+          "emitted": 12,
+          "fewer": 5,
+          "initial": 0,
+          "match": 12,
+          "more": 7,
+          "other": 90,
+          "partition": 12,
+          "position": 6,
+          "questions": 12,
+          "retained": 12,
+          "same_calls_and_ids": 12,
+          "selected": 12,
+          "stopped_match": 11,
+          "stopped_numeric_match": 11,
+          "stopped_visible_match": 11,
+          "tied": 0,
+          "verifier": -28,
+          "whole": 62
+        }
+      ],
+      "retained": 72,
+      "same_calls_and_ids": 71,
+      "selected": 71,
+      "stopped_match": 69,
+      "stopped_numeric_match": 69,
+      "stopped_visible_match": 69,
+      "tied": 0,
+      "verifier": -1922,
+      "whole": -3655
+    },
+    "roster_vs_plain": {
+      "both_correct": 69,
+      "both_stopped": 69,
+      "changed_verdict": 0,
+      "emitted": 72,
+      "fewer": 68,
+      "initial": 0,
+      "match": 72,
+      "more": 4,
+      "other": 1949,
+      "partition": 61,
+      "per_group": [
+        {
+          "other": -218,
+          "verifier": -334,
+          "whole": -552
+        },
+        {
+          "other": 144,
+          "verifier": -1218,
+          "whole": -1074
+        },
+        {
+          "other": 217,
+          "verifier": -1130,
+          "whole": -913
+        },
+        {
+          "other": 296,
+          "verifier": -909,
+          "whole": -613
+        },
+        {
+          "other": 159,
+          "verifier": -960,
+          "whole": -801
+        },
+        {
+          "other": 156,
+          "verifier": -1002,
+          "whole": -846
+        },
+        {
+          "other": 164,
+          "verifier": -827,
+          "whole": -663
+        },
+        {
+          "other": 260,
+          "verifier": -936,
+          "whole": -676
+        },
+        {
+          "other": 251,
+          "verifier": -850,
+          "whole": -599
+        },
+        {
+          "other": 67,
+          "verifier": -636,
+          "whole": -569
+        },
+        {
+          "other": 141,
+          "verifier": -708,
+          "whole": -567
+        },
+        {
+          "other": 312,
+          "verifier": -1062,
+          "whole": -750
+        }
+      ],
+      "per_position": [
+        {
+          "both_correct": 12,
+          "both_stopped": 12,
+          "change": -6033,
+          "changed_verdict": 0,
+          "emitted": 12,
+          "fewer": 12,
+          "initial": 0,
+          "match": 12,
+          "more": 0,
+          "other": -2351,
+          "partition": 2,
+          "position": 1,
+          "questions": 12,
+          "retained": 12,
+          "same_calls_and_ids": 2,
+          "selected": 3,
+          "stopped_match": 12,
+          "stopped_numeric_match": 12,
+          "stopped_visible_match": 12,
+          "tied": 0,
+          "verifier": -6033,
+          "whole": -8384
+        },
+        {
+          "both_correct": 11,
+          "both_stopped": 11,
+          "change": -2178,
+          "changed_verdict": 0,
+          "emitted": 12,
+          "fewer": 12,
+          "initial": 0,
+          "match": 12,
+          "more": 0,
+          "other": -2826,
+          "partition": 11,
+          "position": 2,
+          "questions": 12,
+          "retained": 12,
+          "same_calls_and_ids": 11,
+          "selected": 11,
+          "stopped_match": 11,
+          "stopped_numeric_match": 11,
+          "stopped_visible_match": 11,
+          "tied": 0,
+          "verifier": -2178,
+          "whole": -5004
+        },
+        {
+          "both_correct": 12,
+          "both_stopped": 12,
+          "change": -649,
+          "changed_verdict": 0,
+          "emitted": 12,
+          "fewer": 10,
+          "initial": 0,
+          "match": 12,
+          "more": 2,
+          "other": 1998,
+          "partition": 12,
+          "position": 3,
+          "questions": 12,
+          "retained": 12,
+          "same_calls_and_ids": 12,
+          "selected": 12,
+          "stopped_match": 12,
+          "stopped_numeric_match": 12,
+          "stopped_visible_match": 12,
+          "tied": 0,
+          "verifier": -649,
+          "whole": 1349
+        },
+        {
+          "both_correct": 11,
+          "both_stopped": 11,
+          "change": -355,
+          "changed_verdict": 0,
+          "emitted": 12,
+          "fewer": 11,
+          "initial": 0,
+          "match": 12,
+          "more": 1,
+          "other": 1914,
+          "partition": 12,
+          "position": 4,
+          "questions": 12,
+          "retained": 12,
+          "same_calls_and_ids": 12,
+          "selected": 12,
+          "stopped_match": 11,
+          "stopped_numeric_match": 11,
+          "stopped_visible_match": 11,
+          "tied": 0,
+          "verifier": -355,
+          "whole": 1559
+        },
+        {
+          "both_correct": 12,
+          "both_stopped": 12,
+          "change": -425,
+          "changed_verdict": 0,
+          "emitted": 12,
+          "fewer": 11,
+          "initial": 0,
+          "match": 12,
+          "more": 1,
+          "other": 1867,
+          "partition": 12,
+          "position": 5,
+          "questions": 12,
+          "retained": 12,
+          "same_calls_and_ids": 12,
+          "selected": 12,
+          "stopped_match": 12,
+          "stopped_numeric_match": 12,
+          "stopped_visible_match": 12,
+          "tied": 0,
+          "verifier": -425,
+          "whole": 1442
+        },
+        {
+          "both_correct": 11,
+          "both_stopped": 11,
+          "change": -932,
+          "changed_verdict": 0,
+          "emitted": 12,
+          "fewer": 12,
+          "initial": 0,
+          "match": 12,
+          "more": 0,
+          "other": 1347,
+          "partition": 12,
+          "position": 6,
+          "questions": 12,
+          "retained": 12,
+          "same_calls_and_ids": 12,
+          "selected": 12,
+          "stopped_match": 11,
+          "stopped_numeric_match": 11,
+          "stopped_visible_match": 11,
+          "tied": 0,
+          "verifier": -932,
+          "whole": 415
+        }
+      ],
+      "retained": 72,
+      "same_calls_and_ids": 61,
+      "selected": 62,
+      "stopped_match": 69,
+      "stopped_numeric_match": 69,
+      "stopped_visible_match": 69,
+      "tied": 0,
+      "verifier": -10572,
+      "whole": -8623
+    }
+  },
+  "pilot": false,
+  "primary": "Total verifier misses with the independent eight-call forecast minus the ordinary loader. All assigned questions and all verifier calls, including rejected inputs. Exclude warmup and prefill. Test the sharp null conditional on roster slots, preserving order multiplicities (two-sided, 216 balanced assignments).",
+  "randomization": {
+    "as_or_more_extreme": 2,
+    "assignments": 216,
+    "differences": [
+      -1137,
+      -1375,
+      -1229,
+      -1004,
+      -1068,
+      -1106,
+      -931,
+      -1012,
+      -958,
+      -721,
+      -800,
+      -1153
+    ],
+    "observed": -12494,
+    "omit_group_range": [
+      -11773,
+      -11119
+    ],
+    "p_two_sided": 0.009259259259259259
+  },
+  "replay": {
+    "forecast": {
+      "components": {
+        "demand": 101,
+        "ranking": -9372,
+        "start": -3223
+      },
+      "per_request": {
+        "1020": {
+          "demand": 0,
+          "ranking": -18,
+          "start": 4
+        },
+        "1043": {
+          "demand": 0,
+          "ranking": -24,
+          "start": -14
+        },
+        "1070": {
+          "demand": 0,
+          "ranking": -60,
+          "start": 14
+        },
+        "1077": {
+          "demand": 0,
+          "ranking": -69,
+          "start": 12
+        },
+        "1109": {
+          "demand": 0,
+          "ranking": -58,
+          "start": -7
+        },
+        "1110": {
+          "demand": 0,
+          "ranking": -132,
+          "start": 5
+        },
+        "1111": {
+          "demand": 0,
+          "ranking": -15,
+          "start": 1
+        },
+        "1114": {
+          "demand": 0,
+          "ranking": -36,
+          "start": -115
+        },
+        "1115": {
+          "demand": 0,
+          "ranking": -64,
+          "start": -32
+        },
+        "1144": {
+          "demand": 0,
+          "ranking": -101,
+          "start": 14
+        },
+        "1154": {
+          "demand": 0,
+          "ranking": -10,
+          "start": 12
+        },
+        "1156": {
+          "demand": 0,
+          "ranking": -24,
+          "start": -27
+        },
+        "1185": {
+          "demand": 0,
+          "ranking": -56,
+          "start": -171
+        },
+        "1198": {
+          "demand": 0,
+          "ranking": -97,
+          "start": -51
+        },
+        "1204": {
+          "demand": 14,
+          "ranking": -686,
+          "start": -81
+        },
+        "1210": {
+          "demand": 0,
+          "ranking": -10,
+          "start": -3
+        },
+        "1223": {
+          "demand": 28,
+          "ranking": -62,
+          "start": -144
+        },
+        "1227": {
+          "demand": 0,
+          "ranking": -48,
+          "start": -56
+        },
+        "1236": {
+          "demand": 6,
+          "ranking": -684,
+          "start": -84
+        },
+        "1241": {
+          "demand": 0,
+          "ranking": -40,
+          "start": 19
+        },
+        "1250": {
+          "demand": 0,
+          "ranking": -274,
+          "start": -52
+        },
+        "1259": {
+          "demand": -4,
+          "ranking": -558,
+          "start": -84
+        },
+        "1274": {
+          "demand": 9,
+          "ranking": -613,
+          "start": -77
+        },
+        "1275": {
+          "demand": 29,
+          "ranking": -118,
+          "start": -128
+        },
+        "1298": {
+          "demand": 0,
+          "ranking": -33,
+          "start": -13
+        },
+        "1305": {
+          "demand": -1,
+          "ranking": -238,
+          "start": -53
+        },
+        "1306": {
+          "demand": 0,
+          "ranking": -114,
+          "start": -25
+        },
+        "1308": {
+          "demand": 0,
+          "ranking": -21,
+          "start": -146
+        },
+        "258": {
+          "demand": 1,
+          "ranking": -535,
+          "start": -81
+        },
+        "265": {
+          "demand": 0,
+          "ranking": -39,
+          "start": 0
+        },
+        "285": {
+          "demand": 0,
+          "ranking": -32,
+          "start": 6
+        },
+        "291": {
+          "demand": 0,
+          "ranking": -27,
+          "start": 5
+        },
+        "293": {
+          "demand": 0,
+          "ranking": -117,
+          "start": 0
+        },
+        "295": {
+          "demand": 0,
+          "ranking": -70,
+          "start": -6
+        },
+        "296": {
+          "demand": 0,
+          "ranking": -24,
+          "start": 19
+        },
+        "321": {
+          "demand": 0,
+          "ranking": -16,
+          "start": -2
+        },
+        "352": {
+          "demand": 0,
+          "ranking": -61,
+          "start": 23
+        },
+        "364": {
+          "demand": 0,
+          "ranking": -44,
+          "start": -20
+        },
+        "400": {
+          "demand": 14,
+          "ranking": -230,
+          "start": -62
+        },
+        "404": {
+          "demand": 0,
+          "ranking": -60,
+          "start": -17
+        },
+        "405": {
+          "demand": 0,
+          "ranking": -18,
+          "start": -46
+        },
+        "423": {
+          "demand": 0,
+          "ranking": -358,
+          "start": -127
+        },
+        "445": {
+          "demand": 0,
+          "ranking": -69,
+          "start": -34
+        },
+        "451": {
+          "demand": 0,
+          "ranking": -27,
+          "start": -8
+        },
+        "473": {
+          "demand": 0,
+          "ranking": -47,
+          "start": 1
+        },
+        "485": {
+          "demand": 0,
+          "ranking": -9,
+          "start": -3
+        },
+        "563": {
+          "demand": 0,
+          "ranking": -95,
+          "start": 4
+        },
+        "597": {
+          "demand": 0,
+          "ranking": -21,
+          "start": -14
+        },
+        "624": {
+          "demand": 0,
+          "ranking": -64,
+          "start": -167
+        },
+        "630": {
+          "demand": 0,
+          "ranking": -30,
+          "start": -20
+        },
+        "641": {
+          "demand": 0,
+          "ranking": -119,
+          "start": -86
+        },
+        "659": {
+          "demand": 0,
+          "ranking": -53,
+          "start": 16
+        },
+        "707": {
+          "demand": 3,
+          "ranking": -509,
+          "start": -58
+        },
+        "709": {
+          "demand": 0,
+          "ranking": -226,
+          "start": -8
+        },
+        "714": {
+          "demand": 0,
+          "ranking": -53,
+          "start": -140
+        },
+        "726": {
+          "demand": 0,
+          "ranking": -30,
+          "start": -1
+        },
+        "753": {
+          "demand": 0,
+          "ranking": -155,
+          "start": -224
+        },
+        "754": {
+          "demand": 0,
+          "ranking": -194,
+          "start": -10
+        },
+        "760": {
+          "demand": 0,
+          "ranking": -46,
+          "start": -20
+        },
+        "799": {
+          "demand": 0,
+          "ranking": -28,
+          "start": -155
+        },
+        "803": {
+          "demand": 2,
+          "ranking": -388,
+          "start": -66
+        },
+        "805": {
+          "demand": 0,
+          "ranking": -45,
+          "start": -10
+        },
+        "819": {
+          "demand": 0,
+          "ranking": -368,
+          "start": -71
+        },
+        "844": {
+          "demand": 0,
+          "ranking": -135,
+          "start": -178
+        },
+        "851": {
+          "demand": 0,
+          "ranking": -16,
+          "start": -29
+        },
+        "870": {
+          "demand": 0,
+          "ranking": -41,
+          "start": 3
+        },
+        "898": {
+          "demand": 0,
+          "ranking": -118,
+          "start": -66
+        },
+        "907": {
+          "demand": 0,
+          "ranking": -362,
+          "start": -77
+        },
+        "918": {
+          "demand": 0,
+          "ranking": -29,
+          "start": -12
+        },
+        "919": {
+          "demand": 0,
+          "ranking": -42,
+          "start": -30
+        },
+        "929": {
+          "demand": 0,
+          "ranking": -36,
+          "start": -161
+        },
+        "982": {
+          "demand": 0,
+          "ranking": -123,
+          "start": -9
+        }
+      }
+    },
+    "roster": {
+      "components": {
+        "demand": 74,
+        "ranking": -8082,
+        "start": -2564
+      },
+      "per_request": {
+        "1020": {
+          "demand": 0,
+          "ranking": -16,
+          "start": 22
+        },
+        "1043": {
+          "demand": 0,
+          "ranking": -24,
+          "start": 15
+        },
+        "1070": {
+          "demand": 0,
+          "ranking": -52,
+          "start": 19
+        },
+        "1077": {
+          "demand": 0,
+          "ranking": -59,
+          "start": 7
+        },
+        "1109": {
+          "demand": 0,
+          "ranking": -53,
+          "start": -10
+        },
+        "1110": {
+          "demand": 0,
+          "ranking": -127,
+          "start": 3
+        },
+        "1111": {
+          "demand": 0,
+          "ranking": -15,
+          "start": 9
+        },
+        "1114": {
+          "demand": 0,
+          "ranking": -30,
+          "start": -82
+        },
+        "1115": {
+          "demand": 0,
+          "ranking": -60,
+          "start": -41
+        },
+        "1144": {
+          "demand": 0,
+          "ranking": -95,
+          "start": 13
+        },
+        "1154": {
+          "demand": 0,
+          "ranking": -7,
+          "start": 10
+        },
+        "1156": {
+          "demand": 0,
+          "ranking": -27,
+          "start": -14
+        },
+        "1185": {
+          "demand": 0,
+          "ranking": -43,
+          "start": -139
+        },
+        "1198": {
+          "demand": 0,
+          "ranking": -99,
+          "start": -35
+        },
+        "1204": {
+          "demand": 16,
+          "ranking": -665,
+          "start": -72
+        },
+        "1210": {
+          "demand": 0,
+          "ranking": -8,
+          "start": -11
+        },
+        "1223": {
+          "demand": 0,
+          "ranking": -50,
+          "start": -113
+        },
+        "1227": {
+          "demand": 0,
+          "ranking": -47,
+          "start": -38
+        },
+        "1236": {
+          "demand": 6,
+          "ranking": -666,
+          "start": -73
+        },
+        "1241": {
+          "demand": 0,
+          "ranking": -34,
+          "start": 17
+        },
+        "1250": {
+          "demand": 0,
+          "ranking": -270,
+          "start": -51
+        },
+        "1259": {
+          "demand": -4,
+          "ranking": -547,
+          "start": -80
+        },
+        "1274": {
+          "demand": 8,
+          "ranking": -591,
+          "start": -66
+        },
+        "1275": {
+          "demand": 29,
+          "ranking": -107,
+          "start": -98
+        },
+        "1298": {
+          "demand": 0,
+          "ranking": -32,
+          "start": -20
+        },
+        "1305": {
+          "demand": -1,
+          "ranking": -235,
+          "start": -51
+        },
+        "1306": {
+          "demand": 0,
+          "ranking": 291,
+          "start": -3
+        },
+        "1308": {
+          "demand": 0,
+          "ranking": -19,
+          "start": -131
+        },
+        "258": {
+          "demand": 1,
+          "ranking": -526,
+          "start": -71
+        },
+        "265": {
+          "demand": 0,
+          "ranking": -31,
+          "start": 3
+        },
+        "285": {
+          "demand": 0,
+          "ranking": -24,
+          "start": -12
+        },
+        "291": {
+          "demand": 0,
+          "ranking": -26,
+          "start": 19
+        },
+        "293": {
+          "demand": 0,
+          "ranking": -105,
+          "start": 18
+        },
+        "295": {
+          "demand": 0,
+          "ranking": -60,
+          "start": -15
+        },
+        "296": {
+          "demand": 0,
+          "ranking": -19,
+          "start": 33
+        },
+        "321": {
+          "demand": 0,
+          "ranking": -13,
+          "start": 3
+        },
+        "352": {
+          "demand": 0,
+          "ranking": -59,
+          "start": 13
+        },
+        "364": {
+          "demand": 0,
+          "ranking": -34,
+          "start": -20
+        },
+        "400": {
+          "demand": 14,
+          "ranking": -216,
+          "start": -57
+        },
+        "404": {
+          "demand": 0,
+          "ranking": -59,
+          "start": -1
+        },
+        "405": {
+          "demand": 0,
+          "ranking": -12,
+          "start": -15
+        },
+        "423": {
+          "demand": 0,
+          "ranking": -41,
+          "start": -44
+        },
+        "445": {
+          "demand": 0,
+          "ranking": -54,
+          "start": -38
+        },
+        "451": {
+          "demand": 0,
+          "ranking": -23,
+          "start": -48
+        },
+        "473": {
+          "demand": 0,
+          "ranking": -44,
+          "start": -1
+        },
+        "485": {
+          "demand": 0,
+          "ranking": -8,
+          "start": 5
+        },
+        "563": {
+          "demand": 0,
+          "ranking": -98,
+          "start": -1
+        },
+        "597": {
+          "demand": 0,
+          "ranking": -8,
+          "start": -23
+        },
+        "624": {
+          "demand": 0,
+          "ranking": -56,
+          "start": -149
+        },
+        "630": {
+          "demand": 0,
+          "ranking": -23,
+          "start": -24
+        },
+        "641": {
+          "demand": 0,
+          "ranking": -110,
+          "start": -44
+        },
+        "659": {
+          "demand": 0,
+          "ranking": -43,
+          "start": 7
+        },
+        "707": {
+          "demand": 3,
+          "ranking": -489,
+          "start": -51
+        },
+        "709": {
+          "demand": 0,
+          "ranking": -222,
+          "start": -14
+        },
+        "714": {
+          "demand": 0,
+          "ranking": -50,
+          "start": -109
+        },
+        "726": {
+          "demand": 0,
+          "ranking": -30,
+          "start": 1
+        },
+        "753": {
+          "demand": 0,
+          "ranking": -147,
+          "start": -190
+        },
+        "754": {
+          "demand": 0,
+          "ranking": -101,
+          "start": -15
+        },
+        "760": {
+          "demand": 0,
+          "ranking": -42,
+          "start": -6
+        },
+        "799": {
+          "demand": 0,
+          "ranking": -22,
+          "start": -134
+        },
+        "803": {
+          "demand": 2,
+          "ranking": -380,
+          "start": -64
+        },
+        "805": {
+          "demand": 0,
+          "ranking": -48,
+          "start": -16
+        },
+        "819": {
+          "demand": 0,
+          "ranking": -349,
+          "start": -75
+        },
+        "844": {
+          "demand": 0,
+          "ranking": -112,
+          "start": -156
+        },
+        "851": {
+          "demand": 0,
+          "ranking": -16,
+          "start": -6
+        },
+        "870": {
+          "demand": 0,
+          "ranking": -41,
+          "start": 18
+        },
+        "898": {
+          "demand": 0,
+          "ranking": -94,
+          "start": -20
+        },
+        "907": {
+          "demand": 0,
+          "ranking": -358,
+          "start": -75
+        },
+        "918": {
+          "demand": 0,
+          "ranking": -26,
+          "start": 7
+        },
+        "919": {
+          "demand": 0,
+          "ranking": -39,
+          "start": -25
+        },
+        "929": {
+          "demand": 0,
+          "ranking": -35,
+          "start": -150
+        },
+        "982": {
+          "demand": 0,
+          "ranking": -102,
+          "start": -9
+        }
+      }
+    }
+  },
+  "scope": "Live verifier misses include rejected inputs. Other engine misses include prefill. Replay components are accounting contrasts conditional on the ordinary demands. No drive traffic or timing inference. Positive changes indicate more misses."
+}

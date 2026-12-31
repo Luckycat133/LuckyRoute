@@ -1,60 +1,11 @@
-\section{Related Work}\label{sec:related}
+\section{Related Work}
+\label{sec:related}
 
-We position \textsc{LuckyRoute} relative to five threads of offloaded and memory-efficient MoE serving (Table~\ref{tab:related-work}): reactive caching and hybrid execution, lossless prefetching, cache-aware routing, mixed-precision offloading, and speculative MoE decoding.
+\paragraph{Placement and movement.}
+Moving experts saves accelerator memory~\cite{offload}. CPU execution~\cite{fiddler}, lower precision~\cite{hobbit}, prefetching, and eviction~\cite{infinity,promoe,bacon,ferry,specmd} shape miss latency. On unified memory, Nishiuchi and Ohta~\cite{expertTier} overlap weight reads with resident decoding. Prefill activations guide placement~\cite{patterns}. Liang et al.~\cite{localrouting} track segment coverage and future-frequency eviction. Lan~\cite{lanBandwidth} shows kernel bandwidth can erase deduplication gains. We rank experts before testing, counting each once per verification block.
 
-\subsection{Reactive Caching, Compression, and Hybrid Execution}
-Reactive offloading engines retain hot experts via frequency/recency policies or execute cold experts on CPU: Mixtral-Offloading~\cite{eliseev2023mixtral}, MoE-Infinity~\cite{moeinfinity2024}, Fiddler~\cite{kamahori2024fiddler}, KTransformers~\cite{chen2025ktransformers}, FlashMoE~\cite{kim2026flashmoe}, ZipMoE~\cite{yang2026zipmoe} (lossless block compression with affinity scheduling), and Tideway~\cite{wang2026tideway}. Bacon et al.~\cite{bacon2026eviction} establish an oracle Belady-style eviction ceiling ($2.1\times$ transfer reduction) while showing causal policies recover only $25\%$--$33\%$ of the gap. MoE-CORE~\cite{yang2026moecore} coordinates hit-rate greedy slot shifting, four-signal eviction, margin-bounded replacement, and layer-streaming double-buffered prefill; its hit-rate-only slot reallocation yields marginal decode gain ($1.1\%$) without similarity-weighted routing or speculative batch reuse, though its layer-streaming prefill is complementary for heavy-prefill regimes. Reactive caching preserves exact routing and complements \textsc{LuckyRoute}, but cannot eliminate the $1.5$--$1.9$~GB/cycle speculative cold union.
+\paragraph{Routing.}
+Wu et al.~\cite{jointtraining} post-train weights and routers. We keep weights fixed. Cache-conditional routing protects leading ranks and resident experts~\cite{cachecond}, alongside sensitivity~\cite{adapmoe}, similarity~\cite{sere,smoe}, and reuse distance~\cite{cecar}. OEA~\cite{oea} prunes routes then reuses experts across a batch in two phases. PSR~\cite{psr} separates logical eligibility from physical transfer timing and evaluates per-position rollback costs with a synthetic drafter. We keep parallel proposals, restrict cross-position reuse to an eligible prefix, and enforce conditional score floors. A separate live verifier varies draft length, resetting eligibility by call or committed position.
 
-\subsection{Lossless Cross-Layer Prefetching}
-Cross-layer prefetchers overlap expert transfers with compute via trained pre-gates (Pre-gated MoE~\cite{pregatedmoe2023}), intermediate hidden states (ProMoE~\cite{promoe2024}), adjacent-layer gate correlation (Fate~\cite{fate2025}), and SSD routing predictors (Edge0~\cite{lin2026edge0}). Under speculative verification, lossless prefetching hits Eq.~(\ref{eq:roofline})'s bandwidth ceiling ($V_{\text{read}}/B_{\text{slow}} > 3\,T_{\text{compute}}$). \textsc{LuckyRoute} co-designs Head~2 (\texttt{DirectLogitRes}) directly on Head~1's surviving cold misses, avoiding wasted prefetch bandwidth on suppressed misses and activating sparsely across layers where validation F1 gain exceeds threshold.
-
-\subsection{Cache-Aware and Similarity-Based Routing}
-AdapMoE~\cite{adapmoe2024} applies sensitivity-based gating; Skliar et al.~\cite{skliar2024cachecond} introduce cache-conditional penalties; SERE~\cite{wu2026sere} redirects secondary experts using offline activation Frobenius similarity for compute-bound resident batch decoding; Wu et al.~\cite{wu2026routeradapt} combine router post-training with cross-layer Spatio-Router prefetching; CECAR~\cite{kim2026cecar} pairs dual-MLP eviction scoring with margin-scaled resident bonuses and rank truncation; and PSR~\cite{huang2026psr} decouples asynchronous PCIe prefetching from routing via a deterministic logical cache, evaluating both batch-1 decoding and DFlash block speculation on Qwen3.6-35B-A3B. \textsc{LuckyRoute} differs in four aspects: (i)~zero base-weight mutation (unlike~\cite{wu2026routeradapt}); (ii)~joint KL-convex slot allocation ($\sum_L C_L = C_{\text{tot}}$, Head~0) coupled with depth-tapered spectral-redundancy penalties (Head~1); (iii)~fused two-stage speculative batch-union routing with Rank-0/anchor protection and optional causal prefix invariance; and (iv)~an optional deterministic logical slot-cache wrapper (\texttt{deterministic\_cache.py}).
-
-\subsection{Mixed-Precision and Bitplane Offloading}
-HOBBIT~\cite{hobbit2024}, PagedMoE~\cite{lin2026pagedmoe}, APRO-MoE~\cite{xiong2026apromoe}, and DuoRate~\cite{guo2026duorate} (Lagrangian two-rate per-expert precision allocation) reduce transfer volume via multi-precision or bitplane repacking. Core \textsc{LuckyRoute} operates directly on unmodified checkpoints; when 2-bit shards exist, our three-tier KKT break-even threshold (\S\ref{sec:ext_tiered}) protects sensitive shallow layers and automatically disables 2-bit residency whenever dequantization cost outweighs I/O savings. Offline search frameworks such as SEIS~\cite{xu2026seis} and AutoCache~\cite{autocache2026} target dense kernels or KV-cache policies orthogonally.
-
-\subsection{Speculative Decoding with MoE}
-SpecMoEOff~\cite{wang2025specmoeoff}, SP-MoE~\cite{chen2025spmoe}, and Specter~\cite{wang2025specter} overlap PCIe expert transfers with speculative verification, while MoE-Spec~\cite{mcdanel2026moespec} caps active experts per draft step on HBM-resident GPUs and demonstrates strong co-activation concentration. Building on verification-budgeted routing, \textsc{LuckyRoute}'s single-threadgroup kernel ($<$10~$\mu$s/layer, \texttt{has\_cold} fast-exit) implements two-stage batch-union reuse with zero extra I/O (Theorem~\ref{thm:monotonicity_main}) and optional causal prefix invariance (\S\ref{sec:method}), extending to pruned verification trees ($n_b \le 16$, \S\ref{sec:ext_burst}).
-
-\begin{table*}[t]
-\centering\scriptsize
-\setlength{\tabcolsep}{3.2pt}
-\caption{Positioning of 2023--2026 offloaded and memory-efficient MoE inference systems against \textsc{LuckyRoute}. \checkmark: full support; $\partial$: partial/related mechanism; ---: not addressed.}
-\label{tab:related-work}
-\begin{tabular}{@{}l c c c c c c l@{}}
-\toprule
-System & Ref. & \begin{tabular}[c]{@{}c@{}}Zero Weight\\Mutation\end{tabular} & \begin{tabular}[c]{@{}c@{}}Sens.-Aware\\Capacity Alloc.\end{tabular} & \begin{tabular}[c]{@{}c@{}}Depth-Tapered\\Redund.\ Routing\end{tabular} & \begin{tabular}[c]{@{}c@{}}Speculative\\Batch-Union\end{tabular} & \begin{tabular}[c]{@{}c@{}}Co-Designed\\Lookahead PF\end{tabular} & Primary Tier \\
-\midrule
-Pre-gated MoE~\cite{pregatedmoe2023} & 2308.12066 & --- & --- & --- & --- & $\partial$ & PCIe H2D \\
-Mixtral-Offloading~\cite{eliseev2023mixtral} & 2312.17238 & $\partial$ & --- & --- & --- & $\partial$ & PCIe H2D \\
-MoE-Infinity~\cite{moeinfinity2024} & 2401.14361 & \checkmark & --- & --- & --- & $\partial$ & PCIe / Host RAM \\
-Fiddler (ICLR'25)~\cite{kamahori2024fiddler} & 2402.07033 & \checkmark & --- & --- & --- & --- & CPU--GPU Hybrid \\
-KTransformers~\cite{chen2025ktransformers} & SOSP'25 & \checkmark & --- & --- & --- & --- & CPU--GPU Hybrid \\
-AdapMoE~\cite{adapmoe2024} & 2408.10284 & \checkmark & --- & $\partial$ & --- & $\partial$ & PCIe H2D \\
-ProMoE~\cite{promoe2024} & 2410.22134 & \checkmark & --- & --- & --- & $\partial$ & PCIe H2D \\
-HOBBIT~\cite{hobbit2024} & 2411.01433 & --- & --- & --- & --- & $\partial$ & Edge DRAM/Flash \\
-Cache-Cond.\ MoE~\cite{skliar2024cachecond} & 2412.00099 & \checkmark & --- & $\partial$ & --- & --- & Mobile Flash \\
-Fate~\cite{fate2025} & 2502.12224 & \checkmark & $\partial$ & --- & --- & $\partial$ & Edge DRAM/Flash \\
-SpecMoEOff~\cite{wang2025specmoeoff} & 2508.21706 & \checkmark & --- & --- & $\partial$ & $\partial$ & PCIe H2D \\
-SP-MoE~\cite{chen2025spmoe} & 2510.10302 & \checkmark & --- & --- & $\partial$ & $\partial$ & PCIe H2D \\
-Specter (ASPLOS'27)~\cite{wang2025specter} & 2511.14102 & --- & --- & --- & $\partial$ & $\partial$ & PCIe H2D \\
-FlashMoE~\cite{kim2026flashmoe} & 2601.17063 & \checkmark & --- & --- & --- & --- & Edge SSD \\
-ZipMoE (ICML'26)~\cite{yang2026zipmoe} & 2601.21198 & \checkmark & --- & --- & --- & --- & On-Device Flash \\
-SERE~\cite{wu2026sere} & 2602.07616 & \checkmark & --- & $\partial$ & --- & --- & HBM Resident \\
-MoE-Spec~\cite{mcdanel2026moespec} & 2602.16052 & \checkmark & --- & --- & $\partial$ & --- & HBM Resident \\
-Joint Router Adapt.~\cite{wu2026routeradapt} & 2609.04895 & --- & --- & $\partial$ & --- & $\partial$ & PCIe / SSD \\
-Edge0~\cite{lin2026edge0} & 2609.18063 & \checkmark & --- & --- & --- & $\partial$ & NVMe SSD \\
-MoE-CORE~\cite{yang2026moecore} & 2610.01950 & \checkmark & $\partial$ & $\partial$ & --- & $\partial$ & HBM / Host RAM \\
-DuoRate~\cite{guo2026duorate} & 2610.13328 & --- & $\partial$ & --- & --- & --- & HBM Mixed-Prec. \\
-PagedMoE~\cite{lin2026pagedmoe} & 2611.03173 & --- & --- & --- & --- & $\partial$ & NVMe SSD \\
-PSR~\cite{huang2026psr} & 2610.34721 & \checkmark & --- & $\partial$ & $\partial$ & $\partial$ & PCIe H2D \\
-Tideway~\cite{wang2026tideway} & 2611.14848 & \checkmark & --- & --- & --- & $\partial$ & VRAM/RAM/SSD \\
-Bacon et al.~\cite{bacon2026eviction} & 2611.15842 & \checkmark & --- & --- & --- & --- & PCIe / Host RAM \\
-CECAR (NeurIPS'26)~\cite{kim2026cecar} & 2611.20119 & \checkmark & --- & $\partial$ & --- & --- & On-Device SSD \\
-APRO-MoE~\cite{xiong2026apromoe} & 2612.16084 & --- & --- & --- & --- & $\partial$ & NVMe SSD \\
-\midrule
-\textbf{\textsc{LuckyRoute} (Ours)} & --- & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{Tiered (eval: NVMe)} \\
-\bottomrule
-\end{tabular}
-\end{table*}
+\paragraph{Speculation.}
+A target pass can check several draft tokens~\cite{spec}. The number of distinct experts helps predict verification cost~\cite{footprint}. Prior work models prefetches~\cite{spmoe}, cache updates~\cite{ccamoe}, verification cost~\cite{evict}, and drafting cost~\cite{xie}. H-OPT~\cite{hopt} extends drafts beyond the verification window to predict future expert use for eviction. HybridSpec~\cite{hybridSpec} varies verified prefixes for greedy fidelity under exact assumptions, whereas our approximate routing allows output changes. XShare~\cite{xshare} shares experts within each request and across a batch. MoE-Spec~\cite{moespec} caps per-layer tree experts. AcceptMoE~\cite{acceptmoe} uses commitment-weighted scores and prunes low-demand experts. Our full-block control shares requests across positions in one linear draft.

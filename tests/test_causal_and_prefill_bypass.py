@@ -1,10 +1,21 @@
+"""Adversarial routing checks. Metal tests use only tiny local arrays."""
+
 from __future__ import annotations
 
-import numpy as np
+import json
+from types import SimpleNamespace
 
-from luckyroute._omlx_config import HotRouteConfig
-from luckyroute._omlx_runtime import HotRouteRuntime
-from luckyroute.metal_kernels import route_batch_union_metal, route_softmax_batch_union_metal
+import numpy as np
+import pytest
+
+from luckyroute.omlx_plugin import (
+    ENV_CAUSAL_UNION,
+    ENV_PREFILL_BYPASS_NB,
+    HotRouteConfig,
+    HotRouteRuntime,
+    build_zero_shot_online_runtime,
+    load_profile_runtime,
+)
 from luckyroute.solve_profiles import DEFAULT_KL_GAMMA
 
 
@@ -12,215 +23,248 @@ def test_default_kl_gamma() -> None:
     assert DEFAULT_KL_GAMMA == 2.361
 
 
-def test_prefill_bypass_numpy_and_speculative_parity() -> None:
-    rng = np.random.default_rng(42)
-    nb, ne, topk = 32, 64, 4
-    logits = rng.standard_normal((nb, ne)).astype(np.float32)
-
-    cfg_bypass = HotRouteConfig(
+def _runtime(**overrides):
+    params = dict(
         mode="calibrated",
-        deltas=[0.8],
-        batch_union=True,
-        prefill_bypass_threshold=16,
-    )
-    cfg_nobypass = HotRouteConfig(
-        mode="off",
-        deltas=[0.0],
-        batch_union=False,
-        prefill_bypass_threshold=0,
-    )
-
-    rt_bypass = HotRouteRuntime(cfg_bypass, n_layers=1)
-    rt_exact = HotRouteRuntime(cfg_nobypass, n_layers=1)
-    slot_table = np.full((ne,), -1, dtype=np.int32)
-    slot_table[:16] = np.arange(16, dtype=np.int32)
-
-    idx_b, w_b = rt_bypass.route_softmax(0, logits, slot_table, topk=topk)
-    idx_e, w_e = rt_exact.route_softmax(0, logits, slot_table, topk=topk)
-    assert np.array_equal(idx_b, idx_e)
-    assert np.allclose(w_b, w_e, atol=1e-6, rtol=1e-6)
-
-    scores = rng.uniform(0.1, 2.0, size=(nb, ne)).astype(np.float32)
-    bias = np.zeros((ne,), dtype=np.float32)
-    in_ram = slot_table >= 0
-    s_idx_b, s_w_b = rt_bypass.route_speculative_batch_union(
-        0, scores, bias, in_ram, topk=topk, route_scale=2.5, slot_table=slot_table
-    )
-    s_idx_e, s_w_e = rt_exact.route_speculative_batch_union(
-        0, scores, bias, in_ram, topk=topk, route_scale=2.5, slot_table=slot_table
-    )
-    assert s_idx_b.shape == s_idx_e.shape == (nb, topk)
-    assert s_w_b.shape == s_w_e.shape == (nb, topk)
-    assert np.allclose(s_w_b.sum(axis=-1), s_w_e.sum(axis=-1), atol=1e-5, rtol=1e-5)
-
-
-def test_causal_batch_union_numpy_prefix_invariance() -> None:
-    rng = np.random.default_rng(123)
-    nb, ne, topk = 4, 32, 2
-    logits_a = rng.standard_normal((nb, ne)).astype(np.float32)
-    logits_b = logits_a.copy()
-    logits_b[1:] = rng.standard_normal((nb - 1, ne)).astype(np.float32)
-
-    slot_table = np.full((ne,), -1, dtype=np.int32)
-    slot_table[:8] = np.arange(8, dtype=np.int32)
-
-    cfg = HotRouteConfig(
-        mode="calibrated",
-        deltas=[1.5],
+        deltas=[1.0],
+        use_head2=False,
         batch_union=True,
         causal_batch_union=True,
-        prefill_bypass_threshold=0,
+        spec_anchor_scale=1.0,
+        spec_pos_slope=0.0,
+        zero_shot_online=False,
+        entropy_gate=False,
+        elastic_k=False,
     )
-    rt = HotRouteRuntime(cfg, n_layers=1)
-    idx_a, w_a = rt.route_softmax(0, logits_a, slot_table, topk=topk)
-    idx_b, w_b = rt.route_softmax(0, logits_b, slot_table, topk=topk)
-    assert np.array_equal(idx_a[0], idx_b[0])
-    assert np.array_equal(w_a[0], w_b[0])
+    params.update(overrides)
+    return HotRouteRuntime(HotRouteConfig(**params), n_layers=1)
 
 
-def test_causal_batch_union_metal_compile_and_parity() -> None:
-    try:
-        import mlx.core as mx
-    except Exception:
-        return
-    if mx.default_device() != mx.gpu:
-        return
+def _route(rt, backend, kind, rows, slots, k=2, bias=None):
+    convert = np.asarray
+    if backend != "numpy":
+        mx = pytest.importorskip("mlx.core")
+        if backend == "metal" and mx.default_device() != mx.gpu:
+            pytest.skip("Metal is unavailable")
+        convert = mx.array
+    # Boolean masks force the pure-MLX fallback. An int32 map enables Metal.
+    st = convert(slots >= 0 if backend == "mlx" else slots)
+    if kind == "softmax":
+        idx, w = rt.route_softmax(0, convert(rows), st, topk=k)
+    else:
+        if bias is None:
+            bias = np.zeros(slots.size, dtype=np.float32)
+        idx, w = rt.route_speculative_batch_union(
+            0, convert(rows), convert(bias), None, topk=k, route_scale=2.5, slot_table=st
+        )
+    return np.asarray(idx), np.asarray(w)
 
-    nb, ne, topk = 2, 16, 1
-    slot_table_np = np.full((ne,), -1, dtype=np.int32)
-    slot_table_np[:4] = np.arange(4, dtype=np.int32)
-    slot_table = mx.array(slot_table_np)
-    cold_pen = mx.full((ne,), 1.0, dtype=mx.float32)
-    pos_scale = mx.ones((nb,), dtype=mx.float32)
-    rank_scale = mx.ones((topk,), dtype=mx.float32)
-    route_scale = mx.array([1.0], dtype=mx.float32)
-    bias = mx.zeros((ne,), dtype=mx.float32)
 
-    scores_a = np.full((nb, ne), 0.1, dtype=np.float32)
-    scores_a[0, 0] = 0.5
-    scores_a[0, 8] = 1.2
-    scores_a[1, 1] = 0.5
-    scores_a[1, 9] = 1.3
+@pytest.mark.parametrize("backend", ["numpy", "mlx", "metal"])
+@pytest.mark.parametrize("kind", ["score", "softmax"])
+@pytest.mark.parametrize("entropy", [False, True])
+def test_suffix_can_help_full_union_but_never_a_prefix(backend, kind, entropy):
+    # Expert 2 only clears its penalty at b=1. It must help b=2, never b=0.
+    rows = np.array([[1.5, 1, 1.08, 0.1], [1.5, 1, 4, 0.1], [1.5, 1, 1.08, 0.1]], np.float32)
+    slots = np.array([0, 1, -1, -1], np.int32)
+    causal = _runtime(entropy_gate=entropy)
+    idx, weights = _route(causal, backend, kind, rows, slots)
+    assert idx.tolist() == [[0, 1], [2, 0], [0, 2]]
+    for end in (1, 2):
+        i, w = _route(causal, backend, kind, rows[:end], slots)
+        np.testing.assert_array_equal(i, idx[:end])
+        np.testing.assert_array_equal(w, weights[:end])
+    full = _runtime(causal_batch_union=False, entropy_gate=entropy)
+    full_idx, _ = _route(full, backend, kind, rows, slots)
+    assert full_idx.tolist() == [[0, 2], [2, 0], [0, 2]]
+    stage1 = _runtime(batch_union=False, entropy_gate=entropy)
+    stage1_idx, _ = _route(stage1, backend, kind, rows, slots)
+    assert stage1_idx.tolist() == [[0, 1], [2, 0], [0, 1]]
 
-    scores_b = scores_a.copy()
-    scores_b[1, 10] = 5.0
 
-    idx_a_causal, w_a_causal = route_batch_union_metal(
-        mx.array(scores_a.reshape(-1)),
-        bias,
-        cold_pen,
-        slot_table,
-        pos_scale,
-        rank_scale,
-        route_scale,
-        nb=nb,
-        ne=ne,
-        topk=topk,
-        causal_batch_union=True,
+@pytest.mark.parametrize("backend", ["numpy", "mlx", "metal"])
+@pytest.mark.parametrize("kind", ["score", "softmax"])
+def test_rank_schedule_cannot_admit_an_uncommitted_expert(backend, kind):
+    # A finite Stage-2 penalty would pick 0 then 1, creating a second cold fetch.
+    rows = np.array([[10, 9, 7], [10, 9, 7]], np.float32)
+    slots = np.array([-1, -1, 0], np.int32)
+    params = dict(rank_scales=[1.0, 0.0], deltas=[10.0])
+    stage1, _ = _route(_runtime(**params, batch_union=False), backend, kind, rows, slots)
+    assert stage1.tolist() == [[2, 0], [2, 0]]
+    for causal in (False, True):
+        ids, _ = _route(_runtime(**params, causal_batch_union=causal), backend, kind, rows, slots)
+        assert ids.tolist() == [[0, 2], [0, 2]]
+
+
+@pytest.mark.parametrize("backend", ["numpy", "mlx", "metal"])
+@pytest.mark.parametrize("kind", ["score", "softmax"])
+def test_prefix_anchor_scale_and_duplicate_cold_commits(backend, kind):
+    # A singleton prefix needs the same anchor schedule as a longer draft.
+    rows = np.array([[1, 0.8, 1.7], [1, 0.8, 3], [1, 0.8, 3]], np.float32)
+    slots = np.array([0, 1, -1], np.int32)
+    rt = _runtime(spec_anchor_scale=0.5, spec_pos_slope=0.2)
+    for nb in (1, 3):
+        ids, _ = _route(rt, backend, kind, rows[:nb], slots, k=1)
+        assert ids.tolist() == [[2]] * nb
+
+
+@pytest.mark.parametrize("backend", ["numpy", "mlx", "metal"])
+@pytest.mark.parametrize("kind", ["score", "softmax"])
+@pytest.mark.parametrize("threshold", [2, 16])
+def test_prefill_exact_ids_and_weights_without_cache_access(backend, kind, threshold):
+    slots = np.array([0, 1, -1, -1], np.int32)
+    rows = np.tile(np.array([1.0, 0.9, 1.2, 1.1], np.float32), (threshold + 1, 1))
+    bypass = _runtime(prefill_bypass_threshold=threshold)
+    exact = _runtime(mode="off")
+    active, _ = _route(bypass, backend, kind, rows[:-1], slots)
+    assert (active < 2).all(), "the threshold itself must still use biased selection"
+    with pytest.MonkeyPatch.context() as patch:
+        def unexpected(*args, **kwargs):
+            pytest.fail("prefill should bypass telemetry and penalty work")
+
+        patch.setattr(bypass, "_observe_cache_counters_cpu", unexpected)
+        patch.setattr(bypass, "cold_penalty_vec", unexpected)
+        idx, w = _route(bypass, backend, kind, rows, slots)
+    exact_i, exact_w = _route(exact, backend, kind, rows, slots)
+    np.testing.assert_array_equal(idx, exact_i)
+    np.testing.assert_array_equal(w, exact_w)
+    assert (idx >= 2).all()
+    disabled = _runtime(prefill_bypass_threshold=0)
+    active, _ = _route(disabled, backend, kind, rows, slots)
+    assert (active < 2).all()
+
+
+@pytest.mark.parametrize("kind", ["score", "softmax"])
+@pytest.mark.parametrize("entropy", [False, True])
+def test_prefix_optimality_and_backend_parity(kind, entropy):
+    # Compare each row against the exact optimum on its *observed* feasible set.
+    # Non-SIMD widths exercise the final partial group of experts.
+    rng = np.random.default_rng(27)
+    ne, k = 37, 4
+    slots = np.where(np.arange(ne) < 10, np.arange(ne), -1).astype(np.int32)
+    rows = rng.uniform(0.3, 3, size=(16, ne)).astype(np.float32)
+    bias = rng.uniform(-0.2, 0.2, size=ne).astype(np.float32) if kind == "score" else None
+    base = rows + bias if bias is not None else rows
+    cfg = dict(rank_scales=[0.4, 1, 0.5, 0.7], spec_pos_slope=0.03, entropy_gate=entropy)
+    first, _ = _route(_runtime(**cfg, batch_union=False), "numpy", kind, rows, slots, k, bias)
+    causal = _runtime(**cfg)
+    idx, w = _route(causal, "numpy", kind, rows, slots, k, bias)
+    allowed = set(np.flatnonzero(slots >= 0))
+    for b, chosen in enumerate(first):
+        allowed.update(chosen)
+        expected = sorted(allowed, key=lambda e: (-base[b, e], e))[:k]
+        assert idx[b].tolist() == expected
+        assert base[b, idx[b]].sum() >= base[b, chosen].sum() - 2e-6
+    for backend in ("mlx", "metal"):
+        other_i, other_w = _route(causal, backend, kind, rows, slots, k, bias)
+        np.testing.assert_array_equal(other_i, idx)
+        np.testing.assert_allclose(other_w, w, rtol=2e-6, atol=2e-7)
+
+
+@pytest.mark.parametrize("backend", ["numpy", "mlx", "metal"])
+def test_elastic_prefix_honors_real_normalized_tail_weight(backend):
+    # Rank zero is always protected. Expert zero being resident must not mask
+    # another SIMD lane's cold commitment. The final tail has >14% mass.
+    slots = np.array([0, 1, -1, -1], np.int32)
+    rows = np.array([[2, 1, 1.1, 0.1], [4, 1, 3, 0.1], [2, 1, 1.1, 0.1]], np.float32)
+    rt = HotRouteRuntime(HotRouteConfig(
+        mode="calibrated", deltas=[1, 1], spec_anchor_scale=1, spec_pos_slope=0,
+        batch_union=True, causal_batch_union=True, elastic_k=True, elastic_k_min_deep=1,
+        elastic_shallow_protected_layers=0, elastic_lam_ram=1.0, elastic_lam_ssd=1.0,
+    ), n_layers=2)
+    cv = np.asarray
+    if backend != "numpy":
+        mx = pytest.importorskip("mlx.core")
+        if backend == "metal" and mx.default_device() != mx.gpu:
+            pytest.skip("Metal is unavailable")
+        cv = mx.array
+    st = cv(slots >= 0 if backend == "mlx" else slots)
+    idx, w = rt.route_speculative_batch_union(
+        1, cv(rows), cv(np.zeros(4, np.float32)), None, 2, 1.0, slot_table=st,
     )
-    idx_b_causal, w_b_causal = route_batch_union_metal(
-        mx.array(scores_b.reshape(-1)),
-        bias,
-        cold_pen,
-        slot_table,
-        pos_scale,
-        rank_scale,
-        route_scale,
-        nb=nb,
-        ne=ne,
-        topk=topk,
-        causal_batch_union=True,
-    )
-    mx.eval(idx_a_causal, w_a_causal, idx_b_causal, w_b_causal)
-
-    assert np.array_equal(np.asarray(idx_a_causal)[0], np.asarray(idx_b_causal)[0])
-    assert np.allclose(np.asarray(w_a_causal)[0], np.asarray(w_b_causal)[0], atol=1e-6, rtol=1e-6)
-
-    idx_a_noncausal, _ = route_batch_union_metal(
-        mx.array(scores_a.reshape(-1)),
-        bias,
-        cold_pen,
-        slot_table,
-        pos_scale,
-        rank_scale,
-        route_scale,
-        nb=nb,
-        ne=ne,
-        topk=topk,
-        causal_batch_union=False,
-    )
-    mx.eval(idx_a_noncausal)
-    assert idx_a_noncausal.shape == (nb, topk)
-
-    logits_a = np.full((nb, ne), -5.0, dtype=np.float32)
-    logits_a[0, 0] = 0.5
-    logits_a[0, 8] = 1.2
-    logits_a[1, 1] = 0.5
-    logits_a[1, 9] = 1.3
-    logits_b = logits_a.copy()
-    logits_b[1, 10] = 6.0
-
-    s_idx_a, s_w_a = route_softmax_batch_union_metal(
-        mx.array(logits_a.reshape(-1)),
-        cold_pen,
-        slot_table,
-        pos_scale,
-        rank_scale,
-        nb=nb,
-        ne=ne,
-        topk=topk,
-        batch_union=True,
-        norm_topk_prob=True,
-        causal_batch_union=True,
-    )
-    s_idx_b, s_w_b = route_softmax_batch_union_metal(
-        mx.array(logits_b.reshape(-1)),
-        cold_pen,
-        slot_table,
-        pos_scale,
-        rank_scale,
-        nb=nb,
-        ne=ne,
-        topk=topk,
-        batch_union=True,
-        norm_topk_prob=True,
-        causal_batch_union=True,
-    )
-    mx.eval(s_idx_a, s_w_a, s_idx_b, s_w_b)
-    assert np.array_equal(np.asarray(s_idx_a)[0], np.asarray(s_idx_b)[0])
-    assert np.allclose(np.asarray(s_w_a)[0], np.asarray(s_w_b)[0], atol=1e-6, rtol=1e-6)
+    assert np.asarray(idx).tolist() == [[0, 1], [0, 2], [0, 2]]
+    np.testing.assert_allclose(np.asarray(w)[:, 1], [1 / 3, 3 / 7, 1.1 / 3.1], rtol=1e-6)
 
 
-def test_runtime_route_softmax_gpu_causal_invariance() -> None:
-    try:
-        import mlx.core as mx
-    except Exception:
-        return
-    if mx.default_device() != mx.gpu:
-        return
+def test_loader_profile_overrides_environment_and_reports_effective_flags(tmp_path, monkeypatch):
+    profile = tmp_path / "profile.json"
+    defaults = dict(batch_union=True, deltas=[1.0], use_head2=False)
+    specific = dict(defaults, causal_batch_union=False, prefill_bypass_threshold=0)
+    profile.write_text(json.dumps({"profiles": {"defaults": defaults, "specific": specific}}))
+    monkeypatch.setenv(ENV_CAUSAL_UNION, "1")
+    monkeypatch.setenv(ENV_PREFILL_BYPASS_NB, "7")
+    for rt in (load_profile_runtime(profile, "defaults"), build_zero_shot_online_runtime(1, 8, 2)):
+        assert rt.vnext_status()["causal_batch_union"] is True
+        assert rt.cfg.prefill_bypass_threshold == 7
+    monkeypatch.setenv(ENV_PREFILL_BYPASS_NB, "invalid")
+    explicit = load_profile_runtime(profile, "specific")
+    assert explicit.cfg.causal_batch_union is False
+    assert explicit.cfg.prefill_bypass_threshold == 0
+    with pytest.raises(ValueError, match=ENV_PREFILL_BYPASS_NB):
+        load_profile_runtime(profile, "defaults")
 
-    nb, ne, topk = 2, 16, 1
-    slot_table = mx.array(np.where(np.arange(ne) < 4, np.arange(ne), -1).astype(np.int32))
-    cfg = HotRouteConfig(
-        mode="calibrated",
-        deltas=[1.5],
-        batch_union=True,
-        causal_batch_union=True,
-        prefill_bypass_threshold=0,
-    )
-    rt = HotRouteRuntime(cfg, n_layers=1)
 
-    logits_a = np.full((nb, ne), -5.0, dtype=np.float32)
-    logits_a[0, 0] = 0.5
-    logits_a[0, 8] = 1.2
-    logits_a[1, 1] = 0.5
-    logits_a[1, 9] = 1.3
-    logits_b = logits_a.copy()
-    logits_b[1, 10] = 6.0
+def test_invalid_shapes_rejected_before_kernel_dispatch():
+    rows = np.ones((2, 4), np.float32)
+    rt = _runtime()
+    with pytest.raises(ValueError, match="topk"):
+        rt.route_softmax(0, rows, np.arange(4), topk=5)
+    with pytest.raises(ValueError, match="slot entries"):
+        rt.route_softmax(0, rows, SimpleNamespace(map=np.arange(3)), topk=2)
 
-    idx_a, w_a = rt.route_softmax(0, mx.array(logits_a), slot_table, topk=topk)
-    idx_b, w_b = rt.route_softmax(0, mx.array(logits_b), slot_table, topk=topk)
-    mx.eval(idx_a, w_a, idx_b, w_b)
-    assert np.array_equal(np.asarray(idx_a)[0], np.asarray(idx_b)[0])
-    assert np.allclose(np.asarray(w_a)[0], np.asarray(w_b)[0], atol=1e-6, rtol=1e-6)
 
+def test_non_decreasing_rank_schedule_matches_finite_penalty_reselection():
+    """Check the historical schedule, including score ties, against explicit eligibility."""
+    from itertools import combinations_with_replacement, product
+
+    from luckyroute._dynamic_gates import _batch_topk_numpy
+
+    # Small integer and half-integer values make every comparison exact in float32.
+    rows = np.asarray(list(product(range(3), repeat=4)), dtype=np.float32)
+    for penalties in product((0, 1), repeat=4):
+        penalty = np.asarray(penalties, dtype=np.float32)
+        resident = penalty == 0
+        for schedule in combinations_with_replacement((0, 0.5, 1), 3):
+            rank = np.asarray(schedule, dtype=np.float32)
+            stage1 = _batch_topk_numpy(rows, penalty, resident, rank, 3, False, False)
+            picked = np.zeros_like(rows, dtype=bool)
+            np.put_along_axis(picked, stage1, True, axis=1)
+            for causal in (False, True):
+                union = np.logical_or.accumulate(picked, axis=0) if causal else picked.any(axis=0)
+                old_penalty = np.where(union, 0, penalty)
+                old = _batch_topk_numpy(rows, old_penalty, resident, rank, 3, False, False)
+                new = _batch_topk_numpy(rows, penalty, resident, rank, 3, True, causal)
+                np.testing.assert_array_equal(old, new)
+
+
+@pytest.mark.parametrize("backend", ["numpy", "mlx", "metal"])
+@pytest.mark.parametrize("kind", ["score", "softmax"])
+@pytest.mark.parametrize("threshold", [3, 16])
+def test_causal_sequences_have_independent_prefixes_and_keep_callers_shape(
+    backend, kind, threshold, monkeypatch
+):
+    # Only the first stream has a strong commitment to expert 2. Flattening
+    # would either lend it to the second stream or trigger the prefill bypass.
+    rows = np.tile(np.array([1.5, 1, 1.08, 0.1], np.float32), (2, 3, 1))
+    rows[0, 0, 2] = 4
+    slots = np.array([0, 1, -1, -1], np.int32)
+    rt = _runtime(prefill_bypass_threshold=threshold, spec_pos_slope=0.1, entropy_gate=True)
+    seen = []
+    original = rt._routing_penalty
+
+    def observe(lid, cache, nb, ne, topk, version):
+        seen.append((nb, ne))
+        return original(lid, cache, nb, ne, topk, version)
+
+    monkeypatch.setattr(rt, "_routing_penalty", observe)
+    idx, weights = _route(rt, backend, kind, rows, slots)
+    assert seen == [(3, 4), (3, 4)]
+    assert idx.shape == weights.shape == ((2, 3, 2) if kind == "softmax" else (6, 2))
+    streams = [_route(rt, backend, kind, seq, slots) for seq in rows]
+    np.testing.assert_array_equal(idx.reshape(2, 3, 2), np.stack([pair[0] for pair in streams]))
+    np.testing.assert_array_equal(weights.reshape(2, 3, 2), np.stack([pair[1] for pair in streams]))
+    assert idx.reshape(2, 3, 2)[1].tolist() == [[0, 1]] * 3
+    # Legacy full union deliberately shares across the flattened batch.
+    full = _runtime(causal_batch_union=False, entropy_gate=True)
+    full_ids, _ = _route(full, backend, kind, rows, slots)
+    assert full_ids.reshape(2, 3, 2)[1].tolist() == [[0, 2]] * 3

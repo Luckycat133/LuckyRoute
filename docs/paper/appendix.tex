@@ -1,999 +1,2149 @@
-% ------------------------------------------------------------------------------
-% Appendix to ``LuckyRoute: Sensitivity-Aware Joint Capacity, Routing, and
-% Lookahead Prefetch Co-Design for SSD-Offloaded MoE LLMs''
-% MLSys / NeurIPS
-% ------------------------------------------------------------------------------
+\section{Calibration and Allocation}
 
-% ============================================================================
-\section{Sensitivity-Weighted Joint Capacity--Routing Optimality (Head 0 / Head 1)}
-\label{app:theorem1}
+\paragraph{Geometry.}
+The \DS{} experiment uses $40\times384=15{,}360$ possible
+layer--expert pairs. The controlled layout allocates 7,040 slots
+(45.83\%). At 18,800,640 accounted bytes per miss, the
+corresponding payload is about 123.27\,GiB. This is a logical
+size. The full footprint includes shared weights, routing tables,
+allocator overhead, context state and transient buffers. The
+placement-only experiment on 7,680 slots changes the memory
+constraint. Its results should be compared only within that layout.
 
-% ----------------------------------------------------------------------------
-\subsection{Problem statement}
-\label{app:theorem1:statement}
+\begin{table*}[t]
+\centering
+\caption{Placement on fixed, unmodified routes (CPU). Each count is a
+cold union summed over blocks and layers. The two trace lengths differ.
+The final column is the change from token to block ranking on the
+independent trace. The two budgets use different allocation constraints.}
+\label{tab:placement}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rrrrrrr@{}}
+\toprule
+& & \multicolumn{2}{c}{Calibration (2,048 positions)} &
+\multicolumn{2}{c}{Independent (8,192 positions)} & \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Slots & Width & Token & Block & Token & Block & Change (\%)\\
+\midrule
+\PlacementRows
+\bottomrule
+\end{tabular*}
+\end{table*}
 
-Consider an MoE language model with $N$ transformer layers ($L \in \{0,\dots,N-1\}$), each layer $L$
-possessing $E$ experts of which at most $C_L$ expert slots may be resident
-in unified RAM at any time.  Let $s_L \in [0,1]$ denote the substituted
-routing fraction at layer $L$ (the fraction of tokens routed away from the
-exact unperturbed top-$k$ choice), and let
+\paragraph{Selection keys and resident ranks.}
+Each calibration layer has six selected experts per position.
+We form its frequency ranking on 10,240 training positions.
+The original calibration archive stores rounded gate scores and
+an additive bias. Reconstructing a top-six set from these keys can
+break close ties differently from the stored route IDs. We compute
+placement counts on the stored IDs, and all score comparisons on
+the reconstructed keys. We use stable ID ordering on CPU. The
+independent forward experiment captures full-precision keys and scores
+from the unmodified forward and checks the reconstructed selection
+against the native gate. Contiguous blocks start at the beginning
+of each span. None crosses a span boundary.
 
-\begin{equation}
-    K_L(C_L, \delta_L) = a_L \, s_L(C_L,\delta_L)^\gamma
-\end{equation}
-
-be the layer-wise routing KL divergence, where $a_L > 0$ is the layer-wise
-sensitivity coefficient, $\delta_L \ge 0$ the cache-aware routing penalty,
-and $\gamma > 1$ the convex growth exponent.  Let $M_L(C_L,\delta_L)$
-be the layer-wise cold-miss rate (fraction of routed experts fetched from SSD).
-The Head~0 / Head~1 co-design problem solved by \texttt{solve\_joint\_allocation}
-(\texttt{luckyroute/joint\_allocator.py}) is:
-
+\paragraph{Cost model.}
+For a cache-aware router, capacity also changes which substitutions
+are attractive. We therefore treat a layer's candidate capacity $c$
+and cold penalty $d$ as a single decision. From calibration keys we
+compute a miss fraction $m_\ell(c,d)$ over token--expert assignments.
+For this table only, every cold expert at a layer receives the same
+penalty, with separate protection for the leading choice.
+Let $s_\ell(c,d)=\max\{0,m_\ell(c,0)-m_\ell(c,d)\}$.
+We use a surrogate
 \begin{align}
-    \label{eq:opt}
-    &\min_{\{C_L,\delta_L\}_{L=0}^{N-1}}
-    \sum_{L=0}^{N-1} \Bigl( K_L(C_L,\delta_L) + \lambda M_L(C_L,\delta_L) \Bigr) \nonumber\\
-    &\quad\text{s.t.}\quad
-    \sum_{L=0}^{N-1} C_L = C_{\mathrm{tot}},
+ Q_\ell(c,d)&=a_\ell
+ \left(\frac{s_\ell(c,d)}{\max(s_\ell^{\rm ref},10^{-4})}\right)^\gamma,
+ \nonumber\\
+ J_\ell(c,d)&=Q_\ell(c,d)+\lambda m_\ell(c,d).
+ \label{eq:surrogate}
 \end{align}
+The reference uses 192 slots and a uniform penalty of 0.35 without
+rank protection. The coefficients $a_\ell$ come from separate
+perturbation probes. We use the decrease in miss fraction as a proxy
+for displacement. $Q_\ell$ is a fitting device. Interactions across
+layers prevent interpreting its sum as output KL divergence.
 
-where $C_{\mathrm{tot}} = 7680$ is the fixed unified-RAM expert-slot budget
-(Head~0 capacity) and $\lambda > 0$ trades off KL against SSD misses.  The
-constraint is an equality (not an inequality) because every unassigned RAM slot
-is pure waste under SSD offloading: allocating it to any layer can only reduce
-or preserve misses and KL, never increase either.
+\paragraph{Sensitivity coefficients.}
+The archived experiment used a 96-token probe, 184 residents per
+layer and a uniform penalty of 0.35. It measured full-vocabulary
+KL under joint perturbation of each group of four adjacent layers.
+We use a quarter of each group's KL for its members, overriding
+layers 0, 1, 38 and 39 with their individual probes, respectively
+$0.03620,0.07606,0.00097,0.00032$ nats. The other 36 coefficients
+are imputed. They are neither independent nor constrained to
+sum to the original group scores after this override. The reference
+miss reduction used as the denominator of the proxy comes from a
+separate 192-slot simulation. The difference in capacities is an
+additional source of model error.
 
-% ----------------------------------------------------------------------------
-\subsection{Lagrangian and KKT optimality conditions}
-\label{app:theorem1:kkt}
+\paragraph{An exponent with one residual degree of freedom.}
+Let $s$ be the fraction of original cold assignments avoided by a
+penalty, expressed as the \emph{difference} between two miss
+fractions over all assignments. The archived sweep supplies three
+positive pairs $(s,D)$ at penalties 0.20, 0.40 and 0.70, with
+$D=\KL(p_{\rm exact}\Vert p_{\rm changed})$. Regressing
+$\log D$ on $\log s$ with an intercept gives
+$\hat{\gamma} = 2.361$ and $R^2=0.999$ on the original KL scale.
+Of 1,000 bootstrap resamples of the three pairs, 896 have two or
+more distinct abscissae. Their central 95\% range is
+$[2.203,2.434]$. This range mainly measures which pair of points
+survives resampling. It cannot quantify uncertainty across inputs
+or models.
 
-Introduce the slot shadow price $\mu \in \mathbb{R}$ for the exact budget
-constraint.  The Lagrangian is
+In a separate archived GPU sweep with simulated residency, ten
+penalties from 0.05 to 0.85 on 2,048 WikiText-2
+predictions~\cite{wikitext} give a slope of 0.356 and log-space
+$R^2=0.936$. This experiment differs in its masks and conditioning.
+Even the direction of curvature does not transfer. The DP works
+for arbitrary table entries and does not assume convexity.
 
-\begin{align}
-    \label{eq:app-lagrangian}
-    \mathcal{L}
-    &= \sum_{L=0}^{N-1} K_L(C_L,\delta_L)
-    + \lambda \sum_{L=0}^{N-1} M_L(C_L,\delta_L) \nonumber\\
-    &\quad + \mu\Bigl(\sum_{L=0}^{N-1} C_L - C_{\mathrm{tot}}\Bigr).
-\end{align}
-
-On the \emph{continuous relaxation} of Eq.~(\ref{eq:opt}), assuming the effective substitution fraction $s_L(C_L,\delta_L)$ and surviving miss rate $M_L(C_L,\delta_L)$ are convex on the operating domain so that the composite objective $K_L(s_L(C_L,\delta_L)) + \lambda M_L(C_L,\delta_L)$ is jointly convex for $\gamma > 1$ (with discrete empirical curves solved in code via marginal-KL greedy lookahead and bisection parity checks in \texttt{hot\_router.py} and \texttt{joint\_allocator.py}), any continuous optimum $\{C_L^\star,\delta_L^\star\}$ satisfies the KKT conditions with a common shadow price $\mu^\star$ for every layer $L$:
-
-\begin{align}
-    &
-    \frac{\partial K_L}{\partial C_L}(C_L^\star,\delta_L^\star)
-    + \lambda \frac{\partial M_L}{\partial C_L}(C_L^\star,\delta_L^\star)
-    + \mu^\star - \nu_L^{-} + \nu_L^{+} = 0,
-    \label{eq:kkt-c}\\
-    &
-    \frac{\partial K_L}{\partial \delta_L}(C_L^\star,\delta_L^\star)
-    + \lambda \frac{\partial M_L}{\partial \delta_L}(C_L^\star,\delta_L^\star) = 0,
-    \label{eq:kkt-delta}\\
-    &
-    \sum_{L=0}^{N-1} C_L^\star = C_{\mathrm{tot}},
-    \qquad
-    112 \le C_L^\star \le 384,        \label{eq:kkt-primal}\\
-    &
-    \nu_L^{-}(C_L^\star - 112) = 0,
-    \;\;
-    \nu_L^{+}(384 - C_L^\star) = 0,
-    \;\;
-    \nu_L^{-},\nu_L^{+} \ge 0 .   \label{eq:kkt-slack}
-\end{align}
-
-Equation (\ref{eq:kkt-c}) is the marginal rule: at the optimum, the marginal
-KL-plus-miss cost of the last slot assigned to every layer is equal to the
-common shadow price $\mu^\star$ (up to the active box-constraint multipliers).
-Layers whose marginal benefit per slot exceeds $\mu^\star$ receive more slots;
-layers below it give slots up.  This is exactly the binary search over $\mu$
-implemented in \texttt{solve\_generic\_joint\_allocation} and
-\texttt{solve\_joint\_allocation} (\texttt{joint\_allocator.py}), which converges to
-$\sum_L C_L = C_{\mathrm{tot}}$ exactly.
-
-% ----------------------------------------------------------------------------
-\subsection{Convex power-law KL growth: empirical fit}
-\label{app:theorem1:convexity}
-
-The KL growth exponent $\gamma$ is an empirical 3-point fit recorded in
-\texttt{artifacts/pareto\_report.json} over $\delta \in \{0.20, 0.40, 0.70\}$
-(inducing measured substituted fractions $s \in \{0.215, 0.296, 0.354\}$),
-valid strictly within this operating regime and \emph{not} extrapolated
-to $s \to 1$:
-
-\begin{align}
-    s(\delta) &= \mathrm{miss}(\text{exact}) - \mathrm{miss}(\text{uniform}_\delta), \\
-    \mathrm{KL}(\delta) &= \mathrm{kl\_mean}(\text{uniform}_\delta),
-\end{align}
-
-an ordinary least-squares fit of $\log \mathrm{KL} = \log a + \gamma \log s$
-over $(\log s, \log \mathrm{KL})$ yields
-
-\begin{equation}
-    \label{eq:fit}
-    \hat{\gamma} = 2.361,
-    \qquad
-    \hat{a} = 3.0930,
-    \qquad
-    R^2 = 0.9989
-\end{equation}
-
-(original-KL space).  Because $\hat{\gamma} = 2.361 > 1$, $K_L(s) =
-a_L s^{\hat{\gamma}}$ is \emph{strictly convex} in the substituted
-fraction $s$ on $s \ge 0$:
-
-\begin{equation}
-    \frac{\partial^2 K_L}{\partial s^2}
-    = a_L \, \hat{\gamma}(\hat{\gamma}-1)\, s^{\hat{\gamma}-2} > 0 .
-\end{equation}
-
-Strict convexity is the essential property: it means the marginal KL cost of
-substitution grows with $s$, so concentrating substitution on the
-\textit{least} sensitive layers (smallest $a_L$) minimizes total KL for a
-fixed total substitution budget.
-
-To resolve small-sample fit concerns ($\text{df}{=}1$ above), we additionally ran a live 10-point ($\text{df}{=}8$) GPU sweep on \texttt{DeepSeek-V4.1} over 2{,}048 \texttt{WikiText-2} test tokens ($4\times512$ chunks, warmed $r{=}0.48$ cache, exact baseline $\text{PPL}{=}2.9953$, exact cold miss $= 10.712\%$, \texttt{benchmarks/\allowbreak results/\allowbreak live\_ppl\_convexity\_m2ultra.json}). Across a $17\times$ penalty range ($\delta \in [0.05, 0.85]$), substituted fractions stay in the warmed low-$s$ tail ($s \in [0.0361, 0.0926]$), yielding a sublinear plateau $\hat{\gamma}{=}0.3556$ (1{,}000-resample bootstrap 95\% CI $[0.2929, 0.4964]$, $\hat{a}{=}0.1732$, $R^2_{\log}{=}0.9355$) with perplexity stable within $+0.87\%$ to $+2.32\%$ (Table~\ref{tab:convexity_10pt}). Together, the two sweeps establish a two-regime law: mild warm-tail substitution incurs a flat perplexity plateau, whereas heavy substitution ($s > 0.20$) enters the super-quadratic convex regime where Head~0 shallow-layer protection is essential.
+\paragraph{Discrete grid.}
+The candidate penalties are 0, 0.05, 0.10, 0.14, 0.18, 0.22, 0.28, 0.35, 0.45, 0.55, 0.70, 0.85, 1.00, 1.20, 1.40, 1.65, 1.90, 2.15, 2.40, 2.70.
+For zero-based layer $\ell$ the upper bound is 0.26
+through layer 11, then $0.26+2.34(\ell-11)/28$.
+We retain only rows satisfying the bound. For each capacity the
+router uses that layer's protected rank scale. The table scores
+a uniform penalty on cold experts before the deployment rescaling
+or redundancy modulation. The solver chooses exactly one row
+per layer and reports infeasible totals instead of creating
+off-grid capacities.
 
 \begin{table}[t]
-\centering\small
-\caption{Live 10-point ($\text{df}{=}8$) warmed \texttt{WikiText-2} uniform-penalty sweep on 475~GB \texttt{DeepSeek-V4.1} ($4\times512$ tokens, $r{=}0.48$, Exact PPL $= 2.9953$).}
-\label{tab:convexity_10pt}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}r c c c c c@{}}
+\centering
+\caption{CPU comparison on one cost grid. The second column
+shows the slot total before heuristic repair. The gap is the
+excess of the repaired objective over the DP optimum, divided
+by that optimum. Lower is better.}
+\label{tab:allocation}
+\begin{tabular}{@{}rrrr@{}}
 \toprule
-$\delta$ & $s$ (sub.\ frac.) & Cold Miss & KL Mean & PPL & $\Delta\text{PPL}$ \\
+Slots & Before repair & DP objective & Gap (\%)\\
 \midrule
-0.05 & 0.03607 & 0.07105 & 0.05331 & 3.0554 & $+2.01\%$ \\
-0.10 & 0.05153 & 0.05559 & 0.06127 & 3.0319 & $+1.22\%$ \\
-0.15 & 0.06074 & 0.04638 & 0.06473 & 3.0537 & $+1.95\%$ \\
-0.20 & 0.06658 & 0.04054 & 0.06341 & 3.0369 & $+1.39\%$ \\
-0.30 & 0.07500 & 0.03212 & 0.06853 & 3.0383 & $+1.44\%$ \\
-0.40 & 0.08080 & 0.02632 & 0.07039 & 3.0498 & $+1.82\%$ \\
-0.50 & 0.08483 & 0.02229 & 0.07308 & 3.0647 & $+2.32\%$ \\
-0.60 & 0.08746 & 0.01966 & 0.06920 & 3.0215 & $+0.87\%$ \\
-0.70 & 0.08977 & 0.01735 & 0.07483 & 3.0320 & $+1.23\%$ \\
-0.85 & 0.09258 & 0.01454 & 0.07747 & 3.0511 & $+1.86\%$ \\
+\AllocationRows
 \bottomrule
-\end{tabular}}
+\end{tabular}
 \end{table}
 
-% ----------------------------------------------------------------------------
-\subsection{Why shifting slots from deep to shallow layers lowers both KL and misses}
-\label{app:theorem1:shift-proof}
+\paragraph{From calibration to inference.}
+We fit the grid in Equation~\eqref{eq:dp} using 10,240 positions
+for frequency ranks and 2,048 additional positions for costs.
+The grid contains 16,520 feasible triples of layer, capacity and
+penalty. Capacities range from 112 to 384 by eight. We fix
+$\lambda=0.75$ and $\gamma=2.3608$ from an earlier three-point fit.
+The supplement gives the perturbation design and its limitations.
+At 7,040 slots, the resulting capacities range from 112 to 256.
+We keep this vector across the main router comparisons. This is
+one operating point, with no claim that it maximizes throughput.
 
-Order layers so that sensitivity coefficients are non-increasing,
-$a_0 \ge a_1 \ge \cdots \ge a_{N-1}$ (shallow layers are empirically the most
-sensitive; deep layers $L \ge 24$ are $\sim 238\times$ less sensitive than
-shallow $L \le 1$).  Pick a deep layer $d$ (low $a_d$) and a shallow layer
-$h$ (high $a_h$) with
+The leading rank multiplier is 0.5 for the first 12 layers, 0.75
+for the next 12 and 1 for the last 16. For absent experts, the
+deployed schedule modulates the chosen penalty by a redundancy
+feature. Let $\rho_e$ be the largest inner product of the expert's
+stored embedding with a resident embedding, clipped to $[0,1]$.
+We use $\pi_e=\widetilde d_\ell(0.7+0.3\rho_e)$, where
+$\widetilde d_\ell$ is $d_\ell/0.895$ capped at 2.8 and rounded
+to three decimals. The fixed rescaling compensates for a presumed
+mean feature value of 0.65. Neither this heuristic nor the
+residency-dependent modulation is included in the DP guarantee.
 
+\paragraph{Exact allocation.}
+Collapse each capacity to its least-cost penalty, retaining the pair.
+With $\mathcal{G}_\ell$ the resulting set of choices, compute
 \begin{equation}
-    \rho \;=\; \frac{a_h}{a_d} \gg 1 .
+ F_\ell(u)=\min_{(c,d)\in\mathcal{G}_\ell}
+ \left\{F_{\ell-1}(u-c)+J_\ell(c,d)\right\}.
+ \label{eq:dp}
 \end{equation}
+Only $F_0(0)$ is initially finite, with value zero.
+Removing the last choice from an optimal solution leaves an optimal
+solution to the residual problem. Thus backtracking from $F_L(C)$
+recovers the exact table optimum, including on nonconvex grids.
+Infeasible totals are reported. Optimizing a continuous slot price
+and then rounding can skip feasible budgets. For example, two identical
+layers that each switch from one to three slots at the same price
+can jump from a total of two to six. At four, one must keep the
+penalty belonging to the one-slot option.
 
-Suppose the current feasible allocation assigns one more slot to $d$ than to
-$h$ than is KKT-optimal, i.e. the marginal benefit of a slot at $d$ is below
-that at $h$:
+For $G$ distinct capacities per layer, the dense recurrence takes
+$O(LCG)$ time and $O(LC)$ space for backtracking. We subtract capacity
+minima, divide offsets by their common divisor, and store only reachable
+states on wide sparse grids. Table construction exploits the common
+penalty. Sort experts once per row. Scan resident ranks in both
+directions, retaining the best $k$ hot and cold records at each capacity.
+After removing a separately penalized leading expert, a merge of the
+two lists takes $O(k)$ per penalty. Ties retain their expert IDs.
 
+\paragraph{How much does exact optimization buy?}
+The price baseline minimizes each layer's cost plus a common
+price per slot. It bisects for up to 52 steps and selects the
+closest budget, preferring lower objective on ties. It assigns
+a deficit to the highest-priority layers or removes a surplus
+from the lowest-priority layers while retaining their penalties.
+Priorities are the sensitivity coefficients. In three of six
+budgets the heuristic reaches the optimum (Table~\ref{tab:allocation}).
+At 7,040 it first selects 7,056 slots. Repairing the total leaves
+a 0.061\% gap. Solving the discrete problem removes this error,
+but the error is small relative to the uncertainty in the proxy.
+
+\section{Reproducing the Comparisons}
+\label{sec:repro}
+
+\paragraph{Independent units.}
+An expert ID is local to a layer. One block touching a missing ID
+three times in one layer incurs three cold assignments and one
+cold request. A touch of the same numeric ID in another layer
+adds a separate request. The placement archive stores counts by
+layer, expert, width and training fold. Summing across folds
+recovers the training objective at widths 1, 2, 4, 8 and 16.
+Each fold has 2,048 positions, a multiple of every width.
+
+\paragraph{When is removing penalties unsafe?}
+Suppose the second pass removes penalties on every eligible
+expert and reruns the rank procedure with the original scales.
+With decreasing scales it may select an unrequested expert. Take three cold experts with keys $(10,9,7)$, penalties
+$(10,10,0)$ and rank scales $(1,0)$. The proposal selects the third
+expert and then the first. If their penalties are removed and the
+same rank procedure is repeated, it selects the first and then the
+second, expanding eligibility. A hard mask rules out this failure
+for any rank schedule.
+
+\paragraph{Counting witnesses.}
+For each block and row, take the best $k+1$ eligible keys and the
+first-pass sum. Removing a top-$k$ key replaces it by the spare.
+An implementation that declares an expert mandatory on equality
+will incorrectly charge ties. We sum in double precision and
+require the deficit to exceed
+$4\epsilon(k+2)^2\max_e|z_{te}|$,
+where $\epsilon$ is machine epsilon. The threshold can drop
+ambiguous witnesses. A separate row-wise minimum-load replay
+supplies a feasible upper bound. Equality of the bounds certifies
+the optimum only for this eligibility and score requirement.
+
+\paragraph{Mixture thresholds.}
+For each row with $c$ cold choices the reference computes
+the cumulative mass of the first $j$ original cold IDs and
+of the first $k-j$ resident IDs. Adding the former to the
+original resident mass gives the intersection mass. This
+evaluates all $c+1$ distances in linear work after sorting.
+We take a running minimum to protect the first-feasible
+rule against last-bit reversals in floating point. The
+calibration archive retains a sorted array of critical values
+and the target count. An occurrence whose threshold equals
+the selected limit need not be loaded. For that reason the
+survival test uses strict greater-than.
+
+\paragraph{Calibration check.}
+On 2,048 calibration positions, layered routing requested 3,865
+distinct cold layer--expert pairs summed across blocks. Uniform
+penalties of 0.40, 0.41 and 0.42 gave 3,961, 3,883 and 3,830.
+The threshold sweep gave $\tau=0.235078$ (rounded) and
+3,865 requests. Prefix recovery improved 400 of 81,920 layer
+positions without changing that union. The certificate identified
+3,864 mandatory requests, and the per-position minimum-cost rule
+attained the bound. We freeze both settings before the independent
+forward experiment.
+
+\paragraph{Statistical conventions.}
+We average the log ratio within each prompt across the two
+serving rounds and exponentiate their mean. A paired bootstrap
+draws eight prompt identities with replacement 10,000 times
+(seed 20261229), retaining both observations of each sampled
+prompt. For teacher forcing we average the differences in
+negative log-likelihood (NLL) over equal-length paired spans,
+then exponentiate to obtain the perplexity ratio.
+The paired span bootstrap draws 16 spans with replacement
+10,000 times (seed 702). Both procedures describe sensitivity
+to the particular inputs. The repeated requests are not
+independent machine replicates. Related passages may remain
+correlated even when their token intervals do not overlap.
+
+\section{A Load Certificate for the Mixture Ceiling}
+
+For a block with fixed inputs, let $C_t=X_t\setminus\HH$.
+A cold expert used outside $X_t$ consumes a place but contributes
+nothing to the overlap of the two distributions. For each subset
+$R\subseteq C_t$ of original cold experts to retain, let
+$m=G_{C_t\setminus R}$ be omitted mass and $I=G_{X_t}-m$.
+Even a rule that replaces original residents and uses arbitrary
+additional cold experts must have
 \begin{equation}
-    \underbrace{
-    \frac{\partial K_d}{\partial C_d}
-    + \lambda \frac{\partial M_d}{\partial C_d}
-    }_{\text{marginal cost at deep }d}
-    \;\ge\;
-    \underbrace{
-    \frac{\partial K_h}{\partial C_h}
-    + \lambda \frac{\partial M_h}{\partial C_h}
-    }_{\text{marginal cost at shallow }h}.
+ m\le\tau G_{X_t}.
+ \label{eq:needed}
 \end{equation}
+This follows by considering the event consisting of just the
+omitted original cold experts. The new distribution assigns that
+event zero probability. The cost of the union of retained original
+cold experts is a lower bound on the cost of all cold selections.
 
-Transfer one slot $\Delta C = -1$ from $d$ to $+1$ at $h$ (budget conserved).
-The total-KL change, using $s_L \propto 1/C_L$ (more resident slots
-$\Rightarrow$ fewer substitutions) and $\gamma > 1$, is
-
+For an upper bound, keep every original resident and complete
+the set with $d=|C_t\setminus R|$ other residents from an ordered list.
+Let $a_d$ be their total gate mass. The TV identity in the main
+paper gives a second requirement
 \begin{equation}
-    \Delta K_{\mathrm{tot}}
-    \approx
-    \frac{\partial K_h}{\partial s_h}\frac{\partial s_h}{\partial C_h}
-    - \frac{\partial K_d}{\partial s_d}\frac{\partial s_d}{\partial C_d}.
+ (1-\tau)a_d\le \tau I.
+ \label{eq:added}
 \end{equation}
+Together with Equation~\eqref{eq:needed} this suffices when the
+original mass is positive. We preserve the exact selection on
+zero-mass rows. We use the lightest available substitutes as one
+feasibility witness, excluding disabled keys below $-9{,}000$.
+A separate calculation uses the highest-key substitutes. Neither
+choice requires a new cold expert outside $X_t$.
 
-Since $\partial K_L/\partial s_L = a_L \gamma s_L^{\gamma-1}$ and
-$a_h = \rho a_d$ with $\rho \gg 1$, while $| \partial s_h / \partial C_h |$
-and $| \partial s_d / \partial C_d |$ are of the same order, the negative term
-dominates:
-
+\paragraph{Exact optimization of finite choices.}
+Let $\mathcal F_t$ be the remaining family of feasible sets $R$
+under either test. If two sets are nested we may discard the
+larger for the union objective. Define
+$B_t=\bigcup_{u>t}\bigcup_{R\in\mathcal F_u}R$.
+A state $(A,h)$ after row $t-1$ retains the part $A$ of the
+union that may recur and the total cost $h$ so far. Start at
+$(\varnothing,0)$. For each $R\in\mathcal F_t$ advance to
 \begin{equation}
-    \Delta K_{\mathrm{tot}} < 0
-    \quad\Longleftrightarrow\quad
-    \rho \, s_h^{\gamma-1} \;>\; s_d^{\gamma-1}.
+ \bigl((A\cup R)\cap B_t,\quad h+|R\setminus A|\bigr).
 \end{equation}
-
-Because shallow layers carry the dominant routing mass (largest $s$ for a
-given capacity) and $\rho \gg 1$, the inequality holds strictly, so total KL
-strictly decreases.
-
-For misses, $M_L(C_L)$ is monotonically non-increasing and convex in
-$C_L$ ($\partial M_L/\partial C_L \le 0$, $\partial^2 M_L/\partial C_L^2 \ge 0$, reflecting diminishing marginal returns: each additional resident slot yields fewer
-avoided SSD fetches).  Deep layers under \textsc{LuckyRoute} are over-provisioned
-by stock trace-only slot allocators ($L24$--$L39$ receive 232--240 of 384 slots despite $238\times$
-lower KL sensitivity), placing them on the flat tail of their miss curve where
-$\partial M_d/\partial C_d \approx 0$.  Shallow layers are under-provisioned
-and sit on the steep knee where $\partial M_h/\partial C_h < 0$ is large in
-magnitude.  Therefore
-
-\begin{equation}
-    \Delta M_{\mathrm{tot}}
-    \approx
-    \frac{\partial M_h}{\partial C_h} - \frac{\partial M_d}{\partial C_d}
-    < 0 .
-\end{equation}
-
-Both inequalities are strict whenever $\rho \gg 1$ and the deep layer is on
-the flat tail while the shallow layer is on the steep knee, which is the
-empirical regime of DeepSeek-V4.1 (sensitivity decays $238\times$ from $L01$ to
-$L39$).  Hence shifting $\sim 700$--1000 RAM slots from ultra-insensitive deep
-layers (absorbed by Head~1 at $<0.01$ KL) into sensitive shallow/mid layers
-strictly lowers \emph{both} total KL and total SSD misses at zero extra RAM.
-
-% ----------------------------------------------------------------------------
-\subsection{Anti-circularity (zero live-feedback) validation}
-\label{app:theorem1:anticircular}
-
-To certify that the co-design gain is not an artifact of fitting on the same
-live trace used for evaluation, the capacity--routing solver
-(\texttt{luckyroute/joint\_allocator.py}) supports \texttt{--pure-val}
-(zero live-trace feedback).  The resulting estimates are:
-
-\begin{align}
-    \mathrm{KL}_{\text{pure-val}} &= 0.2832,
-    \quad
-    \mathrm{KL}_{\text{live-fb}} = 0.2827, \\
-    \frac{|\mathrm{KL}_{\text{pure-val}} - \mathrm{KL}_{\text{live-fb}}|}
-         {\mathrm{KL}_{\text{live-fb}}}
-    &= 0.18\%.
-\end{align}
-
-The $0.18\%$ gap confirms that the sensitivity-weighted joint allocation is
-driven by the convex power-law structure ($a_L$, $\gamma$) and the
-deep/shallow sensitivity asymmetry, not by circular live-trace steering.
-
-% ============================================================================
-\section{Proof of Theorem~\ref{thm:monotonicity_main}: Monotonicity of 2-Stage Speculative Batch-Union Free-Ride}
-\label{app:theorem2}
-
-% ----------------------------------------------------------------------------
-\subsection{Setup and notation}
-\label{app:theorem2:setup}
-
-Fix a transformer layer $L$ with expert universe $\mathcal{E}_L$ ($|\mathcal{E}_L| = E$)
-and a resident set $R_L \subseteq \mathcal{E}_L$ of experts already in RAM
-(slot table $\ge 0$).  Consider a speculative verify batch of $n_b$ tokens
-$\{b = 0, \dots, n_b-1\}$ (token $0$ is the anchor; $b \ge 1$ are draft
-tokens).  Let $\mathrm{score}_b(e) \equiv s_L(b,e) + b_L[e]$ denote the unperturbed routing score (including any static router bias $b_L[e]$, shifted non-negative after router activation when normalizing $\mathcal{S}_b$) for expert
-$e$ at token $b$, and let the per-token position scale be
-
-\begin{equation}
-    \gamma_b = \gamma_0 + \beta \, b,
-\end{equation}
-
-with anchor scale $\gamma_0 = 0.85$ and position slope $\beta = 0.15$
-(\texttt{luckyroute/omlx\_plugin.py}).  The exact unperturbed objective selects, per
-token, the top-$k$ experts by $\mathrm{score}_b(e)$.
-
-% ----------------------------------------------------------------------------
-\subsection{Stage 1}
-\label{app:theorem2:stage1}
-
-Stage 1 applies a position- and rank-weighted cold penalty
-$\mathrm{pen}^{(1)}_L(e) = p_L(e) \cdot \gamma_b$ for cold experts ($e \notin R_L$),
-zero for resident experts, and selects per token
-
-\begin{equation}
-    u^{(1)}_b(e)
-    = \mathrm{score}_b(e) - \rho_{L,j} \cdot \mathrm{pen}^{(1)}_L(e),
-\end{equation}
-
-where $\rho_{L,j} \in \{ \mathrm{rank\_scale}[0], \dots \}$ is the
-rank weight (Rank-0 protection via \texttt{rank0\_scales}).  Let
-
-\begin{equation}
-    U_1 = \bigcup_{b=0}^{n_b-1} \operatorname{TopK}_k\bigl(u^{(1)}_b\bigr)
-\end{equation}
-
-be the union of distinct experts selected across the batch, and let
-$\mathcal{F}_1 = U_1 \setminus R_L$ be the
-subset of Stage-1 cold experts actually fetched from SSD.
-
-% ----------------------------------------------------------------------------
-\subsection{Stage 2 (free-ride)}
-\label{app:theorem2:stage2}
-
-Stage 2 zeroes the penalty for every expert that is either resident or already
-committed to a fetch in Stage 1:
-
-\begin{equation}
-    \label{eq:pen2}
-    \mathrm{pen}^{(2)}_L(e)
-    =
-    \begin{cases}
-    0, & e \in R_L \cup \mathcal{F}_1,\\[2pt]
-    \mathrm{pen}^{(1)}_L(e), & \text{otherwise}.
-    \end{cases}
-\end{equation}
-
-It re-selects per token
-
-\begin{equation}
-    u^{(2)}_b(e)
-    = \mathrm{score}_b(e) - \rho_{L,j} \cdot \mathrm{pen}^{(2)}_L(e),
-\end{equation}
-
-producing $U_2 = \bigcup_b \operatorname{TopK}_k(u^{(2)}_b)$.  The fused Metal
-kernel \texttt{hotroute\_spec\_batch\_union} implements exactly this two-stage
-logic in a single threadgroup (\texttt{luckyroute/metal\_kernels.py}).
-
-% ----------------------------------------------------------------------------
-\subsection{Theorem: cold-fetch monotonicity}
-\label{app:theorem2:monotonicity}
-
-\noindent\textbf{Theorem~\ref{thm:monotonicity_main} (Restated).}
-\emph{For every layer $L$, verify batch, and non-decreasing rank scales $0 \le \rho_{L,0} \le \dots \le \rho_{L,k-1}$, Stage~2 satisfies $U_2 \setminus R_L \subseteq U_1 \setminus R_L$ ($|U_2 \setminus R_L| \le |U_1 \setminus R_L|$), issuing zero extra backing-tier reads relative to Stage~1.}
-
-\begin{proof}
-    Fix a layer $L$ and a cold expert $e \notin R_L$.
-    Two cases.
-
-    \textbf{Case 1: $e \in \mathcal{F}_1$.}  Then $\mathrm{pen}^{(2)}_L(e) = 0$ by
-    (\ref{eq:pen2}), whereas $\mathrm{pen}^{(1)}_L(e) = p_L(e) \gamma_b \ge 0$ in
-    Stage 1 (strictly $>0$ whenever $\delta_L > 0$).  Hence $u^{(2)}_b(e) \ge u^{(1)}_b(e)$ for every token $b$ for which
-    $e$ is eligible, so $e$ can only gain (never lose) selection rank in Stage
-    2.  If $e \in U_1 \setminus R_L$ then $e \in U_2 \setminus R_L$ as well.
-
-    \textbf{Case 2: $e \notin \mathcal{F}_1$.}  Then $\mathrm{pen}^{(2)}_L(e) =
-    \mathrm{pen}^{(1)}_L(e)$, so $u^{(2)}_b(e) = u^{(1)}_b(e)$ and $e$'s
-    selection status is unchanged.  Assume non-decreasing rank scales
-    $0 \le \rho_{L,0} \le \dots \le \rho_{L,k-1}$ (as enforced by Rank-0
-    protection).  Suppose for contradiction that
-    some token $b$ selects $e \in (U_2 \setminus R_L) \setminus (U_1 \setminus R_L)$
-    at greedy rank $j$.  Because the per-token penalty satisfies
-    $\mathrm{pen}^{(2)}_L \le \mathrm{pen}^{(1)}_L$ pointwise over $\mathcal{E}_L$
-    (zeroed on $R_L \cup \mathcal{F}_1$ and unchanged elsewhere), every expert in
-    $R_L \cup \mathcal{F}_1$ has a weakly higher effective score in Stage~2 than
-    in Stage~1 at every rank $r \le j$, while $e$ retains its exact Stage-1 score.  By induction over
-    ranks $r = 0, \dots, k-1$, the set of experts in $R_L \cup \mathcal{F}_1$
-    that displaced or ranked ahead of $e$ in Stage~1 continues to dominate or
-    tie-break ahead of $e$ in Stage~2, contradicting that $e$ enters
-    $\operatorname{TopK}_k(u^{(2)}_b)$ while absent from
-    $\operatorname{TopK}_k(u^{(1)}_b)$.
-
-    In both cases, no cold expert outside $\mathcal{F}_1$ enters $U_2$ that was not in
-    $U_1$, and every member of $\mathcal{F}_1 \subseteq U_1$ remains (or improves) in
-    $U_2$.  Therefore $U_2 \setminus R_L \subseteq U_1 \setminus R_L$, which
-    proves the cardinality bound.  Since the set of distinct cold experts
-    fetched from SSD is exactly $U \setminus R_L$, Stage 2 issues no additional
-    SSD reads beyond Stage 1.
-\end{proof}
-
-% ----------------------------------------------------------------------------
-\subsection{Strict improvement of the per-token effective routing score}
-\label{app:theorem2:strict-improvement}
-
-Define the per-token effective routing score toward the unperturbed exact
-top-$k$ objective as the normalized retained score mass
-
-\begin{equation}
-    \mathcal{S}_b
-    =
-    \frac{\sum_{j=1}^{k} \mathrm{score}_b(\widehat{e}^{(2)}_{b,j})}
-         {\sum_{j=1}^{k} \mathrm{score}_b(e^\star_{b,j})}
-    \in [0,1],
-\end{equation}
-
-where $\widehat{e}^{(2)}_{b,1:k}$ are the Stage-2 selections and
-$e^\star_{b,1:k}$ the unperturbed exact top-$k$.  Because
-$\mathrm{pen}^{(2)}_L(e) \le \mathrm{pen}^{(1)}_L(e)$ for every $e$ (equality
-off $R_L \cup \mathcal{F}_1$, strict decrease on $\mathcal{F}_1$), the Stage-2 effective values
-$u^{(2)}_b$ dominate $u^{(1)}_b$ coordinate-wise on the free-ridden set
-$\mathcal{F}_1 \setminus R_L \neq \emptyset$ whenever any Stage-1 cold fetch occurs.
-For every token $b$, $\mathcal{S}_b$ is weakly non-decreasing from Stage~1 to Stage~2; whenever Stage~2 replaces a resident substitute with a higher-unperturbed-score free-ridden cold expert in $\mathcal{F}_1$, $\mathcal{S}_b$ increases strictly while leaving the SSD-fetch set unchanged or smaller.  Hence Stage 2 achieves
-\emph{zero extra SSD I/O and strictly lower routing distortion} relative to
-Stage 1.  This is the ``free-ride'' property: once any token in the batch pays
-the SSD cost to warm expert $e$, every other token in the same batch uses $e$
-at zero marginal I/O cost.
-
-% ----------------------------------------------------------------------------
-\subsection{Proof of Proposition~\ref{prop:causal_union}: Speculative Marginal Shift \& Causal Prefix Reuse}
-\label{app:theorem2:causal}
-
-Under full-batch Stage~2, the committed cold union $\mathcal{F}_1(\mathbf{x}_{0..n_b-1})$ depends on future draft tokens $\mathbf{x}_{>b}^{\text{draft}} \sim r(\cdot \mid x_{<b})$, so standard speculative rejection sampling accepts from the marginalized mixture $p_{\text{acc}}(\cdot \mid x_{<b}) = \mathbb{E}_{\mathbf{x}_{>b}^{\text{draft}}}[\tilde{p}_b(\cdot \mid x_{<b}, \mathcal{F}_1, R_L)]$. By convexity of total variation distance, Pinsker's inequality, Jensen's inequality, and Stage-2 substitution monotonicity $s_{L,b}^{(2)} \le s_{L,b}^{(1)}$ under the additive layer-KL surrogate $\sum_{L=0}^{N-1} K_L(s_{L,b})$,
-\begin{align}
-\mathrm{TV}\bigl(p_{\text{acc}},\, p_{\text{exact}}\bigr)
-&\le \mathbb{E}_{\mathbf{x}_{>b}^{\text{draft}}}\!\left[\mathrm{TV}\bigl(\tilde{p}_b(\cdot \mid \mathcal{F}_1),\, p_{\text{exact}}\bigr)\right] \nonumber\\
-&\le \mathbb{E}\!\left[\sqrt{\tfrac{1}{2} D_{\mathrm{KL}}\bigl(p_{\text{exact}} \,\|\, \tilde{p}_b\bigr)}\right] \nonumber\\
-&\le \sqrt{\tfrac{1}{2}\sum_{L=0}^{N-1} K_L\bigl(s_{L,b}^{(1)}\bigr)}.
-\end{align}
-By the triangle inequality, the maximum conditional swing across any two draft suffixes $\mathbf{x}_{>b}, \mathbf{x}'_{>b}$ is at most $\sqrt{2\sum_{L=0}^{N-1} K_L(s_{L,b}^{(1)})}$.
-
-Restricting Stage~2 penalty clearance to the causal prefix $\mathcal{F}_{1,\le b} = \bigl(\bigcup_{t \le b} I_L^{(1)}(t)\bigr) \setminus R_L$ makes $\tilde{p}_b$ strictly measurable with respect to $x_{\le b}$ (zero dependence on $\mathbf{x}_{>b}^{\text{draft}}$), restoring exact Markov prefix invariance. Because $\mathcal{F}_{1,\le b} \subseteq \mathcal{F}_1$ for every $b$, Stage-2 monotonicity $U_2 \setminus R_L \subseteq U_1 \setminus R_L$ holds identically. In \texttt{hotroute\_spec\_batch\_union}, replacing \texttt{picked[E]} with \texttt{atomic\_uint first\_pos[E]} (same $4E$-byte threadgroup footprint, initialized to \texttt{0xFFFFFFFFu}, updated via \texttt{atomic\_fetch\_min\_explicit} in Stage~1, tested via \texttt{first\_pos[e] <= b} in Stage~2) implements causal prefix reuse with zero extra shared memory and zero extra barriers; under exchangeable token distributions, position $b$ sees $b$ prior positions out of $n_b - 1$ peers, preserving $\frac{1}{n_b}\sum_{b=0}^{n_b-1} \frac{b}{n_b-1} = \frac{1}{2}$ ($50\%$) of full-batch reuse. Live paired M2 Ultra verification on 475~GB \texttt{DeepSeek-V4.1} ($n{=}3$) confirms zero throughput loss under causal prefix reuse: $61.4$ [$47.6, 75.2$] vs.\ $57.5$ [$44.9, 70.1$]~tok/s warm coding, $39.83$ vs.\ $39.83$~tok/s at $16\text{k}$ ($99.6\%$ hit, $0.0$~MB swap), and $98.84\%$ vs.\ $98.72\%$ mean hit rate. \hfill$\square$
-
-% ============================================================================
-\section{Fused Metal Kernel Analysis (\texttt{hotroute\_spec\_batch\_union})}
-\label{app:kernel}
-
-% ----------------------------------------------------------------------------
-\subsection{Overview}
-\label{app:kernel:overview}
-
-\texttt{hotroute\_spec\_batch\_union} is the fused single-threadgroup Apple
-Silicon Metal kernel that implements the 2-Stage Speculative Batch-Union
-Free-Ride routing (Theorem~\ref{thm:monotonicity_main}) together with Rank-Aware Top-1 protection and
-live dynamic residency gating.  It is sourced from
-\texttt{luckyroute/metal\_kernels.py} and launched via
-\texttt{route\_batch\_union\_metal}.
-
-% ----------------------------------------------------------------------------
-\subsection{Threadgroup geometry and launch parameters}
-\label{app:kernel:geometry}
-
-For a verify batch of $n_b \le 16$ tokens, $E$ experts, and top-$k$:
-
-\begin{equation}
-    \texttt{grid} = (n_b \cdot 32,\; 1,\; 1),
-    \qquad
-    \texttt{threadgroup} = (n_b \cdot 32,\; 1,\; 1).
-\end{equation}
-
-Each token $b$ maps to one 32-wide simdgroup; simdgroup index
-$\texttt{simdgroup\_index\_in\_threadgroup} = b$.  Within a simdgroup, lane
-$t \in [0,31]$ strides over experts in chunks of 32:
-
-\begin{equation}
-    e = t + 32 i, \qquad i \in [0, \texttt{PER}), \qquad
-    \texttt{PER} = \lceil E / 32 \rceil .
-\end{equation}
-
-The kernel requires $n_b \le 16$ so that the
-threadgroup never exceeds 512 threads, fitting within a single Apple Silicon
-threadgroup execution slice with zero global scratch buffers.
-
-% ----------------------------------------------------------------------------
-\subsection{Threadgroup shared-memory layout}
-\label{app:kernel:sharedmem}
-
-All inter-lane communication resides in threadgroup shared memory; no
-device-global scratch is allocated.  The exact layout is:
-
-\begin{center}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{l l l}
-\toprule
-Symbol & Type & Meaning \\
-\midrule
-\texttt{picked[$E$]} / \texttt{first\_pos[$E$]} & \texttt{threadgroup uint} & batch-union flag (or atomic min token index in causal mode) \\
-\texttt{has\_cold} & \texttt{threadgroup uint} & fast-exit flag: any token picked a cold expert \\
-\bottomrule
-\end{tabular}}
-\end{center}
-
-Per-simdgroup (per-thread) registers (private, not shared):
-
-\begin{center}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{l l l}
-\toprule
-Symbol & Type & Meaning \\
-\midrule
-\texttt{base\_v[PER]} & \texttt{float} & $\mathrm{score}[e] + \mathrm{bias}[e]$ (unperturbed value) \\
-\texttt{pen1[PER]} & \texttt{float} & Stage-1 cold penalty $p_L(e) \cdot \gamma_b$ \\
-\texttt{taken[PER]} & \texttt{bool} & per-candidate ``already selected in a prior rank'' \\
-\texttt{chosen[TOPK]} & \texttt{int} & the $k$ chosen expert indices \\
-\texttt{pen2[PER]} & \texttt{float} & Stage-2 penalty (zeroed on $R_L \cup \mathcal{F}_1$) \\
-\bottomrule
-\end{tabular}}
-\end{center}
-
-During initialization, each thread zeroes its
-strided slice of \texttt{picked}, thread 0 zeroes \texttt{has\_cold}, followed by
-\texttt{threadgroup\_barrier}.  Stage 1 writes \texttt{picked[e]=1} and sets
-\texttt{has\_cold=1} when a cold expert is chosen;
-after a second barrier, Stage 2 builds \texttt{pen2} from
-\texttt{slot\_table[e] $\ge 0$ $\lor$ picked[e] $\neq$ 0}.
-
-% ----------------------------------------------------------------------------
-\subsection{\texttt{has\_cold} fast-exit branch probability}
-\label{app:kernel:fastexit}
-
-After Stage 1, if \texttt{has\_cold == 0} (no token in the batch selected a cold
-expert), Stage 2 is mathematically identical to Stage 1 and is skipped.
-Under \textsc{LuckyRoute}, resident coverage is high
-(97\%--99.7\% hit rate across the joint suites), so a verify batch almost never
-contains a cold fetch.  Empirically the fast exit is taken with probability
-$\gtrsim 90\%$ of layers per decode step, which is why the measured
-per-layer latency is dominated by the single Stage-1 pass plus two barriers.
-
-% ----------------------------------------------------------------------------
-\subsection{Measured parity and microbenchmark latency}
-\label{app:kernel:latency}
-
-The fused Metal kernel matches the NumPy reference for 2-stage batch-union + rank-protected selection with exact index equality (\texttt{out\_idx} bit-identical) and maximum FP32 normalized-weight deviation
-\begin{equation}
-    \max_{b,k} \bigl| W^{\text{Metal}}_{b,k} - W^{\text{ref}}_{b,k} \bigr| = 5.96 \times 10^{-8}
-\end{equation}
-(and exact \textbf{0.0-ULP parity} against unconstrained top-$k$ when \texttt{cold\_pen == 0}). Batched across 200 invocations of $(n_b{=}5, E{=}384, k{=}6)$ on an idle Apple M2 Ultra GPU (\texttt{tests/test\_hotroute.py}), \texttt{hotroute\_spec\_batch\_union} executes in \textbf{7.8--8.9~$\mu$s per layer} ($\approx 0.35$~ms across all 40 layers; $\sim 75~\mu$s/layer under concurrent background GPU contention), orders of magnitude below the multi-millisecond NVMe SSD fetch latency it eliminates.
-
-% ============================================================================
-\section{Trace-Calibrated Design-Space Evaluation of Extensions}
-\label{app:extensions_eval}
-
-This appendix provides the full formulations, theorems, and hardware-calibrated CPU trace sweeps summarized in \S\ref{sec:extensions}. All sweeps are calibrated to live M2 Ultra compute/NVMe telemetry, 40-layer router traces, and measured \texttt{WikiText-2} FP4 and 2-bit Trellis (\texttt{oQ2h}) perplexities (Table~\ref{tab:ppl_prior_art}).
-
-\subsection{Zero-Calibration Online Primal-Dual Control and Co-Activation Clique Eviction}\label{sec:ext_online}
-
-Offline 3-head calibration takes $4$--$8$~minutes per checkpoint and produces static per-layer slot counts and independent LFU caches that adapt slowly across topic shifts. We remove both constraints in \texttt{luckyroute/online\_luckyroute.py}.
-
-\paragraph{Zero-shot depth sensitivity proxy.}
-In Pre-LN transformers, perturbations at MoE layer $L \in \{0,\dots,N{-}1\}$ traverse $N{-}1{-}L$ remaining blocks whose Jacobian norm decays exponentially with normalized block depth $u_L \in [0,1]$. \texttt{ZeroShotSensitivityProxy} estimates per-layer sensitivity $\hat{a}_L(t)$ online without offline calibration:
-\begin{equation}
-\begin{aligned}
-\hat{a}_L(t) \propto \exp(-\gamma_0 u_L)
-&\left(\frac{\bar{H}_L(t)}{\max(\bar{m}_L(t)/\tilde{m}(t),\epsilon_m)}\right)^{\!\alpha_s} \\
-&\cdot \left(\frac{\|\bar{h}_0(t)\|_2}{\|\bar{h}_L(t)\|_2}\right)^{\!\alpha_h},
-\end{aligned}
-\label{eq:zeroshot_proxy}
-\end{equation}
-normalized to unit mean with defaults $\gamma_0{=}3.5$ and $\alpha_s{=}\alpha_h{=}0.25$. At cold start ($t{=}0$), the depth term alone reaches a mean Spearman rank correlation of $\rho{=}0.9465$ (log-Pearson $r_{\log}{=}0.9305$) against measured full-vocabulary KL sensitivity across five checkpoints: \texttt{DeepSeek-V4.1} ($\rho{=}0.9788$), \texttt{GLM-5.3-Flash} ($0.9622$), \texttt{NemoChonk-Nano-95B} ($0.9053$, and $0.9677$ on its lossless unquantized sibling checkpoint), and \texttt{Qwen4-35B-A3B} ($0.9184$). Incorporating online router susceptibility ($\bar{H}_L / (\bar{m}_L/\tilde{m})$, scale-invariant across \texttt{sqrtsoftplus}, \texttt{sigmoid}, and \texttt{softmax}) raises \texttt{DeepSeek-V4.1} correlation to $\rho{=}0.9805$ and captures the non-monotonic $L01{>}L00$ peak; even with depth $u_L$ omitted, router susceptibility alone reaches $\rho{=}0.9167$ and residual-norm dilution reaches $\rho{=}0.8984$.
-
-\paragraph{Online Primal-Dual Entropic Mirror Descent.}
-Over the box-constrained simplex $\mathcal{C} = \{c \in \mathbb{R}^N : \sum_L c_L{=}C_{\text{tot}}, c_{\min}\le c_L\le c_{\max}\}$, the Envelope Theorem gives the marginal slot utility gradient $g_L(t) = -p_L^{\text{fr}}(t)\bigl[\rho_L^{\text{miss}}(t)\lambda_t + (1-\rho_L^{\text{miss}}(t))\min(K_L'(s_L(t)), \lambda_t)\bigr]$, where $p_L^{\text{fr}}(t)$ is layer-$L$ boundary traffic density and $\rho_L^{\text{miss}}(t)$ is the surviving miss ratio. \texttt{OnlineSelfCalibratingLuckyRoute} updates slot capacities via Entropic Mirror Descent $c^{(t+1)} = \Pi_{\mathcal{C}}^{\text{KL}}\bigl(c^{(t)}\odot\exp(-\eta_t\tilde{g}(t))\bigr)$ with KL water-filling projection and Hamilton largest-remainder rounding, tracks KKT substitution targets via margin-normalized penalties $\delta_L(t)$ (keeping $\delta_L{=}0$ on sensitive shallow layers), and updates $\lambda_t$ via multiplicative Dual Ascent toward a target miss rate $M_{\text{target}}$.
-
-\begin{theorem}[Online Primal-Dual Regret \& Exact Slot Conservation]\label{thm:online_regret}
-Under convex per-step losses $\mathcal{L}_t(c)$ with bounded normalized gradients $\|\tilde{g}(t)\|_\infty \le G$ and step size $\eta_t = \eta_0/\sqrt{t+1}$, Entropic Mirror Descent with KL water-filling projection and Hamilton rounding satisfies: (1)~exact slot conservation $\sum_{L=0}^{N-1} C_L(t) = C_{\text{tot}}$ and $|C_L(t)-c_L(t)|<1$ for every $t \ge 0$; (2)~sublinear average primal regret $\mathcal{O}(\sqrt{\log(N)/T})$ against any static hindsight allocation $c^\star \in \mathcal{C}$; and (3)~$\mathcal{O}(1/\sqrt{T})$ average miss-budget violation under multiplicative Dual Ascent (proof sketch in Appendix~\ref{app:theorem_online}).
-\end{theorem}
-
-On 40-layer \texttt{DeepSeek-V4.1} validation router traces ($2{,}048$ tokens, fixed $7{,}360$-slot budget), cold-start \texttt{OnlineSelfCalibratingLuckyRoute} shifts slots from deep to shallow layers ($210.1$ shallow vs.\ $168.3$ deep at $\lambda{=}0.05$, $\delta_{\text{shallow}}{=}0.000$) and reduces ground-truth KL by $77.9\%$ ($4.5\times$ lower KL, $0.0810$ at $2.85\%$ misses) relative to equal-miss Uniform Penalty with zero offline calibration ($-49.7\%$ KL at $\lambda{=}0.15$).
-
-\paragraph{Cross-layer co-activation clique cache.}
-MoE forward passes exhibit strong cross-layer co-activation (mean peak $P(e_{L+1}\mid e_L) = 0.44$--$0.64$, $3.6\times$--$14.8\times$ above marginal frequency on \texttt{DeepSeek-V4.1}). \texttt{CoActivationCliqueCache} maintains a sparse top-$B$ ($B{=}16$) per-activation EMA Markov table ($L{\to}L{+}1, L{+}2$) in $\mathcal{O}(k\cdot B){=}\mathcal{O}(1)$ time and $1.5$--$2.9$~MB of state (zero learned weights). It issues Dirichlet-shrunk Noisy-OR prefetches $P_{\text{OR}}(d\mid S_L) = 1 - \prod_{u\in S_L}(1 - w_{L,u,d}/(W_{L,u}+\kappa))$ ($\kappa{=}3.0$ suppresses singleton false positives) and pairs switch-adaptive log-LRFU eviction with upstream clique protection and intra-step prefetch pinning. On 12-layer \texttt{DeepSeek-V4.1} multi-topic switch traces ($2{,}048$ tokens, capacity $144/384$), \texttt{CoActivationCliqueCache} lowers demand misses by $28.8\%$ vs.\ LFU ($13.07\%\to9.30\%$) and $6.8\%$ vs.\ LRU ($9.98\%\to9.30\%$, paired 95\% CI $[-0.0093, -0.0044]$), and lowers post-switch misses by $12.6\%$ vs.\ LRU ($16.69\%\to14.58\%$). On 10-seed synthetic multi-regime cliques, it cuts demand misses by $82.98\%$ vs.\ LFU and post-switch misses by $11.0\%$ vs.\ LRU ($54.29\%$ window precision in $173.1$~KB).
-
-\subsection{Cache-Aware Adaptive Burst and Tree Speculative Co-Design}\label{sec:ext_burst}
-
-\paragraph{Cold-union fan-out at large draft lengths.}
-Dense speculative decoding treats verification batch size $N{=}1{+}d$ as nearly free up to the GPU compute ridge point. On SSD-offloaded MoEs, intra-batch expert correlation $\rho \in [0,1)$ over an active cold pool $M_{\text{cold}}$ produces expected cold-expert union cardinality
-\begin{equation}
-\mathbb{E}\bigl[|U_L^{\text{cold}}(N)|\bigr]
-= M_c\!\left[1 - \Bigl(1 - \frac{k\,m}{M_c}\Bigr)^{\!1 + (N-1)(1-\rho)}\right],
-\label{eq:occupancy}
-\end{equation}
-where $M_c \equiv M_{\text{cold}}$. Because $km \ll M_c$ in $256$--$512$-expert models, cold-expert fan-out grows nearly linearly with $N$ until exposed SSD stall $T_{\text{ssd}}(N) = \max\bigl(0, \mathbb{E}[|U^{\text{cold}}(N)|]\cdot S_{\text{expert}}/B_{\text{ssd}} - \phi T_{\text{gpu}}(N)\bigr)$ exceeds the GPU compute window. Across 5 architectures $\times$ 4 regimes, fixed $d{=}12$ burst drafting raises distinct cold experts per cycle from $42$--$175$ to $100$--$474$, adding $326$--$1{,}219$~ms of I/O stall and reducing throughput on $18/20$ cells (down to $0.42\times$, Figure~\ref{fig:online_burst}b).
-
-\paragraph{Adaptive burst length, cache-guided tree pruning, and tree batch-union routing.}
-\texttt{UnifiedLuckyRouteEngine} (\texttt{luckyroute/burst\_spec.py}, \texttt{unified\_engine.py}) bounds cold-union fan-out with three mechanisms:
-(1)~\texttt{AdaptiveBurstController} paired with an $\mathcal{O}(1)$-amortized \texttt{SuffixAutomatonDrafter} chooses $d^\star \in [1, 15]$ ($n_b \le 16$) online to maximize expected throughput $\mathbb{E}[\text{tok/s}](d) = A(d)/\bigl(T_{\text{gpu}}(d) + T_{\text{ssd}}(1{+}d)\bigr)$ under Dinkelbach renewal-reward branch admission, contracting $d^\star$ to $1.0$--$2.6$ during cold starts or topic switches and expanding $d^\star$ to $7.1$--$11.2$ when hit rates exceed $98.5\%$ or suffix matches trigger;
-(2)~\texttt{CacheGuidedTreePruner} builds connected verify subtrees ($|\mathcal{T}| \le 16$) by greedily maximizing $\operatorname{Score}(u\mid \mathcal{T}) = \log p(\text{path}(u)) - \lambda_{\text{io}}\,\Delta \hat{C}_{\text{ssd}}(u\mid \mathcal{T})$, where $\Delta\hat{C}_{\text{ssd}}$ counts only incremental cold experts predicted by Head~2 (conditioned on Head~1) outside the committed tree union; and
-(3)~\texttt{TreeBatchUnionRouter} fuses all $n_b \le 16$ tree nodes into a single-threadgroup Metal kernel (supporting both score-plus-bias and logit-softmax routers), applying depth-weighted anchor protection $\gamma_{\text{depth}(b)}$, branch confidence $\omega_b$, Rank-0 protection, and entropy/concentration gating prior to Stage-2 batch-union sharing.
-
-\begin{theorem}[Tree Batch-Union Free-Ride Monotonicity \& 0.0-ULP Identity]\label{thm:tree_monotonicity}
-For any verify tree ($n_b \le 16$), non-negative base penalties, depth/branch weights, non-decreasing rank scales $0 \le \rho_{L,0} \le \dots \le \rho_{L,k-1}$, and unperturbed entropy/concentration gates, Stage-2 re-selection over $R_L \cup U_1$ satisfies $U_2 \setminus R_L \subseteq U_1 \setminus R_L$ (strictly zero extra SSD reads); when penalties vanish or the Empty-Slot Exact Warmup Guard triggers ($|R_L|<C_L$), outputs match exact unperturbed top-$k$ routing at $0.0$-ULP maximum deviation (proof sketch in Appendix~\ref{app:theorem_tree}).
-\end{theorem}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.98\textwidth]{figures/fig_online_burst_multifamily.pdf}
-\caption{Hardware-calibrated trace evaluation of Zero-Calibration Online Primal-Dual control and Adaptive Burst/Tree Speculation across 5 MoE architectures $\times$ 4 regimes (80 paired steps/cell, 1{,}000 paired bootstrap resamples). (a)~Unified Stack achieves 20/20 non-regression ($1.59\times$--$6.36\times$, geomean $2.95\times$ vs.\ Exact and $1.48\times$ vs.\ Static Calibrated), contracting $d$ under cold/switch SSD pressure and expanding $d$ to $7.1$--$11.2$ on warm/verbatim bursts. (b)~Per-regime 5-architecture geometric means comparing fixed $d{=}12$ drafting ($18/20$ cells degrade) against adaptive burst/tree control.}
-\label{fig:online_burst}
-\end{figure*}
-
-\begin{table*}[t]
-\centering\small
-\caption{Hardware-calibrated trace evaluation across 5 MoE architectures $\times$ 4 operating regimes (80 paired steps/cell, 1{,}000 paired bootstrap resamples). Both Zero-Shot Online+Clique and the Unified Stack achieve 20/20 non-regression vs.\ Exact Baseline, and the Unified Stack achieves 20/20 non-regression vs.\ Static Calibrated \textsc{LuckyRoute} ($2.95\times$ geomean vs.\ Exact, $1.48\times$ vs.\ Static). $^\dagger$\texttt{Mistral-5-Flash} is a trace-simulated 40L/512E sibling architecture (not evaluated live in \S\ref{sec:eval}).}
-\label{tab:unified_cross_model}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}l l r r r r c c c@{}}
-\toprule
-Model (MB/E) & Regime & Exact & Static Calib. & Online+Clique & \textbf{Unified Stack} & Unified vs.\ Exact & vs.\ Static & SSD MB/tok (Cut) \\
-\midrule
-DeepSeek-V4.1 & Cold Start / Switch & 10.41 / 8.29 & 17.63 / 21.90 & 19.05 / 27.20 & $\mathbf{21.12}$ / $\mathbf{33.10}$ & $\mathbf{2.03\times}$ / $\mathbf{3.99\times}$ & $1.20\times$ / $1.51\times$ & 222.9 ($2.0\times$) / 122.5 ($4.3\times$) \\
-(40L/384E, 18.8) & Warm / Verbatim & 25.97 / 29.67 & 47.59 / 49.95 & 49.81 / 52.28 & $\mathbf{63.81}$ / $\mathbf{88.89}$ & $\mathbf{2.46\times}$ / $\mathbf{3.00\times}$ & $1.34\times$ / $1.78\times$ & 14.4 ($8.8\times$) / $\mathbf{10.1}$ ($\mathbf{10.4\times}$) \\
-\midrule
-GLM-5.3-Flash & Cold Start / Switch & 4.54 / 5.77 & 10.18 / 14.02 & 9.78 / 19.35 & $\mathbf{11.02}$ / $\mathbf{23.99}$ & $\mathbf{2.43\times}$ / $\mathbf{4.16\times}$ & $1.08\times$ / $1.71\times$ & 447.2 ($2.4\times$) / 177.5 ($4.7\times$) \\
-(42L/288E, 14.2) & Warm / Verbatim & 5.73 / 5.98 & 16.26 / 17.05 & 19.54 / 20.84 & $\mathbf{23.70}$ / $\mathbf{28.17}$ & $\mathbf{4.14\times}$ / $\mathbf{4.71\times}$ & $1.46\times$ / $1.65\times$ & 193.9 ($4.4\times$) / 169.8 ($4.8\times$) \\
-\midrule
-Mistral-5-Flash$^\dagger$ & Cold Start / Switch & 7.33 / 7.08 & 16.22 / 20.96 & 15.13 / 26.50 & $\mathbf{17.97}$ / $\mathbf{32.18}$ & $\mathbf{2.45\times}$ / $\mathbf{4.55\times}$ & $1.11\times$ / $1.53\times$ & 251.5 ($2.5\times$) / 123.0 ($5.2\times$) \\
-(40L/512E, 10.5) & Warm / Verbatim & 11.57 / 12.41 & 40.89 / 42.62 & 41.62 / 43.04 & $\mathbf{58.29}$ / $\mathbf{78.95}$ & $\mathbf{5.04\times}$ / $\mathbf{6.36\times}$ & $1.43\times$ / $1.85\times$ & 62.0 ($6.0\times$) / 43.2 ($7.9\times$) \\
-\midrule
-NemoChonk-Nano-95B & Cold Start / Switch & 26.10 / 26.03 & 49.52 / 46.92 & 48.52 / 50.92 & $\mathbf{53.96}$ / $\mathbf{58.48}$ & $\mathbf{2.07\times}$ / $\mathbf{2.25\times}$ & $1.09\times$ / $1.25\times$ & 73.4 ($1.9\times$) / 31.0 ($4.1\times$) \\
-(28L/512E, 3.3) & Warm / Verbatim & 31.28 / 33.12 & 49.41 / 50.82 & 54.38 / 55.94 & $\mathbf{82.76}$ / $\mathbf{137.84}$ & $\mathbf{2.65\times}$ / $\mathbf{4.16\times}$ & $1.68\times$ / $2.71\times$ & 14.5 ($6.8\times$) / 10.8 ($8.4\times$) \\
-\midrule
-Qwen4-35B-A3B & Cold Start / Switch & 53.86 / 55.56 & 71.49 / 70.54 & 81.59 / 74.30 & $\mathbf{91.87}$ / $\mathbf{88.26}$ & $\mathbf{1.71\times}$ / $\mathbf{1.59\times}$ & $1.28\times$ / $1.25\times$ & 34.5 ($1.5\times$) / 15.9 ($2.7\times$) \\
-(40L/256E, 1.8) & Warm / Verbatim & 61.97 / 65.77 & 78.55 / 80.89 & 78.55 / 80.89 & $\mathbf{106.33}$ / $\mathbf{169.47}$ & $\mathbf{1.72\times}$ / $\mathbf{2.58\times}$ & $1.35\times$ / $2.10\times$ & 8.3 ($4.2\times$) / $\mathbf{5.6}$ ($5.5\times$) \\
-\midrule
-\multicolumn{2}{l}{\textbf{Geometric Mean (All 20 Cells)}} & --- & --- & $\mathbf{2.18\times}$ & $\mathbf{2.95\times}$ & \textbf{20/20 Non-Regressive} & $\mathbf{1.48\times}$ & $\mathbf{1.5\times\text{--}10.4\times}$ \\
-\bottomrule
-\end{tabular}}
-\end{table*}
-
-In Figure~\ref{fig:online_burst} and Table~\ref{tab:unified_cross_model}, Zero-Shot Online + CliqueCache achieves a $2.18\times$ geometric-mean speedup over Exact Baseline ($20/20$ non-regressive) without offline calibration, exceeding Static Calibrated on every warm and topic-switch cell. Adding Adaptive Burst and Cache-Guided Tree Pruning raises the geometric-mean speedup to $2.95\times$ over Exact ($1.59\times$--$6.36\times$) and $1.48\times$ over Static Calibrated across all $20/20$ cells, holding $d{=}1.0$--$2.6$ during cold starts and topic switches on large-slab MoEs while reaching $88.89$~tok/s on \texttt{DeepSeek-V4.1} ($10.4\times$ SSD cut) and $169.47$~tok/s on \texttt{Qwen4-35B-A3B} on verbatim bursts.
-
-\subsection{3-Tier Mixed-Precision Hierarchy: 4-bit Hot RAM $\to$ 2-bit Warm RAM $\to$ 4-bit Cold SSD}\label{sec:ext_tiered}
-
-Uniform 4-bit offloading leaves $35\%$--$52\%$ of experts on SSD, while uniform 2-bit Trellis quantization (\texttt{oQ2h}) incurs both $+5.425\%$ \texttt{WikiText-2} perplexity degradation (Table~\ref{tab:ppl_prior_art}) and 2-bit dequantization compute overhead on the hottest $75\%$--$90\%$ of expert calls, reducing throughput by $8\%$--$27\%$ on smaller-slab or high-hit models. We address both effects in \texttt{luckyroute/tiered\_precision.py} with a byte-budgeted 3-tier hierarchy: Tier~0 (4-bit Hot RAM, $b_4$ bytes, $0$~ms stall, $0$ quantization KL), Tier~1 (2-bit Warm RAM, $b_2{=}\rho b_4$ with $\rho{\approx}0.55$, $0$~ms I/O stall, dequantization cost $\tau_{\text{deq}}$, sensitivity-weighted quantization NLL $q_L$), and Tier~2 (4-bit Cold SSD, $0$~RAM bytes, stall $\tau_{\text{ssd}}$).
-
-\paragraph{Byte-budgeted KKT formulation and break-even condition.}
-Under resident-memory byte conservation $\sum_{L=0}^{N-1}(b_4 C_{L,4} + b_2 C_{L,2}) \le B_{\text{ram}}$, the monotone boundary reparameterization $u_L{=}C_{L,4}$ and $v_L{=}C_{L,4}{+}C_{L,2}$ ($C_{\min,4}\le u_L\le v_L\le E$) makes both the byte budget and the quantization-plus-latency objective separable across $(u_L, v_L)$:
-\begin{equation}
-\min_{u,v} \sum_{L=0}^{N-1}\Bigl[\alpha_L\bigl(F_L(v_L)-F_L(u_L)\bigr) + \beta_L\bigl(1-F_L(v_L)\bigr)\Bigr],
-\label{eq:tiered_obj}
-\end{equation}
-where $F_L(c)$ is cumulative top-$c$ expert traffic mass, $\alpha_L = q_L + \lambda_{\text{lat}}\tau_{\text{deq}}$, $\beta_L = \lambda_{\text{lat}}\tau_{\text{ssd}}$, and $q_L = Q_{\text{tot}}\cdot a_L/\sum_j a_j$ apportions the measured M2 Ultra full-model 2-bit NLL increment $Q_{\text{tot}}{=}0.052827$ proportionally to layer sensitivity $a_L$.
-
-\begin{theorem}[3-Tier KKT Break-Even Condition \& Automatic Corner Collapse]\label{thm:breakeven}
-At any interior byte-budgeted optimum of \eqref{eq:tiered_obj} with byte shadow price $\mu>0$, layer $L$ strictly allocates a non-empty Tier-1 2-bit Warm RAM buffer ($C_{L,2}^\star = v_L^\star - u_L^\star > 0$) if and only if $\mu$ cancels to yield the shadow-price-free condition
-\begin{equation}
-\tau_{\text{deq}} + \frac{q_L}{\lambda_{\text{lat}}} \;<\; \left(1 - \frac{b_2}{b_4}\right)\tau_{\text{ssd}}.
-\label{eq:breakeven}
-\end{equation}
-Whenever $\tau_{\text{deq}} + q_L/\lambda_{\text{lat}} \ge (1 - b_2/b_4)\tau_{\text{ssd}}$, $u_L\le v_L$ binds with $C_{L,2}^\star{=}0$, collapsing smoothly to the 2-Tier \textsc{LuckyRoute} optimum (proof sketch in Appendix~\ref{app:theorem_breakeven}).
-\end{theorem}
-
-Theorem~\ref{thm:breakeven} produces three direct consequences without manual thresholds: (i)~KL-sensitive shallow layers ($L00$--$L05$, large $q_L$) retain $85\%$--$100\%$ 4-bit Hot RAM; (ii)~insensitive deep layers ($q_L{\to}0$) allocate wide 2-bit warm tails ($60\%$--$86\%$ of layer RAM slots) to absorb SSD misses; and (iii)~small-expert or high-hit caches automatically disable Tier~1 ($C_{L,2}^\star{\to}0$), avoiding dequantization slowdowns. \texttt{TieredPrecisionAllocator} solves \eqref{eq:tiered_obj} via dual bisection and greedy byte-slack refinement, working with \texttt{ThreeTierLuckyRouter} (two single-threadgroup Metal kernels reading a 1-byte/expert \texttt{tier\_map}, preserving 0.0-ULP zero-penalty parity and Stage-2 Tier-2 SSD monotonicity $U_2\cap\text{Tier-2}\subseteq U_1\cap\text{Tier-2}$) and \texttt{ThreeTierExpertCache} (demoting evicted Tier-0 experts into Tier-1 warm RAM rather than SSD).
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.98\textwidth]{figures/fig_tiered_precision_pareto.pdf}
-\caption{Hardware-calibrated trace evaluation of the 3-Tier Mixed-Precision Hierarchy anchored to live M2 Ultra \texttt{WikiText-2} FP4 and 2-bit Trellis (\texttt{oQ2h}) measurements. (a)~On 192~GB Mac Studio (M2 Ultra, \texttt{DeepSeek-V4.1}, fixed $141.0$~GiB RAM), 3-Tier Mixed-Precision dominates both Uniform 2-bit Trellis and 2-Tier \textsc{LuckyRoute} in speed and estimated $\Delta\text{PPL}$ ($+36.7\%$ faster at iso-PPL; $1.71\times$ vs.\ 2-Tier and $1.60\times$ vs.\ 2-bit at default). (b)~On 64~GB Mac mini (M5 Pro, NAX), Uniform 2-bit reduces throughput by $8\%$--$27\%$ due to dequantization overhead, whereas 3-Tier improves memory-constrained regimes and automatically backs off ($C_2\to 4.0$ slots, $0\%$ regression) on high-hit \texttt{Qwen4-35B-A3B} ($r{=}0.85$).}
-\label{fig:tiered_pareto}
-\end{figure*}
-
-\begin{table*}[t]
-\centering\small
-\caption{3-Tier Mixed-Precision hierarchy evaluation anchored to live M2 Ultra \texttt{WikiText-2} FP4 ($2.9953$) and Uniform 2-bit Trellis ($3.1578$, $+5.425\%$) measurements across 40-layer \texttt{DeepSeek-V4.1} validation traces, 192~GB M2 Ultra, and 64~GB M5 Pro regimes ($\star$ indicates higher throughput and lower estimated $\Delta\text{PPL}$ than both Uniform 2-bit and 2-Tier \textsc{LuckyRoute}).}
-\label{tab:tiered_precision}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}l l c c c c c@{}}
-\toprule
-Platform / Model (Exact RAM Budget) & Method & Active (T0 / T1 / SSD) & Est.\ $\Delta\text{PPL}$ & Deq.\ / SSD Stall & Throughput & Key Comparison \\
-\midrule
-Real 40L DeepSeek-V4.1 Val.\ Trace & Exact 4-bit / Uniform 2-bit & 96.4/0/3.61\% \textbar{} 0/99.6/0.39\% & $+0.00\%$ / $+5.39\%$ & 0/56.9 \textbar{} 29.9/3.6~ms & 27.9 / 33.6 & 2-bit: $+5.39\%$ PPL drift \\
-($256$ tok, $141.0$~GiB logical slab pool, $r{=}0.50$) & 2-Tier / \textbf{3-Tier \textsc{LuckyRoute}} & 97.7/0/2.27\% \textbar{} \textbf{86.5/12.7/0.80\%} & $+0.07\%$ / $\mathbf{+0.23\%}$ & 0/20.9 \textbar{} \textbf{1.9/7.4~ms} & 39.0 / $\mathbf{44.8}$ & $\mathbf{-64.8\%}$ SSD, $23\times$ less $\Delta$PPL vs 2b \\
-\midrule
-M2 Ultra: DeepSeek-V4.1 & Uniform 2-bit / 2-Tier & 0/95.6/4.35\% \textbar{} 94.2/0/5.77\% & $+5.18\%$ / $+4.06\%$ & 28.7/76.4 \textbar{} 0/118.0~ms & 19.7 / 18.4 & Exact 4-bit: $8.9$~tok/s \\
-($141.0$~GiB, $r{=}0.50$) & \textbf{3-Tier Calib.\ / Zero-Shot} & \textbf{71.5/25.6/2.93\%} \textbar{} 71.2/26.0/2.76\% & $\mathbf{+3.41\%}^\star$ / $+3.53\%^\star$ & \textbf{3.8/36.8} \textbar{} 3.9/32.0~ms & $\mathbf{31.6}^\star$ / $\mathbf{33.0}^\star$ & $\mathbf{1.71\times}$ vs 2-Tier, $\mathbf{1.60\times}$ vs 2b \\
-M2 Ultra: GLM-5.3-Flash & Uniform 2-bit / 2-Tier Bal. & 0/91.7/8.26\% \textbar{} SSD 11.66\% & $+4.97\%$ / $+4.67\%$ & 22.9/166.2~ms (2b) & 10.8 / 8.6 & Exact 4-bit: $4.9$~tok/s \\
-($80.3$~GiB, $r{=}0.48$) & \textbf{3-Tier Balanced} ($\lambda{=}0.0014$) & Shallow 4b 59.2\%, SSD $\mathbf{6.02\%}$ & $\mathbf{+4.12\%}^\star$ & --- & $\mathbf{15.2}^\star$ & $\mathbf{1.77\times}$ vs 2-Tier, $\mathbf{1.41\times}$ vs 2b \\
-M2 Ultra: Mistral-5-Flash & Uniform 2-bit / 2-Tier & 0/95.3/4.75\% \textbar{} 94.0/0/5.96\% & $+5.16\%$ / $+2.82\%$ & 26.5/53.9 \textbar{} 0/79.9~ms & 17.9 / 18.1 & Exact 4-bit: $8.5$~tok/s \\
-($94.5$~GiB, $r{=}0.50$, Zero-Shot) & \textbf{3-Tier Zero-Shot} & \textbf{69.6/27.5/2.87\%} & $\mathbf{+2.58\%}^\star$ & \textbf{3.8/19.9~ms} & $\mathbf{29.7}^\star$ & $\mathbf{1.64\times}$ vs 2-Tier, $\mathbf{1.66\times}$ vs 2b \\
-\midrule
-M5 Pro: NemoChonk-Nano-95B & Uniform 2-bit / 2-Tier & 0/100/0.00\% \textbar{} 94.6/0/5.40\% & $+5.42\%$ / $+0.62\%$ & 21.8/0 \textbar{} 0/9.4~ms & 28.2 / 33.9 & 2-bit $-8\%$ vs Exact ($30.6$) \\
-($30.4$~GiB, $r{=}0.65$) & \textbf{3-Tier \textsc{LuckyRoute}} & \textbf{87.1/8.9/3.97\%} (100\% sh.\ 4b) & $+0.65\%$ & \textbf{1.0/6.9~ms} & $\mathbf{34.7}$ & $\mathbf{+22.8\%}$ vs 2b, $-26.6\%$ SSD \\
-M5 Pro: Qwen4-35B-A3B Tight & Uniform 2-bit / 2-Tier & 0/93.6/6.35\% \textbar{} 88.2/0/11.76\% & $+5.07\%$ / $+1.66\%$ & 17.5/6.4 \textbar{} 0/11.9~ms & 33.5 / 40.4 & 2-bit $-11\%$ vs Exact ($37.5$) \\
-($8.5$~GiB, $r{=}0.48$) & \textbf{3-Tier \textsc{LuckyRoute}} & \textbf{84.6/4.4/10.98\%} (100\% sh.\ 4b) & $\mathbf{+1.62\%}^\star$ & \textbf{0.4/11.1~ms} & $\mathbf{40.7}^\star$ & Dominates both ($+21.6\%$ vs 2b) \\
-M5 Pro: Qwen4-35B-A3B Saturated & Uniform 2-bit / 2-Tier & 0/100/0.00\% \textbar{} 98.2/0/1.76\% & $+5.42\%$ / $+0.03\%$ & 18.7/0 \textbar{} 0/0.9~ms & 36.0 / 49.6 & 2-bit $\mathbf{-27\%}$ vs Exact ($49.4$) \\
-($15.0$~GiB, $r{=}0.85$, Break-Even) & \textbf{3-Tier \textsc{LuckyRoute}} & \textbf{98.1/0.2/1.71\%} ($C_2{\to}4.0$) & $\mathbf{+0.03\%}$ & \textbf{0.0/0.9~ms} & $\mathbf{49.6}$ & \textbf{KKT auto back-off ($0\%$ regr.)} \\
-\bottomrule
-\end{tabular}}
-\end{table*}
-
-In Figure~\ref{fig:tiered_pareto} and Table~\ref{tab:tiered_precision}, on 40-layer \texttt{DeepSeek-V4.1} validation traces under a fixed $141.0$~GiB RAM budget, 3-Tier \textsc{LuckyRoute} reduces SSD misses by $64.8\%$ relative to 2-Tier ($2.27\%\to0.80\%$) at $+0.23\%$ estimated $\Delta\text{PPL}$ ($23\times$ lower than Uniform 2-bit's $+5.39\%$ trace / $+5.425\%$ live), reaching $44.8$~tok/s ($1.61\times$ over Exact, $+33.3\%$ over Uniform 2-bit). Across 192~GB M2 Ultra workloads, 3-Tier outperforms both Uniform 2-bit and 2-Tier \textsc{LuckyRoute} simultaneously in speed and estimated $\Delta\text{PPL}$ on \texttt{DeepSeek-V4.1} ($1.71\times$ vs.\ 2-Tier and $1.60\times$ vs.\ 2-bit at $+3.41\%$ vs.\ $+4.06\%$/$+5.18\%$ $\Delta\text{PPL}$), \texttt{GLM-5.3-Flash} Balanced ($1.77\times$ / $1.41\times$), and \texttt{Mistral-5-Flash} Zero-Shot ($1.64\times$ / $1.66\times$). On 64~GB M5 Pro high-hit caches (\texttt{Qwen4-35B-A3B}, $r{=}0.85$), Uniform 2-bit drops throughput by $27\%$ ($49.4\to36.0$~tok/s), whereas Theorem~\ref{thm:breakeven} shrinks $C_2$ to $4.0$ slots ($0.2\%$ Tier-1 activation) and matches 2-Tier at $49.6$~tok/s.
-
-% ============================================================================
-\section{Proof Sketches for Extensions: Online Regret, Tree Monotonicity, and 3-Tier Break-Even}
-\label{app:extensions_proofs}
-
-\subsection{Proof sketch of Theorem~\ref{thm:online_regret} (Online Primal-Dual Regret)}
-\label{app:theorem_online}
-Part~(1) follows from the KKT optimality of KL water-filling projection $c_L(\nu^\star) = \operatorname{clip}(\nu^\star \tilde{c}_L, c_{\min}, c_{\max})$ onto the box-constrained simplex $\mathcal{C}$ and the feasibility of Hamilton largest-remainder rounding on integer bounds $[c_{\min}, c_{\max}]$, yielding $\sum_{L=0}^{N-1} C_L(t) = C_{\mathrm{tot}}$ and $|C_L(t) - c_L(t)| < 1$ at every step $t$.
-Part~(2) rescales capacities to the unit simplex $x = c / C_{\mathrm{tot}} \in \Delta^N$ and applies the standard three-point Bregman mirror descent inequality for negative-entropy mirror map $\psi(x) = \sum_L x_L \log x_L$ ($1$-strongly convex w.r.t.\ $\|\cdot\|_1$ by Pinsker's inequality), telescoping $\sum_{t=0}^{T-1}\eta_t^{-1}\bigl(D_{\mathrm{KL}}(x^\star \| x^{(t)}) - D_{\mathrm{KL}}(x^\star \| x^{(t+1)})\bigr)$ with $D_{\mathrm{KL}}(x^\star \| x^{(0)}) \le \log N$ and $\sum_{t=1}^T t^{-1/2} \le 2\sqrt{T}$, giving average primal regret $\mathcal{O}(\sqrt{\log(N)/T})$ under full-information (or unbiased counterfactual-probed) gradient feedback.
-Part~(3) assumes strict feasibility (Slater's condition: there exists $c^{\circ} \in \mathcal{C}$ with $M(c^{\circ}) < M_{\mathrm{target}}$) and applies online exponentiated gradient ascent on the dual potential $\log(\lambda_{\max}/\lambda_{\min})$ under bounded miss-rate residuals $|M_t - M_{\mathrm{target}}| \le 1$, yielding $\mathcal{O}(1/\sqrt{T})$ average miss-budget violation. \hfill$\square$
-
-\subsection{Proof sketch of Theorem~\ref{thm:tree_monotonicity} (Tree Batch-Union Free-Ride Monotonicity)}
-\label{app:theorem_tree}
-Because the entropy and concentration gates $g_{\mathrm{ent}}(x_b), g_{\mathrm{conc}}(x_b, e) \ge 0$ depend strictly on unperturbed router outputs, Stage~2 sets $p_L^{(2)}(b,e) = 0$ for $e \in F = R_L \cup U_1$ and preserves $p_L^{(2)}(b,e) = p_L^{(1)}(b,e)$ for all $e \notin F$. Under non-decreasing rank scales $0 \le \rho_{L,0} \le \dots \le \rho_{L,k-1}$, suppose for contradiction that some verify-tree node $b$ selects $c \notin F$ at greedy rank $j$ in Stage~2. At every prior rank $r < j$, the available scores of all experts in $F$ are weakly higher in Stage~2 than in Stage~1 while all experts outside $F$ retain identical scores; by induction over ranks $0,\dots,k-1$, at least $k$ distinct experts in $I^{(1)}_b \subseteq F$ beat (or tie-break ahead of) $c$ in Stage~2, contradicting the selection of $c \notin F$. Hence $U_2 \setminus R_L \subseteq U_1 \setminus R_L$ (zero extra SSD reads). When $p_L \equiv 0$ or the Empty-Slot Exact Warmup Guard triggers, the penalty vanishes identically in FP32, giving exact $0.0$-ULP parity. \hfill$\square$
-
-\subsection{Proof sketch of Theorem~\ref{thm:breakeven} (3-Tier KKT Break-Even \& Corner Collapse)}
-\label{app:theorem_breakeven}
-Under the monotone change of variables $u_L = C_{L,4}$ and $v_L = C_{L,4} + C_{L,2}$ ($C_{\min,4} \le u_L \le v_L \le E$), the exact byte budget $\sum_L ((b_4 - b_2) u_L + b_2 v_L) \le B_{\mathrm{ram}}$ and per-layer quantization-plus-latency objective $\mathcal{J}_L(u_L, v_L) = \beta_L - \alpha_L F_L(u_L) - (\beta_L - \alpha_L) F_L(v_L)$ (with $\alpha_L = q_L + \lambda_{\mathrm{lat}}\tau_{\mathrm{deq}}$, $\beta_L = \lambda_{\mathrm{lat}}\tau_{\mathrm{ssd}}$) are strictly separable across $(u_L, v_L)$. Concavity of $F_L$ yields the interior KKT stationarity conditions
-\begin{equation}
-f_L(u_L^\star) = \frac{\mu(b_4 - b_2)}{\alpha_L}, \qquad
-f_L(v_L^\star) = \frac{\mu b_2}{\beta_L - \alpha_L}.
-\end{equation}
-Because $f_L$ is strictly decreasing, a non-empty Tier-1 2-bit Warm RAM buffer ($v_L^\star > u_L^\star$) exists iff $f_L(v_L^\star) < f_L(u_L^\star)$. Canceling the positive byte shadow price $\mu > 0$ yields $\frac{b_2}{\beta_L - \alpha_L} < \frac{b_4 - b_2}{\alpha_L} \iff \alpha_L b_4 < \beta_L(b_4 - b_2)$, which divides by $\lambda_{\mathrm{lat}} b_4$ to produce the exact shadow-price-free break-even condition $\tau_{\mathrm{deq}} + q_L/\lambda_{\mathrm{lat}} < (1 - b_2/b_4)\tau_{\mathrm{ssd}}$. Whenever this inequality fails, the dual multiplier on $u_L \le v_L$ binds ($v_L^\star = u_L^\star \Rightarrow C_{L,2}^\star = 0$), collapsing smoothly to the 2-Tier optimum $f_L(u_L^\star) = \mu b_4 / \beta_L$. \hfill$\square$
-
-% ============================================================================
-\section{Artifact Evaluation \& Reproducibility Appendix}
-\label{app:repro}
-
-% ----------------------------------------------------------------------------
-\subsection{Hardware specifications}
-\label{app:repro:hardware}
-
-All live benchmarks were executed on two physical Apple Silicon hosts:
-
-\begin{center}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{l l}
-\toprule
-Item & Specification \\
-\midrule
-Host 1 (Workstation) & \texttt{Mac14,14} Mac Studio, Apple M2 Ultra \\
-Host 1 Unified RAM & 192 GB (\texttt{iogpu.wired\_limit\_mb = 176128}) \\
-Host 1 OS & Darwin 27.3.0 (macOS) \\
-\midrule
-Host 2 (Desktop Mini) & Mac mini, Apple M5 Pro (\texttt{applegpu\_g17s}) \\
-Host 2 Compute / RAM & 18 CPU / 20 GPU cores, 64 GiB RAM (51.84 GiB max GPU) \\
-Host 2 OS / Storage & macOS 27.3.1, external PCIe NVMe SSD \\
-\bottomrule
-\end{tabular}}
-\end{center}
-
-The wired GPU limit of 176{,}128~MiB ($172$~GiB) leaves headroom for the
-475~GB base model's resident working set plus \textsc{LuckyRoute}'s 28.53~MB Head~2
-\texttt{DirectLogitRes} and spectral-embedding GPU tensors (\texttt{omlx\_plugin.py}).
-
-% ----------------------------------------------------------------------------
-\subsection{Code fingerprints (SHA-256, first 16 hex chars)}
-\label{app:repro:fingerprints}
-
-Exact SHA-256 fingerprints recorded in the reproducibility manifest
-(\texttt{collect\_repro\_manifest} in \texttt{benchmarks/harness\_common.py},
-truncated to 16 hex chars as stored):
-
-\begin{center}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{l l}
-\toprule
-Artifact & Fingerprint (sha16) \\
-\midrule
-\texttt{omlx/patches/deepseek\_v41/decode\_moe.py} & \texttt{71292f397ed71505} \\
-\texttt{omlx/patches/deepseek\_v41/decode\_fused.py} & \texttt{3e66f90a81b6a2d9} \\
-\texttt{luckyroute/metal\_kernels.py} & \texttt{71b508a94c38ed7c} \\
-\texttt{luckyroute/omlx\_plugin.py} & \texttt{e5aed29d8f428385} \\
-\texttt{artifacts/hotroute\_head2.safetensors} & \texttt{c4c0c6cda8a83213} \\
-Calibrated DeepSeek-V4.1 profile bundle & \texttt{8d326e9dd308c918} \\
-\bottomrule
-\end{tabular}}
-\end{center}
-
-% ----------------------------------------------------------------------------
-\subsection{Zero-steering purity guarantee}
-\label{app:repro:purity}
-
-Every benchmark launches \textbf{stock \texttt{omlx serve} directly}, bypassing
-\texttt{omlx-steer/\allowbreak deploy/\allowbreak launch.py} and unsetting \texttt{OMLX\_STEER\_PROFILES}
-(\texttt{benchmarks/\allowbreak harness\_common.py}, \texttt{PristineServerSession}
-hard guard).  The server log is
-scanned for the string \texttt{"omlx-steer:\ deepseek\_v41 hooks installed"};
-detection aborts the run as a \emph{purity violation}.  Hence:
+Keep the smallest cost per resulting mask. A forgotten expert
+can never occur again in any retained set, so all paths with
+the same mask have the same possible future increments.
+Induction gives the optimal final cost. The number of states
+can grow exponentially in the number of IDs shared across
+a cut. This procedure is an offline diagnostic.
+
+On the 40,960 width-eight blocks of the initial study,
+the lower and feasible upper bounds coincide separately
+for every block. This statement concerns the recorded finite
+inputs, with feasibility comparisons in double precision.
+For reproducibility the archive relabels cold experts by
+their order of first appearance within each block, and records
+one 64-bit word per test and row. Bit $j$ denotes feasibility
+of dropping the subset of original ranks encoded by $j$.
+These words permit re-solving the optimization without access
+to the original gate tensors. Verifying their construction
+requires the unmodified model forward.
+
+\paragraph{Causal subset control.}
+With the highest-key substitute list, we can instead commit
+one row at a time. Count the unpaid experts in each retained
+set, restore all previously paid originals and favor retaining
+the earliest key rank at which minimum-cost choices differ.
+The restoration cannot increase either side's missing or
+added mass. This justifies considering only inclusion-minimal
+retained sets even for this conditional minimum. The policy
+can skip a high-key, low-mass original. The sequential rule
+in the main paper always takes new experts in key order. Its
+containment guarantee need not hold for this subset control.
+
+\section{The Cost of Deciding without a Suffix}
+\label{app:deferred}
+
+A cold ID becomes eligible at its first proposal and costs
+one at its first selection. Proposals by themselves are free.
+The pool of eligible IDs grows over a block of $b$ rows.
+Selections cannot be revised. All $k$ choices on each row
+must together attain at least the proposal's key sum $v$.
+The offline optimum $\mathrm{OPT}$ knows the entire input
+but faces the same eligibility and score constraints.
+We count distinct cold IDs, with no eviction or other traffic.
+Future keys can be arbitrary. For randomized bounds they are
+fixed before the algorithm's random draws.
+
+\subsection{How much can foresight buy?}
+
+The deterministic rule that minimizes new loads over all
+eligible IDs pays at most $b\,\mathrm{OPT}$. On each row the
+offline choice is feasible and contains at most $\mathrm{OPT}$
+cold IDs, even counting any already paid for. This proof needs
+the ability to buy earlier proposals.
+
+\paragraph{Encoding online set cover.}
+Consider $m$ sets. Each of $n$ arriving elements reveals a
+nonempty subset of sets that cover it~\cite{onlineCover}.
+For any $k\ge2$ we encode the instance with a common
+penalty of 30 on all cold experts and unit rank scales.
+The first $k-2$ slots go to permanent residents with
+distinct keys above 100. Two more residents have keys
+$h$ and zero. Cold experts are $x,y$ and one alternative
+per set. Give each alternative a distinct active key in
+$(39,40]$. Inactive cold keys are distinct in $(0,1)$.
+The following choices have strict rankings.
 
 \begin{enumerate}
-    \item \textbf{No abliteration / steering:} the pristine official
-          checkpoints are evaluated with zero steering.
-    \item \textbf{Deterministic CLI registry:} every canonical paper configuration
-          maps 1-to-1 to a reproducible entry in
-          \texttt{benchmarks/harness\_common.py} (Table~\ref{tab:artifact-map}).
-    \item \textbf{Strict kernel/engine isolation:} exact oMLX env flags pinned,
-          per-request \texttt{server.log} plus IOReport / AppleSMC power
-          telemetry recorded.
+\item First set $0<h<1$ distinct from all other keys.
+Set $z_x=60,z_y=59$ and leave all alternatives inactive.
+The proposal and floor force $x,y$.
+\item On $m$ staging rows let $h=20$, $z_x=34$,
+$z_y=33$. Activate one new alternative per row. The proposal
+takes the resident of key 20 and the active alternative.
+Using $x,y$ scores 67, above the floor of at most 60.
+All sets are now eligible.
+\item For each arrival keep $h=20,z_x=34$, deactivate
+$y$, and activate exactly the covering alternatives.
+The proposal again pairs the resident of key 20 with the
+highest active key. Without a covering alternative the best
+pair scores 54, below the floor. With \emph{any} covering
+alternative, pairing it with $x$ scores above 73.
 \end{enumerate}
 
-% ----------------------------------------------------------------------------
-\subsection{Canonical Configuration Specification \& Reproduction}
-\label{app:repro:reproduction}
+The high residents are mandatory because each outranks
+every remaining choice by more than any attainable surplus.
+Thus $\mathrm{OPT}$ equals two plus the minimum set cover.
+Any online router induces a cover by purchasing its selected
+alternatives, including any bought during staging. A set
+chosen before its first relevant arrival can equivalently
+be purchased on that arrival. All staging information is
+independent of the incidence rows. We checked this equality
+by exact enumeration on all $7^3=343$ sequences with three
+sets and three nonempty arrivals.
 
-Table~\ref{tab:artifact-map} specifies the exact algorithmic components, kernel
-tiers, and residency regimes for every canonical configuration evaluated in the
-main paper (each entry maps 1-to-1 to a deterministic runner preset in
-\texttt{benchmarks/harness\_common.py}).
+\paragraph{Deterministic lower bound.}
+Start with $m=n$ active alternatives on the first arrival.
+After each arrival, remove one selected active alternative
+for all remaining arrivals. The $n$ removals certify $n$
+distinct purchases. The last survivor alone covers all
+arrivals. For a deterministic rule the adversary can
+simulate this construction in advance. The ratio is
+$(n+2)/3$ at $b=2n+1$. Repeating the final singleton
+requirement handles even widths.
+
+\paragraph{Randomized lower bound.}
+Use the same encoding with $n=m$ and the unknown-incidence
+model of Levin~\cite[Theorem~1.1]{levin}. His lower bound
+against an oblivious adversary is
+$\Omega(\log^2 n/\log\log n)$ in this regime. Adding the two
+compulsory purchases changes the ratio by at most a constant
+factor since a nonempty instance needs at least one set.
+Thus the same asymptotic lower bound holds in $b$ here.
+This reduction concerns the cost of satisfying score floors.
+It does not require the scores to arise on a specific
+model trajectory.
+
+\subsection{A randomized upper bound}
+
+For clarity we derive a self-contained unit-cost bound.
+The ingredients are the threshold formula for a sum of
+largest keys~\cite{topKsum} and randomized online covering
+with variable upper bounds~\cite{onlineCip}. The reduction
+must preserve prefix eligibility and charge for actual
+selections only.
+
+\begin{proposition}
+On a fixed input there is a causal randomized policy with
+expected cost at most
+\[
+  2+(\lambda+1)\log_2(2N)\,\mathrm{OPT},
+\]
+where $N=2^{\lceil\log_2(bk)\rceil}$,
+$L=(b+1)k+1$, and
+$\lambda=2(1+\lceil\log_2(bkL)\rceil)$.
+Its cost is zero if $\mathrm{OPT}=0$.
+\end{proposition}
+
+\paragraph{From scores to inequalities.}
+On each row, discard all but the best $k$ residents if
+there are more. They are free, so this pruning cannot
+reduce the best achievable score for any fixed cold set.
+Consider the retained residents and all cold IDs visible
+so far. A subset $A$ contains a feasible choice precisely
+when $|A|\ge k$ and for every key $c$ in this candidate
+pool,
+\begin{equation}
+  \sum_{i\in A}(z_i-c)_+ \ge v-kc .
+  \label{eq:thresholdCover}
+\end{equation}
+Indeed, adding $kc$ to the left gives an upper bound
+on the best $k$-sum in $A$. At its $k$-th key equality
+holds, even with negative keys or ties. Each fixed $c$
+gives one linear covering inequality in the indicators
+of $A$. Including cardinality there are at most $L$.
+
+\paragraph{A deterministic certificate.}
+Initialize integer $w_i=1$ on the first proposal of each
+cold ID. Residents and visible IDs with $w_i\ge N$ are
+certain. Subtract their contributions from each right-hand
+side. For a positive residual $r$, write
+$a_i=\min(1,d_i/r)$ for the remaining visible IDs, with
+$d_i=(z_i-c)_+$, or $d_i=1$ for cardinality. One may
+again prune the certain pool to its best $k$ before this
+step. The optimum's visible cold IDs outside the certain
+pool satisfy $\sum a_i\ge1$ since adding them to the
+certain pool suffices. Capping at one preserves this
+inequality.
+
+While any such residual has $\sum_i w_i a_i<\lambda N$,
+update all its remaining IDs simultaneously by
+\[
+   w_i\gets w_i+\lceil w_i a_i\rceil .
+\]
+Recompute the inequalities after each update. No ticket
+or actual purchase influences this process.
+
+Each update adds at most $(\lambda+1)N$ total weight
+since at most $bk\le N$ IDs round up. It increases
+$\sum_{i\in\mathrm{OPT}}\log_2 w_i$ by at least one,
+interpreting unseen weights as one in this sum.
+Indeed $\log_2(1+a_i)\ge a_i$ by concavity on $[0,1]$.
+No weight reaches $2N$ because only weights below $N$
+increase and they at most double. Thus at most
+$\mathrm{OPT}\log_2(2N)$ updates occur. The total
+initial weight across all rows is at most $N$.
+
+\paragraph{From certificates to paid selections.}
+Draw one independent uniform ticket from $\{1,\ldots,N\}$
+per cold ID. A visible ID is marked when its ticket is at
+most $w_i$. Try to satisfy the floor using residents,
+marked IDs and past purchases, minimizing new purchases
+first. If infeasible, use the current proposal.
+
+For each remaining residual let $Z_i$ be the mark indicator
+and $X=\sum_i a_i Z_i$. At this row the marks are independent
+across IDs since the weights ignore all tickets. Their
+probabilities are $w_i/N$ outside the certain pool, so
+$\mathbb{E}X\ge\lambda$. A failed residual needs $X<1$.
+Using $1-\exp(-a)\ge a/2$ on $[0,1]$,
+\[
+ \Pr(X<1)\le e\,\mathbb{E}e^{-X}
+ \le \exp(1-\mathbb{E}X/2).
+\]
+A union bound and at most $k$ purchases on a fallback row
+give expected fallback cost at most
+$bkL\exp(1-\lambda/2)\le1$. This step needs no independence
+between rows. Monotone weights mean that all other cold
+purchases belong to the final marked set. Its expected size
+is bounded by the final total weight divided by $N$.
+Adding the two bounds proves the proposition. If residents
+alone suffice throughout, the minimum-purchase step never
+pays. For short horizons the deterministic bound may be
+smaller, and the policy can be chosen before the first row.
+
+
+\subsection{When one additional expert suffices}
+
+The logarithmic guarantee above can be conservative on
+short inputs. We also maintain the union $W$ of IDs already
+certified compulsory by the single-row exclusion test in
+the paper, including the current row. All such IDs must
+have been used by the end of this row. If residents and
+$W$ fall short, form $D$, the visible cold IDs outside $W$
+that would suffice individually. Intersect all such $D$
+seen so far. Use the first surviving ID under a single
+uniform permutation when a new purchase beyond $W$ is
+necessary. When the intersection becomes empty, switch
+permanently to a fallback rule. Ignore rows already covered
+by residents and $W$ when forming the intersection.
+
+The input fixes every deletion independently of the permutation.
+Deleting candidates one at a time can only increase the
+number of different first survivors. With $j$ options,
+a specified deletion hits the first survivor with
+probability $1/j$. Hence the expected number of purchases
+beyond $W$ before switching is at most $H_{bk}$, where
+$H_m=\sum_{j=1}^m 1/j$. A fallback can follow the
+randomized policy above, simulated from the beginning.
+Purchases after switching are a subset of its entire cold
+union if we use only its selections and our previously paid
+IDs. This adds at most $\mathrm{OPT}+H_{bk}$ to its bound.
+Alternatively, reverting to the deterministic minimum
+rule retains the $b\,\mathrm{OPT}$ bound. Before switching,
+every row needs exactly the new compulsory IDs and at most
+one more purchase, which we make only if necessary.
+
+\paragraph{A sharp special case.}
+In the nested construction delete one alternative per
+arrival in a fixed order. The intersection rule pays
+$2+H_n$ in expectation. Once the final singleton becomes
+compulsory, it is the same expert the permutation would
+have selected. This expectation is minimax for this family.
+For a uniformly random deletion order, charge $1/r$ to one
+selected active ID when $r$ remain. An ID first bought
+with $r$ active survives to $j\le r$ with probability
+$j/r$ and receives expected total charge at most
+$\sum_{j=1}^r(j/r)/j=1$. Earlier purchases use $r=n$.
+Charges sum to $H_n$, in addition to the two compulsory
+loads. Thus every randomized policy has a fixed order
+with expected cost at least $2+H_n$.
+
+On 192 alternatives eliminated in descending order of
+key, the minimum-cost rule with score tie-breaking pays
+194. The covering policy averages 143.66 over seeds
+0 through 31. The intersection rule averages 7.72
+(theory 7.84). The offline cost is three. These synthetic
+CPU tests deliberately reward survival over current score.
+
+\paragraph{Do real keys show the same effect?}
+On the 40,960 fixed width-eight layer blocks, only 1,056
+leave a cold proposal unpaid before some subsequent row
+under the current-proposal minimum rule. In every other
+block, induction fixes all purchases through the penultimate
+row. All earlier proposals have been paid, and the current
+rule needs every new proposal. On the final row all
+minimum rules have the same cost. We retain the 1,056
+blocks with local ID names, all proposals and the best
+$k$ residents of each row. This preserves eligibility,
+the floor and the ordering of ties.
+
+Allowing delayed purchases leaves the total at 255,303
+versus 255,282 offline. To isolate priority, we enumerate
+all orders of the intersection rule's first pool, at most
+three IDs here, and use minimum cost on conflict. Only
+39 blocks change cost. Each has two initial candidates
+and a one-load difference. Relative to the deterministic
+rule, 20 can improve and 19 can worsen. The exact expected
+total is 255,302.5. Choosing priorities separately in
+hindsight gives 255,283. This last comparison uses future
+information and serves only to locate the residual gap.
+
+\section{When a Looser Ceiling Costs More}
+\label{app:sequential-curve}
+
+Fix the inputs of one block. Let $L,H$ be the cold unions of
+the sequential rule at ceilings $a\le d<1$, respectively.
+A choice at one position changes the set of free experts at
+later positions. This dependence invalidates the independent
+critical values used for parallel proposals.
+
+\begin{proposition}
+For block length $b$ and $k$ selections per row,
+\[
+ |H|-|L|\le(b-1)(k-1).
+\]
+For $b,k\ge2$ this is tight even with a fixed bias per
+expert. If key order agrees with mixing-score order,
+$|H|\le(b-1)|L|$ for $b\ge2$, also tight for $k\ge2$.
+\end{proposition}
+
+\begin{proof}
+On the first row the looser prefix is contained in the
+stricter one. Later, if no original cold ID on a row belongs
+to $L$, then residents alone suffice at $a$. Restoring
+previously selected originals cannot raise TV, so the
+looser rule also needs no new ID. Otherwise at most $k-1$
+originals on that row lie outside $L$. Summing gives
+the additive bound.
+
+For equality let $m=k-1$, $a=1/2$, $d=a+1/(4k)$ and
+$\alpha=(a+d)/2$. Use $k$ residents and a recurring cold
+expert $x$ of mixing score $1/2$. Give $x$ a constant
+bias such that its key is $1/(12m)$. Other keys equal
+their scores. Unspecified scores are zero.
+On row one, $m$ residents share total score
+$(1-\alpha)/(2\alpha)$ equally. Replacing $x$ by the
+last resident costs TV $\alpha$. Only the stricter rule
+buys $x$. On every remaining row, $m$ fresh cold IDs
+share score $1/2$ equally, except on the final row
+where they share $1/6$. They all outrank $x$. The
+stricter rule uses $x$ throughout. On an intermediate
+row the looser rule needs every fresh ID, since $m-1$
+retain only $1/2-1/(2m)$ of the mass. On the final row
+even all fresh IDs retain only $1/4$, so it also buys
+$x$. This gives equality.
+
+For aligned orders let $q$ be the looser rule's first
+purchase count. At a later row credit all free originals,
+then buy as many as the stricter selection has cold IDs
+still unpaid in the looser run. Taking the highest-ranked
+unpaid originals maximizes their retained mass. This
+completion retains at least as much original mass as the
+stricter selection and adds at most as much substitute
+mass. Thus at most $|L|-q$ purchases suffice per later
+row. Summing gives $q+(b-1)(|L|-q)\le(b-1)|L|$.
+For equality use ceilings $1/2$ and $0.65$. Add $k-2$
+permanent resident fillers of total score below $0.01$,
+split equally, and two further residents. Row one has
+$x$ of score $0.6$ and a resident of score $0.4$. Each
+later row has $x$ and a fresh cold ID tied at $0.5$,
+with the fresh ID first. Other scores are zero. The
+stricter rule buys only $x$, the looser one a new ID
+on each later row.
+\end{proof}
 
 \begin{table*}[t]
-\centering\small
-\caption{Canonical configuration specification: exact component breakdown for every evaluated baseline, ablation, and \textsc{LuckyRoute} tier across all four frontier MoE families (exact CLI runner presets are registered in \texttt{benchmarks/harness\_common.py}).}
-\label{tab:artifact-map}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}l l l@{}}
+\centering
+\caption{CPU replay at width eight. Up counts blocks with any
+increase. Cells counts final intervals before combining blocks.
+Changes and Rises count nonzero and positive steps of the total
+cost. Target is the parallel union at the original ceiling.
+Grid and Sweep give the sequential union with the two
+calibrations, both chosen on the first row.}
+\label{tab:sequential-curve}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrr@{}}
 \toprule
-Canonical Paper Configuration & Active Algorithmic Components & Kernel Tier \& Residency \\
+Sample & Blocks & Up & Cells & Changes & Rises & Target & Grid & Sweep\\
 \midrule
-Stock Baseline (DS-V4.1) & Off (0.0-ULP exact routing, uniform slots) & Stock engine kernels, $r{=}0.50$ \\
-LuckyRoute (Stock Kernels) & Head~0 + Head~1 (BU + Rank-0) + Head~2 DLR & Stock engine kernels, $r{=}0.50$ \\
-Kernels Only (DS-V4.1) & Off (0.0-ULP exact routing, uniform slots) & 0.0-ULP Metal/I/O kernels, $r{=}0.50$ \\
-Head~0 Only & Head~0 capacity reallocation only (0.0-ULP exact) & 0.0-ULP Metal/I/O kernels, $r{=}0.50$ \\
-Head~2 Only & Head~2 \texttt{DirectLogitRes} lossless prefetch (0.0-ULP) & 0.0-ULP Metal/I/O kernels, $r{=}0.50$ \\
-Uniform Penalty & Uniform cold penalty $\delta{=}0.40$, uniform slots & 0.0-ULP Metal/I/O kernels, $r{=}0.50$ \\
-Head~1+2 (Conservative / Balanced / Fast) & Depth-tapered redundancy routing + Head~2 DLR & 0.0-ULP Metal/I/O kernels, $r{=}0.50$ \\
-Head~1+2 (Batch-Union) & Head~1+2 + 2-Stage Batch-Union + Rank-0 protection & 0.0-ULP Metal/I/O kernels, $r{=}0.50$ \\
-LuckyRoute (Base / Turbo) & Full 3-Head co-design (Head~0+1+2, base / aggressive) & 0.0-ULP Metal/I/O kernels, $r{=}0.50$ \\
-LuckyRoute (Balanced / Speed) & Full 3-Head Pareto operating tiers (balanced / speed) & 0.0-ULP Metal/I/O kernels, $r{=}0.50$ \\
-LuckyRoute (Full) & Full 3-Head Pareto tier + hot-init \& warm hysteresis & 0.0-ULP Metal/I/O kernels, $r{=}0.50$ \\
-2-bit Trellis (\texttt{oQ2h}) & Off (unmodified \texttt{oMLX 0.8.9}, 2-bit Trellis weights) & Stock \texttt{oMLX 0.8.9}, $r{=}0.80$ (iso-RAM) \\
-GLM-5.3-Flash (Baseline / Balanced / Speed) & Off / Full 3-Head Pareto (balanced / speed) & Stock engine kernels, $r{=}0.48$ \\
-Qwen4-35B-A3B (Baseline / LuckyRoute) & Off / Full 3-Head + Fused Softmax + Warmup Guard & Stock engine kernels, $r{=}0.48$ \\
-NemoChonk-Nano-95B ($r{=}0.48$ / $r{=}0.72$) & Off / Full 3-Head + Warmup Guard (64~GB parity at $0.72$) & Stock engine kernels, $r \in \{0.48, 0.72\}$ \\
+\SequentialCurveRows
 \bottomrule
-\end{tabular}}
+\end{tabular*}
 \end{table*}
 
-To reproduce the primary \textsc{LuckyRoute} server configuration using the
-public repository CLI:
+\paragraph{Enumerating the costs.}
+Start each block at $[0,1)$ with an empty paid set.
+Within an interval $J$ of constant earlier decisions, let
+$u_r$ be the TV required for prefix length $r$ after
+crediting the current paid set. Apply the same conventions
+for infeasible choices and zero-mass rows as in the paper.
+The first passing prefix has length $r$ exactly on
+\[
+ J\cap\left[u_r,\min_{j<r}u_j\right),
+\]
+where the empty minimum is infinity. Recurse on nonempty
+pieces with the updated paid set. These pieces cover $J$
+without overlap, even when several tests tie. At the end
+each block contributes its initial cost and a signed jump
+at each subsequent left endpoint. Sort and sum simultaneous
+jumps, then scan the totals to minimize absolute target
+error, preferring the smallest ceiling on ties.
 
-\begin{scriptsize}
-\begin{verbatim}
-export OMLX_HOTROUTE_REPO=/path/to/LuckyRoute
-export OMLX_HOTROUTE_PROFILE=<canonical-profile>
-export OMLX_HOTROUTE_PROFILES_JSON=\
-  $OMLX_HOTROUTE_REPO/artifacts/deepseek_v41_profiles.json
-export OMLX_HOTROUTE_HEAD2_WEIGHTS=\
-  $OMLX_HOTROUTE_REPO/artifacts/hotroute_head2.safetensors
-export OMLX_V41_PREFETCH_DEPTH=2
-export OMLX_V41_ADAPTIVE_PREFETCH=64
-export OMLX_V41_PREFETCH_MIN_SCORE=0.50
-export OMLX_V41_PREFETCH_MIN_SCORE_L2=0.55
-export OMLX_V41_PREFETCH_MAX=4
-export OMLX_V41_PREFETCH_L2_MAX=3
-export OMLX_V41_DIRECT_SLOT_MIN_SCORE=0.75
-unset OMLX_STEER_PROFILES
-omlx serve --model-dir /path/to/omlx-models \
-  --host 127.0.0.1 --port 8080
-\end{verbatim}
-\end{scriptsize}
+In exact arithmetic, a row with $c$ original cold IDs
+has at most $2^c-1$ nontrivial thresholds over all earlier
+histories. Each cold subset determines the resident
+completion, and the full subset restores the original
+route. Splitting one dimension gives at most
+$1+\sum_t(2^{c_t}-1)$ pieces per block. With the ranked
+lists given, $P$ pieces at termination require at most
+$bP$ row updates. A dense paid set costs $O(E+k)$ per
+update with prefix sums. Processing blocks separately
+permits sorting just the resulting events across blocks.
 
-All benchmark runs use the \texttt{PristineServerSession} context manager
-(\texttt{benchmarks/harness\_common.py}), which launches the server,
-verifies readiness on the local OpenAI-compatible models endpoint, enforces the
-zero-steering guard, and tears the process down on exit.
-All pure-CPU extension evaluations (\S\ref{sec:extensions}) are reproduced deterministically without GPU execution via \texttt{scripts/\allowbreak eval\_unified\_vnext.py} and \texttt{pytest tests/\allowbreak test\_online\_luckyroute.py tests/\allowbreak test\_burst\_spec.py tests/\allowbreak test\_tiered\_precision.py}.
+\paragraph{What we measure.}
+We evaluate the float32 acceptance tests, including the
+parallel fallback, in their original summation order. We
+do not assume that alternate floating-point sums for an
+identical subset coincide. Recomputing masses in float64
+identifies the same 14,739 blocks with reversals. The
+archive keeps ordered mixing scores and within-block
+cold identities. Only the relative orders within each
+class enter the test.
 
-% ----------------------------------------------------------------------------
-\subsection{MLSys / NeurIPS reproducibility checklist}
-\label{app:repro:checklist}
+The sweep reproduces all 87 historical grid counts on the
+first 2,048 positions. It matches the target at
+$\tau\approx0.19693643$. The grid chose $0.197$.
+Table~\ref{tab:sequential-curve} applies both ceilings
+without refitting to the remaining 6,144 positions and
+the first 64 positions of each of 16 separate passages.
+Matching calibration cost exactly leaves a difference of
+245 requests on the remaining positions. Only the grid
+choice was evaluated in the full-model comparison.
+
+\section{What Can a Discarded Suffix Change?}
+\label{app:suffix}
+\begin{table*}[t]
+\centering
+\caption{Replacing the last $8-p$ inputs of the final block.
+Passages counts pairs with any changed route in the $p$ retained positions,
+out of 64. First counts pairs where recovery changes a decision before
+any proposal changes in the retained positions. Rows counts changed ordered
+expert lists out of $40\cdot64p$. Logits and Top count positions with
+any changed logit and a changed most probable token respectively, out of $64p$.
+KL is the mean divergence in nats over these positions. Max is the largest
+absolute logit change. The final two columns compare losses on one fixed
+token per passage.}
+\label{tab:suffix}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rlrrrrrrrrr@{}}
+\toprule
+$p$ & Policy & Passages & First & Rows & Logits & Top & KL & Max & $\Delta$NLL & 95\% interval \\
+\midrule
+\SuffixRows
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+We keep the verifier input shape fixed at 64 positions
+and use 64 new passages from the same tokenized test
+corpus as the other \DS{} experiments. We start at
+offset 147,456 with stride 2,048. The passages and their
+donors lie beyond the last span of the other comparisons.
+For each passage, take the 64 positions immediately after it
+as a donor. Keep the first 56 context tokens and the first
+$p$ inputs to the last verification block. Replace each
+remaining input by the token at the same index in the donor.
+We use $p=1$ and $p=4$. Every substitution changes at
+least one token. We make no assumption about the likelihood
+of a draft proposing these particular tokens.
+
+Each forward starts with fresh sequence state.
+Only the final eight positions can depart from native
+routing. For three proposal rules we vary whether a
+request becomes visible at its first use or throughout the
+block. The two controls marked ``full'' extend visibility
+while keeping restoration restricted to original experts.
+Lookahead uses the layered proposal and all eligible IDs.
+Each comparison uses a fixed mask. We compare outputs
+under the same policy on two inputs.
+
+KL takes the distribution on the unchanged input as
+reference. At the last retained position the token to
+score is the \emph{original} next token in both runs.
+We take the negative log probability under the modified
+input minus that under the original. Intervals resample
+64 paired passages 10,000 times (seed 73521). A noncausal
+policy may already have seen the scored token through
+the router. Its loss here is a sensitivity diagnostic
+and cannot be interpreted as autoregressive perplexity.
+
+\section{Forward Passes and Routing Calls}
+\label{app:dispatch}
+
+\paragraph{First-pass controls.}
+The mixture kernel first finds the best resident backups.
+Its reverse scan accumulates the displaced and replacement
+masses. Each SIMD group can now recover original experts
+using the earliest-use array. The sequential version commits
+in position order, skipping paid originals in the reverse
+scan. For a uniform penalty, a resident replaces the weakest
+remaining cold expert if it outranks it on adjusted key.
+Both use the original scores for mixing.
+
+\begin{table}[t]
+\centering
+\caption{Initial GPU forward study with simulated residency. $U$ counts cold requests on the fixed source roster and $\Delta$ measures PPL change from Original.
+The last column is token agreement with the original model.}
+\label{tab:primary}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Policy & $U$ & PPL & $\Delta$ (\%) & KL & Top-1 (\%)\\
+\midrule
+\PrimaryRows
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Primary passage schedules.}
+We concatenate nonblank WikiText-2 raw test rows separated
+by a newline and tokenize once. The four offsets on the
+primary checkpoint are 8,192 (initial), 12,288 (matched),
+10,240 (prior methods) and 13,312 (order controls). Each
+uses 16 spans, step 8,192, with one context token plus
+512 targets. The suffix experiment uses separate inputs.
+
+
+
+\begin{table*}[t]
+\centering
+\caption{Elapsed microseconds per routing call on fixed inputs.
+Each entry is the median over 30 timing blocks. $\Delta$ reports
+the median within-block difference between the second and first
+policies in each group. The difference of medians need not equal
+the median difference. Once synchronizes after all 40 calls.
+Each synchronizes after every call.}
+\label{tab:dispatch}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rlrrrrrrrrr@{}}
+\toprule
+$b$ & Sync & Layered & Prefix & $\Delta$ & Uniform & + reuse & $\Delta$ &
+ Parallel & Sequential & $\Delta$\\
+\midrule
+\DispatchRows
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+We take gate scores at positions 32 through 47
+(zero based) of the first passage in the initial GPU
+study. Adding the recorded biases must reconstruct
+the captured keys exactly. Each call uses the first
+$b$ positions of that slice, one layer's fixed mask and
+the corresponding penalties or ceiling. We materialize
+arrays before timing and validate ordered IDs against
+the CPU algorithms. We check weights against their
+normalized reference within absolute tolerance $10^{-7}$
+plus twice $10^{-6}$ times the reference magnitude.
+
+Each timing block measures all six methods on the same
+40 layers in a balanced order. Within six consecutive
+blocks of a width and synchronization setting, each
+method appears once in each slot and directly precedes
+every other method exactly once within a block. We
+repeat the design five times, shuffling labels and
+block order each time (seed 41407). Every combination
+gets three warm-up runs. The resulting 57,600 timed
+calls include Python overhead, MLX graph construction,
+device execution and synchronization. The inputs for
+different layers are independent here. A model forward
+would have dependencies between layers. These timings
+do not isolate GPU execution or include any expert loads.
+
+\section{Controlling Expert Order}
+\label{app:order}
+
+\begin{table*}[t]
+\centering
+\caption{Order and recovery controls on a separate set of
+8,192 \DS{} targets. $U$ counts simulated cold requests. PPL,
+percentage change from Original, KL in nats per token, and
+top-one agreement in percent come from the GPU forward.
+The lower panel gives paired percentage changes in $U$ and PPL,
+and the absolute change in KL, with paired 95\% span intervals
+for PPL and KL.}
+\label{tab:order}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Policy & $U$ & PPL & $\Delta$ & KL & Top \\
+\midrule
+\RecoveryRows
+\bottomrule
+\end{tabular*}
+\par\medskip
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrr@{}}
+\toprule
+Candidate & Control & $U$ & PPL & 95\% interval & KL & 95\% interval\\
+\midrule
+\RecoveryPairs
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+The uniform first pass returns experts in order of penalized
+key. Recovery returns them in order of original key. Reordering
+does not change a mathematical sum, but floating-point reductions
+need not produce the same answer. This applies to both the
+normalizer and the weighted expert outputs. We compare the two
+orders of the same first-pass IDs at a penalty of 0.41, then
+enable prefix recovery while keeping the original key order.
+The two controls have identical sets at fixed inputs. Their
+sets at later layers can differ if rounding changes the inputs.
+
+We repeat the recovery comparison on Cache-Prior with its
+earlier boost and top-rank protection. Both arms use original
+key order. The reference policy permits no recovery. The
+candidate adds native experts already requested at that prefix,
+then reranks the eligible experts by original key. None of
+these comparisons uses a live cache. All 16 passages use the
+same historical roster, 512 targets per passage, offset
+13,312 and stride 8,192. The artifact includes additional
+exploratory admission policies on these passages. The table
+reports the order and recovery controls separately.
+
+\section{Which Substitutes Should a Prefix Use?}
+\label{app:substitutes}
+
+Uniform + reuse restores native choices. What does it lose
+by ignoring previously requested experts \emph{outside} the
+current native list? We separate the decision at fixed gate
+inputs from its effect on later layers.
+
+\paragraph{A local comparison.}
+Fix a row, a resident set and the uniform cold penalty.
+Write $X$ for its native top $k$ and $\PP$ for the union
+of all residents and the proposals up to and including
+the current position. Let $C=X\cap\PP$
+and $m=k-|C|$. Let $H_i$ contain the $i$ highest-key
+nonnative residents and $D_j$ the $j$ highest-key
+nonnative cold IDs in $\PP$. Consider
+\begin{equation}
+ S(j)= C\cup H_{m-j}\cup D_j
+ \qquad (0\le j\le m)
+ \label{eq:fillers}
+\end{equation}
+for available prefixes. Every proposal selects the best
+members of each class in their original order. A proposed
+cold expert is native, and every native resident survives
+the proposal. Thus there are enough nonnative residents
+to form $S(0)$, the restricted rule. Maximizing the key
+sum over $\PP$ also gives a member of this family, since
+all experts in $C$ outrank every substitute.
+
+Let $G(A)$ sum the unmodified mixing scores in $A$.
+With positive masses, all the choices share the same
+numerator in the identity
+\[
+ \TV(p(X),p(S(j))) =
+ 1-\frac{G(C)}{\max\{G(X),G(S(j))\}}.
+\]
+Exchange maximizes the key sum over the members with TV
+at most that of $S(0)$, breaking ties toward fewer exchanges.
+It checks at most $k+1$ candidates. This enumeration allows
+arbitrary disagreement between keys and mixing scores.
+If $C$ is empty, all the distances equal one.
+
+\paragraph{Guarantee.}
+Since $j=0$ is feasible, Exchange cannot decrease the
+key sum or increase TV relative to restricted recovery.
+All proposed cold IDs survive in $C$, and all added cold
+IDs were already requested in the prefix. Hence every
+prefix has the same cold union under all three choices.
+The argument assumes exact arithmetic, fixed keys and the
+prefix pairs in Equation~\eqref{eq:fillers}. In floating
+point we revert to restricted recovery if a rounded proposal
+contains a nonnative cold ID or the final reduction violates
+either local comparison.
+
+\begin{table*}[t]
+\centering
+\caption{Comparison at identical gate inputs from the
+restricted trajectory. Each corpus supplies 491,520 layer
+positions. Changed counts positions with different expert
+lists, Gain those with a higher key sum, and Worse those
+with larger TV. For the last two counts we ignore changes
+of at most $2\cdot 10^{-6}$. The last two columns give sums
+of signed changes over all positions.}
+\label{tab:substitute-fixed}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrr@{}}
+\toprule
+Corpus & Rule & Changed & Gain & Worse & $\sum\Delta V$ & $\sum\Delta\TV$\\
+\midrule
+\SubstituteInputs
+\bottomrule
+\end{tabular*}
+\par\medskip
+\caption{Separate GPU forwards on 12,288 targets per corpus.
+Only $U$ is a simulated request count. Top is top-one
+agreement with Original. TV is the mean at each policy's
+own inputs. The uniform penalty is 0.41. All policies
+combine experts in original key order.}
+\label{tab:substitute-model}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrr@{}}
+\toprule
+Corpus & Rule & $U$ & PPL & KL & Top (\%) & TV\\
+\midrule
+\SubstituteRows
+\bottomrule
+\end{tabular*}
+\par\medskip
+\caption{Paired changes over the same 24 groups in each
+corpus. Changes in $U$ and PPL are relative percentages.
+Intervals are paired 95\% bootstrap intervals by group.
+The two Restricted versus Proposal rows are the planned
+comparisons. The other contrasts are exploratory.}
+\label{tab:substitute-pairs}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllrrrrr@{}}
+\toprule
+Corpus & Candidate & Control & $U$ & PPL & 95\% interval & KL & 95\% interval\\
+\midrule
+\SubstitutePairs
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\paragraph{Transfer protocol.}
+We chose the two additional corpora after the WikiText
+experiments. We concatenate problems and worked solutions
+from MATH-500~\cite{math,math500} and prompts and reference programs
+from MBPP+~\cite{mbpp,evalplus}. In each corpus we keep the
+first entry for each exact prompt, leaving 500 and 376
+entries. We shuffle them with seeds 7029 and 7039 and divide
+each list of length $n$ at indices $\lfloor in/24\rfloor$.
+A newline separates prompt and answer, a blank line separates
+entries. Each group contributes its first 513 tokens without
+added special tokens. The first supplies context and the
+remaining 512 are prediction targets, including any prompt
+tokens. A group may end inside an entry. Each forward starts
+with an empty attention cache and the same logical roster.
+
+This experiment evaluates text prediction. It neither
+parses math answers nor executes the code. Some tasks also
+appear in earlier live experiments. Each row of
+Table~\ref{tab:substitute-model} uses separate model
+forwards. Changes in hidden states can alter later keys and
+requests, even when the local admission decisions had the
+same cost.
+
+\paragraph{Transfer conclusion.}
+All arms---Original, Proposal, Restricted, All eligible, and Exchange---are evaluated on oMLX~0.8.9 using within-corpus comparisons only, with Table~\ref{tab:substitute-pairs} reporting the paired within-corpus differences across the same 24 groups. Relative to Proposal, planned PPL changes for Restricted are $-2.37\%$ in math and $-1.49\%$ in code. Restricted PPL still exceeds Original by $6.86\%$ in math and $2.51\%$ in code. At fixed gate inputs per corpus, All eligible raises TV over Restricted on 1,493 rows in math and 342 rows in code, while Exchange never raises TV. In separate model forwards, both 95\% paired group bootstrap intervals for Exchange versus Restricted PPL change cross zero.
+
+\section{Additional Checkpoints}
+
+\begin{table*}[t]
+\centering
+\caption{Within-model calibration. We reserve $C$ logical
+experts per layer. $\delta$ is in each gate's selection units.
+Native, Target and Fit are the original, parallel and uniform
+cold unions on the calibration inputs. Ties count positions
+where the lowest selected key equals the largest excluded key
+on native forwards. Rows count position--layer pairs over all
+20 spans.}
+\label{tab:family-controls}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+Checkpoint & $C$ & $\delta$ & Native & Target & Fit & Ties & Rows\\
+\midrule
+\FamilyControlRows
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Teacher forcing with simulated residency, 3,072
+targets per checkpoint. $U$ counts distinct cold requests
+within each layer and block. KL is the full-vocabulary
+divergence from the original distribution in nats per token.
+Top is top-one agreement in percent. First pass omits recovery
+from Parallel.}
+\label{tab:family-absolute}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrrrrr@{}}
+\toprule
+& \multicolumn{4}{c}{Qwen4-35B-A3B}
+& \multicolumn{4}{c}{NemoChonk-Nano-95B}
+& \multicolumn{4}{c}{GLM-5.3-Flash}\\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(l){10-13}
+Policy & $U$ & PPL & KL & Top & $U$ & PPL & KL & Top & $U$ & PPL & KL & Top\\
+\midrule
+\FamilyFullRows
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\paragraph{Gates and placement.}
+The checkpoints in Table~\ref{tab:family-controls} have
+$(L,E,k)$ equal to $(40,256,8)$, $(28,512,10)$ and
+$(42,288,8)$, respectively. We use $C=\operatorname{round}(0.48E)$
+and reserve the $C$ most frequently touched experts per layer,
+counting each native block once. The first gate selects by
+softmax probability. The others rank by sigmoid score plus
+expert bias and mix by the unbiased sigmoid score. Shared
+experts are unchanged. We use physical expert offloading for
+GLM-5.3-Flash. All three use simulated masks for policy
+decisions and accounting.
+
+\paragraph{Data and matching.}
+Each checkpoint encodes the same raw WikiText-2 test text.
+We take 20 spans of 256 predictions starting at token
+$9{,}216+8{,}192i$ for $0\le i<20$. The first four spans
+determine placement, the next four determine $\delta$, and
+only the final twelve contribute to Table~\ref{tab:family-absolute}.
+Ties at the native boundary favor members of the native set.
+We preserve the native order when the set does not change.
+
+At zero penalty the uniform policy selects the native set.
+At a positive penalty $\delta$, the $j$th highest cold
+key, starting at $j=1$, survives if it exceeds the
+$(k+1-j)$th resident key by strictly more than $\delta$.
+There are already $j-1$ better cold keys, so this condition
+leaves fewer than $k$ better or preferred alternatives. Take
+the largest such gap per originally requested cold expert
+and block. Sorting the gaps gives the attainable union counts.
+We choose the nearest count to the parallel target, breaking
+ties toward smaller penalties. A second count using the
+actual selected sets checks both the predicted costs and
+the equality of each fixed-input union before and after
+recovery. Later-layer inputs can change on a model forward.
+
+\paragraph{A cheaper subset control.}
+Suppose we wish to drop $d$ unpaid original cold experts
+and fill their slots with the highest-key substitutes.
+The substitute mass $a_d$ is then fixed. Overlap is
+$I/\max(G_X,I+a_d)$, a nondecreasing function of retained
+mass $I$. Dropping the $d$ smallest mixing weights therefore
+maximizes feasibility for that cardinality. Sorting once
+and scanning prefix sums identifies the largest feasible $d$.
+The Frequency row first tries dropping experts with fewer
+earlier native occurrences in the block, breaking ties by
+smaller mass. It keeps this choice only if it attains the same
+feasible $d$, otherwise using the mass order. This minimizes
+the number of new requests on the current row for the given
+prefix and substitute list. It does not optimize future reuse.
+
+\section{Serving Protocol and Uncertainty}
+\label{sec:serving-appendix}
+
+\begin{table*}[t]
+\centering
+\caption{Live server diagnostics. For repeated prompts we give
+mean TTFT in seconds, mean tokens per cycle, mean reported draft
+acceptance and pooled expert hits. For arithmetic we give mean
+and 95th percentile TTFT, the 95th percentile of request time
+(in seconds), mean output length and loader-accounted MB per generated
+token. Fixed refers to training block counts and Token to
+training token counts.}
+\label{tab:live-detail}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
+\toprule
+& \multicolumn{4}{c}{Repeated prompts} & \multicolumn{5}{c}{GSM8K}\\
+\cmidrule(lr){2-5}\cmidrule(l){6-10}
+Policy & TTFT & Tok./cycle & Accept (\%) & Hit (\%) &
+TTFT & TTFT p95 & Time p95 & Length & MB/tok.\\
+\midrule
+\LiveDetailRows
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Paired outcomes over 128 GSM8K questions. Win and
+Loss refer to the candidate. The difference and conservative
+interval are in percentage points. The two-sided exact McNemar
+test conditions on discordant pairs. Time is the ratio of
+summed request durations, candidate over control. The last
+column is the paired bootstrap interval for that ratio.
+Intervals are per comparison and descriptive.}
+\label{tab:paired-answers}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrrr@{}}
+\toprule
+Candidate & Control & Win & Loss & Diff. & 95\% interval & $p$ & Time & 95\% interval\\
+\midrule
+\ArithmeticPairRows
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\paragraph{Initialization.}
+A fresh server directory alone can leave a persistent expert
+ranking shared across processes. We give each process a private
+file ordered by native selection counts on the same 10,240
+training positions, breaking ties by expert ID. We request
+up to 168 experts per layer at startup, subject to layer
+capacity, and check the file digest before and after the run.
+This ranking initializes the loader. The separate arithmetic
+probe supplies the logical masks. Neither controls the
+operating system's page cache. Warm-up can also produce
+different physical contents under different routing policies.
+
+We introduced this isolation after observing different
+initial cache contents in a two-question replacement
+pilot. We repeated the affected serving comparisons from
+the beginning, including completed arms of unfinished
+studies. We retained their original question lists and
+orders. The controlled tables exclude the earlier runs.
+Some questions had therefore been observed before these
+measurements. Repeating the 24-question training probe
+changed 11 entries in the block-ranked roster and 12 in
+the token-ranked roster. Earlier teacher-forced transfer
+experiments retain their original probe.
+
+The original controlled experiments ran on locally patched
+oMLX~0.8.6 (with DeepSeek-V4.1 routing, resident loader,
+and speculative verification updates) and MLX~0.32.5. Every
+controlled serving record identifies the hardware and software
+stack, including SHA-256 digests for checkpoint metadata, the
+weight index, tokenizer, routing, and loader files. We recorded
+no full-weight digest. Partition and Cache-Prior manifests also
+capture the draft-verification and batch-generator source
+digests. A host upgrade removed this build, and while the
+archive supports reanalysis, exact reruns require the local
+changes.
+
+\paragraph{Repeated requests.}
+We hash the concatenated stream using the first 64 bits
+of SHA-256. For each chunk we use visible content if present
+and otherwise the reasoning field. The visible answer
+is also recorded separately by digest and length. All 176
+visible answers were empty. Uniform
+averaged 31.31 and 31.15 decode tokens/s in the two rounds.
+Uniform + reuse averaged 31.90 and 31.98. The greatest
+increase in system swap usage between the two endpoint
+snapshots was 1,587\,MB, in the first Lookahead run.
+No other arm rose by 1,024\,MB. We retain all runs.
+Prompt clustering cannot account for host-level drift.
+
+\paragraph{Arithmetic design.}
+The calibration sample consists of 24 GSM8K training questions
+(seed 577). We count an expert once per batched gate invocation
+for block ranking and once per selected position for token
+ranking. The observer runs separately from all timed arms.
+The scorer uses the published GSM8K main test ordering,
+sampling zero-based indices without replacement using Python's
+\texttt{random.Random} with seed 314159. The prompts request a concise calculation and a
+final line starting with four hash marks. We parse only
+the visible answer and compare normalized decimals. Grouped thousands, a leading dollar sign, an
+explicit sign and a terminal period are permitted. The
+scorer rejects units, other trailing text and malformed
+grouping. The protocol evaluates the model and its adherence
+to this format jointly.
+
+\paragraph{Pairing.}
+The two arithmetic halves use different questions. Each
+starts from a fresh server per policy. We exclude warm-up
+and server initialization from request time. To summarize
+latency uncertainty we resample 64 item indices with
+replacement within each half, using common draws across
+policies. We compute each ratio from totals in the replicate
+and take the 2.5th and 97.5th percentiles over 10,000 draws
+(seed 314159). For accuracy we form separate two-sided
+97.5\% Clopper--Pearson intervals for the probabilities of
+a win and a loss. Subtracting opposite endpoints gives a
+conservative 95\% interval for their difference under the
+independent paired item model. We apply no correction across
+policy pairs. A test with few discordances has limited power.
+
+\paragraph{What the measurements include.}
+The client times the first nonempty content or reasoning
+delta. A stream digest alone cannot identify the exact
+token sequence. Logged expert
+misses include prompt processing. The resulting byte count
+describes the loader's requests, including data that may
+be cached by the operating system. The second workload
+uses variable response lengths. Even at identical decode
+rates, time per correct answer can change if the policy
+changes solution length or format compliance.
+
+\paragraph{Which later requests occur during actual verification?}
+For a separate instrumented run of the eight repeated-suite
+prompts, we record the inputs each verification call retains.
+A cycle that accepts $m$ drafts keeps $m+1$ inputs, including
+its anchor, even if an output cap later truncates the emission
+queue. We check that the number of calls matches the server log
+for every prompt. We exclude warm-up, keep a single stream
+and record the live resident mask at the gate before miss
+resolution. Observation synchronizes the device. We exclude
+this run from all timing comparisons.
+
+\begin{table*}[t]
+\centering
+\caption{Fixed-input CPU replay of instrumented Uniform + reuse
+verifier calls. Short counts calls with unretained inputs.
+Kept counts retained input positions across those calls.
+Change counts shortened calls where the full-visibility
+policy changes a retained decision when we remove the suffix.
+Last restricts Change to the last retained input. Positions
+counts affected retained inputs, and Rows counts affected
+layer positions. The causal control has no such changes.}
+\label{tab:calls}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
+\toprule
+Prompt & Calls & Inputs & Dropped & Short & Kept & Change & Last & Positions & Rows\\
+\midrule
+\CallRows
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+We reconstruct native and first-pass lists from the gate values
+and check the causal replay against every recorded output list.
+All lists use original-key order. A native expert outranks every
+substitute, so the two input lists suffice. Keep the native IDs
+that appear in the visible proposals, then fill the remaining
+slots from the current proposal in order. For full visibility
+we compare the union over the entire call with the union over
+the retained inputs alone. For prefix visibility we remove the
+same suffix. Both policies use the observed layer inputs and
+cache state throughout. A change at a later layer in this replay
+does not reflect how a different earlier choice would affect that
+layer's inputs. Table~\ref{tab:calls} tests exposure to unretained
+requests, without estimating changes in logits or acceptance.
+
+\subsection{Separating verification calls from logical blocks}
+\label{app:partition}
+Even when eligibility is prefix invariant within a call, changing
+the number of drafts can reset eligibility at different positions.
+We run the eight prompts with the usual draft schedule and again
+with the server retaining at most one draft before verification.
+Each schedule uses a fresh server for each of two policies. Both
+apply Uniform + reuse with a fixed logical roster fitted to
+verification blocks in the arithmetic training probe. The physical
+cache still changes. We exclude warm-up and all instrumented times.
+
+\emph{Reset} starts a new block on every invocation.
+\emph{Carry} starts one every eight committed verifier inputs from
+the first anchor of a request. Within an invocation, speculative
+positions advance this index tentatively. If the verifier accepts
+$m$ drafts, commit only the anchor and those $m$ inputs across
+all 40 layers. A sampled correction enters the state only when it
+subsequently passes through the model. We check this increment
+against the actual cache position at the first layer after each
+invocation. Rejected work can leave weights physically resident.
+
+\begin{table*}[t]
+\centering
+\caption{Instrumented generation with fixed logical placement.
+The first five counts describe observed verifier activity.
+Rej. counts calls with dropped inputs. We then hold both
+shortlists fixed on each recorded trajectory and replay both
+rules. Subs. counts nonnative assignments on retained inputs.
+Requests counts distinct logically cold IDs per layer and
+invocation, including discarded work. Neither count measures
+physical transfers.}
+\label{tab:partitions}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrrrrr@{}}
+\toprule
+&&\multicolumn{5}{c}{Recorded inputs}&\multicolumn{2}{c}{Subs.}&
+\multicolumn{2}{c}{Requests}\\
+\cmidrule(lr){3-7}\cmidrule(lr){8-9}\cmidrule(l){10-11}
+Rule & Drafts & Calls & Inputs & Kept & Rej. & Dropped & Reset & Carry & Reset & Carry\\
+\midrule
+\PartitionRows
+\bottomrule
+\end{tabular*}
+
+\medskip
+\caption{Usual versus short draft schedule with the same rule.
+Same counts matching response digests out of eight. Inputs counts
+the common verifier input prefixes. Next come their layer rows
+and counts of differences in native lists, proposals and final
+choices. Matched counts rows with identical native and proposal
+lists since the last logical boundary at a multiple of eight.
+Last counts differing choices among those rows.}
+\label{tab:partitionpairs}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrr@{}}
+\toprule
+Rule & Same & Inputs & Rows & Native & Proposals & Choices & Matched & Last\\
+\midrule
+\PartitionPairs
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+For a fixed roster under this uniform penalty, the union of
+cold IDs selected on a prefix equals the union proposed on
+that prefix. A partial block therefore needs only the final
+selections for earlier retained inputs. At most seven such
+rows give $40\cdot7\cdot6\cdot4=6{,}720$ bytes of ID payload
+per sequence. This excludes metadata, backing arrays and KV
+state. A call of at most eight inputs can cross one boundary,
+so the kernel uses two arrays of earliest-request indices.
+The first incorporates the prior selections. The second starts
+empty. A barrier precedes recovery.
+
+\paragraph{When does repartitioning preserve decisions?}
+Fix the ordered stream of retained native and proposal lists,
+the logical roster, the initial group offset and any saved
+selections for that partial group. Before a
+retained position, the eligible cold IDs come from retained
+predecessors in the same logical block and the current
+proposal. Splitting the block between invocations only moves
+some of these predecessors into the saved state. The two
+representations give the same set by prefix union equality.
+A rejected suffix follows the retained position, so it cannot
+affect that position and contributes nothing to the next state.
+Induction over committed positions proves that all recovered
+lists agree. This argument applies to fixed lists. In a full
+model, equality also depends on the operations that produce
+the lists and mix their outputs.
+
+The list condition uses restricted recovery. For example, let
+$k=1$, let $h$ be the sole resident and let a preceding
+proposal have requested cold expert $y$. At the current
+position let the keys of $h$ and a new cold expert $x$
+be 1 and 3, respectively. Set the penalty to 3. Whether
+$y$ scores 0 or 2, the native list contains $x$ and
+the proposal contains $h$. Restricted recovery selects $h$
+in both cases. Maximizing over all eligible IDs switches
+from $h$ to $y$. For that general rule one can fix the
+full key order instead.
+
+We audit every row in each run, including discarded inputs.
+A CPU implementation reconstructs eligibility from proposals
+instead of selected IDs. A second check concatenates only the
+retained rows and partitions them by absolute committed position.
+Both checks agree with the corresponding logged decisions.
+Comparisons across runs stop at the first differing input,
+using cumulative 64-bit prefix fingerprints. Matching histories
+in Table~\ref{tab:partitionpairs} concern one layer at a time.
+The test does not establish that different execution shapes
+always give identical floating-point outputs.
+
+\paragraph{Isolating the effect of boundaries.}
+The two Carry runs give us a common sequence of ordered
+native and proposal lists. Apply Reset to these lists with
+the retained widths of each run. Prefix visibility lets us
+omit the rejected suffixes. Moving the boundaries alone
+changes 4,919 of 69,120 layer rows, replacing 5,540 IDs at
+720 of 1,728 input positions. This CPU calculation excludes
+feedback through hidden states.
+
+Can a different choice of boundaries erase the differences?
+For each prompt, keep the two observed call counts and
+allow any positive retained widths up to eight and two,
+respectively. This relaxation ignores which drafts the
+verifier would actually accept. At row $t$, let $a$ be
+the number of earlier rows in the current segment. A native
+ID is eligible exactly when its most recent proposal, including
+the current row, lies at distance at most $a$. As $a$ grows
+the eligible native sets are nested. Each recovery fills
+the remaining places from the same ordered substitutes.
+Thus, if $m_{t\ell}(a)$ counts eligible native IDs at layer
+$\ell$, the two lists differ precisely when their counts
+differ. The absolute difference counts replacements.
+
+After each row store the minimum cost for each pair of
+current ages and pair of used call counts. Both schedules
+start at age zero in their first call. Each can either
+increment its age or start a new call at age zero. Discard
+transitions that exceed a limit. Charge the new row
+$\sum_\ell \mathbf{1}\{m_{t\ell}(a)\ne m_{t\ell}(b)\}$
+for the resulting ages $a,b$. Every feasible pair of
+partitions follows one such path. Histories reaching a
+common state have identical continuations, so keeping the
+minimum suffices. Maximizing gives the other endpoint.
+The attainable extremes sum to 902 and 12,424 differing
+rows over the eight prompts. Every prompt has a positive
+minimum, ranging from six to 458.
+
+For a single schedule the same recurrence counts distinct
+cold proposals per retained segment. Charge a cold proposal
+if its previous occurrence predates the segment. At the
+usual call counts the total ranges from 31,868 to 43,989.
+At the short counts it ranges from 44,205 to 47,852.
+These intervals exclude rejected inputs, unlike the request
+totals in Table~\ref{tab:partitions}. Neither interval
+bounds device traffic.
+
+\subsection{Stability on scored requests}
+\label{app:partition-tasks}
+The eight-prompt experiment can compare individual routes,
+but all eight responses run to the cap. We test stability
+on 40 additional GSM8K questions, sampled without replacement
+from test indices 256 through 1,318 after removing the 416
+questions in the first two arithmetic studies. The same sample,
+server order and primary comparison apply to the repeat with
+isolated initialization. The prompt format and 448-token cap remain the same. We run
+Carry with short drafts, Reset with usual drafts, Reset with
+short drafts and Carry with usual drafts. Each run starts
+a fresh server and uses one excluded warm-up request.
+We record proposed, verified and retained widths and a
+flag for copies from context. We do not record individual
+routes or compare elapsed times in this experiment.
+
+A separate replacement trial exposed a 15-token copy
+that exceeded the eight-input verifier kernel's limit.
+We now clip proposals and their draft distributions
+together before verification, allowing at most seven
+drafts plus the anchor on the usual schedule and one
+draft plus the anchor on the short schedule. We repeated
+the four runs with this check. It applies only to the
+fixed-width adapter used here and in Section~\ref{app:prior}.
+
+\begin{table*}[t]
+\centering
+\caption{Fixed logical placement on 40 GSM8K questions.
+Wide counts calls with more than one draft. Verified and
+Kept count inputs to the verifier, including anchors.
+Tokens counts generated tokens. A final verification can
+queue more tokens than the client receives. OK requires
+a normal stop and a correct numeric answer. Cut and Blank
+count truncated responses and responses with no parseable
+answer, respectively. They can overlap. Lookups and
+Misses are engine expert counters including prefill.}
+\label{tab:partitiontasks}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrrrrrr@{}}
+\toprule
+Rule & Drafts & Calls & Wide & Verified & Kept & Tokens & OK & Cut & Blank & Lookups & Misses \\
+\midrule
+\ScoredPartitionRows
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+For each rule we compare a question's response under usual
+and short drafts. A match requires equal output lengths,
+stop flags and two digests. One hashes the concatenated
+visible text with SHA-256. The other takes the first 64 bits
+of SHA-256 over stream text, using the visible field of each
+chunk or its reasoning field when the visible field is empty.
+These fingerprints cannot establish equality of token IDs.
+The primary endpoint is the difference in match rates between
+Carry and Reset on all 40 questions. Conditioning on two
+normal stops could exclude answers that changed length.
+We also report this subset as a secondary diagnostic.
+
+Carry matches all 40 fingerprints across schedules,
+including two truncated pairs. Reset matches 14.
+The difference is 65 percentage points. All 26
+discordances favor Carry. The conservative paired 95\%
+interval is $[35.7,81.0]$ points and the two-sided exact
+McNemar test gives $p=2.98\times10^{-8}$. We subtract
+the two discordance proportions using simultaneous
+Bonferroni-adjusted Clopper--Pearson intervals.
+These calculations assume independent questions. Fixed
+run order and a shared cache within each server can
+induce dependence.
+
+Among the 38 pairs that stop normally under each rule,
+Reset preserves visible text in 24 and the complete
+fingerprint in 14. Carry preserves both in all 38.
+Numeric answers agree in all 38 under either rule.
+The benefit concerns repeatability across two draft
+schedules. The two matched truncations under Carry
+also illustrate why this measure cannot substitute for
+task accuracy.
+
+\paragraph{Same fingerprints, different cache activity.}
+Under Carry, shortening drafts increases the call count
+by 76.53\% and the number of expert lookups by 10.90\%.
+The verifier processes 805 fewer rejected inputs.
+Misses fall by 1,561 (1.72\%), with decreases on 33
+questions and increases on seven. Removing any one pair
+of counter records leaves a decrease of 1,425 to 1,625.
+This post hoc check does not reset the cache state inherited
+from earlier questions. The counters include prompt processing
+and do not measure physical SSD transfers. The two schedules
+ran at different times, so these counts alone do not
+identify an effect on latency.
+
+\section{Counterbalanced Arithmetic Study}
+\label{app:balanced}
+
+\begin{table*}[t]
+\centering
+\caption{The twelve groups of 24 requests. Order gives the
+sequence of fresh server runs. A is Original, B is Uniform,
+and C is Uniform + reuse. Each group uses the same prompts
+in the same order under all three policies. Time is total
+request duration in seconds.}
+\label{tab:blocks}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rlrrrrrrrrr@{}}
+\toprule
+& & \multicolumn{3}{c}{A} & \multicolumn{3}{c}{B} & \multicolumn{3}{c}{C} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(l){9-11}
+Group & Order & OK & Time & OK/min & OK & Time & OK/min & OK & Time & OK/min \\
+\midrule
+\BalancedBlockRows
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Results by run slot. Each row pools four groups
+(96 questions). Time, mean TTFT and the 95th percentile
+of request latency are in seconds. Server decode rate and
+client rate are in tokens/s. The set of questions depends
+on both slot and policy. Comparisons within a slot are
+unpaired.}
+\label{tab:slots}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
+\toprule
+Policy & Slot & OK & Cut & Time & TTFT & Latency p95 & Srv. & Client & OK/min\\
+\midrule
+\BalancedSlotRows
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Paired differences on the 288 additional questions.
+Win and Loss count items correct only for the candidate or
+only for the control, respectively. Differences are in accuracy
+percentage points and correct answers per minute. Intervals
+resample whole groups. Only the rate difference in the first
+row was the primary comparison.}
+\label{tab:balanced-pairs}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrr@{}}
+\toprule
+Candidate & Control & Win & Loss & Points & 95\% interval & OK/min & 95\% interval\\
+\midrule
+\BalancedPairRows
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\paragraph{Design and estimand.}
+From the same test index range, remove the 128 earlier
+indices, then draw 288 without replacement using seed 271828.
+Check prompt hashes for duplicates and overlap with the
+training probe. Use seed 7319 for an independent shuffle of
+the policy orders. The saved plan fixes the question indices,
+prompt and answer digests, run orders, outcome and scoring
+rule. We keep the same generation controls and answer
+parser as in the earlier study. For policy $j$ and group $g$,
+let $h_{gj}$ count correct answers and let $s_{gj}$ be the
+total time in seconds. Our statistic is
+\[
+ D = 60\left(\frac{\sum_g h_{gC}}{\sum_g s_{gC}}-
+              \frac{\sum_g h_{gB}}{\sum_g s_{gB}}\right).
+\]
+Averaging group rates would give a different weight to
+groups with long responses.
+
+\paragraph{Inference.}
+For each of the three possible slots for A there are four
+groups. Choose two to put B before C and reverse the order
+in the other two. Across all $\binom42^3=216$ assignments
+we hold the slot outcomes fixed and recalculate $D$ from
+all twelve pairs. The two-sided tail includes ties with
+the observed $|D|$. We use exact fractions of integer
+millisecond totals. A separate paired bootstrap samples
+twelve groups with replacement, recomputing all totals
+on each of 10,000 draws (seed 739375). Its percentile
+intervals describe sensitivity to the sampled groups.
+They assume exchangeable groups and cannot rule out
+drift between runs.
+
+\section{Generated Programs}
+\label{app:code}
+
+\begin{table*}[t]
+\centering
+\caption{Live decoding on the 164 original HumanEval tasks.
+Each response contributes to exactly one column. A missing
+callable is labeled Entry. Unsupported covers disallowed imports
+and operations. A kill signal alone does not identify its cause.}
+\label{tab:judge}
+\setlength{\tabcolsep}{1pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrrrr@{}}
+\toprule
+Policy & Pass & Cut & Empty & Syntax & Assert & Error & Entry & Unsupported & Memory & Time & Killed\\
+\midrule
+\CodeOutcomeRows
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{HumanEval by group. A is Original, B is Uniform, and C is
+Uniform + reuse. Each group has $n$ tasks. Time is the sum of
+request times in seconds.}
+\label{tab:code-groups}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rlrrrrrrrrrr@{}}
+\toprule
+& & & \multicolumn{3}{c}{A} & \multicolumn{3}{c}{B} & \multicolumn{3}{c}{C} \\
+\cmidrule(lr){4-6}\cmidrule(lr){7-9}\cmidrule(l){10-12}
+Group & Order & $n$ & OK & Time & OK/min & OK & Time & OK/min & OK & Time & OK/min \\
+\midrule
+\CodeBlockRows
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{HumanEval paired contrasts. Win and Loss count tasks
+passed by just one of the two policies. Intervals use the same
+paired bootstrap as the arithmetic study. We recompute the
+number of tasks in each resample to account for unequal groups.}
+\label{tab:code-pairs}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrr@{}}
+\toprule
+Candidate & Control & Win & Loss & Points & 95\% interval & OK/min & 95\% interval\\
+\midrule
+\CodePairRows
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\paragraph{Protocol.}
+We shuffle the 164 tasks~\cite{humaneval} with seed 1759.
+Group $i$ starts at index $\lfloor 164 i /12\rfloor$,
+counting from zero. Seed 2837 shuffles the twelve policy
+orders independently of task order. We repeat the conditional
+randomization calculation from the arithmetic study. The
+programming experiment was designed after seeing the first
+two runs of the smaller arithmetic study. Its contrasts are
+exploratory. We have also used these tasks in earlier
+experiments with other serving configurations.
+
+\paragraph{Scoring.}
+We request a complete function in one Python block.
+We take the first Python or untagged fenced block, falling
+back to the raw visible answer. We preserve the task's
+imports and helper definitions. Without a matching top-level
+function signature we treat the answer as a continuation
+of the prompt. We count a success only if the model stops
+naturally and the candidate passes the original unit tests.
+Every other outcome counts as a failure. This measures a
+single greedy answer under a particular parser, library
+allowlist and test suite. It does not establish program
+correctness or performance on stronger tests.
+
+\paragraph{Execution.}
+The parent records the response time before grading begins.
+A fresh child enters a deny-by-default macOS sandbox before
+reading the candidate. We check denial of file reads, writes
+and local socket binding. A syntax-tree check limits imports
+and selected operations. The process gets five CPU seconds
+and a wall limit of eight seconds. The parent samples
+resident memory against a 512\,MiB limit. We initialize
+Python's random generator with seed 157. All 164 reference
+completions passed before generation. The archive includes
+input and output digests, outcomes and usage counters.
+It supports recounting the verdicts. Regrading requires
+the programs themselves, which the archive omits.
+
+\section{Accounting for Completed Tasks}
+\label{app:rates}
+
+\begin{table*}[t]
+\centering
+\caption{Contributions to the difference in successful requests per minute.
+For GSM8K and HumanEval, A is Original, B is Uniform and C is
+Uniform + reuse. For the range-based test, A is Reset, B is
+Cache-Prior and C is Carry. The four middle
+components sum to Total before rounding. The last column gives the
+range of the pooled difference after omitting each group in turn.}
+\label{tab:rateparts}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrr@{}}
+\toprule
+Study & Contrast & Answers & First text & Length & Remaining & Total & Deletion range\\
+\midrule
+\RateRows
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+To interpret a change in completed work, let $C$ be the number
+correct, $T$ total request seconds, $F$ summed time to first text
+and $L$ total output tokens. The client starts the first-text clock
+at request submission and stops it on the first nonempty content
+or reasoning chunk. We use all output tokens in the denominator
+of $q=(T-F)/L$. This quantity includes time to drain the stream.
+It is a client-side accounting rate.
+
+Let $\Delta$ denote candidate minus control, and an overbar
+the arithmetic mean of two totals or rates. Using
+$\Delta(xy)=\bar x\Delta y+\bar y\Delta x$ twice gives
+\begin{align*}
+ \Delta(60 C/T)={}&60\overline{(1/T)}\,\Delta C\\
+ &-\frac{60\bar C}{T_0 T_1}
+ \left(\Delta F+\bar q\Delta L+\bar L\Delta q\right).
+\end{align*}
+Here $T_0,T_1$ are the two request-time totals.
+Table~\ref{tab:rateparts} reports the four signed terms.
+They describe the observed streams. Shorter responses may
+also be less accurate, and request times can depend on
+earlier responses. The terms do not isolate causal effects.
+
+We also recompute the full comparison after omitting each
+of the twelve paired groups. This shows the influence of
+a single group. The deletion range has no nominal
+confidence level.
+
+\paragraph{Sensitivity to multiple tests.}
+Each counterbalanced study has one designated task-rate contrast.
+As a retrospective check we treat those three tests as a family.
+Sorting their two-sided probabilities $p_{(i)}$ from smallest to
+largest, the Holm adjustment~\cite{holm} takes the largest $(4-j)p_{(j)}$
+for $j\le i$, capped at one. This adjustment applies only to
+the three tests below. HumanEval remains exploratory because
+we used these questions in earlier evaluations.
 
 \begin{center}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{l l l}
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}lrrrrr@{}}
 \toprule
-Item & Status & Evidence \\
+Study & Raw $p$ & Holm & Max & Kept & $\Delta$\\
 \midrule
-Hardware fully specified & Done & \S\ref{app:repro:hardware} (192~GB M2 Ultra + 64~GB M5 Pro live hosts) \\
-Code fingerprints recorded & Done & \S\ref{app:repro:fingerprints} (SHA-256 of all modified files) \\
-Zero-steering purity & Done & \S\ref{app:repro:purity}; hard guard in \texttt{harness\_common.py} \\
-Exact reproduction CLI & Done & \S\ref{app:repro:reproduction}; Table~\ref{tab:artifact-map} \\
-Randomness / seeds controlled & Done & Deterministic Metal kernel (fixed tie-break $e<\texttt{bi}$) \\
-Anti-circularity validated & Done & \S\ref{app:theorem1:anticircular} (pure-val vs live-feedback KL, 0.18\%) \\
+\RateTests
 \bottomrule
-\end{tabular}}
+\end{tabular}
 \end{center}
 
-\section{Supplementary Microbenchmarks, Head-2 Prefetch Ablation, and Trace Studies}
-\label{app:supp_eval}
+\paragraph{Swap sensitivity.}
+Max reports the largest endpoint increase in system swap
+usage across a server process, in MB. These snapshots cannot
+tell which process caused the change or how much traffic
+occurred between readings. For a descriptive check we omit
+a whole group if any of its three processes reports an
+increase of at least 1,024\,MB. Kept gives the number
+of groups left out of twelve and $\Delta$ recomputes the
+C minus B rate difference on them. The filter can itself
+depend on policy. The reported tests and all main results
+retain every group.
 
-To keep the main text focused on controlled, non-overlapping end-to-end evaluations, this appendix preserves the supplementary microbenchmarks referenced in \S\ref{sec:eval}: the 256-token Pareto probe (Table~\ref{tab:pareto}), the 20-task executable suite (Table~\ref{tab:twentytask}), the 10-request 3-head co-design profile (Table~\ref{tab:joint}), the pure 0.0-ULP lossless Head~2 prefetcher ablation (Table~\ref{tab:head2}), the 5-mode full-stack M2 Ultra sweep (Table~\ref{tab:live_fullstack}), and the deterministic 40-layer router trace ablations for temporal OOD transfer, speculative cache pollution, and exact-trace unit-fetch Belady reference rates (Table~\ref{tab:trace_ablations}).
+\section{Score-Edit Sensitivity}
+\label{app:score-edits}
 
-\begin{table}[!htbp]
-\centering\small
-\caption{Supplementary 256-token probe quality vs.\ fused $n_b{=}5$ throughput Pareto frontier on 475~GB DeepSeek-V4.1-Flash-1214 (small-sample probe variance produces minor negative $\Delta\text{PPL}$; see Table~\ref{tab:ppl_prior_art} for continuous 2{,}048-token \texttt{WikiText-2} perplexity across all four model families).}
-\label{tab:pareto}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}l c c c c c@{}}
+\begin{table*}[t]
+\centering
+\caption{Fixed-duration score-edit sensitivity across nine paired contrasts.
+For GSM8K and HumanEval, A is Original, B is Uniform, and C is Uniform + reuse.
+For the range study, A is Reset, B is Cache-Prior, and C is Carry.
+Edits counts distinct allowed score changes for each pair.
+$\Delta$Count and $\Delta$Rate report observed candidate-minus-control differences
+in correct items and correct items per minute.
+Rate Range gives sharp extreme rate differences over all allowed edit subsets,
+and Flip columns report the fewest edits needed for strict sign reversal,
+with a dash when no allowed subset reverses the sign.}
+\label{tab:score-edits}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrr@{}}
 \toprule
-Configuration & PPL ($\Delta$) & KL & Top-1/5 & Eff.\ tok/s & Hit \% \\
+Study & Contrast & Edits & $\Delta$Count & Flip Count & $\Delta$Rate & Rate Range & Flip Rate\\
 \midrule
-Kernels Only & 8.531 (0\%) & 0.000 & 100/100 & 19.2 & 93.04 \\
-Head 2 Only & 8.531 (0\%) & 0.000 & 100/100 & 27.7 & 95.47 \\
-Uniform Penalty & 8.618 (+1.0\%) & 0.177 & 86.7/99.0 & 59.8 & 99.41 \\
-Head 1+2 (Conservative) & 8.090 ($-$5.2\%) & 0.064 & 92.0/99.3 & 50.6 & 98.81 \\
-Head 1+2 (Balanced) & 8.561 (+0.4\%) & 0.085 & 91.7/99.7 & 56.3 & 99.23 \\
-Head 1+2 (Fast) & 8.292 ($-$2.8\%) & 0.142 & 87.0/99.3 & $\mathbf{61.8}$ & $\mathbf{99.53}$ \\
+\ScoreEdits
 \bottomrule
-\end{tabular}}
-\end{table}
-
-\begin{table*}[!t]
-\centering\small
-\caption{Supplementary 20-task executable suite (10 Python, 5 Math, 5 JSON) + 18.4k-token long-context turn on DeepSeek-V4.1-Flash-1214 (Tier-1 workstation). Head~1+2 (Batch-Union) adds 2-stage speculative batch-union and Rank-0 protection.}
-\label{tab:twentytask}
-\begin{tabular}{@{}l c c c c c c@{}}
-\toprule
-Configuration & pass & mean tok/s & mean hit & SSD GB & GPU W & 18.4k tok/s \\
-\midrule
-Kernels Only & $18/20$ & 20.73 & 90.68\% & 1401.35 & 6.84 & 15.0 \\
-Head 1+2 (Balanced) & $19/20$ & 46.74 & 98.67\% & 170.12 & 39.69 & 27.6 \\
-Head 1+2 (Fast) & $19/20$ & 53.3 & 99.19\% & 110.49 & 49.75 & 30.8 \\
-Head 1+2 (Batch-Union) & $19/20$ & 53.38 & 99.28\% & 101.82 & 50.16 & 38.0 \\
-\bottomrule
-\end{tabular}
+\end{tabular*}
 \end{table*}
 
-\begin{table*}[!t]
-\centering\small
-\caption{Supplementary 3-head joint co-design on the 10-request multi-context suite, DeepSeek-V4.1-Flash-1214 (identical 128.87~GiB active tensor pool; 7{,}680 slots $\approx 141.0$~GiB logical slab footprint). Per-layer profiling on Turbo lowers misses/cycle from $11.18\to5.69$ ($-49.1\%$), I/O stall time from $29.49\to16.03$~ms/cycle, and raises zero-miss layers from $79.6\%\to87.9\%$.}
-\label{tab:joint}
-\begin{tabular}{@{}l c c c c c@{}}
+Each contrast compares control arm $0$ and candidate arm $1$ at fixed wall-clock
+totals $T_0, T_1 > 0$ and correct counts $h_0, h_1$.
+Edit $j$ changes the two counts by $d_{0j}$ and $d_{1j}$, shifting $h_1 - h_0$
+by $d_{1j} - d_{0j}$ and giving correct-per-minute difference
+\begin{align*}
+D(\varnothing) &= 60\left(\frac{h_1}{T_1} - \frac{h_0}{T_0}\right),\\
+D(S) &= D(\varnothing) + \sum_{j \in S} w_j,\\
+w_j &= 60\left(\frac{d_{1j}}{T_1} - \frac{d_{0j}}{T_0}\right).
+\end{align*}
+In the two arithmetic studies, an edit credits one truncated response as correct
+in either arm independently.
+In HumanEval, an edit revokes a pass.
+Passes sharing task and program digest across both arms must be revoked together
+as one edit, leaving the count difference unchanged and still shifting the rate
+difference when $T_0 \neq T_1$.
+
+Every edit subset $S$ is realizable, so the worst-case and best-case bounds over
+$|S| \le m$ are sharp.
+Minimizing $D(S)$ selects at most $m$ smallest negative weights $w_j < 0$.
+Removing nonnegative weights cannot raise the sum, and when a smaller negative
+weight is omitted, adding it or exchanging out a larger chosen weight strictly
+lowers $D(S)$.
+The sharp maximum symmetrically selects at most $m$ largest positive weights.
+
+In Table~\ref{tab:score-edits}, the C minus B Flip Rate entries 6, 2, and 5 are
+only the fewest edits able to strictly reverse the correct-per-minute difference
+through specific subsets.
+Reversal requires crediting six truncated responses in C on GSM8K, revoking two
+candidate-only passes in C on HumanEval, or crediting five truncated responses
+in B on the range study.
+Of 147 HumanEval tasks passed by both B and C, 71 share identical programs.
+GSM8K C minus A remains positive at its worst-case rate endpoint.
+These fixed-duration bounds do not extend truncated generations, strengthen
+tests, add runs, or estimate confidence intervals.
+
+\section{Changing the Verifier's First Pass}
+\label{app:prior}
+
+\begin{table*}[t]
+\centering
+\caption{Live fixed-mask test on 192 new GSM8K questions. Each
+policy applies the same range-based bonus. OK counts correct
+answers, Cut counts truncations and Miss counts answers without
+a parsed number. Time gives total request seconds. Length is mean
+completion tokens. TTFT gives mean seconds to first token. Srv.\
+and Client are mean server decode rate and aggregate client
+rate in tokens/s. MB reports loader-accounted MB per output token.}
+\label{tab:prior}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrrr@{}}
 \toprule
-Configuration & 18k tok/s (SSD) & 52.4k tok/s & guards & 10-req misses & 10-req SSD GB \\
+Policy & OK & Cut & Miss & Time & Length & TTFT & Srv. & Client & MB & OK/min\\
 \midrule
-Head 1+2 (Batch-Union) & 48.8 (27.5~GB) & 40.5--46.6 & 3/5 & 23{,}513 & 431.7 \\
-LuckyRoute (Base) & $\mathbf{55.9}$ (8.4~GB) & 43.4--44.6 & 4/5 & 5{,}685 ($-75.8\%$) & 104.4 ($-75.8\%$) \\
-LuckyRoute (Turbo) & $\mathbf{60.2}$ (5.9~GB) & 44.3--51.5 & 3/5 & 4{,}572--4{,}922 ($-79.1\%$) & 83.9--90.4 ($-79.1\%$) \\
+\PriorRows
 \bottomrule
-\end{tabular}
+\end{tabular*}
 \end{table*}
 
-\begin{table}[!htbp]
-\centering\small
-\caption{Pure 0.0-ULP lossless live A/B (Head~2 Only): compact Rank-32 hidden residual (7.19~MB) vs.\ \texttt{DirectLogitRes} (28.53~MB) on \texttt{omlx serve}.}
-\label{tab:head2}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}l c c c c@{}}
+\begin{table*}[t]
+\centering
+\caption{Paired comparisons for the range-based control. Win and
+Loss count questions correct only under the candidate and only
+under the control. Changes in accuracy are in percentage points.
+The intervals resample groups. The prespecified contrast is Carry
+minus Cache-Prior in correct answers per minute.}
+\label{tab:prior-pairs}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrr@{}}
 \toprule
-Prompt (Head 2 Only) & Rank-32 Misses & DLR Misses ($\Delta$) & SSD GB & Wall Time \\
+Candidate & Control & Win & Loss & $\Delta$ Acc. & 95\% interval & $\Delta$ OK/min & 95\% interval\\
 \midrule
-Coding Turn 1 & 7{,}407 & 5{,}837 ($\mathbf{-21.2\%}$) & 139.3 $\to$ 109.7 & 62.4 $\to$ 49.9s \\
-Coding Turn 2 & 5{,}509 & 4{,}273 ($\mathbf{-22.4\%}$) & 103.6 $\to$ 80.3 & 26.6 $\to$ 18.9s \\
-Chinese Switch & 6{,}388 & 4{,}782 ($\mathbf{-25.1\%}$) & 120.1 $\to$ 89.9 & 31.6 $\to$ 23.5s \\
+\PriorPairRows
 \bottomrule
-\end{tabular}}
-\end{table}
-
-\begin{table*}[!t]
-\centering\small
-\caption{Supplementary local vs.\ cloud token economics snapshot per 1M tokens (FX $1\text{ USD}\approx\text{\textyen}7.20$ CNY, verified against \texttt{pricing\_snapshot\_20261226.json}).}
-\label{tab:econ}
-\begin{tabular}{@{}l c c c@{}}
-\toprule
-Deployment & Input (Uncached) & Input (Cache Read) & Output \\
-\midrule
-Local M2 Ultra + LuckyRoute, marginal (sunk HW) & \textyen 0.09--0.14 & $\approx$\textyen 0.00 & \textyen 0.50--0.68 \\
-Local M2 Ultra + LuckyRoute, 24/7 100\% util & \textyen 1.22--1.66 & $\approx$\textyen 0.00 & \textyen 6.44--8.89 \\
-Local M2 Ultra + LuckyRoute, 20\% desk util & \textyen 5.74--7.73 & $\approx$\textyen 0.00 & \textyen 30.1--41.8 \\
-OpenRouter glm-5.3:free & \$0.00 & N/A & \$0.00 \\
-OpenRouter DeepSeek-V4.1-Flash PrimaLabs & \$0.02 (\textyen 0.14) & \$0.018 (\textyen 0.13) & \$0.10 (\textyen 0.72) \\
-OpenRouter DeepSeek-V4.1-Flash ModelRun/Fireworks & \$0.035--0.0375 & \$0.001/\$0.000 & \$0.22--0.30 \\
-OpenRouter DeepSeek-V4.1-Flash :tee & \$0.21 (\textyen 1.51) & \$0.0021 (\textyen 0.015) & \$1.10 (\textyen 7.92) \\
-GLM-5.3-Flash Official / OpenRouter & \textyen 0.80 / \$0.075 & \textyen 0.23 / \$0.015 & \textyen 2.80 / \$0.25 \\
-GLM-5.4 Official (754B flagship) & \textyen 8.00 & \textyen 2.00 & \textyen 28.00 \\
-\bottomrule
-\end{tabular}
+\end{tabular*}
 \end{table*}
 
-\begin{table}[!htbp]
-\centering\small
-\caption{Live 5-mode full-stack sweep on \texttt{DeepSeek-V4.1} (Tier-1 workstation, $r{=}0.48$, bounded synchronous hot-init $K{=}176$, prefill host-sync guards; logical miss volume in binary GiB).}
-\label{tab:live_fullstack}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}l c c c c c r@{}}
+\begin{table*}[t]
+\centering
+\caption{Each group has sixteen questions. A denotes Reset,
+B denotes Cache-Prior without reuse and C denotes Carry.
+Each entry in the order column corresponds to a fresh server
+with one excluded warm-up request. Time gives total seconds.}
+\label{tab:prior-blocks}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rlrrrrrrrrr@{}}
 \toprule
-Live Serving Mode & tok/s & Spd & TTFT (s) & Hit \% & Miss (GiB) & Swap $\Delta$ \\
+& & \multicolumn{3}{c}{A} & \multicolumn{3}{c}{B} & \multicolumn{3}{c}{C} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(l){9-11}
+Group & Order & OK & Time & OK/min & OK & Time & OK/min & OK & Time & OK/min \\
 \midrule
-Lossless Kernels Only & 18.82 & $1.00\times$ & 17.46 & 90.05\% & 324.7 & $+1{,}647$~MB \\
-Calibrated \textsc{LuckyRoute} & \textbf{38.75} & $\mathbf{2.06\times}$ & 15.91 & \textbf{93.72\%} & \textbf{197.1} ($-39.3\%$) & $\mathbf{-24}$~MB \\
-Elastic-K (Fetch/Sub/Drop) & 36.30 & $1.93\times$ & 16.00 & 92.80\% & 205.7 ($-36.6\%$) & $+731$~MB \\
-Zero-Shot Online (0 calib.) & 33.15 & $1.76\times$ & \textbf{15.65} & 93.12\% & 213.1 ($-34.4\%$) & $+1{,}616$~MB \\
-Entropy-Gated + Clique & 31.93 & $1.70\times$ & 16.98 & 93.22\% & 212.6 ($-34.5\%$) & $+1{,}697$~MB \\
+\PriorBlockRows
 \bottomrule
-\end{tabular}}
+\end{tabular*}
+\end{table*}
+
+The preceding timed studies add recovery to a uniform
+penalty and use the current physical cache for routing.
+Here we ask whether a different first pass can use the
+same prefix rule. We adapt Cache-Prior~\cite{cachecond}
+as in the teacher-forced comparison. The roster now
+comes from the block counts in the arithmetic training
+probe. We transfer the fitted multiplier of 0.0967 and the
+earlier layer ranges without further calibration. This
+experiment compares variants of a common routing rule.
+Its request counts need not match those of Uniform.
+
+Only verifier calls use the new gate. The bonus applies
+to the original winner and all logical residents. The proposal takes
+the six highest boosted keys per input. The control uses
+exactly those experts. Reset and Carry may recover
+native experts from earlier proposals within a call or
+a committed group of eight, respectively. All three
+policies reduce the mixture in descending original key
+order, breaking ties by ID. The adapter limits each call to seven
+drafts plus the anchor. The engine controls physical
+replacement.
+
+On synthetic device inputs we check 13,824 calls at
+62,208 positions, including 2,016 calls with strided
+prior IDs. The first-pass IDs and the ordered final
+IDs agree with the CPU reference. For those selections
+the serving kernel reproduces the weights bit for bit.
+We check 25,344 possible commits of proposal history.
+These tests establish implementation agreement on the
+tested inputs only.
+
+We reserve two pilot questions and 192 scored questions
+disjoint from all previous arithmetic samples. We use
+the same generation cap, parser and group analysis as
+in Section~\ref{app:balanced}. Here the two-sided test
+holds Reset's position fixed within each group, exchanging
+the labels of the remaining two arms subject to the six
+order counts. Each arithmetic study tests its own
+contrast. Section~\ref{app:rates} additionally adjusts
+the three primary rate tests as a sensitivity check.
+
+\paragraph{What changes.}
+Carry and Cache-Prior use 9,056 and 9,100 verifier calls,
+respectively. Of 180 pairs with two normal stops, 46
+match on the full fingerprint, 110 on visible text and
+all 180 on the parsed number. Carry turns three capped
+answers into correct ones and loses two to the cap.
+Five questions reach the cap in both runs. Of 216 balanced
+assignments, 56 give at least the observed absolute rate
+difference. Removing any one group leaves a difference
+between $+0.070$ and $+0.175$ correct answers per minute.
+The diagnostic that omits the three groups with large
+increases in swap usage gives $+0.045$.
+
+The comparison of Carry with Reset gives a larger
+difference, $+0.23$ ($[0.05,0.39]$). This is a secondary
+comparison. Reset uses 9,359 calls. Twice, a context copy
+proposes 16 inputs including the anchor. The adapter
+verifies eight in each case, retaining eight and three.
+Every measured call in all three configurations respects
+the eight-input limit.
+
+\section{Earlier Serving Configurations}
+\label{sec:archives}
+
+\paragraph{Five-arm pilot.}
+Table~\ref{tab:pilot} uses the same eight prompts and reversal
+as the repeated-prompt study. This pilot requested up to
+176 hot entries per layer with the balanced memory guard.
+The engine could retain a shared expert ranking across
+processes. We cannot reconstruct its contents at each start.
+The main study requests up to 168 entries with a private
+ranking and the aggressive guard. Both request 7,040 slots
+after loading the profile. The largest positive change in system
+swap usage across a pilot arm was 360\,MB. We keep these
+executions separate. Prefix achieved a paired geometric server
+rate of $1.813\times$ the original, $0.942\times$ Uniform
+and $0.985\times$ Layered. Comparing only with the original
+would attribute the benefit of penalizing cold experts to
+the reuse rule.
+
+\begin{table}[t]
+\centering
+\caption{Pilot on the Apple M2 Ultra. Server and client rates
+in tokens/s, time to first token in seconds, tokens per
+verification cycle and logical MB per output token.
+Lookahead can consult later requests.}
+\label{tab:pilot}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Policy & Server & Client & TTFT & Cycle & MB/tok.\\
+\midrule
+\ServingRows
+\bottomrule
+\end{tabular}
 \end{table}
 
-\begin{table}[!htbp]
-\centering\small
-\caption{40-layer \texttt{DeepSeek-V4.1} router trace ablations (temporal OOD transfer at $r{=}0.48$, speculative cache pollution at $n_b{=}1$, and exact-trace unit-fetch Belady MIN reference sweeps).}
-\label{tab:trace_ablations}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}l l c c@{}}
+\paragraph{Paired tasks.}
+The earlier software used different configurations from the
+controlled comparisons. Table~\ref{tab:historical-pool}
+compares the original runtime with an earlier adaptive policy
+on HumanEval~\cite{humaneval}, GSM8K~\cite{gsm}, long-text
+retrieval, a subset of MATH-500~\cite{math,math500}, and
+MBPP+~\cite{mbpp,evalplus}. We pair by stored item order
+except for retrieval, where item identifiers are available.
+The first 268 items span executions with different fingerprints
+for the decoder, kernels, routing plugin and profiles.
+The archives give aggregate truncation counts. Only retrieval
+has stop reasons per item.
+
+\begin{table}[t]
+\centering
+\caption{Archived \DS{} tasks. Columns show sample size, passes
+by the original (O) and candidate (C), candidate wins and
+losses, and truncations by arm. The pooled row is descriptive.}
+\label{tab:historical-pool}
+\begin{tabular}{@{}lrrrrrrr@{}}
 \toprule
-Ablation / Regime & Policy & Hit Rate & Secondary Metric \\
+& & \multicolumn{2}{c}{Pass} & & & \multicolumn{2}{c}{Trunc.}\\
+\cmidrule(lr){3-4}\cmidrule(l){7-8}
+Suite & $N$ & O & C & Win & Loss & O & C\\
 \midrule
-OOD ($r{=}0.48$) & Transfer / In-Domain & 87.58\% / 87.58\% & 0.7454 / 0.7452 cold/step \\
-Pollution ($n_b{=}1$) & LRU (no prefetch) & 95.51\% & 0.2694 cold/step \\
-Pollution ($n_b{=}1$) & Spec-LRU ($p{=}0.50$) & 93.87\% & 0.0020 poll.-evict/step \\
-Pollution ($n_b{=}1$) & Spec-LRU ($p{=}0.75$) & 94.98\% & 0.0012 poll.-evict/step \\
-Pollution ($n_b{=}1$) & Pinned + Scratch ($p{=}0.75$) & \textbf{96.01\%} & 0.0000 core-evict/step \\
-Unit-Fetch Belady ($r{=}0.35$) & LFU / LRU / MIN & 89.73\% / 92.20\% / 96.26\% & 272 / 79 cold misses \\
-Unit-Fetch Belady ($r{=}0.48$) & LFU / LRU / MIN & 94.46\% / 95.51\% / 97.79\% & 198 / 65 cold misses \\
-Unit-Fetch Belady ($r{=}0.65$) & LFU / LRU / MIN & 97.54\% / 97.82\% / 98.64\% & 125 / 54 cold misses \\
-Unit-Fetch Belady ($r{=}0.80$) & LFU / LRU / MIN & 98.62\% / 98.68\% / 98.86\% & 94 / 47 cold misses \\
+\HistoricalRows
 \bottomrule
-\end{tabular}}
+\end{tabular}
 \end{table}
 
-% ------------------------------------------------------------------------------
-\endinput
+The two policies pass 432 items in common and fail 22 in
+common. Conditional on 14 discordances, the two-sided exact
+McNemar test gives $p=0.791$. To illustrate the uncertainty,
+suppose that paired items were independent draws from a
+common task mixture. Subtracting opposite endpoints of
+two 97.5\% Clopper--Pearson intervals for wins and losses
+gives a conservative 95\% interval of $[-3.20,2.36]$
+percentage points for the pass-rate difference of $-0.43$
+points. The pool combines different tasks and software
+revisions. This calculation cannot establish equivalence.
+
+\paragraph{Transfer to other models.}
+Table~\ref{tab:external-ppl} reports full forward passes on
+WikiText-2~\cite{wikitext} under simulated residency. Each
+model scores four chunks of 512 predictions. The amount of
+text covered varies with the tokenizer. We compare only
+within a row. A separate task harness used the first 40
+HumanEval and GSM8K items, which also appear with answers in
+the historical calibration text. The archive cannot establish
+how much of that text each model consumed. We exclude these
+task comparisons from claims about held-out accuracy.
+
+\begin{table}[t]
+\centering
+\caption{Archived teacher-forced perplexity at a resident
+fraction of 0.48. Percentage change and KL in nats use each
+checkpoint's original routing as the reference.}
+\label{tab:external-ppl}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Model & Original & Adapted & $\Delta$ (\%) & KL\\
+\midrule
+\ExternalRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Warm caches and long prompts.}
+Earlier speed runs used two coding prompts repeated with a
+shared cache. Means include the first repetition. Prompt
+lengths can be matched within a batch but prompt hashes are
+unavailable. The long-context study primed the prefix cache
+twice and generated 320 tokens per measured request.
+A separate retry supplied the longest tier after both arms
+returned HTTP 400. Across seven tiers the earlier adaptive
+policy averaged 36.83--44.97 server tokens/s and the original
+17.63--22.27. The adaptive policy processed only two uncached
+prompt tokens per request. The original processed at least
+24, reaching 6,532 in one request. Neither cold prefill
+throughput nor the contribution of routing alone is
+identifiable from these runs.
+
+\paragraph{Session accounting.}
+Each arm of a 12-turn study generated 2,420 tokens.
+The calibrated policy took 599.16\,s, versus 617.04\,s
+with a variable number of experts, 630.60\,s with a uniform
+penalty, 647.29\,s with online calibration and 700.06\,s
+with only the lossless kernel changes. The first arm averaged
+44.32 server tokens/s during decoding but delivered only
+4.04 tokens/s over the full session. The latter includes
+startup, prompt processing, harness waits and shutdown.
+Each arm conditioned later prompts on its own responses.
+There is one trajectory per arm.

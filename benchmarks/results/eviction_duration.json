@@ -1,0 +1,4633 @@
+{
+  "contrast": {
+    "change": 0,
+    "fewer": 0,
+    "groups": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "more": 0,
+    "omit_one_group": [
+      0,
+      0
+    ],
+    "tied": 72
+  },
+  "limit": 16,
+  "per_request": {
+    "1020": {
+      "competing": {
+        "area": 293,
+        "favorable": 6,
+        "misses": 387,
+        "opened": 20,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 293,
+        "favorable": 6,
+        "misses": 387,
+        "opened": 20,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 320,
+        "favorable": 1,
+        "misses": 392,
+        "opened": 24,
+        "peak": 16,
+        "saved": 1,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 293,
+        "favorable": 4,
+        "misses": 389,
+        "opened": 20,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 293,
+        "favorable": 6,
+        "misses": 387,
+        "opened": 20,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 393,
+      "status": {
+        "area": 293,
+        "favorable": 6,
+        "misses": 387,
+        "opened": 20,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1043": {
+      "competing": {
+        "area": 481,
+        "favorable": 5,
+        "misses": 565,
+        "opened": 24,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 481,
+        "favorable": 5,
+        "misses": 565,
+        "opened": 24,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 496,
+        "favorable": 3,
+        "misses": 567,
+        "opened": 21,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 481,
+        "favorable": 7,
+        "misses": 563,
+        "opened": 27,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 481,
+        "favorable": 8,
+        "misses": 562,
+        "opened": 27,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 570,
+      "status": {
+        "area": 481,
+        "favorable": 5,
+        "misses": 565,
+        "opened": 24,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1070": {
+      "competing": {
+        "area": 805,
+        "favorable": 8,
+        "misses": 595,
+        "opened": 29,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 805,
+        "favorable": 8,
+        "misses": 595,
+        "opened": 29,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 831,
+        "favorable": 4,
+        "misses": 599,
+        "opened": 32,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 809,
+        "favorable": 5,
+        "misses": 598,
+        "opened": 30,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 808,
+        "favorable": 12,
+        "misses": 591,
+        "opened": 30,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 603,
+      "status": {
+        "area": 805,
+        "favorable": 8,
+        "misses": 595,
+        "opened": 29,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1077": {
+      "competing": {
+        "area": 856,
+        "favorable": 12,
+        "misses": 694,
+        "opened": 31,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 856,
+        "favorable": 12,
+        "misses": 694,
+        "opened": 31,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 887,
+        "favorable": 7,
+        "misses": 701,
+        "opened": 39,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "original": {
+        "area": 857,
+        "favorable": 12,
+        "misses": 694,
+        "opened": 29,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 856,
+        "favorable": 15,
+        "misses": 691,
+        "opened": 31,
+        "peak": 16,
+        "saved": 15,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 706,
+      "status": {
+        "area": 856,
+        "favorable": 12,
+        "misses": 694,
+        "opened": 31,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1109": {
+      "competing": {
+        "area": 429,
+        "favorable": 10,
+        "misses": 633,
+        "opened": 25,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 429,
+        "favorable": 10,
+        "misses": 633,
+        "opened": 25,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 447,
+        "favorable": 7,
+        "misses": 636,
+        "opened": 26,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 429,
+        "favorable": 13,
+        "misses": 630,
+        "opened": 25,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 429,
+        "favorable": 12,
+        "misses": 631,
+        "opened": 25,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 643,
+      "status": {
+        "area": 429,
+        "favorable": 10,
+        "misses": 633,
+        "opened": 25,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1110": {
+      "competing": {
+        "area": 994,
+        "favorable": 13,
+        "misses": 1018,
+        "opened": 22,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 994,
+        "favorable": 13,
+        "misses": 1018,
+        "opened": 22,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 1004,
+        "favorable": 15,
+        "misses": 1018,
+        "opened": 53,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "original": {
+        "area": 995,
+        "favorable": 7,
+        "misses": 1024,
+        "opened": 23,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 995,
+        "favorable": 14,
+        "misses": 1017,
+        "opened": 23,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1031,
+      "status": {
+        "area": 994,
+        "favorable": 13,
+        "misses": 1018,
+        "opened": 22,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1111": {
+      "competing": {
+        "area": 310,
+        "favorable": 4,
+        "misses": 255,
+        "opened": 18,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 310,
+        "favorable": 4,
+        "misses": 255,
+        "opened": 18,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 320,
+        "favorable": 5,
+        "misses": 254,
+        "opened": 19,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 310,
+        "favorable": 7,
+        "misses": 252,
+        "opened": 18,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 310,
+        "favorable": 7,
+        "misses": 252,
+        "opened": 18,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 259,
+      "status": {
+        "area": 310,
+        "favorable": 4,
+        "misses": 255,
+        "opened": 18,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1114": {
+      "competing": {
+        "area": 327,
+        "favorable": 6,
+        "misses": 706,
+        "opened": 19,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 327,
+        "favorable": 6,
+        "misses": 706,
+        "opened": 19,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 336,
+        "favorable": 4,
+        "misses": 708,
+        "opened": 21,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 328,
+        "favorable": 7,
+        "misses": 705,
+        "opened": 20,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 328,
+        "favorable": 6,
+        "misses": 706,
+        "opened": 20,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 712,
+      "status": {
+        "area": 327,
+        "favorable": 6,
+        "misses": 706,
+        "opened": 19,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1115": {
+      "competing": {
+        "area": 705,
+        "favorable": 12,
+        "misses": 573,
+        "opened": 18,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 705,
+        "favorable": 12,
+        "misses": 573,
+        "opened": 18,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 720,
+        "favorable": 6,
+        "misses": 579,
+        "opened": 28,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 705,
+        "favorable": 14,
+        "misses": 571,
+        "opened": 18,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 705,
+        "favorable": 14,
+        "misses": 571,
+        "opened": 18,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 585,
+      "status": {
+        "area": 705,
+        "favorable": 12,
+        "misses": 573,
+        "opened": 18,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1144": {
+      "competing": {
+        "area": 447,
+        "favorable": 10,
+        "misses": 731,
+        "opened": 21,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 447,
+        "favorable": 10,
+        "misses": 731,
+        "opened": 21,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 464,
+        "favorable": 11,
+        "misses": 730,
+        "opened": 29,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 447,
+        "favorable": 13,
+        "misses": 728,
+        "opened": 21,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 447,
+        "favorable": 13,
+        "misses": 728,
+        "opened": 21,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 741,
+      "status": {
+        "area": 447,
+        "favorable": 10,
+        "misses": 731,
+        "opened": 21,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1154": {
+      "competing": {
+        "area": 305,
+        "favorable": 5,
+        "misses": 240,
+        "opened": 17,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 305,
+        "favorable": 5,
+        "misses": 240,
+        "opened": 17,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 320,
+        "favorable": 2,
+        "misses": 243,
+        "opened": 21,
+        "peak": 16,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 305,
+        "favorable": 4,
+        "misses": 241,
+        "opened": 18,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 305,
+        "favorable": 4,
+        "misses": 241,
+        "opened": 18,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 245,
+      "status": {
+        "area": 305,
+        "favorable": 5,
+        "misses": 240,
+        "opened": 17,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1156": {
+      "competing": {
+        "area": 528,
+        "favorable": 4,
+        "misses": 548,
+        "opened": 22,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "duration": {
+        "area": 528,
+        "favorable": 4,
+        "misses": 548,
+        "opened": 22,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "free": {
+        "area": 550,
+        "favorable": 1,
+        "misses": 551,
+        "opened": 32,
+        "peak": 16,
+        "saved": 0,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "original": {
+        "area": 528,
+        "favorable": 4,
+        "misses": 548,
+        "opened": 22,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "pooled": {
+        "area": 528,
+        "favorable": 4,
+        "misses": 548,
+        "opened": 22,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "reference": 551,
+      "status": {
+        "area": 528,
+        "favorable": 4,
+        "misses": 548,
+        "opened": 22,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 1,
+        "worst_interval": 1
+      }
+    },
+    "1185": {
+      "competing": {
+        "area": 753,
+        "favorable": 13,
+        "misses": 972,
+        "opened": 28,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 753,
+        "favorable": 13,
+        "misses": 972,
+        "opened": 28,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 768,
+        "favorable": 2,
+        "misses": 983,
+        "opened": 27,
+        "peak": 16,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 753,
+        "favorable": 12,
+        "misses": 973,
+        "opened": 28,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 753,
+        "favorable": 12,
+        "misses": 973,
+        "opened": 28,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 985,
+      "status": {
+        "area": 753,
+        "favorable": 13,
+        "misses": 972,
+        "opened": 28,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1198": {
+      "competing": {
+        "area": 966,
+        "favorable": 16,
+        "misses": 1250,
+        "opened": 49,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "duration": {
+        "area": 966,
+        "favorable": 16,
+        "misses": 1250,
+        "opened": 49,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "free": {
+        "area": 995,
+        "favorable": 9,
+        "misses": 1258,
+        "opened": 45,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 3,
+        "worst_interval": 1
+      },
+      "original": {
+        "area": 966,
+        "favorable": 20,
+        "misses": 1246,
+        "opened": 48,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "pooled": {
+        "area": 970,
+        "favorable": 19,
+        "misses": 1248,
+        "opened": 45,
+        "peak": 16,
+        "saved": 16,
+        "unfavorable": 3,
+        "worst_interval": 1
+      },
+      "reference": 1264,
+      "status": {
+        "area": 966,
+        "favorable": 16,
+        "misses": 1250,
+        "opened": 49,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 2,
+        "worst_interval": 1
+      }
+    },
+    "1204": {
+      "competing": {
+        "area": 704,
+        "favorable": 27,
+        "misses": 2475,
+        "opened": 23,
+        "peak": 16,
+        "saved": 27,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 704,
+        "favorable": 27,
+        "misses": 2475,
+        "opened": 23,
+        "peak": 16,
+        "saved": 27,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 704,
+        "favorable": 27,
+        "misses": 2475,
+        "opened": 20,
+        "peak": 16,
+        "saved": 27,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 704,
+        "favorable": 25,
+        "misses": 2477,
+        "opened": 23,
+        "peak": 16,
+        "saved": 25,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 704,
+        "favorable": 26,
+        "misses": 2476,
+        "opened": 23,
+        "peak": 16,
+        "saved": 26,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 2502,
+      "status": {
+        "area": 704,
+        "favorable": 27,
+        "misses": 2475,
+        "opened": 23,
+        "peak": 16,
+        "saved": 27,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1210": {
+      "competing": {
+        "area": 237,
+        "favorable": 4,
+        "misses": 275,
+        "opened": 19,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 237,
+        "favorable": 4,
+        "misses": 275,
+        "opened": 19,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 287,
+        "favorable": 0,
+        "misses": 279,
+        "opened": 28,
+        "peak": 16,
+        "saved": 0,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 237,
+        "favorable": 6,
+        "misses": 273,
+        "opened": 19,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 237,
+        "favorable": 6,
+        "misses": 273,
+        "opened": 19,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 279,
+      "status": {
+        "area": 237,
+        "favorable": 4,
+        "misses": 275,
+        "opened": 19,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1223": {
+      "competing": {
+        "area": 537,
+        "favorable": 12,
+        "misses": 1078,
+        "opened": 32,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 537,
+        "favorable": 12,
+        "misses": 1078,
+        "opened": 32,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 543,
+        "favorable": 3,
+        "misses": 1087,
+        "opened": 23,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 539,
+        "favorable": 11,
+        "misses": 1079,
+        "opened": 32,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 539,
+        "favorable": 12,
+        "misses": 1078,
+        "opened": 32,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1090,
+      "status": {
+        "area": 537,
+        "favorable": 12,
+        "misses": 1078,
+        "opened": 32,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1227": {
+      "competing": {
+        "area": 473,
+        "favorable": 13,
+        "misses": 655,
+        "opened": 28,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "duration": {
+        "area": 473,
+        "favorable": 13,
+        "misses": 655,
+        "opened": 28,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "free": {
+        "area": 480,
+        "favorable": 5,
+        "misses": 662,
+        "opened": 24,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 474,
+        "favorable": 14,
+        "misses": 654,
+        "opened": 28,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "pooled": {
+        "area": 474,
+        "favorable": 15,
+        "misses": 653,
+        "opened": 28,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "reference": 667,
+      "status": {
+        "area": 473,
+        "favorable": 13,
+        "misses": 655,
+        "opened": 28,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 1,
+        "worst_interval": 1
+      }
+    },
+    "1236": {
+      "competing": {
+        "area": 624,
+        "favorable": 28,
+        "misses": 2272,
+        "opened": 20,
+        "peak": 16,
+        "saved": 28,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 624,
+        "favorable": 28,
+        "misses": 2272,
+        "opened": 20,
+        "peak": 16,
+        "saved": 28,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 624,
+        "favorable": 28,
+        "misses": 2272,
+        "opened": 21,
+        "peak": 16,
+        "saved": 28,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 624,
+        "favorable": 31,
+        "misses": 2269,
+        "opened": 19,
+        "peak": 16,
+        "saved": 31,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 624,
+        "favorable": 31,
+        "misses": 2269,
+        "opened": 19,
+        "peak": 16,
+        "saved": 31,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 2300,
+      "status": {
+        "area": 624,
+        "favorable": 28,
+        "misses": 2272,
+        "opened": 20,
+        "peak": 16,
+        "saved": 28,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1241": {
+      "competing": {
+        "area": 542,
+        "favorable": 9,
+        "misses": 431,
+        "opened": 25,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 542,
+        "favorable": 9,
+        "misses": 431,
+        "opened": 25,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 558,
+        "favorable": 8,
+        "misses": 432,
+        "opened": 26,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 542,
+        "favorable": 12,
+        "misses": 428,
+        "opened": 25,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 542,
+        "favorable": 9,
+        "misses": 431,
+        "opened": 25,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 440,
+      "status": {
+        "area": 542,
+        "favorable": 9,
+        "misses": 431,
+        "opened": 25,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1250": {
+      "competing": {
+        "area": 368,
+        "favorable": 14,
+        "misses": 1419,
+        "opened": 21,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 368,
+        "favorable": 14,
+        "misses": 1419,
+        "opened": 21,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 368,
+        "favorable": 12,
+        "misses": 1421,
+        "opened": 21,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 368,
+        "favorable": 15,
+        "misses": 1418,
+        "opened": 21,
+        "peak": 16,
+        "saved": 15,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 368,
+        "favorable": 18,
+        "misses": 1415,
+        "opened": 21,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1433,
+      "status": {
+        "area": 368,
+        "favorable": 14,
+        "misses": 1419,
+        "opened": 21,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1259": {
+      "competing": {
+        "area": 672,
+        "favorable": 21,
+        "misses": 2071,
+        "opened": 21,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 672,
+        "favorable": 21,
+        "misses": 2071,
+        "opened": 21,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 672,
+        "favorable": 19,
+        "misses": 2073,
+        "opened": 21,
+        "peak": 16,
+        "saved": 19,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 672,
+        "favorable": 25,
+        "misses": 2067,
+        "opened": 21,
+        "peak": 16,
+        "saved": 25,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 672,
+        "favorable": 24,
+        "misses": 2068,
+        "opened": 21,
+        "peak": 16,
+        "saved": 24,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 2092,
+      "status": {
+        "area": 672,
+        "favorable": 21,
+        "misses": 2071,
+        "opened": 21,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1274": {
+      "competing": {
+        "area": 704,
+        "favorable": 24,
+        "misses": 2172,
+        "opened": 21,
+        "peak": 16,
+        "saved": 24,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 704,
+        "favorable": 24,
+        "misses": 2172,
+        "opened": 21,
+        "peak": 16,
+        "saved": 24,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 704,
+        "favorable": 24,
+        "misses": 2172,
+        "opened": 20,
+        "peak": 16,
+        "saved": 24,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 704,
+        "favorable": 26,
+        "misses": 2170,
+        "opened": 21,
+        "peak": 16,
+        "saved": 26,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 704,
+        "favorable": 26,
+        "misses": 2170,
+        "opened": 21,
+        "peak": 16,
+        "saved": 26,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 2196,
+      "status": {
+        "area": 704,
+        "favorable": 24,
+        "misses": 2172,
+        "opened": 21,
+        "peak": 16,
+        "saved": 24,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1275": {
+      "competing": {
+        "area": 685,
+        "favorable": 20,
+        "misses": 1218,
+        "opened": 19,
+        "peak": 16,
+        "saved": 20,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 685,
+        "favorable": 20,
+        "misses": 1218,
+        "opened": 19,
+        "peak": 16,
+        "saved": 20,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 688,
+        "favorable": 9,
+        "misses": 1229,
+        "opened": 27,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 685,
+        "favorable": 20,
+        "misses": 1218,
+        "opened": 19,
+        "peak": 16,
+        "saved": 20,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 685,
+        "favorable": 17,
+        "misses": 1221,
+        "opened": 19,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1238,
+      "status": {
+        "area": 685,
+        "favorable": 20,
+        "misses": 1218,
+        "opened": 19,
+        "peak": 16,
+        "saved": 20,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1298": {
+      "competing": {
+        "area": 559,
+        "favorable": 6,
+        "misses": 457,
+        "opened": 18,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "duration": {
+        "area": 559,
+        "favorable": 6,
+        "misses": 457,
+        "opened": 18,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "free": {
+        "area": 620,
+        "favorable": 5,
+        "misses": 457,
+        "opened": 25,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 562,
+        "favorable": 8,
+        "misses": 455,
+        "opened": 19,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "pooled": {
+        "area": 562,
+        "favorable": 5,
+        "misses": 458,
+        "opened": 19,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "reference": 462,
+      "status": {
+        "area": 559,
+        "favorable": 6,
+        "misses": 457,
+        "opened": 18,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 1,
+        "worst_interval": 1
+      }
+    },
+    "1305": {
+      "competing": {
+        "area": 384,
+        "favorable": 14,
+        "misses": 1363,
+        "opened": 18,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 384,
+        "favorable": 14,
+        "misses": 1363,
+        "opened": 18,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 384,
+        "favorable": 14,
+        "misses": 1363,
+        "opened": 18,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 384,
+        "favorable": 14,
+        "misses": 1363,
+        "opened": 18,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 384,
+        "favorable": 13,
+        "misses": 1364,
+        "opened": 18,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1377,
+      "status": {
+        "area": 384,
+        "favorable": 14,
+        "misses": 1363,
+        "opened": 18,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "1306": {
+      "competing": {
+        "area": 2090,
+        "favorable": 27,
+        "misses": 1498,
+        "opened": 40,
+        "peak": 16,
+        "saved": 23,
+        "unfavorable": 4,
+        "worst_interval": 1
+      },
+      "duration": {
+        "area": 2090,
+        "favorable": 27,
+        "misses": 1498,
+        "opened": 40,
+        "peak": 16,
+        "saved": 23,
+        "unfavorable": 4,
+        "worst_interval": 1
+      },
+      "free": {
+        "area": 2110,
+        "favorable": 22,
+        "misses": 1501,
+        "opened": 39,
+        "peak": 16,
+        "saved": 20,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "original": {
+        "area": 2100,
+        "favorable": 25,
+        "misses": 1498,
+        "opened": 44,
+        "peak": 16,
+        "saved": 23,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "pooled": {
+        "area": 2092,
+        "favorable": 25,
+        "misses": 1499,
+        "opened": 40,
+        "peak": 16,
+        "saved": 22,
+        "unfavorable": 3,
+        "worst_interval": 1
+      },
+      "reference": 1521,
+      "status": {
+        "area": 2090,
+        "favorable": 27,
+        "misses": 1498,
+        "opened": 40,
+        "peak": 16,
+        "saved": 23,
+        "unfavorable": 4,
+        "worst_interval": 1
+      }
+    },
+    "1308": {
+      "competing": {
+        "area": 400,
+        "favorable": 6,
+        "misses": 643,
+        "opened": 21,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 400,
+        "favorable": 6,
+        "misses": 643,
+        "opened": 21,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 416,
+        "favorable": 2,
+        "misses": 647,
+        "opened": 22,
+        "peak": 16,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 400,
+        "favorable": 6,
+        "misses": 643,
+        "opened": 21,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 400,
+        "favorable": 5,
+        "misses": 644,
+        "opened": 21,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 649,
+      "status": {
+        "area": 400,
+        "favorable": 6,
+        "misses": 643,
+        "opened": 21,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "258": {
+      "competing": {
+        "area": 704,
+        "favorable": 25,
+        "misses": 2024,
+        "opened": 17,
+        "peak": 16,
+        "saved": 25,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 704,
+        "favorable": 25,
+        "misses": 2024,
+        "opened": 17,
+        "peak": 16,
+        "saved": 25,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 704,
+        "favorable": 27,
+        "misses": 2022,
+        "opened": 19,
+        "peak": 16,
+        "saved": 27,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 704,
+        "favorable": 23,
+        "misses": 2026,
+        "opened": 17,
+        "peak": 16,
+        "saved": 23,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 704,
+        "favorable": 28,
+        "misses": 2021,
+        "opened": 17,
+        "peak": 16,
+        "saved": 28,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 2049,
+      "status": {
+        "area": 704,
+        "favorable": 25,
+        "misses": 2024,
+        "opened": 17,
+        "peak": 16,
+        "saved": 25,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "265": {
+      "competing": {
+        "area": 590,
+        "favorable": 6,
+        "misses": 425,
+        "opened": 24,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 590,
+        "favorable": 6,
+        "misses": 425,
+        "opened": 24,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 627,
+        "favorable": 5,
+        "misses": 426,
+        "opened": 29,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 591,
+        "favorable": 6,
+        "misses": 425,
+        "opened": 25,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 591,
+        "favorable": 3,
+        "misses": 428,
+        "opened": 24,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 431,
+      "status": {
+        "area": 590,
+        "favorable": 6,
+        "misses": 425,
+        "opened": 24,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "285": {
+      "competing": {
+        "area": 401,
+        "favorable": 4,
+        "misses": 436,
+        "opened": 24,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "duration": {
+        "area": 401,
+        "favorable": 4,
+        "misses": 436,
+        "opened": 24,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "free": {
+        "area": 413,
+        "favorable": 5,
+        "misses": 435,
+        "opened": 32,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "original": {
+        "area": 402,
+        "favorable": 5,
+        "misses": 435,
+        "opened": 24,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "pooled": {
+        "area": 402,
+        "favorable": 6,
+        "misses": 434,
+        "opened": 24,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "reference": 439,
+      "status": {
+        "area": 401,
+        "favorable": 4,
+        "misses": 436,
+        "opened": 24,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 1,
+        "worst_interval": 1
+      }
+    },
+    "291": {
+      "competing": {
+        "area": 411,
+        "favorable": 9,
+        "misses": 407,
+        "opened": 27,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 411,
+        "favorable": 9,
+        "misses": 407,
+        "opened": 27,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 416,
+        "favorable": 6,
+        "misses": 410,
+        "opened": 20,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 413,
+        "favorable": 11,
+        "misses": 405,
+        "opened": 24,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 412,
+        "favorable": 14,
+        "misses": 402,
+        "opened": 27,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 416,
+      "status": {
+        "area": 411,
+        "favorable": 9,
+        "misses": 407,
+        "opened": 27,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "293": {
+      "competing": {
+        "area": 1359,
+        "favorable": 18,
+        "misses": 1067,
+        "opened": 23,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 1359,
+        "favorable": 18,
+        "misses": 1067,
+        "opened": 23,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 1359,
+        "favorable": 12,
+        "misses": 1075,
+        "opened": 46,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "original": {
+        "area": 1356,
+        "favorable": 28,
+        "misses": 1058,
+        "opened": 33,
+        "peak": 16,
+        "saved": 27,
+        "unfavorable": 1,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 1356,
+        "favorable": 20,
+        "misses": 1065,
+        "opened": 32,
+        "peak": 16,
+        "saved": 20,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1085,
+      "status": {
+        "area": 1359,
+        "favorable": 18,
+        "misses": 1067,
+        "opened": 23,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "295": {
+      "competing": {
+        "area": 663,
+        "favorable": 15,
+        "misses": 523,
+        "opened": 34,
+        "peak": 16,
+        "saved": 15,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 664,
+        "favorable": 15,
+        "misses": 523,
+        "opened": 34,
+        "peak": 16,
+        "saved": 15,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 702,
+        "favorable": 7,
+        "misses": 531,
+        "opened": 39,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 665,
+        "favorable": 13,
+        "misses": 525,
+        "opened": 33,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 667,
+        "favorable": 15,
+        "misses": 523,
+        "opened": 33,
+        "peak": 16,
+        "saved": 15,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 538,
+      "status": {
+        "area": 663,
+        "favorable": 15,
+        "misses": 523,
+        "opened": 33,
+        "peak": 16,
+        "saved": 15,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "296": {
+      "competing": {
+        "area": 525,
+        "favorable": 11,
+        "misses": 399,
+        "opened": 22,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 525,
+        "favorable": 11,
+        "misses": 399,
+        "opened": 22,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 560,
+        "favorable": 8,
+        "misses": 402,
+        "opened": 21,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 531,
+        "favorable": 12,
+        "misses": 398,
+        "opened": 23,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 531,
+        "favorable": 10,
+        "misses": 400,
+        "opened": 23,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 410,
+      "status": {
+        "area": 525,
+        "favorable": 11,
+        "misses": 399,
+        "opened": 22,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "321": {
+      "competing": {
+        "area": 242,
+        "favorable": 5,
+        "misses": 293,
+        "opened": 17,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 242,
+        "favorable": 5,
+        "misses": 293,
+        "opened": 17,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 304,
+        "favorable": 2,
+        "misses": 296,
+        "opened": 24,
+        "peak": 16,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 248,
+        "favorable": 6,
+        "misses": 292,
+        "opened": 19,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 248,
+        "favorable": 6,
+        "misses": 292,
+        "opened": 19,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 298,
+      "status": {
+        "area": 242,
+        "favorable": 5,
+        "misses": 293,
+        "opened": 17,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "352": {
+      "competing": {
+        "area": 623,
+        "favorable": 12,
+        "misses": 656,
+        "opened": 34,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 1,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 623,
+        "favorable": 12,
+        "misses": 656,
+        "opened": 34,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 1,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 639,
+        "favorable": 6,
+        "misses": 662,
+        "opened": 46,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 1,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 621,
+        "favorable": 10,
+        "misses": 658,
+        "opened": 29,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "pooled": {
+        "area": 624,
+        "favorable": 11,
+        "misses": 657,
+        "opened": 34,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 1,
+        "worst_interval": 0
+      },
+      "reference": 667,
+      "status": {
+        "area": 623,
+        "favorable": 12,
+        "misses": 656,
+        "opened": 34,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 1,
+        "worst_interval": 0
+      }
+    },
+    "364": {
+      "competing": {
+        "area": 614,
+        "favorable": 14,
+        "misses": 527,
+        "opened": 22,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 614,
+        "favorable": 14,
+        "misses": 527,
+        "opened": 22,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 624,
+        "favorable": 9,
+        "misses": 532,
+        "opened": 22,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 614,
+        "favorable": 14,
+        "misses": 527,
+        "opened": 22,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 614,
+        "favorable": 15,
+        "misses": 526,
+        "opened": 23,
+        "peak": 16,
+        "saved": 15,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 541,
+      "status": {
+        "area": 614,
+        "favorable": 14,
+        "misses": 527,
+        "opened": 22,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "400": {
+      "competing": {
+        "area": 368,
+        "favorable": 17,
+        "misses": 1227,
+        "opened": 17,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 368,
+        "favorable": 17,
+        "misses": 1227,
+        "opened": 17,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 368,
+        "favorable": 16,
+        "misses": 1228,
+        "opened": 17,
+        "peak": 16,
+        "saved": 16,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 368,
+        "favorable": 12,
+        "misses": 1232,
+        "opened": 17,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 368,
+        "favorable": 13,
+        "misses": 1231,
+        "opened": 17,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1244,
+      "status": {
+        "area": 368,
+        "favorable": 17,
+        "misses": 1227,
+        "opened": 17,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "404": {
+      "competing": {
+        "area": 556,
+        "favorable": 11,
+        "misses": 615,
+        "opened": 19,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 556,
+        "favorable": 11,
+        "misses": 615,
+        "opened": 19,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 576,
+        "favorable": 3,
+        "misses": 623,
+        "opened": 18,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 557,
+        "favorable": 13,
+        "misses": 613,
+        "opened": 19,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 557,
+        "favorable": 12,
+        "misses": 614,
+        "opened": 19,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 626,
+      "status": {
+        "area": 556,
+        "favorable": 11,
+        "misses": 615,
+        "opened": 19,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "405": {
+      "competing": {
+        "area": 440,
+        "favorable": 8,
+        "misses": 555,
+        "opened": 28,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 440,
+        "favorable": 8,
+        "misses": 555,
+        "opened": 28,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 480,
+        "favorable": 8,
+        "misses": 555,
+        "opened": 24,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 444,
+        "favorable": 6,
+        "misses": 557,
+        "opened": 27,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 444,
+        "favorable": 5,
+        "misses": 558,
+        "opened": 27,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 563,
+      "status": {
+        "area": 440,
+        "favorable": 8,
+        "misses": 555,
+        "opened": 28,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "423": {
+      "competing": {
+        "area": 2255,
+        "favorable": 22,
+        "misses": 2430,
+        "opened": 40,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "duration": {
+        "area": 2255,
+        "favorable": 22,
+        "misses": 2430,
+        "opened": 40,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "free": {
+        "area": 2255,
+        "favorable": 20,
+        "misses": 2432,
+        "opened": 48,
+        "peak": 16,
+        "saved": 19,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "original": {
+        "area": 2234,
+        "favorable": 25,
+        "misses": 2429,
+        "opened": 51,
+        "peak": 16,
+        "saved": 22,
+        "unfavorable": 3,
+        "worst_interval": 1
+      },
+      "pooled": {
+        "area": 2254,
+        "favorable": 25,
+        "misses": 2427,
+        "opened": 44,
+        "peak": 16,
+        "saved": 24,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "reference": 2451,
+      "status": {
+        "area": 2255,
+        "favorable": 22,
+        "misses": 2430,
+        "opened": 40,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 1,
+        "worst_interval": 1
+      }
+    },
+    "445": {
+      "competing": {
+        "area": 583,
+        "favorable": 10,
+        "misses": 660,
+        "opened": 21,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 583,
+        "favorable": 10,
+        "misses": 660,
+        "opened": 21,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 605,
+        "favorable": 9,
+        "misses": 662,
+        "opened": 41,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "original": {
+        "area": 583,
+        "favorable": 11,
+        "misses": 659,
+        "opened": 22,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 583,
+        "favorable": 13,
+        "misses": 657,
+        "opened": 22,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 670,
+      "status": {
+        "area": 583,
+        "favorable": 10,
+        "misses": 660,
+        "opened": 21,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "451": {
+      "competing": {
+        "area": 470,
+        "favorable": 6,
+        "misses": 585,
+        "opened": 20,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 470,
+        "favorable": 6,
+        "misses": 585,
+        "opened": 20,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 512,
+        "favorable": 5,
+        "misses": 586,
+        "opened": 31,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 477,
+        "favorable": 5,
+        "misses": 586,
+        "opened": 21,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 477,
+        "favorable": 5,
+        "misses": 586,
+        "opened": 21,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 591,
+      "status": {
+        "area": 470,
+        "favorable": 6,
+        "misses": 585,
+        "opened": 20,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "473": {
+      "competing": {
+        "area": 659,
+        "favorable": 9,
+        "misses": 516,
+        "opened": 17,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 659,
+        "favorable": 9,
+        "misses": 516,
+        "opened": 17,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 658,
+        "favorable": 4,
+        "misses": 522,
+        "opened": 21,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "original": {
+        "area": 661,
+        "favorable": 9,
+        "misses": 516,
+        "opened": 17,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 661,
+        "favorable": 11,
+        "misses": 514,
+        "opened": 17,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 525,
+      "status": {
+        "area": 659,
+        "favorable": 9,
+        "misses": 516,
+        "opened": 17,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "485": {
+      "competing": {
+        "area": 231,
+        "favorable": 2,
+        "misses": 197,
+        "opened": 17,
+        "peak": 16,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 231,
+        "favorable": 2,
+        "misses": 197,
+        "opened": 17,
+        "peak": 16,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 266,
+        "favorable": 2,
+        "misses": 197,
+        "opened": 21,
+        "peak": 16,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 234,
+        "favorable": 3,
+        "misses": 196,
+        "opened": 17,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 234,
+        "favorable": 4,
+        "misses": 195,
+        "opened": 17,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 199,
+      "status": {
+        "area": 231,
+        "favorable": 2,
+        "misses": 197,
+        "opened": 17,
+        "peak": 16,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "563": {
+      "competing": {
+        "area": 1007,
+        "favorable": 10,
+        "misses": 780,
+        "opened": 27,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 1007,
+        "favorable": 10,
+        "misses": 780,
+        "opened": 27,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 1021,
+        "favorable": 6,
+        "misses": 785,
+        "opened": 31,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "original": {
+        "area": 1010,
+        "favorable": 14,
+        "misses": 776,
+        "opened": 25,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 1010,
+        "favorable": 17,
+        "misses": 773,
+        "opened": 25,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 790,
+      "status": {
+        "area": 1007,
+        "favorable": 10,
+        "misses": 780,
+        "opened": 27,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "597": {
+      "competing": {
+        "area": 409,
+        "favorable": 3,
+        "misses": 453,
+        "opened": 20,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 409,
+        "favorable": 3,
+        "misses": 453,
+        "opened": 20,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 425,
+        "favorable": 3,
+        "misses": 454,
+        "opened": 27,
+        "peak": 16,
+        "saved": 2,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "original": {
+        "area": 409,
+        "favorable": 4,
+        "misses": 452,
+        "opened": 20,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 409,
+        "favorable": 4,
+        "misses": 452,
+        "opened": 20,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 456,
+      "status": {
+        "area": 409,
+        "favorable": 3,
+        "misses": 453,
+        "opened": 20,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "624": {
+      "competing": {
+        "area": 352,
+        "favorable": 10,
+        "misses": 844,
+        "opened": 21,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 352,
+        "favorable": 10,
+        "misses": 844,
+        "opened": 21,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 352,
+        "favorable": 9,
+        "misses": 845,
+        "opened": 20,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 352,
+        "favorable": 10,
+        "misses": 844,
+        "opened": 21,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 352,
+        "favorable": 11,
+        "misses": 843,
+        "opened": 21,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 854,
+      "status": {
+        "area": 352,
+        "favorable": 10,
+        "misses": 844,
+        "opened": 21,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "630": {
+      "competing": {
+        "area": 438,
+        "favorable": 8,
+        "misses": 381,
+        "opened": 16,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 438,
+        "favorable": 8,
+        "misses": 381,
+        "opened": 16,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 447,
+        "favorable": 7,
+        "misses": 383,
+        "opened": 19,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "original": {
+        "area": 438,
+        "favorable": 6,
+        "misses": 383,
+        "opened": 16,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 438,
+        "favorable": 7,
+        "misses": 382,
+        "opened": 16,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 389,
+      "status": {
+        "area": 438,
+        "favorable": 8,
+        "misses": 381,
+        "opened": 16,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "641": {
+      "competing": {
+        "area": 1092,
+        "favorable": 21,
+        "misses": 1203,
+        "opened": 36,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 1092,
+        "favorable": 21,
+        "misses": 1203,
+        "opened": 36,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 1104,
+        "favorable": 18,
+        "misses": 1206,
+        "opened": 36,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 1093,
+        "favorable": 26,
+        "misses": 1198,
+        "opened": 39,
+        "peak": 16,
+        "saved": 26,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 1093,
+        "favorable": 25,
+        "misses": 1199,
+        "opened": 39,
+        "peak": 16,
+        "saved": 25,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1224,
+      "status": {
+        "area": 1092,
+        "favorable": 21,
+        "misses": 1203,
+        "opened": 36,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "659": {
+      "competing": {
+        "area": 701,
+        "favorable": 7,
+        "misses": 613,
+        "opened": 33,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 701,
+        "favorable": 7,
+        "misses": 613,
+        "opened": 33,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 720,
+        "favorable": 10,
+        "misses": 610,
+        "opened": 37,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 701,
+        "favorable": 8,
+        "misses": 612,
+        "opened": 33,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 701,
+        "favorable": 8,
+        "misses": 612,
+        "opened": 33,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 620,
+      "status": {
+        "area": 701,
+        "favorable": 7,
+        "misses": 613,
+        "opened": 33,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "707": {
+      "competing": {
+        "area": 624,
+        "favorable": 18,
+        "misses": 1993,
+        "opened": 20,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 624,
+        "favorable": 18,
+        "misses": 1993,
+        "opened": 20,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 624,
+        "favorable": 19,
+        "misses": 1992,
+        "opened": 21,
+        "peak": 16,
+        "saved": 19,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 624,
+        "favorable": 17,
+        "misses": 1994,
+        "opened": 20,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 624,
+        "favorable": 21,
+        "misses": 1990,
+        "opened": 20,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 2011,
+      "status": {
+        "area": 624,
+        "favorable": 18,
+        "misses": 1993,
+        "opened": 20,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "709": {
+      "competing": {
+        "area": 1495,
+        "favorable": 25,
+        "misses": 1457,
+        "opened": 42,
+        "peak": 16,
+        "saved": 23,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "duration": {
+        "area": 1495,
+        "favorable": 25,
+        "misses": 1457,
+        "opened": 42,
+        "peak": 16,
+        "saved": 23,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "free": {
+        "area": 1525,
+        "favorable": 22,
+        "misses": 1458,
+        "opened": 41,
+        "peak": 16,
+        "saved": 22,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 1506,
+        "favorable": 29,
+        "misses": 1454,
+        "opened": 40,
+        "peak": 16,
+        "saved": 26,
+        "unfavorable": 3,
+        "worst_interval": 1
+      },
+      "pooled": {
+        "area": 1514,
+        "favorable": 34,
+        "misses": 1449,
+        "opened": 44,
+        "peak": 16,
+        "saved": 31,
+        "unfavorable": 3,
+        "worst_interval": 2
+      },
+      "reference": 1480,
+      "status": {
+        "area": 1495,
+        "favorable": 25,
+        "misses": 1457,
+        "opened": 42,
+        "peak": 16,
+        "saved": 23,
+        "unfavorable": 2,
+        "worst_interval": 1
+      }
+    },
+    "714": {
+      "competing": {
+        "area": 464,
+        "favorable": 9,
+        "misses": 805,
+        "opened": 21,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 464,
+        "favorable": 9,
+        "misses": 805,
+        "opened": 21,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 464,
+        "favorable": 4,
+        "misses": 810,
+        "opened": 21,
+        "peak": 16,
+        "saved": 4,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 464,
+        "favorable": 11,
+        "misses": 803,
+        "opened": 21,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 464,
+        "favorable": 9,
+        "misses": 805,
+        "opened": 21,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 814,
+      "status": {
+        "area": 464,
+        "favorable": 9,
+        "misses": 805,
+        "opened": 21,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "726": {
+      "competing": {
+        "area": 523,
+        "favorable": 3,
+        "misses": 375,
+        "opened": 20,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 523,
+        "favorable": 3,
+        "misses": 375,
+        "opened": 20,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 539,
+        "favorable": 4,
+        "misses": 376,
+        "opened": 26,
+        "peak": 16,
+        "saved": 2,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "original": {
+        "area": 523,
+        "favorable": 3,
+        "misses": 375,
+        "opened": 20,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 523,
+        "favorable": 3,
+        "misses": 375,
+        "opened": 20,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 378,
+      "status": {
+        "area": 523,
+        "favorable": 3,
+        "misses": 375,
+        "opened": 20,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "753": {
+      "competing": {
+        "area": 878,
+        "favorable": 21,
+        "misses": 1519,
+        "opened": 32,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 878,
+        "favorable": 21,
+        "misses": 1519,
+        "opened": 32,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 880,
+        "favorable": 9,
+        "misses": 1531,
+        "opened": 29,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 875,
+        "favorable": 20,
+        "misses": 1522,
+        "opened": 33,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 2,
+        "worst_interval": 2
+      },
+      "pooled": {
+        "area": 878,
+        "favorable": 21,
+        "misses": 1519,
+        "opened": 33,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1540,
+      "status": {
+        "area": 878,
+        "favorable": 21,
+        "misses": 1519,
+        "opened": 32,
+        "peak": 16,
+        "saved": 21,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "754": {
+      "competing": {
+        "area": 2224,
+        "favorable": 19,
+        "misses": 1380,
+        "opened": 49,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "duration": {
+        "area": 2224,
+        "favorable": 19,
+        "misses": 1380,
+        "opened": 49,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "free": {
+        "area": 2215,
+        "favorable": 17,
+        "misses": 1383,
+        "opened": 75,
+        "peak": 16,
+        "saved": 14,
+        "unfavorable": 3,
+        "worst_interval": 2
+      },
+      "original": {
+        "area": 2228,
+        "favorable": 20,
+        "misses": 1379,
+        "opened": 48,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "pooled": {
+        "area": 2230,
+        "favorable": 17,
+        "misses": 1382,
+        "opened": 50,
+        "peak": 16,
+        "saved": 15,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "reference": 1397,
+      "status": {
+        "area": 2222,
+        "favorable": 19,
+        "misses": 1380,
+        "opened": 50,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 2,
+        "worst_interval": 1
+      }
+    },
+    "760": {
+      "competing": {
+        "area": 433,
+        "favorable": 9,
+        "misses": 632,
+        "opened": 21,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 433,
+        "favorable": 9,
+        "misses": 632,
+        "opened": 21,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 483,
+        "favorable": 11,
+        "misses": 630,
+        "opened": 28,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 434,
+        "favorable": 8,
+        "misses": 633,
+        "opened": 22,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 434,
+        "favorable": 8,
+        "misses": 633,
+        "opened": 22,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 641,
+      "status": {
+        "area": 433,
+        "favorable": 9,
+        "misses": 632,
+        "opened": 21,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "799": {
+      "competing": {
+        "area": 397,
+        "favorable": 3,
+        "misses": 666,
+        "opened": 21,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 397,
+        "favorable": 3,
+        "misses": 666,
+        "opened": 21,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 400,
+        "favorable": 6,
+        "misses": 663,
+        "opened": 21,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 397,
+        "favorable": 5,
+        "misses": 664,
+        "opened": 21,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 397,
+        "favorable": 6,
+        "misses": 663,
+        "opened": 21,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 669,
+      "status": {
+        "area": 397,
+        "favorable": 3,
+        "misses": 666,
+        "opened": 21,
+        "peak": 16,
+        "saved": 3,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "803": {
+      "competing": {
+        "area": 528,
+        "favorable": 12,
+        "misses": 1730,
+        "opened": 19,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 528,
+        "favorable": 12,
+        "misses": 1730,
+        "opened": 19,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 528,
+        "favorable": 13,
+        "misses": 1729,
+        "opened": 20,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 528,
+        "favorable": 12,
+        "misses": 1730,
+        "opened": 19,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 528,
+        "favorable": 12,
+        "misses": 1730,
+        "opened": 19,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1742,
+      "status": {
+        "area": 528,
+        "favorable": 12,
+        "misses": 1730,
+        "opened": 19,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "805": {
+      "competing": {
+        "area": 635,
+        "favorable": 15,
+        "misses": 511,
+        "opened": 19,
+        "peak": 16,
+        "saved": 15,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 635,
+        "favorable": 15,
+        "misses": 511,
+        "opened": 19,
+        "peak": 16,
+        "saved": 15,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 651,
+        "favorable": 9,
+        "misses": 518,
+        "opened": 38,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "original": {
+        "area": 635,
+        "favorable": 9,
+        "misses": 517,
+        "opened": 19,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 635,
+        "favorable": 11,
+        "misses": 515,
+        "opened": 19,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 526,
+      "status": {
+        "area": 635,
+        "favorable": 15,
+        "misses": 511,
+        "opened": 19,
+        "peak": 16,
+        "saved": 15,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "819": {
+      "competing": {
+        "area": 496,
+        "favorable": 19,
+        "misses": 1712,
+        "opened": 19,
+        "peak": 16,
+        "saved": 19,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 496,
+        "favorable": 19,
+        "misses": 1712,
+        "opened": 19,
+        "peak": 16,
+        "saved": 19,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 496,
+        "favorable": 20,
+        "misses": 1711,
+        "opened": 18,
+        "peak": 16,
+        "saved": 20,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 496,
+        "favorable": 16,
+        "misses": 1715,
+        "opened": 19,
+        "peak": 16,
+        "saved": 16,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 496,
+        "favorable": 15,
+        "misses": 1716,
+        "opened": 19,
+        "peak": 16,
+        "saved": 15,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1731,
+      "status": {
+        "area": 496,
+        "favorable": 19,
+        "misses": 1712,
+        "opened": 19,
+        "peak": 16,
+        "saved": 19,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "844": {
+      "competing": {
+        "area": 1001,
+        "favorable": 18,
+        "misses": 1366,
+        "opened": 26,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 1001,
+        "favorable": 18,
+        "misses": 1366,
+        "opened": 26,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 1008,
+        "favorable": 9,
+        "misses": 1375,
+        "opened": 30,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 1001,
+        "favorable": 13,
+        "misses": 1371,
+        "opened": 27,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 1002,
+        "favorable": 9,
+        "misses": 1375,
+        "opened": 27,
+        "peak": 16,
+        "saved": 9,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1384,
+      "status": {
+        "area": 1001,
+        "favorable": 18,
+        "misses": 1366,
+        "opened": 26,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "851": {
+      "competing": {
+        "area": 335,
+        "favorable": 5,
+        "misses": 396,
+        "opened": 17,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 335,
+        "favorable": 5,
+        "misses": 396,
+        "opened": 17,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 368,
+        "favorable": 2,
+        "misses": 399,
+        "opened": 18,
+        "peak": 16,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 336,
+        "favorable": 7,
+        "misses": 394,
+        "opened": 17,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 336,
+        "favorable": 7,
+        "misses": 394,
+        "opened": 17,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 401,
+      "status": {
+        "area": 335,
+        "favorable": 5,
+        "misses": 396,
+        "opened": 17,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "870": {
+      "competing": {
+        "area": 478,
+        "favorable": 8,
+        "misses": 580,
+        "opened": 27,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 478,
+        "favorable": 8,
+        "misses": 580,
+        "opened": 27,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 496,
+        "favorable": 7,
+        "misses": 582,
+        "opened": 31,
+        "peak": 16,
+        "saved": 6,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "original": {
+        "area": 478,
+        "favorable": 12,
+        "misses": 576,
+        "opened": 27,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 478,
+        "favorable": 13,
+        "misses": 575,
+        "opened": 27,
+        "peak": 16,
+        "saved": 13,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 588,
+      "status": {
+        "area": 478,
+        "favorable": 8,
+        "misses": 580,
+        "opened": 27,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "898": {
+      "competing": {
+        "area": 955,
+        "favorable": 17,
+        "misses": 1147,
+        "opened": 39,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 955,
+        "favorable": 17,
+        "misses": 1147,
+        "opened": 39,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 960,
+        "favorable": 12,
+        "misses": 1152,
+        "opened": 36,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 955,
+        "favorable": 18,
+        "misses": 1146,
+        "opened": 39,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 955,
+        "favorable": 16,
+        "misses": 1148,
+        "opened": 39,
+        "peak": 16,
+        "saved": 16,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1164,
+      "status": {
+        "area": 955,
+        "favorable": 17,
+        "misses": 1147,
+        "opened": 39,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "907": {
+      "competing": {
+        "area": 400,
+        "favorable": 18,
+        "misses": 1579,
+        "opened": 19,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 400,
+        "favorable": 18,
+        "misses": 1579,
+        "opened": 19,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 400,
+        "favorable": 17,
+        "misses": 1580,
+        "opened": 19,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 400,
+        "favorable": 20,
+        "misses": 1577,
+        "opened": 19,
+        "peak": 16,
+        "saved": 20,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 400,
+        "favorable": 19,
+        "misses": 1578,
+        "opened": 19,
+        "peak": 16,
+        "saved": 19,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 1597,
+      "status": {
+        "area": 400,
+        "favorable": 18,
+        "misses": 1579,
+        "opened": 19,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "918": {
+      "competing": {
+        "area": 414,
+        "favorable": 7,
+        "misses": 569,
+        "opened": 25,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 414,
+        "favorable": 7,
+        "misses": 569,
+        "opened": 25,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 432,
+        "favorable": 5,
+        "misses": 571,
+        "opened": 23,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 417,
+        "favorable": 11,
+        "misses": 565,
+        "opened": 22,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 417,
+        "favorable": 10,
+        "misses": 566,
+        "opened": 22,
+        "peak": 16,
+        "saved": 10,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 576,
+      "status": {
+        "area": 414,
+        "favorable": 7,
+        "misses": 569,
+        "opened": 25,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "919": {
+      "competing": {
+        "area": 442,
+        "favorable": 5,
+        "misses": 459,
+        "opened": 23,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 442,
+        "favorable": 5,
+        "misses": 459,
+        "opened": 23,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 464,
+        "favorable": 2,
+        "misses": 462,
+        "opened": 20,
+        "peak": 16,
+        "saved": 2,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 443,
+        "favorable": 7,
+        "misses": 457,
+        "opened": 23,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 444,
+        "favorable": 7,
+        "misses": 457,
+        "opened": 23,
+        "peak": 16,
+        "saved": 7,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 464,
+      "status": {
+        "area": 442,
+        "favorable": 5,
+        "misses": 459,
+        "opened": 23,
+        "peak": 16,
+        "saved": 5,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "929": {
+      "competing": {
+        "area": 327,
+        "favorable": 12,
+        "misses": 719,
+        "opened": 23,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "duration": {
+        "area": 327,
+        "favorable": 12,
+        "misses": 719,
+        "opened": 23,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "free": {
+        "area": 336,
+        "favorable": 8,
+        "misses": 723,
+        "opened": 25,
+        "peak": 16,
+        "saved": 8,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "original": {
+        "area": 327,
+        "favorable": 11,
+        "misses": 720,
+        "opened": 21,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "pooled": {
+        "area": 327,
+        "favorable": 11,
+        "misses": 720,
+        "opened": 21,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 0,
+        "worst_interval": 0
+      },
+      "reference": 731,
+      "status": {
+        "area": 327,
+        "favorable": 12,
+        "misses": 719,
+        "opened": 23,
+        "peak": 16,
+        "saved": 12,
+        "unfavorable": 0,
+        "worst_interval": 0
+      }
+    },
+    "982": {
+      "competing": {
+        "area": 1167,
+        "favorable": 12,
+        "misses": 1148,
+        "opened": 29,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "duration": {
+        "area": 1167,
+        "favorable": 12,
+        "misses": 1148,
+        "opened": 29,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "free": {
+        "area": 1183,
+        "favorable": 20,
+        "misses": 1141,
+        "opened": 47,
+        "peak": 16,
+        "saved": 18,
+        "unfavorable": 2,
+        "worst_interval": 1
+      },
+      "original": {
+        "area": 1171,
+        "favorable": 18,
+        "misses": 1142,
+        "opened": 29,
+        "peak": 16,
+        "saved": 17,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "pooled": {
+        "area": 1171,
+        "favorable": 17,
+        "misses": 1143,
+        "opened": 29,
+        "peak": 16,
+        "saved": 16,
+        "unfavorable": 1,
+        "worst_interval": 1
+      },
+      "reference": 1159,
+      "status": {
+        "area": 1167,
+        "favorable": 12,
+        "misses": 1148,
+        "opened": 29,
+        "peak": 16,
+        "saved": 11,
+        "unfavorable": 1,
+        "worst_interval": 1
+      }
+    }
+  },
+  "primary": "Loads under the duration price minus the status-only fixed price, limit 16.",
+  "questions": 72,
+  "reference": 66603,
+  "scope": "CPU replay on measured ordinary verifier demands. Price estimates from the 96 other questions. Area counts holes at call ends. No prefill or claims about server time, read volume or model quality.",
+  "test": "bba5718a5fff9bf07ecae04d1312c7d3622a58010a88106824aaaedf3f72fc66",
+  "totals": {
+    "competing": {
+      "area": 47087,
+      "favorable": 867,
+      "misses": 65753,
+      "opened": 1756,
+      "peak": 16,
+      "saved": 850,
+      "unfavorable": 17,
+      "worst_interval": 1
+    },
+    "duration": {
+      "area": 47088,
+      "favorable": 867,
+      "misses": 65753,
+      "opened": 1756,
+      "peak": 16,
+      "saved": 850,
+      "unfavorable": 17,
+      "worst_interval": 1
+    },
+    "free": {
+      "area": 48205,
+      "favorable": 678,
+      "misses": 65954,
+      "opened": 2028,
+      "peak": 16,
+      "saved": 649,
+      "unfavorable": 29,
+      "worst_interval": 2
+    },
+    "original": {
+      "area": 47145,
+      "favorable": 914,
+      "misses": 65710,
+      "opened": 1777,
+      "peak": 16,
+      "saved": 893,
+      "unfavorable": 21,
+      "worst_interval": 2
+    },
+    "pooled": {
+      "area": 47178,
+      "favorable": 932,
+      "misses": 65689,
+      "opened": 1778,
+      "peak": 16,
+      "saved": 914,
+      "unfavorable": 18,
+      "worst_interval": 2
+    },
+    "status": {
+      "area": 47085,
+      "favorable": 867,
+      "misses": 65753,
+      "opened": 1756,
+      "peak": 16,
+      "saved": 850,
+      "unfavorable": 17,
+      "worst_interval": 1
+    }
+  },
+  "training": "71a82987feb01a61a8ddc5b552630ca9f459aae2e7e3a51d4c78940835eb59e0"
+}

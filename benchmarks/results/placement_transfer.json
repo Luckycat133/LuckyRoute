@@ -1,0 +1,803 @@
+{
+  "evidence": "CPU replay. Static placements, equal-cost misses and emulated slot budgets only.",
+  "model": "DeepSeek-V4.1",
+  "layers": 40,
+  "width": 8,
+  "chunk": 64,
+  "source_positions": 10240,
+  "source_route_sha256": "a7b00e4cc8500a910481757cf8bbd42da972ab9186e19e01c25c97f9819be936",
+  "local_route_sha256": "21b05ec83448c2a1e2d20f4bd669c30f5d1019180667187b2dd42127d9660dad",
+  "test_start": 2048,
+  "test_positions": 6144,
+  "protocol": "Transfer weight minimizes leave-one-chunk-out cold unions on a prefix. Ties prefer lower weight. Synthetic mismatch shifts source IDs by 192. All probes use the same final 12 spans. No live adaptation or model rerouting.",
+  "layouts": {
+    "uniform_128": {
+      "slots": 5120,
+      "probes": {
+        "128": {
+          "aligned": {
+            "selected_prior_weight": 0.0,
+            "validation_cold_union": {
+              "0.0": 3181,
+              "0.25": 3224,
+              "0.5": 3633,
+              "0.75": 4671,
+              "0.9375": 7954,
+              "1.0": 10772
+            },
+            "test_cold_union": {
+              "local": 282887,
+              "prior": 548924,
+              "selected": 282887
+            },
+            "test_by_span_selected": [
+              24046,
+              24820,
+              28617,
+              28860,
+              18228,
+              24226,
+              26429,
+              18656,
+              20317,
+              19881,
+              28444,
+              20363
+            ],
+            "changed_slots_vs_local": 0
+          },
+          "misaligned": {
+            "selected_prior_weight": 0.0,
+            "validation_cold_union": {
+              "0.0": 3181,
+              "0.25": 3292,
+              "0.5": 3748,
+              "0.75": 4996,
+              "0.9375": 8318,
+              "1.0": 10802
+            },
+            "test_cold_union": {
+              "local": 282887,
+              "prior": 512388,
+              "selected": 282887
+            },
+            "test_by_span_selected": [
+              24046,
+              24820,
+              28617,
+              28860,
+              18228,
+              24226,
+              26429,
+              18656,
+              20317,
+              19881,
+              28444,
+              20363
+            ],
+            "changed_slots_vs_local": 0
+          }
+        },
+        "512": {
+          "aligned": {
+            "selected_prior_weight": 0.0,
+            "validation_cold_union": {
+              "0.0": 10658,
+              "0.25": 13591,
+              "0.5": 17456,
+              "0.75": 23441,
+              "0.9375": 36010,
+              "1.0": 43439
+            },
+            "test_cold_union": {
+              "local": 229048,
+              "prior": 548924,
+              "selected": 229048
+            },
+            "test_by_span_selected": [
+              18912,
+              19458,
+              23951,
+              23643,
+              15329,
+              18538,
+              18651,
+              14873,
+              18801,
+              18245,
+              22785,
+              15862
+            ],
+            "changed_slots_vs_local": 0
+          },
+          "misaligned": {
+            "selected_prior_weight": 0.0,
+            "validation_cold_union": {
+              "0.0": 10658,
+              "0.25": 13020,
+              "0.5": 16990,
+              "0.75": 23961,
+              "0.9375": 36571,
+              "1.0": 43332
+            },
+            "test_cold_union": {
+              "local": 229048,
+              "prior": 512388,
+              "selected": 229048
+            },
+            "test_by_span_selected": [
+              18912,
+              19458,
+              23951,
+              23643,
+              15329,
+              18538,
+              18651,
+              14873,
+              18801,
+              18245,
+              22785,
+              15862
+            ],
+            "changed_slots_vs_local": 0
+          }
+        },
+        "2048": {
+          "aligned": {
+            "selected_prior_weight": 0.0,
+            "validation_cold_union": {
+              "0.0": 39636,
+              "0.25": 51560,
+              "0.5": 69111,
+              "0.75": 96274,
+              "0.9375": 155637,
+              "1.0": 180640
+            },
+            "test_cold_union": {
+              "local": 183928,
+              "prior": 548924,
+              "selected": 183928
+            },
+            "test_by_span_selected": [
+              12305,
+              13339,
+              20075,
+              20504,
+              15006,
+              17884,
+              17351,
+              15081,
+              13685,
+              12751,
+              13888,
+              12059
+            ],
+            "changed_slots_vs_local": 0
+          },
+          "misaligned": {
+            "selected_prior_weight": 0.0,
+            "validation_cold_union": {
+              "0.0": 39636,
+              "0.25": 49420,
+              "0.5": 65176,
+              "0.75": 93321,
+              "0.9375": 146083,
+              "1.0": 169047
+            },
+            "test_cold_union": {
+              "local": 183928,
+              "prior": 512388,
+              "selected": 183928
+            },
+            "test_by_span_selected": [
+              12305,
+              13339,
+              20075,
+              20504,
+              15006,
+              17884,
+              17351,
+              15081,
+              13685,
+              12751,
+              13888,
+              12059
+            ],
+            "changed_slots_vs_local": 0
+          }
+        }
+      }
+    },
+    "uniform_176": {
+      "slots": 7040,
+      "probes": {
+        "128": {
+          "aligned": {
+            "selected_prior_weight": 0.25,
+            "validation_cold_union": {
+              "0.0": 2604,
+              "0.25": 2299,
+              "0.5": 2326,
+              "0.75": 2702,
+              "0.9375": 4579,
+              "1.0": 8252
+            },
+            "test_cold_union": {
+              "local": 218359,
+              "prior": 440196,
+              "selected": 245137
+            },
+            "test_by_span_selected": [
+              20816,
+              21329,
+              25634,
+              25714,
+              15142,
+              20600,
+              22959,
+              15570,
+              17468,
+              16898,
+              25415,
+              17592
+            ],
+            "changed_slots_vs_local": 1611
+          },
+          "misaligned": {
+            "selected_prior_weight": 0.25,
+            "validation_cold_union": {
+              "0.0": 2604,
+              "0.25": 2566,
+              "0.5": 2630,
+              "0.75": 3212,
+              "0.9375": 5576,
+              "1.0": 8565
+            },
+            "test_cold_union": {
+              "local": 218359,
+              "prior": 411899,
+              "selected": 224131
+            },
+            "test_by_span_selected": [
+              19355,
+              19525,
+              23086,
+              22837,
+              14316,
+              19026,
+              20706,
+              14671,
+              16102,
+              15767,
+              22170,
+              16570
+            ],
+            "changed_slots_vs_local": 1630
+          }
+        },
+        "512": {
+          "aligned": {
+            "selected_prior_weight": 0.0,
+            "validation_cold_union": {
+              "0.0": 5789,
+              "0.25": 7986,
+              "0.5": 10147,
+              "0.75": 13796,
+              "0.9375": 23381,
+              "1.0": 34345
+            },
+            "test_cold_union": {
+              "local": 148882,
+              "prior": 440196,
+              "selected": 148882
+            },
+            "test_by_span_selected": [
+              12301,
+              12359,
+              16826,
+              16495,
+              9314,
+              11554,
+              11350,
+              8929,
+              12398,
+              12011,
+              15214,
+              10131
+            ],
+            "changed_slots_vs_local": 0
+          },
+          "misaligned": {
+            "selected_prior_weight": 0.0,
+            "validation_cold_union": {
+              "0.0": 5789,
+              "0.25": 7482,
+              "0.5": 10051,
+              "0.75": 15092,
+              "0.9375": 25749,
+              "1.0": 34445
+            },
+            "test_cold_union": {
+              "local": 148882,
+              "prior": 411899,
+              "selected": 148882
+            },
+            "test_by_span_selected": [
+              12301,
+              12359,
+              16826,
+              16495,
+              9314,
+              11554,
+              11350,
+              8929,
+              12398,
+              12011,
+              15214,
+              10131
+            ],
+            "changed_slots_vs_local": 0
+          }
+        },
+        "2048": {
+          "aligned": {
+            "selected_prior_weight": 0.0,
+            "validation_cold_union": {
+              "0.0": 20348,
+              "0.25": 30546,
+              "0.5": 40126,
+              "0.75": 56491,
+              "0.9375": 101277,
+              "1.0": 143272
+            },
+            "test_cold_union": {
+              "local": 109267,
+              "prior": 440196,
+              "selected": 109267
+            },
+            "test_by_span_selected": [
+              6747,
+              7188,
+              12811,
+              13441,
+              8853,
+              10731,
+              10381,
+              9101,
+              7905,
+              7485,
+              7883,
+              6741
+            ],
+            "changed_slots_vs_local": 0
+          },
+          "misaligned": {
+            "selected_prior_weight": 0.0,
+            "validation_cold_union": {
+              "0.0": 20348,
+              "0.25": 28084,
+              "0.5": 38687,
+              "0.75": 57901,
+              "0.9375": 102499,
+              "1.0": 136383
+            },
+            "test_cold_union": {
+              "local": 109267,
+              "prior": 411899,
+              "selected": 109267
+            },
+            "test_by_span_selected": [
+              6747,
+              7188,
+              12811,
+              13441,
+              8853,
+              10731,
+              10381,
+              9101,
+              7905,
+              7485,
+              7883,
+              6741
+            ],
+            "changed_slots_vs_local": 0
+          }
+        }
+      }
+    },
+    "uniform_240": {
+      "slots": 9600,
+      "probes": {
+        "128": {
+          "aligned": {
+            "selected_prior_weight": 0.25,
+            "validation_cold_union": {
+              "0.0": 1791,
+              "0.25": 1261,
+              "0.5": 1261,
+              "0.75": 1290,
+              "0.9375": 1793,
+              "1.0": 4639
+            },
+            "test_cold_union": {
+              "local": 148682,
+              "prior": 273847,
+              "selected": 167876
+            },
+            "test_by_span_selected": [
+              14150,
+              14481,
+              17896,
+              18498,
+              9790,
+              13938,
+              16029,
+              9907,
+              11617,
+              11150,
+              18065,
+              12355
+            ],
+            "changed_slots_vs_local": 2443
+          },
+          "misaligned": {
+            "selected_prior_weight": 0.25,
+            "validation_cold_union": {
+              "0.0": 1791,
+              "0.25": 1782,
+              "0.5": 1782,
+              "0.75": 1838,
+              "0.9375": 2813,
+              "1.0": 5970
+            },
+            "test_cold_union": {
+              "local": 148682,
+              "prior": 284278,
+              "selected": 151337
+            },
+            "test_by_span_selected": [
+              12995,
+              13140,
+              15453,
+              15197,
+              9705,
+              12984,
+              14171,
+              10122,
+              10724,
+              10513,
+              15033,
+              11300
+            ],
+            "changed_slots_vs_local": 2484
+          }
+        },
+        "512": {
+          "aligned": {
+            "selected_prior_weight": 0.0,
+            "validation_cold_union": {
+              "0.0": 2701,
+              "0.25": 3389,
+              "0.5": 4259,
+              "0.75": 5760,
+              "0.9375": 10188,
+              "1.0": 20769
+            },
+            "test_cold_union": {
+              "local": 82322,
+              "prior": 273847,
+              "selected": 82322
+            },
+            "test_by_span_selected": [
+              6673,
+              6576,
+              10123,
+              10000,
+              4806,
+              6421,
+              5943,
+              4615,
+              6730,
+              6397,
+              8613,
+              5425
+            ],
+            "changed_slots_vs_local": 0
+          },
+          "misaligned": {
+            "selected_prior_weight": 0.0,
+            "validation_cold_union": {
+              "0.0": 2701,
+              "0.25": 3446,
+              "0.5": 4626,
+              "0.75": 6965,
+              "0.9375": 13703,
+              "1.0": 23916
+            },
+            "test_cold_union": {
+              "local": 82322,
+              "prior": 284278,
+              "selected": 82322
+            },
+            "test_by_span_selected": [
+              6673,
+              6576,
+              10123,
+              10000,
+              4806,
+              6421,
+              5943,
+              4615,
+              6730,
+              6397,
+              8613,
+              5425
+            ],
+            "changed_slots_vs_local": 0
+          }
+        },
+        "2048": {
+          "aligned": {
+            "selected_prior_weight": 0.0,
+            "validation_cold_union": {
+              "0.0": 7376,
+              "0.25": 12624,
+              "0.5": 16762,
+              "0.75": 23399,
+              "0.9375": 43298,
+              "1.0": 88847
+            },
+            "test_cold_union": {
+              "local": 49620,
+              "prior": 273847,
+              "selected": 49620
+            },
+            "test_by_span_selected": [
+              2843,
+              2978,
+              6651,
+              7250,
+              3548,
+              4954,
+              4691,
+              3952,
+              3481,
+              3354,
+              3181,
+              2737
+            ],
+            "changed_slots_vs_local": 0
+          },
+          "misaligned": {
+            "selected_prior_weight": 0.0,
+            "validation_cold_union": {
+              "0.0": 7376,
+              "0.25": 11704,
+              "0.5": 17086,
+              "0.75": 26521,
+              "0.9375": 53946,
+              "1.0": 94816
+            },
+            "test_cold_union": {
+              "local": 49620,
+              "prior": 284278,
+              "selected": 49620
+            },
+            "test_by_span_selected": [
+              2843,
+              2978,
+              6651,
+              7250,
+              3548,
+              4954,
+              4691,
+              3952,
+              3481,
+              3354,
+              3181,
+              2737
+            ],
+            "changed_slots_vs_local": 0
+          }
+        }
+      }
+    },
+    "layered": {
+      "slots": 7040,
+      "probes": {
+        "128": {
+          "aligned": {
+            "selected_prior_weight": 0.25,
+            "validation_cold_union": {
+              "0.0": 2548,
+              "0.25": 2288,
+              "0.5": 2360,
+              "0.75": 2772,
+              "0.9375": 4810,
+              "1.0": 8142
+            },
+            "test_cold_union": {
+              "local": 218242,
+              "prior": 430449,
+              "selected": 250834
+            },
+            "test_by_span_selected": [
+              21413,
+              21886,
+              25780,
+              25920,
+              15607,
+              21051,
+              23558,
+              15958,
+              17946,
+              17416,
+              26144,
+              18155
+            ],
+            "changed_slots_vs_local": 1603
+          },
+          "misaligned": {
+            "selected_prior_weight": 0.25,
+            "validation_cold_union": {
+              "0.0": 2548,
+              "0.25": 2547,
+              "0.5": 2643,
+              "0.75": 3322,
+              "0.9375": 5637,
+              "1.0": 8676
+            },
+            "test_cold_union": {
+              "local": 218242,
+              "prior": 409389,
+              "selected": 227750
+            },
+            "test_by_span_selected": [
+              19278,
+              19629,
+              23512,
+              23129,
+              14820,
+              19496,
+              21181,
+              15128,
+              16177,
+              15870,
+              22622,
+              16908
+            ],
+            "changed_slots_vs_local": 1601
+          }
+        },
+        "512": {
+          "aligned": {
+            "selected_prior_weight": 0.0,
+            "validation_cold_union": {
+              "0.0": 5911,
+              "0.25": 8350,
+              "0.5": 10681,
+              "0.75": 14408,
+              "0.9375": 23847,
+              "1.0": 33607
+            },
+            "test_cold_union": {
+              "local": 152901,
+              "prior": 430449,
+              "selected": 152901
+            },
+            "test_by_span_selected": [
+              12586,
+              12802,
+              17041,
+              16677,
+              9884,
+              11747,
+              12209,
+              9307,
+              12503,
+              11937,
+              15771,
+              10437
+            ],
+            "changed_slots_vs_local": 0
+          },
+          "misaligned": {
+            "selected_prior_weight": 0.0,
+            "validation_cold_union": {
+              "0.0": 5911,
+              "0.25": 7796,
+              "0.5": 10498,
+              "0.75": 15386,
+              "0.9375": 26118,
+              "1.0": 34688
+            },
+            "test_cold_union": {
+              "local": 152901,
+              "prior": 409389,
+              "selected": 152901
+            },
+            "test_by_span_selected": [
+              12586,
+              12802,
+              17041,
+              16677,
+              9884,
+              11747,
+              12209,
+              9307,
+              12503,
+              11937,
+              15771,
+              10437
+            ],
+            "changed_slots_vs_local": 0
+          }
+        },
+        "2048": {
+          "aligned": {
+            "selected_prior_weight": 0.0,
+            "validation_cold_union": {
+              "0.0": 21045,
+              "0.25": 31872,
+              "0.5": 40832,
+              "0.75": 57346,
+              "0.9375": 100160,
+              "1.0": 140636
+            },
+            "test_cold_union": {
+              "local": 114615,
+              "prior": 430449,
+              "selected": 114615
+            },
+            "test_by_span_selected": [
+              7250,
+              7542,
+              13373,
+              13870,
+              9458,
+              11280,
+              11033,
+              9408,
+              8234,
+              7573,
+              8406,
+              7188
+            ],
+            "changed_slots_vs_local": 0
+          },
+          "misaligned": {
+            "selected_prior_weight": 0.0,
+            "validation_cold_union": {
+              "0.0": 21045,
+              "0.25": 29676,
+              "0.5": 39365,
+              "0.75": 59574,
+              "0.9375": 104583,
+              "1.0": 135548
+            },
+            "test_cold_union": {
+              "local": 114615,
+              "prior": 409389,
+              "selected": 114615
+            },
+            "test_by_span_selected": [
+              7250,
+              7542,
+              13373,
+              13870,
+              9458,
+              11280,
+              11033,
+              9408,
+              8234,
+              7573,
+              8406,
+              7188
+            ],
+            "changed_slots_vs_local": 0
+          }
+        }
+      }
+    }
+  }
+}

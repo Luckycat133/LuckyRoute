@@ -1,35 +1,9 @@
 #!/usr/bin/env python3
-"""Real-Trace Unified Cross-Model Evaluation for LuckyRoute.
+"""CPU sensitivity model for speculative MoE inference.
 
-Pure-CPU evaluation script (zero GPU / MLX execution) grounded directly in
-measured generalization profiles (`artifacts/generalization/*.json`,
-`artifacts/deepseek_v41_profiles_v2.json`) and live M2 Ultra hardware telemetry
-(`benchmarks/results/*.json`).
-
-Evaluates all 5 frontier MoE families:
-  - DeepSeek-V4.1
-  - GLM-5.3-Flash
-  - Mistral-5-Nano
-  - Mistral-5-Flash
-  - Qwen4-35B
-
-Across 4 operating regimes:
-  - cold_start
-  - warm_coding
-  - topic_switch
-  - verbatim_burst
-
-Comparing 4 canonical configurations:
-  1. exact_baseline               : Stock offload (exact routing, uniform cache, fixed native MTP)
-  2. static_calibrated_luckyroute : Offline-calibrated capacities & penalties + Head-2 prefetch
-  3. zero_shot_online_clique      : Zero-calibration Online Primal-Dual + Co-Activation Clique Cache
-                                    + Entropy-Gated routing + Empty-Slot Exact Warmup Guard
-  4. unified_online_burst_tree    : Full Unified Stack (Online Primal-Dual + Clique Cache
-                                    + Entropy-Gated + Suffix Automaton + Adaptive Burst Controller
-                                    + Cache-Guided Tree Pruner + Tree Batch-Union Router)
-
-Outputs canonical JSON report to:
-  benchmarks/results/unified_vnext_sim.json
+The four model profiles and one hypothetical scaled profile use fixed
+assumptions for cache hit rates, branch survival and transfer overlap.
+Only the archived scenario is used in the historical report.
 """
 
 from __future__ import annotations
@@ -119,7 +93,7 @@ def _avg_warm(tiers: Dict[str, Tuple[float, float, float]]) -> Tuple[float, floa
 
 
 def load_real_model_anchors(repo_root: Path) -> Dict[str, ModelTelemetryAnchor]:
-    """Load real generalization and M2 Ultra telemetry anchors across all 5 MoE families."""
+    """Load four archived profiles and one hypothetical scaled profile."""
     art_dir = repo_root / "artifacts"
     res_dir = repo_root / "benchmarks" / "results"
 
@@ -238,8 +212,87 @@ def load_real_model_anchors(repo_root: Path) -> Dict[str, ModelTelemetryAnchor]:
     return anchors
 
 
-def evaluate_zero_shot_sensitivity_all_models(repo_root: Path) -> Dict[str, Dict[str, float]]:
-    """Verify ZeroShotSensitivityProxy against all measured generalization JSONs."""
+def _matched_profiles(folder: Path) -> Dict[str, dict]:
+    model = "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
+    specs: List[Tuple[str, float, str]] = [
+        ("048", 0.48, "Mistral-5-Nano"),
+        ("072", 0.72, "Mistral-5-Nano-HighResidency"),
+    ]
+    loaded: Dict[str, dict] = {}
+    prior = None
+    for suffix, frac, label in specs:
+        path = folder / f"gen_{model}_ext1024_r{suffix}.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if Path(data.get("model_dir", "")).name != model:
+            raise ValueError(f"model_dir mismatch in {path}")
+        if (
+            data.get("execution_mode") != "low_mem_stream_nocache"
+            or data.get("n_calib_tokens") != 2048
+            or data.get("n_eval_tokens") != 1024
+            or data.get("resident_fraction") != frac
+        ):
+            raise ValueError(f"top-level execution metadata mismatch in {path}")
+        meta = data.get("meta")
+        if (
+            not isinstance(meta, dict)
+            or meta.get("n_layers") != 28
+            or meta.get("n_decoder_blocks") != 40
+        ):
+            raise ValueError(f"meta mismatch in {path}")
+        ds = data.get("depth_sensitivity") or {}
+        layers = ds.get("layers")
+        if not isinstance(layers, list) or len(layers) != 28:
+            raise ValueError(f"layers mismatch in {path}")
+        indices, kls = [], []
+        for i, rec in enumerate(layers):
+            if not isinstance(rec, dict):
+                raise ValueError(f"layer entry invalid in {path}")
+            if rec.get("layer") != i:
+                raise ValueError(f"layer index mismatch in {path}")
+            idx = rec.get("decoder_block_idx")
+            if (
+                not isinstance(idx, int)
+                or isinstance(idx, bool)
+                or not (0 <= idx <= 39)
+                or (indices and idx <= indices[-1])
+            ):
+                raise ValueError(f"decoder_block_idx invalid in {path}")
+            kl = rec.get("kl")
+            if (
+                not isinstance(kl, (int, float))
+                or isinstance(kl, bool)
+                or not math.isfinite(kl)
+                or kl <= 0
+            ):
+                raise ValueError(f"kl invalid in {path}")
+            indices.append(idx)
+            kls.append(float(kl))
+        if not isinstance(ds.get("max_min_ratio"), (int, float)) or isinstance(
+            ds.get("max_min_ratio"), bool
+        ):
+            raise ValueError(f"max_min_ratio invalid in {path}")
+        if round(max(kls) / min(kls), 2) != ds.get("max_min_ratio"):
+            raise ValueError(f"max_min_ratio mismatch in {path}")
+        signature = (tuple(sorted(meta.items())), tuple(indices))
+        if prior is not None and prior != signature:
+            raise ValueError(f"profile mismatch in {path}")
+        prior = signature
+        loaded[label] = data
+    return loaded
+
+
+def evaluate_zero_shot_sensitivity_all_models(
+    repo_root: Path,
+    *,
+    matched: bool = False,
+) -> Dict[str, Dict[str, float]]:
+    """Compare depth scores with archived layer sensitivity profiles.
+
+    When ``matched=False`` (default), preserves the legacy archival mixed-checkpoint
+    behavior. The two historical Nano entries
+    mix heterogeneous quantization/residency runs and should not be treated as
+    paired controlled comparisons.
+    """
     art_dir = repo_root / "artifacts"
     cfg = ZeroShotSensitivityConfig()
     out: Dict[str, Dict[str, float]] = {}
@@ -264,11 +317,15 @@ def evaluate_zero_shot_sensitivity_all_models(repo_root: Path) -> Dict[str, Dict
         ("Mistral-5-Nano-HighResidency", "gen_Mistral-5-Nano-95B-MLX-Lossless_r072.json"),
         ("Qwen4-35B", "gen_Qwen4-35B-A3B-oQ4e-mtp.json"),
     ]
+    paired = _matched_profiles(art_dir / "generalization") if matched else {}
     for label, fname in gen_specs:
-        fp = art_dir / "generalization" / fname
-        if not fp.exists():
-            continue
-        d = json.loads(fp.read_text())
+        if label in paired:
+            d = paired[label]
+        else:
+            fp = art_dir / "generalization" / fname
+            if not matched and not fp.exists():
+                continue
+            d = json.loads(fp.read_text())
         layers = d["depth_sensitivity"]["layers"]
         meta = d["meta"]
         n_blk = int(meta.get("n_decoder_blocks", meta["n_layers"]))
@@ -353,8 +410,12 @@ def evaluate_cell(
     anchor: ModelTelemetryAnchor,
     n_steps: int = 80,
     seed: int = 42,
+    *,
+    scenario: str = "archived",
 ) -> Dict[str, Any]:
     """Evaluate all 4 canonical strategies on one (family, regime) cell with paired bootstrap CIs."""
+    if scenario not in ("archived", "linear", "no_suffix", "equal_cache", "width_only"):
+        raise ValueError("unknown simulation scenario")
     hw: MoEHardwareProfile = MODEL_PROFILES[family_key]
     rspec = REGIME_SPECS[regime_name]
     rng = np.random.default_rng(seed)
@@ -363,30 +424,31 @@ def evaluate_cell(
     sam_fires = rng.random(n_steps) < rspec["sam_trigger_prob"]
     hit_jitter = rng.normal(0.0, 0.0025, size=n_steps)
     alpha_jitter = rng.normal(0.0, 0.020, size=n_steps)
+    if scenario in ("no_suffix", "equal_cache", "width_only"):
+        sam_fires[:] = False
 
     h_stock_base = anchor.stock_hit[regime_name]
     h_static_base = anchor.static_lucky_hit[regime_name]
     a_stock_base = anchor.stock_alpha[regime_name]
     a_static_base = anchor.static_lucky_alpha[regime_name]
 
-    # Zero-shot online + CliqueCache + Entropy-Gated + Empty-Slot Warmup Guard:
-    # - Matches calibrated hit rate via online Primal-Dual convergence AND trims residual
-    #   misses via CoActivationCliqueCache (especially during topic_switch).
-    # - Preserves near-exact MTP acceptance via Entropy-Gating + Empty-Slot Warmup Guard
-    #   (completely eliminating static calibrated's cold-start acceptance drop on Qwen4!).
+    # The experiment assumes a regime-dependent reduction of residual misses.
     static_miss = max(1e-4, 1.0 - h_static_base)
     online_miss = static_miss * (1.0 - rspec["clique_miss_reduction"])
     h_online_base = float(np.clip(1.0 - online_miss, h_static_base, 0.9990))
-    # Entropy-gating + empty-slot warmup guard preserves >= 99% of stock exact acceptance
+    # Assumed floor on base acceptance, before per-step perturbations.
     a_online_base = float(max(a_static_base, a_stock_base * 0.995))
 
-    # Effective overlap: stock uses reactive single-layer overlap (0.25);
-    # static calibrated uses Head-2; zero-shot online uses zero-param Noisy-OR clique prefetch
-    # (near Head-2 overlap without offline training); unified uses clique + Head-2 hybrid overlap.
+    # The overlap fractions are scenario inputs.
     ov_stock = 0.25
     ov_static = hw.prefetch_overlap_frac
     ov_online = max(0.62, hw.prefetch_overlap_frac - 0.02)
     ov_unified = min(0.80, hw.prefetch_overlap_frac + 0.04)
+    if scenario in ("equal_cache", "width_only"):
+        h_online_base = h_static_base
+        a_online_base = a_static_base
+        ov_online = ov_static
+        ov_unified = ov_static
 
     def _run_fixed_trace(
         hit_base: float,
@@ -403,8 +465,7 @@ def evaluate_cell(
         step_d = np.full(n_steps, float(fixed_d), dtype=np.float64)
 
         for t in range(n_steps):
-            # Online Primal-Dual ramps smoothly from cold-start prior to full online optimum
-            if use_online_warmup_ramp and regime_name == "cold_start":
+            if use_online_warmup_ramp and regime_name == "cold_start" and scenario != "width_only":
                 ramp = 1.0 - math.exp(-float(t + 1) / 14.0)
                 h_eff = h_stock_base + ramp * (hit_base - h_stock_base)
             else:
@@ -457,7 +518,7 @@ def evaluate_cell(
     tot_tok_run = 0.0
     tot_ms_run = 0.0
     for t in range(n_steps):
-        if regime_name == "cold_start":
+        if regime_name == "cold_start" and scenario != "width_only":
             ramp = 1.0 - math.exp(-float(t + 1) / 14.0)
             h_eff = h_stock_base + ramp * (h_online_base - h_stock_base)
         else:
@@ -484,7 +545,7 @@ def evaluate_cell(
             apply_hysteresis=(t > 0),
         )
 
-        # Dinkelbach renewal-reward tree expansion check (strictly non-regressive!)
+        # Same-step surplus is an optimistic model score.
         lambda_hat = (tot_tok_run / (tot_ms_run / 1000.0)) if tot_ms_run > 0.0 else base_dec.expected_tps
         best_surplus = base_dec.expected_accepted - lambda_hat * (base_dec.expected_cycle_ms / 1000.0)
         best_choice = (
@@ -494,7 +555,7 @@ def evaluate_cell(
             base_dec.expected_cycle_ms,
         )
 
-        # Also compare against native MTP depth candidate so hysteresis never underperforms fixed MTP
+        # Also compare against native MTP depth in this state.
         _, acc_nat, cold_nat, gpu_nat, ssd_nat = predict_cycle_metrics(
             draft_len=hw.native_mtp_depth,
             alphas=alphas,
@@ -509,7 +570,7 @@ def evaluate_cell(
             best_choice = (float(hw.native_mtp_depth), acc_nat, cold_nat, gpu_nat + ssd_nat)
 
         miss_rate = 1.0 - hr
-        for k_sib in (2, 4):
+        for k_sib in ((2, 4) if scenario == "archived" else ()):
             d_p = min(base_dec.draft_len, 15 - k_sib)
             if d_p < 1:
                 continue
@@ -522,7 +583,7 @@ def evaluate_cell(
             n_primary = 1 + d_p
             cold_primary = expected_total_cold_union(n_primary, miss_rate, hw)
             cold_full = expected_total_cold_union(n_primary + k_sib, miss_rate, hw)
-            # CacheGuidedTreePruner prunes 65% of incremental cold sibling misses
+            # Assume a 65% reduction in incremental cold sibling misses.
             cold_pruned = cold_primary + 0.35 * max(0.0, cold_full - cold_primary)
             _, acc_t, cold_t, gpu_t, ssd_t = predict_cycle_metrics(
                 draft_len=d_p,
@@ -569,7 +630,7 @@ def evaluate_cell(
         seed_local: int = 42,
         mode: str = "rate",
     ) -> Tuple[float, float, float]:
-        """Exact paired bootstrap CI for renewal-reward ratio estimators (tok/s, speedup, MB/tok)."""
+        """Paired bootstrap interval for renewal-reward ratio estimators (tok/s, speedup, MB/tok)."""
         n = num_a.size
         rng_b = np.random.default_rng(seed_local)
         idx = rng_b.integers(0, n, size=(n_boot, n))
@@ -587,7 +648,7 @@ def evaluate_cell(
             pt = pt_a - pt_b
         return pt, float(np.quantile(vals, 0.025)), float(np.quantile(vals, 0.975))
 
-    # Summarize each strategy with exact paired renewal-reward bootstrap 95% CIs
+    # Summarize each strategy with paired renewal-reward bootstrap 95% CIs
     traces = {
         "exact_baseline": tr_exact,
         "static_calibrated_luckyroute": tr_static,
@@ -910,7 +971,8 @@ def main() -> None:
             "regimes": fam_cells,
         }
 
-    assert not non_regression_failures, "Non-regression audit FAILED:\n" + "\n".join(non_regression_failures)
+    if non_regression_failures:
+        raise RuntimeError("Non-regression audit FAILED:\n" + "\n".join(non_regression_failures))
 
     # Geometric mean speedups across all 20 cells
     geomean_unified_vs_exact = float(math.exp(np.mean(np.log(unified_speedups_vs_exact))))

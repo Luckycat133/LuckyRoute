@@ -1,42 +1,8 @@
-"""Zero-Setup Online Self-Calibrating LuckyRoute & Cross-Layer Co-Activation Clique Cache.
+"""Online calibration and heuristic sensitivity proxy utilities.
 
-Pushes LuckyRoute beyond static offline 3-Head calibration into a zero-setup,
-online self-calibrating MoE offloading system with two tightly coupled primitives:
-
-1. **Zero-Calibration Online LuckyRoute (`OnlineSelfCalibratingLuckyRoute`)**:
-   - Eliminates per-model offline calibration passes (`generalize_eval.py` +
-     `joint_allocator.py`) via a physics-derived **Zero-Shot Analytic Sensitivity
-     Proxy** combining Pre-LN downstream residual-stream Jacobian decay
-     ``exp(-gamma_0 * u_L)``, online router susceptibility ``(H_L / m_L)^alpha_s``,
-     optional residual-stream norm dilution ``(||h_0|| / ||h_L||)^alpha_h``, and
-     optional static gate-weight non-redundancy ``(1 - rho_L)^alpha_g``.
-   - Updates Head 0 per-layer RAM slot capacities ``C_L(t)`` online via **Primal
-     Entropic Mirror Descent (Exponentiated Gradient)** with exact KL-Bregman
-     projection onto the box-constrained simplex ``sum_L c_L = C_tot, c_lo <= c_L <= c_hi``
-     and exact Hamilton largest-remainder integer rounding, driven by the closed-form
-     Envelope-Theorem marginal slot utility gradient.
-   - Simultaneously adapts Head 1 per-layer cold penalties ``delta_L(t)`` online in
-     scale-invariant margin units (working identically across ``sqrtsoftplus``,
-     ``sigmoid``, and logit-space ``softmax`` routers), with optional multiplicative
-     Dual Ascent on ``lambda_miss(t)`` to track a target SSD miss-rate budget.
-   - Delegates per-token routing to `EntropyGatedLuckyRoute` (preserving exact
-     0.0-ULP parity when ``delta_L == 0`` and Stage-2 Batch-Union Free-Ride
-     Monotonicity).
-
-2. **Cross-Layer Co-Activation Clique Cache (`CoActivationCliqueCache`)**:
-   - Tracks multi-layer MoE "expert highways" (``L -> L+1`` and optional ``L -> L+2``)
-     via an O(1)-per-step **Sparse Top-B Heavy-Hitter Markov Transition Tracker**
-     (`OnlineCoActivationTracker`) using lazy timestamp-based exponential decay
-     (``~12-24 KB/layer``, zero learned parameters).
-   - Prefetches correlated downstream cold experts via **Empirical-Bayes
-     Dirichlet-Shrunk Noisy-OR** activation probabilities (optionally blended with
-     zero-shot gate-projection lookahead ``x_L @ W_{L+1}^T``).
-   - Protects active multi-layer cliques and newly prefetched experts from premature
-     LFU eviction via **Dual-Timescale LRFU + Upstream Active-Clique Support +
-     Intra-Step Prefetch Pinning**, with adaptive topic-switch boost and live
-     dynamic capacity resizing driven by `OnlineSelfCalibratingLuckyRoute`.
-
-All routines are pure CPU NumPy (zero GPU / MLX dependency) and deterministic.
+Provides running proxy estimators and projection helpers for routing KL
+calibration. The proxies reflect assumed relationships. We do not infer
+measured Jacobians or calibrated KL estimates.
 """
 
 from __future__ import annotations
@@ -148,64 +114,158 @@ def project_box_simplex_kl(
     max_iter: int = 64,
     tol: float = 1e-10,
 ) -> np.ndarray:
-    """Exact KL-Bregman projection onto the box-constrained simplex.
+    """KL-Bregman projection onto the box-constrained simplex.
 
     Solves:
         argmin_{c}  sum_L c_L * log(c_L / c_raw_L)
         subject to  sum_L c_L == total_slots,   cap_lo <= c_L <= cap_hi.
 
-    By KKT conditions, the unique solution has the multiplicative water-filling form
-        c_L(nu) = clip(nu * c_raw_L, cap_lo, cap_hi)
-    with strictly monotone scalar multiplier nu > 0 found by bracketed bisection.
+    By KKT conditions, the solution has the multiplicative water-filling form
+        c_L(nu) = clip(exp(log_nu + log_w_L), cap_lo, cap_hi)
+    where sum_L c_L(nu) is monotone (possibly flat on saturated segments) in
+    log_nu. Exact zero weights in c_raw are regularized to 1e-15 for zero-weight
+    regularization / backward compatibility, while strictly positive weights
+    (including very small values such as 1e-290) retain their positive magnitudes
+    in the log domain within floating-point precision.
     """
+    if isinstance(max_iter, bool) or not isinstance(max_iter, (int, np.integer)) or int(max_iter) <= 0:
+        raise ValueError(f"max_iter must be a positive integer, got {max_iter!r}")
+    max_iter_int = int(max_iter)
+
+    tol_f = float(tol)
+    if not math.isfinite(tol_f) or tol_f <= 0.0:
+        raise ValueError(f"tol must be a finite positive number, got {tol!r}")
+
+    lo = float(cap_lo)
+    hi = float(cap_hi)
+    if not (math.isfinite(lo) and math.isfinite(hi)) or lo < 0.0 or hi < 0.0 or lo > hi:
+        raise ValueError(f"Invalid bounds: cap_lo={cap_lo}, cap_hi={cap_hi}")
+
+    tot = float(total_slots)
+    if not math.isfinite(tot) or tot < 0.0:
+        raise ValueError(f"total_slots must be a finite nonnegative number, got {total_slots!r}")
+
     arr = np.asarray(c_raw, dtype=np.float64)
+    if arr.ndim != 1:
+        raise ValueError(f"c_raw must be 1D, got shape {arr.shape}")
+    if arr.size > 0 and not np.all(np.isfinite(arr)):
+        raise ValueError("c_raw must contain only finite values")
+    if arr.size > 0 and np.any(arr < 0.0):
+        raise ValueError("c_raw must be nonnegative")
+
     n = arr.size
     if n == 0:
-        return arr.copy()
-    if cap_lo > cap_hi:
-        raise ValueError(f"Invalid bounds: cap_lo={cap_lo} > cap_hi={cap_hi}")
-    min_sum = n * float(cap_lo)
-    max_sum = n * float(cap_hi)
-    tot = float(total_slots)
-    if tot < min_sum - 1e-7 or tot > max_sum + 1e-7:
-        raise ValueError(
-            f"Infeasible total_slots={tot} for n={n} layers with bounds [{cap_lo}, {cap_hi}] "
-            f"(feasible range [{min_sum}, {max_sum}])"
-        )
-    tot = float(np.clip(tot, min_sum, max_sum))
-    if abs(tot - min_sum) <= tol:
-        return np.full(n, float(cap_lo), dtype=np.float64)
-    if abs(tot - max_sum) <= tol:
-        return np.full(n, float(cap_hi), dtype=np.float64)
+        if tot != 0.0:
+            raise ValueError(f"Infeasible total_slots={tot} for empty input")
+        return np.empty(0, dtype=np.float64)
 
-    pos = np.maximum(arr, 1e-15)
-    # Tight guaranteed bracket for nu
-    nu_lo = float(cap_lo) / float(np.max(pos)) * 0.5
-    nu_hi = float(cap_hi) / float(np.min(pos)) * 2.0
-    if nu_lo <= 0.0:
-        nu_lo = 1e-15
-    while float(np.sum(np.clip(nu_lo * pos, cap_lo, cap_hi))) > tot:
-        nu_lo *= 0.25
-        if nu_lo <= 1e-300:
-            break
-    while float(np.sum(np.clip(nu_hi * pos, cap_lo, cap_hi))) < tot:
-        nu_hi *= 4.0
-        if nu_hi >= 1e300:
-            break
+    min_sum = n * lo
+    max_sum = n * hi
+    if not (min_sum <= tot <= max_sum):
+        raise ValueError(f"Infeasible total_slots={tot} for n={n} in [{min_sum}, {max_sum}]")
 
-    for _ in range(max_iter):
-        nu_mid = 0.5 * (nu_lo + nu_hi)
-        s = float(np.sum(np.clip(nu_mid * pos, cap_lo, cap_hi)))
-        if abs(s - tot) <= tol:
-            nu_lo = nu_hi = nu_mid
-            break
-        if s < tot:
-            nu_lo = nu_mid
+    if tot == min_sum:
+        return np.full(n, lo, dtype=np.float64)
+    if tot == max_sum:
+        return np.full(n, hi, dtype=np.float64)
+
+    log_w = np.log(np.where(arr > 0.0, arr, 1e-15))
+    log_n = math.log(n)
+    log_tot = math.log(tot)
+    max_log_w = float(np.max(log_w))
+    min_log_w = float(np.min(log_w))
+
+    lb = log_tot - log_n - max_log_w
+    ub = log_tot - log_n - min_log_w
+
+    log_hi = math.log(hi) if hi > 0.0 else float("-inf")
+    tol_eff = max(tol_f, 2e-13 * tot)
+
+    def _eval(nu: float) -> tuple[np.ndarray, float]:
+        with np.errstate(under="ignore", over="ignore"):
+            scaled = np.minimum(log_w + nu, log_hi)
+            out = np.clip(np.exp(scaled), lo, hi)
+        return out, float(np.sum(out)) - tot
+
+    out_lb, res_lb = _eval(lb)
+    if abs(res_lb) <= tol_eff:
+        return out_lb
+
+    out_ub, res_ub = _eval(ub)
+    if abs(res_ub) <= tol_eff:
+        return out_ub
+
+    for _ in range(max_iter_int):
+        mid = 0.5 * (lb + ub)
+        out, residual = _eval(mid)
+        if abs(residual) <= tol_eff:
+            return out
+        if residual > 0.0:
+            ub = mid
         else:
-            nu_hi = nu_mid
+            lb = mid
 
-    nu_star = 0.5 * (nu_lo + nu_hi)
-    return np.clip(nu_star * pos, cap_lo, cap_hi)
+    raise RuntimeError(
+        f"project_box_simplex_kl did not converge within max_iter={max_iter_int} "
+        f"(tol={tol_f}, last_residual={residual})"
+    )
+
+
+def _mirror_capacity(
+    current: np.ndarray,
+    gradient: np.ndarray,
+    eta: float,
+    total: int,
+    lo: int,
+    hi: int,
+) -> np.ndarray:
+    """Box KL projection of current * exp(-eta * gradient) via active-set pruning.
+
+    The pivot leaves at least k+1 gradients at or below it and at most k strictly below. A feasible
+    log-multiplier exists in [L - max(logprior), H - min(logprior)]. Clamping z
+    avoids exp overflow even at eta=1e308, and active-set locking eliminates
+    bisection by pruning only entries that must saturate on one side at a time.
+    Zero prior weights receive a small positive floor before the mirror step.
+    """
+    c = np.asarray(current, dtype=np.float64)
+    g = np.asarray(gradient, dtype=np.float64)
+    n = c.shape[0]
+    lo_i, hi_i, tot_i = int(lo), int(hi), int(total)
+    if tot_i == n * lo_i:
+        return np.full(n, float(lo_i), dtype=np.float64)
+    if tot_i == n * hi_i:
+        return np.full(n, float(hi_i), dtype=np.float64)
+    # k is the marginal seat index after allocating the lower bounds.
+    pivot_idx = (tot_i - n * lo_i - 1) // (hi_i - lo_i)
+    pivot = float(np.partition(g, pivot_idx)[pivot_idx])
+    logprior = np.log(np.where(c > 0.0, c, 1e-15))
+    lp_min, lp_max = float(logprior.min()), float(logprior.max())
+    lo_f, hi_f = float(lo_i), float(hi_i)
+    L = math.log(lo_f) if lo_f > 0.0 else -746.0
+    H = math.log(hi_f)
+    with np.errstate(over="ignore", under="ignore"):
+        z = np.clip(logprior - float(eta) * (g - pivot), L - H + lp_min, H - L + lp_max)
+    active = np.arange(n, dtype=np.int64)
+    remaining, final = float(tot_i), np.empty(n, dtype=np.float64)
+    while active.size:
+        with np.errstate(over="ignore", under="ignore"):
+            w = np.exp(z[active] - np.max(z[active]))
+            raw = w * (remaining / float(np.sum(w)))
+        clipped = np.clip(raw, lo_f, hi_f)
+        residual = float(clipped.sum()) - remaining
+        if abs(residual) <= max(1e-12, 2e-14 * remaining):
+            final[active] = clipped
+            return final
+        # Excess after clipping requires a smaller multiplier, so lows stay
+        # fixed. A deficit fixes highs instead. Never lock both sides at once.
+        mask = (raw < lo_f) if residual > 0.0 else (raw > hi_f)
+        if not np.any(mask):
+            raise RuntimeError("_mirror_capacity active-set made no progress")
+        bound = lo_f if residual > 0.0 else hi_f
+        final[active[mask]] = bound
+        remaining -= float(np.sum(mask)) * bound
+        active = active[~mask]
+    return final
 
 
 def hamilton_round_capacities(
@@ -287,18 +347,10 @@ def hamilton_round_capacities(
 
 @dataclass(frozen=True)
 class ZeroShotSensitivityConfig:
-    """Physics-derived hyperparameters for the Zero-Calibration Sensitivity Proxy.
+    """Configuration hyperparameters for the heuristic sensitivity proxy.
 
-    Default constants are architecture-agnostic (no per-model tuning):
-      - ``depth_decay`` (gamma_0 = 3.5): universal Pre-LN downstream Jacobian decay
-        matching observed 31x-238x sensitivity decay across 5 MoE families.
-      - ``susceptibility_power`` (alpha_s = 0.25): exponent on online router
-        susceptibility ``H_L / max(m_L, margin_eps)``.
-      - ``residual_norm_power`` (alpha_h = 0.25): exponent on optional residual-stream
-        norm dilution ``||h_0|| / ||h_L||`` when activations are observed.
-      - ``gate_nonredundancy_power`` (alpha_g = 0.0): optional static gate-weight
-        non-redundancy exponent (kept 0.0 by default since inter-expert cosine alone
-        is weak across layers unless paired with activation statistics).
+    Values act as heuristic priors and running-proxy weights rather than
+    verified cross-family fits or measured Jacobian bounds.
     """
 
     depth_decay: float = 3.5
@@ -312,19 +364,10 @@ class ZeroShotSensitivityConfig:
 
 
 class ZeroShotSensitivityProxy:
-    """Zero-calibration analytic estimator for per-layer routing KL sensitivity a_L.
+    """Heuristic running proxy for per-layer routing sensitivity weights.
 
-    Operates seamlessly across three progressive observability tiers:
-      Tier 0 (Cold-start, t = 0):
-          a_L(0) = exp(-gamma_0 * u_L) * (1 - rho_L)^alpha_g
-          where u_L = decoder_block_idx[L] / max(n_decoder_blocks - 1, 1).
-      Tier 1 (Online router telemetry, t > 0):
-          incorporates running normalized router entropy H_L(t) and top-k margin m_L(t)
-          via router susceptibility (H_L / m_L)^alpha_s.
-      Tier 2 (Full residual telemetry, optional):
-          incorporates running residual-stream L2 norm ||h_L(t)|| via (||h_0|| / ||h_L||)^alpha_h.
-
-    Normalized so mean_L a_hat_L(t) == 1.0 (dimensionless, router-scale invariant).
+    Combines depth decay with optional running router and residual statistics
+    as a heuristic prior, not a proof or measured KL/Jacobian estimate.
     """
 
     def __init__(
@@ -403,7 +446,7 @@ class ZeroShotSensitivityProxy:
 
     def estimate_sensitivity(self, normalize: bool = True) -> np.ndarray:
         """Compute current dimensionless analytic sensitivity profile a_hat[0..N-1]."""
-        # 1. Universal Pre-LN downstream residual-stream Jacobian depth factor
+        # 1. Heuristic depth-decay factor on residual-stream weights
         a = np.exp(-self.cfg.depth_decay * self.depth_frac)
 
         # 2. Online router susceptibility (only applied once router telemetry is observed across all layers)

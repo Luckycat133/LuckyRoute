@@ -10,6 +10,8 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 import numpy as np
 
 
+from luckyroute._tree_path import path_depths, tree_selection
+
 def make_tree_depth_scale(
     max_depth: int = 16,
     anchor_scale: float = 0.85,
@@ -65,6 +67,7 @@ def route_tree_batch_union_numpy(
     rank_scale: Optional[np.ndarray] = None,
     route_scale: float = 1.0,
     batch_union: bool = True,
+    parent_indices: Optional[Sequence[int]] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Exact CPU/NumPy reference for `hotroute_tree_batch_union` (score+bias routers).
 
@@ -80,6 +83,10 @@ def route_tree_batch_union_numpy(
     if squeeze:
         sc = sc[None, :]
     nb, ne = sc.shape
+    if parent_indices is not None:
+        node_depth = path_depths(parent_indices, nb, node_depth)
+        if isinstance(topk, (bool, np.bool_)) or not isinstance(topk, (int, np.integer)) or not 1 <= topk <= ne:
+            raise ValueError(f"topk must be an integer in [1, {ne}], got {topk!r}")
     if nb > 16:
         raise ValueError(f"hotroute_tree_batch_union requires nb <= 16, got {nb}")
 
@@ -113,32 +120,7 @@ def route_tree_batch_union_numpy(
     cold_mask = (~in_ram) & (cp > np.float32(0.0))
     pen1 = np.where(cold_mask[None, :], cp[None, :] * node_scale[:, None], np.float32(0.0)).astype(np.float32)
 
-    def _run_stage(pen_mat: np.ndarray) -> np.ndarray:
-        chosen = np.empty((nb, topk), dtype=np.uint32)
-        for b in range(nb):
-            taken = np.zeros(ne, dtype=bool)
-            bv_row = base_v[b]
-            p_row = pen_mat[b]
-            for k in range(topk):
-                eff = np.where(taken, np.float32(-np.inf), bv_row - rs[k] * p_row)
-                bi = int(np.argmax(eff))
-                chosen[b, k] = np.uint32(bi)
-                taken[bi] = True
-        return chosen
-
-    chosen1 = _run_stage(pen1)
-    if batch_union and nb > 1:
-        picked = np.zeros(ne, dtype=bool)
-        picked[chosen1.reshape(-1)] = True
-        has_cold = bool(np.any(picked & (~in_ram)))
-        if has_cold:
-            free_mask = in_ram | picked
-            pen2 = np.where(free_mask[None, :], np.float32(0.0), pen1).astype(np.float32)
-            chosen = _run_stage(pen2)
-        else:
-            chosen = chosen1
-    else:
-        chosen = chosen1
+    chosen = tree_selection(base_v, pen1, in_ram, rs, topk, batch_union, parent_indices)
 
     # Unperturbed weight normalization matching stock oMLX `_ROUTE` bit-for-bit
     out_w = np.empty((nb, topk), dtype=np.float32)
@@ -168,6 +150,7 @@ def route_softmax_tree_batch_union_numpy(
     rank_scale: Optional[np.ndarray] = None,
     batch_union: bool = True,
     norm_topk_prob: bool = True,
+    parent_indices: Optional[Sequence[int]] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Exact CPU/NumPy reference for `hotroute_softmax_tree_batch_union` (Qwen4 softmax routers)."""
     lg = np.asarray(logits, dtype=np.float32)
@@ -175,6 +158,10 @@ def route_softmax_tree_batch_union_numpy(
     if squeeze:
         lg = lg[None, :]
     nb, ne = lg.shape
+    if parent_indices is not None:
+        node_depth = path_depths(parent_indices, nb, node_depth)
+        if isinstance(topk, (bool, np.bool_)) or not isinstance(topk, (int, np.integer)) or not 1 <= topk <= ne:
+            raise ValueError(f"topk must be an integer in [1, {ne}], got {topk!r}")
     if nb > 16:
         raise ValueError(f"hotroute_softmax_tree_batch_union requires nb <= 16, got {nb}")
 
@@ -201,32 +188,7 @@ def route_softmax_tree_batch_union_numpy(
     cold_mask = (~in_ram) & (cp > np.float32(0.0))
     pen1 = np.where(cold_mask[None, :], cp[None, :] * node_scale[:, None], np.float32(0.0)).astype(np.float32)
 
-    def _run_stage(pen_mat: np.ndarray) -> np.ndarray:
-        chosen = np.empty((nb, topk), dtype=np.uint32)
-        for b in range(nb):
-            taken = np.zeros(ne, dtype=bool)
-            l_row = lg[b]
-            p_row = pen_mat[b]
-            for k in range(topk):
-                eff = np.where(taken, np.float32(-np.inf), l_row - rs[k] * p_row)
-                bi = int(np.argmax(eff))
-                chosen[b, k] = np.uint32(bi)
-                taken[bi] = True
-        return chosen
-
-    chosen1 = _run_stage(pen1)
-    if batch_union and nb > 1:
-        picked = np.zeros(ne, dtype=bool)
-        picked[chosen1.reshape(-1)] = True
-        has_cold = bool(np.any(picked & (~in_ram)))
-        if has_cold:
-            free_mask = in_ram | picked
-            pen2 = np.where(free_mask[None, :], np.float32(0.0), pen1).astype(np.float32)
-            chosen = _run_stage(pen2)
-        else:
-            chosen = chosen1
-    else:
-        chosen = chosen1
+    chosen = tree_selection(lg, pen1, in_ram, rs, topk, batch_union, parent_indices)
 
     out_w = np.empty((nb, topk), dtype=np.float32)
     eps = np.float32(1e-20)
@@ -286,10 +248,10 @@ class TreeBatchUnionRouter:
         depths: Optional[np.ndarray] = None,
         path_probs: Optional[np.ndarray] = None,
         route_scale: float = 1.0,
+        parent_indices: Optional[Sequence[int]] = None,
     ) -> Tuple[np.ndarray, np.ndarray]:
         """Route a verified draft tree (NB <= 16) for score+bias MoE routers."""
         nb = 1 if scores.ndim == 1 else int(scores.shape[0])
-        nd = np.arange(nb, dtype=np.uint32) if depths is None else np.asarray(depths, dtype=np.uint32)
         bw = (
             np.ones(nb, dtype=np.float32)
             if path_probs is None
@@ -301,7 +263,8 @@ class TreeBatchUnionRouter:
             cold_pen=cold_pen,
             slot_table=slot_table,
             topk=topk,
-            node_depth=nd,
+            node_depth=depths,
+            parent_indices=parent_indices,
             depth_scale=self.depth_scale,
             branch_weight=bw,
             rank_scale=self._rank_scale_vec(topk),
@@ -318,10 +281,10 @@ class TreeBatchUnionRouter:
         depths: Optional[np.ndarray] = None,
         path_probs: Optional[np.ndarray] = None,
         norm_topk_prob: bool = True,
+        parent_indices: Optional[Sequence[int]] = None,
     ) -> Tuple[np.ndarray, np.ndarray]:
         """Route a verified draft tree (NB <= 16) for logit-space softmax MoE routers."""
         nb = 1 if logits.ndim == 1 else int(logits.shape[0])
-        nd = np.arange(nb, dtype=np.uint32) if depths is None else np.asarray(depths, dtype=np.uint32)
         bw = (
             np.ones(nb, dtype=np.float32)
             if path_probs is None
@@ -332,7 +295,8 @@ class TreeBatchUnionRouter:
             cold_pen=cold_pen,
             slot_table=slot_table,
             topk=topk,
-            node_depth=nd,
+            node_depth=depths,
+            parent_indices=parent_indices,
             depth_scale=self.depth_scale,
             branch_weight=bw,
             rank_scale=self._rank_scale_vec(topk),

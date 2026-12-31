@@ -10,7 +10,12 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from .joint_allocator import fit_empirical_kl_exponent, solve_model_joint_profiles
+from .prefetch_head import train_single_pair_dlr
 from ._generalize_store import (
+    _infer_m5_quant_spec,
+    mx,
+    nn,
     EVAL_CORPUS_TEXTS,
     OUT_DIR,
     REPO_ROOT,

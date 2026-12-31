@@ -1,10 +1,11 @@
-# Live GPU WikiText-2 PPL & 10-Point Convexity Sweep
+# DeepSeek-V4.1 on WikiText-2
 
-- Model: `/Volumes/Models/omlx-models/DeepSeek-V4.1-Flash-1214`
-- vm.swapusage: `total = 3072.00M  used = 2134.44M  free = 937.56M  (encrypted)`
+GPU teacher forcing with simulated residency. Cold miss rates are fractions of routed assignments under fixed masks. These runs measure no serving throughput.
 
-## Power-Law Convexity Fit
-- Points: 10 (df=8), gamma_hat=0.3556 [95% CI: 0.2929, 0.4964], a_hat=0.173188, R2_log=0.9355
+The resident-margin control demotes absent experts within 0.42 of the resident cutoff. It has no learned reuse-distance predictor.
+
+## Log–log regression
+Fit across 10 penalty values (df=8), gamma_hat=0.3556 [95% resampled range 0.2929, 0.4964], a_hat=0.173188, R2_log=0.9355
 
 ## Uniform Penalty Sweep
 | delta | s (sub_frac) | cold_miss | kl_mean | ppl | delta_ppl_% |
@@ -24,8 +25,8 @@
 | mode | ppl | delta_ppl_% | kl_mean | cold_miss |
 |---|---:|---:|---:|---:|
 | exact | 2.9953 | +0.00% | 0.00000 | 0.10712 |
-| uniform_d040 | 3.0498 | +1.82% | 0.07039 | 0.02632 |
-| cecar_matched | 3.0393 | +1.47% | 0.06684 | 0.00000 |
-| calibrated_luckyroute | 3.0329 | +1.26% | 0.05487 | 0.00000 |
-| zero_shot_online | 3.1917 | +6.56% | 0.11040 | 0.00000 |
-| elastic_k | 2.9859 | -0.31% | 0.04862 | 0.00000 |
+| Uniform penalty 0.40 | 3.0498 | +1.82% | 0.07039 | 0.02632 |
+| Resident margin 0.42 | 3.0393 | +1.47% | 0.06684 | 0.02594 |
+| Calibrated LuckyRoute | 3.0329 | +1.26% | 0.05487 | 0.03340 |
+| Online calibration | 3.1917 | +6.56% | 0.11040 | 0.03682 |
+| Variable expert count | 2.9859 | -0.31% | 0.04862 | 0.08226 |

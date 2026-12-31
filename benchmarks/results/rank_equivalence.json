@@ -1,0 +1,20 @@
+{
+  "arms": {
+    "forecast": {
+      "calls": 3017,
+      "misses": 54109,
+      "requests": 72,
+      "victims": 54097
+    },
+    "roster": {
+      "calls": 3017,
+      "misses": 56031,
+      "requests": 72,
+      "victims": 56019
+    }
+  },
+  "packed_source_sha256": "a979438b362d7bad05b224249485c818c8e4f8d5f5d078321bbea168831b6e29",
+  "pilot": false,
+  "plan_sha256": "bba5718a5fff9bf07ecae04d1312c7d3622a58010a88106824aaaedf3f72fc66",
+  "scope": "CPU replay of instrumented evictions. Checks every victim in order, including ties. No timings inferred from the audit."
+}

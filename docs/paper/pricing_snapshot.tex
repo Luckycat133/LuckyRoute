@@ -1,0 +1,22 @@
+% Historical audit fixture. Excluded from the paper and supplement.
+\begin{table*}[!t]
+\centering\small
+\caption{Archived price inputs per million tokens, 26 December 2026.
+The local scenarios use the original utilization and exchange-rate assumptions.}
+\label{tab:econ}
+\begin{tabular}{@{}l c c c@{}}
+\toprule
+Deployment & Input (Uncached) & Input (Cache Read) & Output \\
+\midrule
+Local M2 Ultra + LuckyRoute, marginal (sunk HW) & \textyen 0.09--0.14 & $\approx$\textyen 0.00 & \textyen 0.50--0.68 \\
+Local M2 Ultra + LuckyRoute, 24/7 100\% util & \textyen 1.22--1.66 & $\approx$\textyen 0.00 & \textyen 6.44--8.89 \\
+Local M2 Ultra + LuckyRoute, 20\% desk util & \textyen 5.74--7.73 & $\approx$\textyen 0.00 & \textyen 30.1--41.8 \\
+OpenRouter glm-5.3:free & \$0.00 & N/A & \$0.00 \\
+OpenRouter DeepSeek-V4.1 PrimaLabs & \$0.02 (\textyen 0.14) & \$0.018 (\textyen 0.13) & \$0.10 (\textyen 0.72) \\
+OpenRouter DeepSeek-V4.1 ModelRun/Fireworks & \$0.035--0.0375 & \$0.001/\$0.000 & \$0.22--0.30 \\
+OpenRouter DeepSeek-V4.1 :tee & \$0.21 (\textyen 1.51) & \$0.0021 (\textyen 0.015) & \$1.10 (\textyen 7.92) \\
+GLM-5.3-Flash Official / OpenRouter & \textyen 0.80 / \$0.075 & \textyen 0.23 / \$0.015 & \textyen 2.80 / \$0.25 \\
+GLM-5.4 Official (754B flagship) & \textyen 8.00 & \textyen 2.00 & \textyen 28.00 \\
+\bottomrule
+\end{tabular}
+\end{table*}

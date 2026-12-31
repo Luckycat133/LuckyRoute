@@ -1,0 +1,431 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amsthm,newtxtext,newtxmath}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{booktabs,microtype}
+\usepackage[hidelinks,pdfauthor={},pdfcreator={LaTeX}]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newcommand{\opt}{\operatorname{OPT}}
+\newcommand{\pos}[1]{[#1]_+}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\harm}{\mathcal H}
+\title{Restoring an Expert Cache after Speculative Verification\\
+\large When the committed roster must be back in memory}
+\author{LuckyRoute technical note}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+A verifier needs weights for every draft it evaluates. After a rejection,
+the server may also need to restore weights for the shorter history it
+keeps. Which weights should it evict before it knows that history?
+We study an equal-slot cache with $s$ slots outside a compulsory roster.
+One compute placement minimizes restoration reads for every possible
+positive acceptance length. After subtracting these unavoidable reads,
+a deterministic policy pays at most $s+1$ times the offline cost.
+This factor is tight. Random marking reduces the asymptotic factor to
+$\Theta(\log(s+1))$ for $s\ge1$ on fixed inputs. We compute the marking
+policy's expected cost without sampling. On four recorded verifier
+trajectories, the deterministic rule costs less in 11 of 16 settings and ties in four. These results
+concern simulated admissions with a fixed sequence of expert lists.
+\end{abstract}
+
+\section{Two obligations per call}
+
+Consider one layer. A full cache holds $C$ equal-size experts.
+At each call boundary it must contain a logical roster $H$ of
+$h=C-s$ experts. The remaining $s$ slots can hold other experts.
+We call these slots \emph{spare} even when occupied. Both the online
+policy and the offline comparator start from the same full cache.
+
+The verifier processes $b$ tentative rows together. Row $j$ requests
+a list with set $D_j$ of size at most $h$. Every member of
+$D=\bigcup_j D_j$ must be resident at the same instant, with
+$|D|\le C$. All lists are visible before admission. Only after
+verification does the server learn the retained length $m$, with
+$1\le m\le b$. For each possible length $j$, the successor roster $H_j$ is known
+in advance. The realized successor is $H'=H_m$. All have size $h$ and satisfy
+\[
+ H_0=H,\qquad D_j\subseteq H_j\subseteq H_{j-1}\cup D_j.
+\]
+In particular, an expert absent from the entire call cannot enter the
+roster. Our implementation moves each ordered list to the front of a
+recency stack. The first $h$ entries after row $j$ form $H_j$.
+
+An admission costs one, including prefetch and restoration. Eviction
+is free. There is no external staging, intervening traffic or bypass
+of the compute requirement. Unlike a bundle miss that costs one
+regardless of how many files are absent~\cite{bundle}, we charge for
+each missing expert. All comparisons hold the lists and accepted
+lengths fixed. A replacement rule that changes future routing
+decisions induces a different problem.
+
+\section{Where to make space before acceptance}
+
+Let $P$ be the online policy's ordered list of $s$ spare experts,
+disjoint from $H$. In set expressions we use $P$ also for its members.
+The following rule has two priorities. First, keep the roster entries
+that remain compulsory for the most possible outcomes. Second, avoid
+evicting recent spare entries.
+
+\begin{enumerate}
+\item Admit $D$. Fill remaining slots from $H\setminus D$, in
+decreasing order of the number of tentative rosters containing each
+ID. Then take as many of $P\setminus D$ as fit, in order.
+\item After observing $m$, restore all missing members of $H'$.
+Keep as many members of $D\setminus H'$ as possible. In the new
+spare order put the retained members of $(H\cup D)\setminus H'$
+first, followed by the surviving old spares in their original order.
+\end{enumerate}
+
+\begin{lemma}
+For every $m$, this placement makes exactly
+\[
+    t=\pos{|D\cup H'|-C}=\pos{|D\setminus H'|-s}
+\]
+restoration reads. No placement, even one told $m$ in advance, can
+make fewer.
+\end{lemma}
+\begin{proof}
+The compute cache can contain at most $C-|D|$ of $H'\setminus D$.
+The sets $H_j\setminus D$ shrink by inclusion. Hence they are
+initial segments of the priority order on $H\setminus D$, breaking
+equal priorities consistently. The rule keeps exactly
+$\min(C-|D|,|H'\setminus D|)$ members of the required segment,
+simultaneously for every possible $m$. The remaining members must be
+read after computation.
+\end{proof}
+
+\paragraph{One stack suffices for recency.}
+Store a permutation beginning with the logical roster, then the spare
+order, then absent IDs. Move all tentative rows to the front in turn.
+The first $C$ entries give the compute cache. Indeed, the non-demanded
+members of each tentative roster form a prefix of the old roster
+after deleting $D$. Once the retained length is known, move $H_m$
+to the front of the compute order in committed order, keeping every
+other ID in relative order. The new first $C$ entries are the final
+cache. Updating spare order never changes a future logical successor
+because only a newly requested ID can enter the logical prefix.
+
+\paragraph{Example.}
+Take $C=5$, $s=1$ and initial order $a,b,c,d,e$.
+The two rows request $(a,f)$ and $(g,h)$.
+The compute order begins $g,h,a,f,b$. If only the first row
+survives, $H'=(a,f,b,c)$, and $c$ must be read back. The final
+order begins $a,f,b,c,g$. If both survive, the first four compute
+entries form the roster and no repair is needed.
+
+\section{How much can online eviction cost?}
+
+Write $T=\sum t$ for the unavoidable restorations and $\opt$ for
+the minimum total admissions over a sequence of calls. The offline
+policy knows all future demands and acceptance lengths. It must
+satisfy both obligations on every call.
+
+\begin{theorem}
+The ordered policy incurs at most
+$T+(s+1)(\opt-T)$ reads. No deterministic policy has a smaller
+worst-case factor on the residual cost $\opt-T$.
+\end{theorem}
+
+\begin{proof}
+Compare one call with an arbitrary offline policy. Write $Q$ for its
+spare set on entry and $Q'$ on exit. Define
+\[
+ L=D\setminus H,\qquad Y=(H\cup D)\setminus H',\qquad
+ r=|L|=|Y|,\qquad a=|L\setminus P|,\quad o=|L\setminus Q|.
+\]
+The online rule pays $a+t$. The other policy pays at least $o+t+p$,
+where $p=|Q'\setminus(H\cup D\cup Q)|$. These are disjoint charges.
+It must admit the $o$ missing demands for computation, then restore
+at least $t$ members of $H'$ outside that compute placement. None of
+the $p$ additional IDs was in the entry cache, demanded, or required
+by $H'$.
+
+If $r\le s$, the new spare list $P'$ contains all $r$ members of $Y$
+first, then the first $s-r$ members of $P\setminus L$. If $r>s$,
+$P'$ consists entirely of members of $Y$. In either case use the
+potential
+\[
+ \Phi(P,Q)=\sum_{j=1}^s(s-j+1)\,\mathbf{1}\{P_j\notin Q\}.
+\]
+Only the online order matters. The set $(Q\setminus L)\cup Y$ has
+size $s+o$. Exactly $s-p$ members occur in $Q'$. Consequently the
+new potential contributed by IDs from this set is at most $s(o+p)$.
+
+All other contributors must have been unmatched old spares and have
+survived outside $Y$. Each such survivor moves back at least $a$
+places. The rule prepends $r$ IDs and removes at most $|P\cap L|$
+earlier entries. If any such contributor remains, its lost weight
+alone is at least $a$. If none remains, we can subtract the entire
+old potential, at least $|P\setminus Q|\ge a-o$. In both cases
+\[
+ a+\Phi(P',Q')-\Phi(P,Q)
+ \le s(o+p)+o\le(s+1)(o+p).
+\]
+The initial potential is zero. Summing and adding $T$ gives the
+upper bound.
+
+For tightness, take a universe of $C+1$ IDs and one requested ID
+per call. Maintain a committed recency roster. Ask for the ID
+missing from the deterministic policy. The policy pays at least one
+per call, and $T=0$. The sequence can be constructed in advance.
+On a miss the offline policy chooses the victim whose next use is
+latest among the $s+1$ IDs outside $H'$. It can evict that ID
+before admitting the request, since the requested ID belongs to
+$H'$. Its next miss is at least $s+1$ calls away. Taking a long
+sequence gives the claimed lower bound. For lists of fixed size
+$k\le h$, include the same $k-1$ permanent residents on every call.
+\end{proof}
+
+
+\section{Random marking with a changing roster}
+
+For $s\ge1$, let $\harm_s=\sum_{j=1}^s1/j$. We improve the
+asymptotic factor by applying randomized marking~\cite{marking}
+to the spare slots. The difficulty is that demanded IDs can become
+mandatory, while old mandatory IDs can become spare.
+
+\paragraph{Policy.}
+Start with all spare IDs marked. For $r\le s$, retain $H\cup D$ and
+$s-r$ old spares outside $D$, preferring marked spares and breaking
+ties uniformly. On commit, mark all members of $Y$. Keep old marks
+outside $D$ if all of them fit. Otherwise clear the old marks.
+When $r=s$, no old spare survives outside $D$.
+For $r>s$ use the ordered policy for this call, with ties fixed
+independently of the old spare order, and mark all new spares.
+These choices attain the same $t$ as before for every $m$.
+
+\begin{theorem}
+On a sequence fixed independently of the random draws, expected
+reads are at most
+\[
+  T+(1+3\harm_s)(\opt-T).
+\]
+Every randomized policy has worst-case expected factor at least
+$\harm_{s+1}$ on the residual cost, even with one row per call.
+\end{theorem}
+
+\begin{proof}
+Assign a distinct label to each ID outside $H$. The labels on $L$
+form a batch $B$. On commit, transfer those $r$ labels bijectively
+to $Y$, preserving all other labels. For $r\le s$ choose a fixed
+bijection, for example by increasing ID. If $r>s$, give a fixed
+subset of $s$ labels in $B$ to the $s$ actual survivors in $Y$,
+and distribute the remaining labels to the other members of $Y$.
+This is independent of earlier random evictions. When $r>s$, no
+old spare outside $D$ survives and the survivors are determined by
+the common roster, demands and retained length. The label sequence
+is therefore fixed. Labels let us analyze a virtual cache of size
+$s$ without requiring advance knowledge of $H'$ to place $D$.
+
+\paragraph{An equivalent marking process.}
+For $r\le s$, submit $B$ to the virtual cache. For $r>s$, submit
+only the specified $s$ labels. Call the submitted batch $J$. The
+virtual cache starts with the same marked spare labels as the real
+cache. Each new phase clears all marks. Each access marks its label,
+evicting a uniformly random unmarked label on a miss.
+
+Expand $J$ into individual accesses in a fixed order. If the union
+of the current marks and $J$ fits, process each label once. Otherwise
+use enough new labels from $J$ to fill the current phase. Start the
+next phase with a label of $J$ absent from the completed phase,
+then access every other member of $J$. Thus a call touches at most
+two adjacent phases and every submitted label ends marked.
+
+If the batch fits the phase, all old marks outside $J$ survive.
+The other survivors are a uniform subset of the unmarked old
+cache outside $J$ by symmetry. If a new phase starts, the completed
+phase's labels outside $J$ are exactly the old marks outside $J$.
+A uniform subset of these survives, now unmarked. This proves the
+transition law of the physical policy. A batch of size $s$ leaves
+no choice of survivors. Each submitted label missing on entry costs
+at least one virtual miss. The physical demand cost is therefore at
+most the virtual misses plus $\pos{r-s}\le o$ on that call.
+
+\paragraph{Charging phases.}
+Regard the initial marked cache as an artificial full phase with
+zero cost. In each later phase call a distinct label clean if it was
+absent from the previous phase. Write $c$ for the number of clean
+labels. Each costs one miss. At the $j$-th distinct returning label,
+at most $c$ of the $s-j+1$ as yet unrequested previous labels are
+missing, uniformly by marking. Summing over at most $s-c$ returning
+labels bounds expected misses by
+$c(1+\harm_s-\harm_c)\le c\harm_s$ for $c\ge1$.
+
+Take the window of whole calls intersecting two consecutive phases.
+Their virtual accesses touch $s+c$ distinct labels. The offline cache
+enters with only $s$ spare labels. Each of the other labels must first
+enter by an extra read or arrive on a demand when absent, since
+the next spare labels are contained in the old spare labels, the
+batch $B$, and at most $p$ extra labels. Thus the sum of $o+p$
+in that window is at least $c$. The initial artificial phase uses
+the common initial spares. Each call belongs to at most three such
+windows, even if its batch straddles a phase boundary. Summation
+and the skipped-label charge give the stated upper bound.
+
+\paragraph{Lower bound for fixed inputs.}
+Use the universe of $C+1$ and the committed recency rule from the
+deterministic example. At each call request the ID with a uniform
+independent label among the $s+1$ labels outside the current roster.
+The requested ID enters the roster and its label transfers to the
+single displaced ID. Hence the entire sequence can be drawn in
+advance, independently of the cache policy. Any online policy misses
+with probability at least $1/(s+1)$ on each call.
+
+On a miss the offline policy evicts the ID whose label occurs last
+among the next first appearances of all $s+1$ labels. This is
+feasible because the label just requested now denotes the displaced
+ID. Until that label next appears, its ID is outside the roster.
+The next miss occurs when every label has been drawn at least once
+since the previous miss. These independent waiting times have
+coupon-collector mean $(s+1)\harm_{s+1}$. By the renewal law, the
+ratio of expected costs on long sequences is at least $\harm_{s+1}$
+in the limit. A finite prefix of the offline schedule is feasible
+even if planned using a longer continuation. Averaging over inputs
+gives a fixed input attaining any smaller ratio in expectation.
+\end{proof}
+
+\subsection{Exact expectations without repeated sampling}
+
+Let $M$ denote marked spare IDs. The unmarked spare set is a
+uniform subset of size $u=s-|M|$ of a known pool $G$ disjoint
+from $M$ and $H$. Initially $G$ is empty. The expected number
+of demand reads on this call is
+\[
+  |L\setminus M|- |L\cap G|\,u/\max(1,|G|).
+\]
+To update the law, let $F=M\setminus L$. For $r\ge s$ the next
+spare set is deterministic and fully marked, with empty pool.
+Otherwise the next marks and pool are
+\[
+ (M',G') =
+ \begin{cases}
+ (Y\cup F,\ G\setminus L), & |F|+r\le s,\\
+ (Y,\ F), & |F|+r>s .
+ \end{cases}
+\]
+In the first case we sample the remaining slots from the old
+unmarked spares outside $L$. There are always enough, and symmetry
+makes the result uniform over subsets of $G\setminus L$ of the
+required size. In the second case a uniform subset of $F$ fills
+these slots. This proves the invariant by induction. The computation
+uses integer counts and rational addition. Repairs are deterministic.
+Conditioning future requests on earlier cache hits could invalidate
+the law.
+
+
+\section{What do the guarantees buy on a verifier trace?}
+
+We replay four measured DeepSeek-V4.1 trajectories with eight prompts
+each. All cache costs in Table~\ref{tab:results} are CPU simulations.
+Each layer starts from a frequency ranking on disjoint arithmetic
+training prompts. The 40 layer capacities sum to 7,040 and range
+from 112 to 256. Each call can contain up to eight inputs under the
+usual schedule and two under the short schedule. The measured router
+resets eligibility at a call boundary (Reset) or after each group of
+eight committed inputs (Carry). For each trajectory we keep every
+selected list and accepted length fixed, including work that the
+verifier discarded. No prefill or cross-prompt traffic enters the
+simulation. Each row requests six experts per layer.
+
+The offline cost can be computed exactly. Alternate the required
+sets $D$ and $H'$ for every call, then evict in decreasing order
+of next use among entries outside the current required set. This
+is the simultaneous-demand version of farthest-future replacement
+\cite{belady}. To see why, exchange a proposed eviction of a
+nearer-use ID for an eviction of a farther-use ID. Until the first
+of their next uses one can exchange their identities in the cache.
+If both are needed then the costs tie. Otherwise the saved admission
+of the nearer ID pays for bringing back the other if necessary.
+This exchange can be repeated at each required set. In particular,
+this offline comparator enforces the compulsory roster after the final
+call.
+
+\begin{table}[!hb]
+\centering
+\caption{Simulated expert reads with the same physical capacity.
+All totals include repairs. ID order breaks ties by
+smaller expert ID in the minimum-repair rule. Ordered uses the recency
+stack. Marking gives exact expectations rounded to two decimals.}
+\label{tab:results}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Rule & Drafts & $s$ & Repairs & ID order & Ordered & Marking & Offline\\
+\midrule
+Reset & Usual & 1 & 501 & 13,368 & 13,361 & 13,361.00 & 12,515\\
+Reset & Usual & 4 & 12 & 12,665 & 12,557 & 12,590.50 & 10,319\\
+Reset & Usual & 6 & 0 & 12,638 & 12,489 & 12,514.10 & 9,786\\
+Reset & Usual & 42 & 0 & 13,056 & 12,283 & 12,347.98 & 8,472\\
+\addlinespace[3pt]
+Reset & Short & 1 & 147 & 12,521 & 12,543 & 12,543.00 & 11,635\\
+Reset & Short & 4 & 0 & 12,360 & 12,288 & 12,291.75 & 10,020\\
+Reset & Short & 6 & 0 & 12,328 & 12,252 & 12,238.42 & 9,574\\
+Reset & Short & 42 & 0 & 12,945 & 12,129 & 12,227.62 & 8,343\\
+\addlinespace[3pt]
+Carry & Usual & 1 & 561 & 13,133 & 13,122 & 13,122.00 & 12,354\\
+Carry & Usual & 4 & 33 & 12,347 & 12,193 & 12,226.50 & 10,066\\
+Carry & Usual & 6 & 13 & 12,267 & 12,105 & 12,149.67 & 9,526\\
+Carry & Usual & 42 & 0 & 12,744 & 11,853 & 11,920.15 & 8,250\\
+\addlinespace[3pt]
+Carry & Short & 1 & 155 & 12,076 & 12,094 & 12,094.00 & 11,210\\
+Carry & Short & 4 & 0 & 11,902 & 11,750 & 11,766.42 & 9,559\\
+Carry & Short & 6 & 0 & 11,835 & 11,691 & 11,718.63 & 9,104\\
+Carry & Short & 42 & 0 & 12,332 & 11,578 & 11,606.31 & 8,069\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{The price of restoring the roster.}
+With no spare slots both policies are forced back to the same state
+after every call. On the usual Carry trajectory this costs 15,684
+reads, of which 2,398 are repairs. Six spare slots per layer cut
+repairs to 13. The ordered policy then uses 12,105 reads. At
+42 spare slots, even seven discarded inputs with six distinct
+choices apiece cannot force a repair. The offline cost is 8,250,
+only 47 above the optimum when the post-call roster can be ignored.
+All 42 slots per layer remain part of the cache.
+
+\paragraph{Which rule should we test in a server?}
+Marking improves on the ordered rule in one of 16 comparisons, ties
+in four and costs more in eleven. At one spare slot the two are
+identical. The ordered rule is the first candidate for a live test.
+This choice depends on the traces. If the retained lists were
+recomputed with a smaller logical roster, both the verifier's
+decisions and the price of future calls could change. These results
+do not measure device time, memory traffic in bytes or model quality.
+
+\paragraph{Checks and scope.}
+Small-state tests enumerate every legal intermediate and final
+cache of a comparator, including extra reads. Separate tests propagate
+the distribution over spare sets and compare its exact expectation
+at every step to the marginal formula. The analysis uses a common
+capacity and initial placement per comparison, as in competitive
+paging~\cite{paging}. It applies independently to each layer. A
+shared budget that can move weight slots between layers during
+a call would need a different comparator.
+
+AI assistants contributed to the analysis, implementation, tests
+and drafting of this note.
+
+\begin{thebibliography}{9}
+\bibitem{belady}
+L\'aszl\'o A. B\'el\'ady.
+\href{https://doi.org/10.1147/sj.52.0078}{A study of replacement algorithms for a virtual-storage computer}.
+\emph{IBM Systems Journal}, 1966.
+\bibitem{marking}
+Amos Fiat, Richard M. Karp, Michael Luby, Lyle A. McGeoch,
+Daniel D. Sleator and Neal E. Young.
+\href{https://doi.org/10.1016/0196-6774(91)90041-V}{Competitive paging algorithms}.
+\emph{Journal of Algorithms}, 1991.
+\bibitem{bundle}
+Tiancheng Qin and S. Rasoul Etesami.
+\href{https://arxiv.org/abs/2011.03212}{Optimal online algorithms for file-bundle caching and
+generalization to distributed caching}. arXiv:2011.03212.
+\bibitem{paging}
+Daniel D. Sleator and Robert E. Tarjan.
+\href{https://doi.org/10.1145/2786.2793}{Amortized efficiency of list update and paging rules}.
+\emph{Communications of the ACM}, 1985.
+\end{thebibliography}
+\end{document}

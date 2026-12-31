@@ -1,0 +1,67 @@
+{
+  "evidence": "CPU objective on an empirical cost grid. No execution or output quality estimates.",
+  "grid_sha256": "20e1852e7ee1939257cb9c09f46797edea957a9fd0d2c791f965afd0363488f6",
+  "lambda": 0.75,
+  "budgets": [
+    {
+      "budget": 5120,
+      "exact_objective": 1.943954971759965,
+      "priced_size": 5120,
+      "changed_layers": 0,
+      "repaired_obj_fixed_delta": 1.943954971759965,
+      "repaired_obj_reopt_delta": 1.943954971759965,
+      "objective_gap": 0.0,
+      "relative_gap": 0.0
+    },
+    {
+      "budget": 6400,
+      "exact_objective": 1.0114155721195655,
+      "priced_size": 6400,
+      "changed_layers": 0,
+      "repaired_obj_fixed_delta": 1.0114155721195655,
+      "repaired_obj_reopt_delta": 1.0114155721195655,
+      "objective_gap": 0.0,
+      "relative_gap": 0.0
+    },
+    {
+      "budget": 7040,
+      "exact_objective": 0.683928733503142,
+      "priced_size": 7056,
+      "changed_layers": 1,
+      "repaired_obj_fixed_delta": 0.6843474120395158,
+      "repaired_obj_reopt_delta": 0.6843474120395158,
+      "objective_gap": 0.0004186785363737844,
+      "relative_gap": 0.000612166905503848
+    },
+    {
+      "budget": 7680,
+      "exact_objective": 0.442306741658309,
+      "priced_size": 7688,
+      "changed_layers": 1,
+      "repaired_obj_fixed_delta": 0.4431262907813347,
+      "repaired_obj_reopt_delta": 0.4431262907813347,
+      "objective_gap": 0.0008195491230256757,
+      "relative_gap": 0.0018528976518716374
+    },
+    {
+      "budget": 8960,
+      "exact_objective": 0.15697422084794568,
+      "priced_size": 8960,
+      "changed_layers": 0,
+      "repaired_obj_fixed_delta": 0.15697422084794568,
+      "repaired_obj_reopt_delta": 0.15697422084794568,
+      "objective_gap": 0.0,
+      "relative_gap": 0.0
+    },
+    {
+      "budget": 10240,
+      "exact_objective": 0.042771635650935724,
+      "priced_size": 10232,
+      "changed_layers": 1,
+      "repaired_obj_fixed_delta": 0.04306121514376464,
+      "repaired_obj_reopt_delta": 0.04306121514376464,
+      "objective_gap": 0.0002895794928289147,
+      "relative_gap": 0.0067703628449518865
+    }
+  ]
+}

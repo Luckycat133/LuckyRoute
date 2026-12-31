@@ -20,7 +20,11 @@ from ._generalize_eval_core import (
 )
 from ._generalize_glm import _Glm5NextTensorStore, _run_glm5_next_streaming_study
 from ._generalize_mistral import _run_mistral5_streaming_study
+import argparse
+
+from .hot_router import compute_dynamic_redundancy
 from ._generalize_store import (
+    mx,
     EVAL_CORPUS_TEXTS,
     OUT_DIR,
     REPO_ROOT,

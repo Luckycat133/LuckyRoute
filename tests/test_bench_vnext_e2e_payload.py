@@ -125,3 +125,35 @@ def test_parse_macos_swap_usage():
     assert parsed["free_mb"] == 966.62
     assert parsed["raw"] == raw.strip()
 
+
+
+def test_scored_response_uses_visible_content_only():
+    stream = io.BytesIO(
+        b'data: {"choices":[{"delta":{"reasoning_content":"ignore 10"}}]}\n'
+        b'data: {"choices":[{"delta":{"content":"#### 5"},"finish_reason":"stop"}]}\n'
+        b'data: {"choices":[],"usage":{"prompt_tokens":2,"completion_tokens":3}}\n'
+        b'data: [DONE]\n')
+    with patch("urllib.request.urlopen", return_value=stream):
+        result = bench_vnext_e2e.stream_chat_completion(
+            18010, "m", "test", 30, grade_response=lambda s, end: dict(text=s, finish=end))
+    assert result["score"] == {"text": "#### 5", "finish": "stop"}
+    assert "text_preview" not in result
+
+
+def test_scored_response_requires_usage():
+    stream = io.BytesIO(b'data: {"choices":[{"delta":{"content":"5"},"finish_reason":"stop"}]}\n')
+    with patch("urllib.request.urlopen", return_value=stream), pytest.raises(ValueError):
+        bench_vnext_e2e.stream_chat_completion(
+            18010, "m", "q", 30, grade_response=lambda s, end: {})
+
+
+def test_temporary_memory_tier_keeps_guard_on(tmp_path):
+    import json
+    with pytest.raises(ValueError):
+        bench_vnext_e2e._configure_isolated_guard(tmp_path, "off")
+    bench_vnext_e2e._configure_isolated_guard(tmp_path, "aggressive")
+    assert json.loads((tmp_path / "settings.json").read_text()) == {
+        "memory": {"prefill_memory_guard": True, "memory_guard_tier": "aggressive"}
+    }
+    with pytest.raises(FileExistsError):
+        bench_vnext_e2e._configure_isolated_guard(tmp_path, "balanced")

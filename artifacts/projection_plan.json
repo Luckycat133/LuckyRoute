@@ -1,0 +1,55 @@
+{
+  "start": 148736,
+  "stride": 8192,
+  "spans": 16,
+  "length": 512,
+  "modes": [
+    "exact",
+    "parallel_gate",
+    "parallel_uniform",
+    "parallel_proportional",
+    "parallel_substitutes",
+    "cache_recover_gate",
+    "cache_recover_uniform",
+    "cache_recover_proportional",
+    "cache_recover_substitutes",
+    "uniform_recover_gate",
+    "uniform_recover_uniform",
+    "tight_gate",
+    "tight_uniform",
+    "bounded_gate",
+    "bounded_uniform",
+    "free_gate",
+    "free_uniform"
+  ],
+  "primary_pair": [
+    "bounded_uniform",
+    "bounded_gate"
+  ],
+  "primary_metric": "relative perplexity",
+  "target": 20743,
+  "fixed": {
+    "parallel": 0.2350778579711914,
+    "uniform_recover": 0.185
+  },
+  "settings": {
+    "tight": {
+      "cap": 0.2350778579711914,
+      "fee": 1.5320029258728027,
+      "forced": 20750,
+      "predicted": 20750
+    },
+    "bounded": {
+      "cap": 0.3,
+      "fee": 0.02482188493013382,
+      "forced": 17395,
+      "predicted": 20743
+    },
+    "free": {
+      "cap": 1.0,
+      "fee": 0.024184700101614,
+      "forced": 0,
+      "predicted": 20743
+    }
+  }
+}

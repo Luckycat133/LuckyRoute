@@ -1,0 +1,2170 @@
+{
+  "evidence": "CPU replay on fixed verifier shortlists. No new generations or timings.",
+  "group": 8,
+  "rolling": 7,
+  "horizons": [
+    32,
+    34,
+    29,
+    28,
+    28,
+    30,
+    25,
+    29,
+    22,
+    25,
+    25,
+    22,
+    20,
+    25,
+    17,
+    29,
+    24,
+    22,
+    17,
+    28,
+    17,
+    20,
+    20,
+    24,
+    17,
+    13,
+    18,
+    20,
+    16,
+    16,
+    17,
+    20,
+    17,
+    13,
+    14,
+    18,
+    13,
+    12,
+    16,
+    10
+  ],
+  "carry_schedule_matches": {
+    "group": 8,
+    "rolling": 8,
+    "capacity": 8
+  },
+  "traces": {
+    "call": {
+      "summary": {
+        "calls": 631,
+        "verified": 2048,
+        "kept": 1728,
+        "group": {
+          "retained_substitutes": 75840,
+          "all_substitutes": 90027,
+          "changed_vs_group": 0,
+          "cold_per_call": 51020,
+          "extra": 5289,
+          "peak_pins": 18,
+          "peak_needed": 47,
+          "lru": 12613,
+          "lfu": 12594,
+          "offline": 8404,
+          "lru_reference": 12732,
+          "lru_coupled": 12529,
+          "lfu_reference": 12718,
+          "lfu_coupled": 12512
+        },
+        "rolling": {
+          "retained_substitutes": 61933,
+          "all_substitutes": 73503,
+          "changed_vs_group": 14187,
+          "cold_per_call": 58671,
+          "extra": 12940,
+          "peak_pins": 18,
+          "peak_needed": 50,
+          "lru": 12474,
+          "lfu": 12462,
+          "offline": 8402,
+          "lru_reference": 12732,
+          "lru_coupled": 12323,
+          "lfu_reference": 12718,
+          "lfu_coupled": 12313
+        },
+        "capacity": {
+          "retained_substitutes": 52423,
+          "all_substitutes": 62093,
+          "changed_vs_group": 22507,
+          "cold_per_call": 66954,
+          "extra": 21223,
+          "peak_pins": 33,
+          "peak_needed": 59,
+          "lru": 12344,
+          "lfu": 12327,
+          "offline": 8401,
+          "lru_reference": 12732,
+          "lru_coupled": 12168,
+          "lfu_reference": 12718,
+          "lfu_coupled": 12158
+        }
+      },
+      "prompts": {
+        "coding_algorithm": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 13702,
+              "all_substitutes": 15180,
+              "changed_vs_group": 0,
+              "cold_per_call": 8088,
+              "extra": 627,
+              "peak_pins": 14,
+              "peak_needed": 44,
+              "lru": 2360,
+              "lfu": 2347,
+              "offline": 1513,
+              "lru_reference": 2395,
+              "lru_coupled": 2338,
+              "lfu_reference": 2393,
+              "lfu_coupled": 2333
+            },
+            "retained_sha256": "7f2f7119e102547c7a83c1da39336baf6432786b45407e31fe03ffa30f474b2b"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 10595,
+              "all_substitutes": 11731,
+              "changed_vs_group": 2734,
+              "cold_per_call": 9242,
+              "extra": 1781,
+              "peak_pins": 17,
+              "peak_needed": 50,
+              "lru": 2313,
+              "lfu": 2310,
+              "offline": 1512,
+              "lru_reference": 2395,
+              "lru_coupled": 2280,
+              "lfu_reference": 2393,
+              "lfu_coupled": 2277
+            },
+            "retained_sha256": "6e1436e485b04ca09e48d75d268adf025f2414f86b039d2d0636994f218c15c7"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 8865,
+              "all_substitutes": 9819,
+              "changed_vs_group": 3939,
+              "cold_per_call": 10464,
+              "extra": 3003,
+              "peak_pins": 25,
+              "peak_needed": 59,
+              "lru": 2276,
+              "lfu": 2271,
+              "offline": 1512,
+              "lru_reference": 2395,
+              "lru_coupled": 2238,
+              "lfu_reference": 2393,
+              "lfu_coupled": 2234
+            },
+            "retained_sha256": "06002e377ac406c2126411873e8a18372fb758ca8796e0e2469bd0c0b651a586"
+          }
+        },
+        "code_edit_burst": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 8481,
+              "all_substitutes": 10632,
+              "changed_vs_group": 0,
+              "cold_per_call": 4617,
+              "extra": 498,
+              "peak_pins": 12,
+              "peak_needed": 44,
+              "lru": 1521,
+              "lfu": 1508,
+              "offline": 985,
+              "lru_reference": 1529,
+              "lru_coupled": 1525,
+              "lfu_reference": 1512,
+              "lfu_coupled": 1507
+            },
+            "retained_sha256": "a21e1893b5584edfc390ccd13f73716343ba568fc2cd6f23de419d9168deb89b"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 7435,
+              "all_substitutes": 9272,
+              "changed_vs_group": 1238,
+              "cold_per_call": 5306,
+              "extra": 1187,
+              "peak_pins": 16,
+              "peak_needed": 50,
+              "lru": 1511,
+              "lfu": 1494,
+              "offline": 985,
+              "lru_reference": 1529,
+              "lru_coupled": 1508,
+              "lfu_reference": 1512,
+              "lfu_coupled": 1492
+            },
+            "retained_sha256": "eea3065845224a9a708556130a05fe5ba74e7da285e1fc7b8d823bbe9b09c94f"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 6230,
+              "all_substitutes": 7722,
+              "changed_vs_group": 2424,
+              "cold_per_call": 6341,
+              "extra": 2222,
+              "peak_pins": 24,
+              "peak_needed": 54,
+              "lru": 1500,
+              "lfu": 1481,
+              "offline": 984,
+              "lru_reference": 1529,
+              "lru_coupled": 1496,
+              "lfu_reference": 1512,
+              "lfu_coupled": 1484
+            },
+            "retained_sha256": "4766c6c6829b10e83ec7cff98f3f53af288b710645b8cb4a722f1918d3a9a3a4"
+          }
+        },
+        "reasoning_systems": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 9820,
+              "all_substitutes": 11584,
+              "changed_vs_group": 0,
+              "cold_per_call": 6689,
+              "extra": 931,
+              "peak_pins": 10,
+              "peak_needed": 43,
+              "lru": 1465,
+              "lfu": 1467,
+              "offline": 1016,
+              "lru_reference": 1482,
+              "lru_coupled": 1460,
+              "lfu_reference": 1482,
+              "lfu_coupled": 1462
+            },
+            "retained_sha256": "12980c2abe3e01c932761464175768fd47d7c72e8c2fbe1e08c0390d2fe504db"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 7666,
+              "all_substitutes": 9065,
+              "changed_vs_group": 2174,
+              "cold_per_call": 7966,
+              "extra": 2208,
+              "peak_pins": 12,
+              "peak_needed": 44,
+              "lru": 1459,
+              "lfu": 1461,
+              "offline": 1016,
+              "lru_reference": 1482,
+              "lru_coupled": 1440,
+              "lfu_reference": 1482,
+              "lfu_coupled": 1444
+            },
+            "retained_sha256": "8499a3fabe350fb1c5b68e47ca7912c822bb6ac40d06777a378f3d32bff927a3"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 6526,
+              "all_substitutes": 7696,
+              "changed_vs_group": 3129,
+              "cold_per_call": 9001,
+              "extra": 3243,
+              "peak_pins": 18,
+              "peak_needed": 50,
+              "lru": 1451,
+              "lfu": 1452,
+              "offline": 1016,
+              "lru_reference": 1482,
+              "lru_coupled": 1428,
+              "lfu_reference": 1482,
+              "lfu_coupled": 1432
+            },
+            "retained_sha256": "35b964ead3ea661a6d129099fcc5811bdb41c49c25c59db4f7960f82f9d1b320"
+          }
+        },
+        "search": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 9674,
+              "all_substitutes": 11422,
+              "changed_vs_group": 0,
+              "cold_per_call": 6455,
+              "extra": 647,
+              "peak_pins": 13,
+              "peak_needed": 41,
+              "lru": 1827,
+              "lfu": 1830,
+              "offline": 1192,
+              "lru_reference": 1830,
+              "lru_coupled": 1805,
+              "lfu_reference": 1832,
+              "lfu_coupled": 1806
+            },
+            "retained_sha256": "cb1ff295ddb1f50de1d6663b76a9f538f1ec6a68ba4f8ff7ca997d72724684a5"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 7994,
+              "all_substitutes": 9427,
+              "changed_vs_group": 1734,
+              "cold_per_call": 7257,
+              "extra": 1449,
+              "peak_pins": 14,
+              "peak_needed": 42,
+              "lru": 1809,
+              "lfu": 1814,
+              "offline": 1191,
+              "lru_reference": 1830,
+              "lru_coupled": 1780,
+              "lfu_reference": 1832,
+              "lfu_coupled": 1782
+            },
+            "retained_sha256": "a4901d9a6464724cea1287120a4d5229ffc07f096d9bf0ae6d1d3c1959f4b15f"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 6859,
+              "all_substitutes": 8077,
+              "changed_vs_group": 2757,
+              "cold_per_call": 8183,
+              "extra": 2375,
+              "peak_pins": 22,
+              "peak_needed": 52,
+              "lru": 1787,
+              "lfu": 1793,
+              "offline": 1191,
+              "lru_reference": 1830,
+              "lru_coupled": 1757,
+              "lfu_reference": 1832,
+              "lfu_coupled": 1761
+            },
+            "retained_sha256": "97fdcbc99b57cc9800c7394a071eb8ee7d5b0e41f88b46ebab1691ebbfa32a59"
+          }
+        },
+        "math": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 4750,
+              "all_substitutes": 5197,
+              "changed_vs_group": 0,
+              "cold_per_call": 1405,
+              "extra": 169,
+              "peak_pins": 5,
+              "peak_needed": 34,
+              "lru": 613,
+              "lfu": 613,
+              "offline": 453,
+              "lru_reference": 617,
+              "lru_coupled": 615,
+              "lfu_reference": 617,
+              "lfu_coupled": 615
+            },
+            "retained_sha256": "f7bf488725444c8688888023bcb254c4eca18e28892f20cb639893b574e7eb16"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 4135,
+              "all_substitutes": 4539,
+              "changed_vs_group": 617,
+              "cold_per_call": 1749,
+              "extra": 513,
+              "peak_pins": 7,
+              "peak_needed": 36,
+              "lru": 610,
+              "lfu": 610,
+              "offline": 453,
+              "lru_reference": 617,
+              "lru_coupled": 611,
+              "lfu_reference": 617,
+              "lfu_coupled": 611
+            },
+            "retained_sha256": "5ac90b93ca0a650c5bcfa6fda6e901d7b373548a9d2617cdd8d0f5ad17bd4746"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 3724,
+              "all_substitutes": 4095,
+              "changed_vs_group": 1010,
+              "cold_per_call": 2080,
+              "extra": 844,
+              "peak_pins": 12,
+              "peak_needed": 45,
+              "lru": 609,
+              "lfu": 609,
+              "offline": 453,
+              "lru_reference": 617,
+              "lru_coupled": 609,
+              "lfu_reference": 617,
+              "lfu_coupled": 609
+            },
+            "retained_sha256": "7dc1ccc334315872181b6139591aa613fefc08caca8695e80f0805e15c49370d"
+          }
+        },
+        "switch": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 10988,
+              "all_substitutes": 13953,
+              "changed_vs_group": 0,
+              "cold_per_call": 10791,
+              "extra": 1190,
+              "peak_pins": 18,
+              "peak_needed": 42,
+              "lru": 1534,
+              "lfu": 1534,
+              "offline": 1069,
+              "lru_reference": 1548,
+              "lru_coupled": 1516,
+              "lfu_reference": 1548,
+              "lfu_coupled": 1516
+            },
+            "retained_sha256": "47ab69fae84da0d017f349bfbdcfd1a508e01480e9c40a2b6089223797d68d5c"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 8926,
+              "all_substitutes": 11298,
+              "changed_vs_group": 2255,
+              "cold_per_call": 12310,
+              "extra": 2709,
+              "peak_pins": 18,
+              "peak_needed": 44,
+              "lru": 1515,
+              "lfu": 1515,
+              "offline": 1069,
+              "lru_reference": 1548,
+              "lru_coupled": 1488,
+              "lfu_reference": 1548,
+              "lfu_coupled": 1488
+            },
+            "retained_sha256": "264168a728929330c2c7fcebdc8d1d944353269c9319f3df03d15f6a38300abd"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 7160,
+              "all_substitutes": 9028,
+              "changed_vs_group": 3904,
+              "cold_per_call": 14150,
+              "extra": 4549,
+              "peak_pins": 33,
+              "peak_needed": 56,
+              "lru": 1496,
+              "lfu": 1496,
+              "offline": 1069,
+              "lru_reference": 1548,
+              "lru_coupled": 1464,
+              "lfu_reference": 1548,
+              "lfu_coupled": 1464
+            },
+            "retained_sha256": "2c8ecae4c667e8cc072a4232fd90a13f476fd775cb831c27e9f5759fbbe64a75"
+          }
+        },
+        "review": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 7484,
+              "all_substitutes": 9104,
+              "changed_vs_group": 0,
+              "cold_per_call": 5342,
+              "extra": 585,
+              "peak_pins": 11,
+              "peak_needed": 44,
+              "lru": 1230,
+              "lfu": 1229,
+              "offline": 863,
+              "lru_reference": 1246,
+              "lru_coupled": 1225,
+              "lfu_reference": 1245,
+              "lfu_coupled": 1224
+            },
+            "retained_sha256": "17f8180dfb4ee3c4f905f50805b95b8c71259cd46e80ed85d8cf2dbcf7826075"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 6060,
+              "all_substitutes": 7364,
+              "changed_vs_group": 1493,
+              "cold_per_call": 6346,
+              "extra": 1589,
+              "peak_pins": 11,
+              "peak_needed": 50,
+              "lru": 1223,
+              "lfu": 1223,
+              "offline": 863,
+              "lru_reference": 1246,
+              "lru_coupled": 1206,
+              "lfu_reference": 1245,
+              "lfu_coupled": 1205
+            },
+            "retained_sha256": "0ec4cd02904a19bcbf1003bf93fdd94cc36d2acead63031609e7846f3b74a3cb"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 5193,
+              "all_substitutes": 6322,
+              "changed_vs_group": 2292,
+              "cold_per_call": 7213,
+              "extra": 2456,
+              "peak_pins": 21,
+              "peak_needed": 53,
+              "lru": 1219,
+              "lfu": 1219,
+              "offline": 863,
+              "lru_reference": 1246,
+              "lru_coupled": 1200,
+              "lfu_reference": 1245,
+              "lfu_coupled": 1199
+            },
+            "retained_sha256": "17ec2c71f6e2fa7eb7d05ce146b853fc463e4dff8471199135b0dc53e3a8e1ad"
+          }
+        },
+        "sql": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 10941,
+              "all_substitutes": 12955,
+              "changed_vs_group": 0,
+              "cold_per_call": 7633,
+              "extra": 642,
+              "peak_pins": 15,
+              "peak_needed": 47,
+              "lru": 2063,
+              "lfu": 2066,
+              "offline": 1313,
+              "lru_reference": 2085,
+              "lru_coupled": 2045,
+              "lfu_reference": 2089,
+              "lfu_coupled": 2049
+            },
+            "retained_sha256": "3cb0b2c820e9715d6b750d59f15e3f23c2764ac4ca50d49d75730106f8cd39cf"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 9122,
+              "all_substitutes": 10807,
+              "changed_vs_group": 1942,
+              "cold_per_call": 8495,
+              "extra": 1504,
+              "peak_pins": 17,
+              "peak_needed": 47,
+              "lru": 2034,
+              "lfu": 2035,
+              "offline": 1313,
+              "lru_reference": 2085,
+              "lru_coupled": 2010,
+              "lfu_reference": 2089,
+              "lfu_coupled": 2014
+            },
+            "retained_sha256": "b58a4fddfbd8b0fc1a82c4571d8556d8aa1dc5dc1b16e100df84895e055c487e"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 7866,
+              "all_substitutes": 9334,
+              "changed_vs_group": 3052,
+              "cold_per_call": 9522,
+              "extra": 2531,
+              "peak_pins": 23,
+              "peak_needed": 53,
+              "lru": 2006,
+              "lfu": 2006,
+              "offline": 1313,
+              "lru_reference": 2085,
+              "lru_coupled": 1976,
+              "lfu_reference": 2089,
+              "lfu_coupled": 1975
+            },
+            "retained_sha256": "3c2e17ea4dd4b2ea261a1c919d30aa3ead7db1d1f3ba71717113e5e796174b70"
+          }
+        }
+      }
+    },
+    "epoch": {
+      "summary": {
+        "calls": 666,
+        "verified": 2132,
+        "kept": 1728,
+        "group": {
+          "retained_substitutes": 75115,
+          "all_substitutes": 93407,
+          "changed_vs_group": 0,
+          "cold_per_call": 52225,
+          "extra": 5772,
+          "peak_pins": 17,
+          "peak_needed": 47,
+          "lru": 12150,
+          "lfu": 12141,
+          "offline": 8203,
+          "lru_reference": 12313,
+          "lru_coupled": 12076,
+          "lfu_reference": 12298,
+          "lfu_coupled": 12068
+        },
+        "rolling": {
+          "retained_substitutes": 61331,
+          "all_substitutes": 76070,
+          "changed_vs_group": 14956,
+          "cold_per_call": 60745,
+          "extra": 14292,
+          "peak_pins": 19,
+          "peak_needed": 47,
+          "lru": 12005,
+          "lfu": 11992,
+          "offline": 8201,
+          "lru_reference": 12313,
+          "lru_coupled": 11874,
+          "lfu_reference": 12298,
+          "lfu_coupled": 11872
+        },
+        "capacity": {
+          "retained_substitutes": 52184,
+          "all_substitutes": 64550,
+          "changed_vs_group": 23312,
+          "cold_per_call": 69239,
+          "extra": 22786,
+          "peak_pins": 29,
+          "peak_needed": 55,
+          "lru": 11895,
+          "lfu": 11878,
+          "offline": 8200,
+          "lru_reference": 12313,
+          "lru_coupled": 11729,
+          "lfu_reference": 12298,
+          "lfu_coupled": 11722
+        }
+      },
+      "prompts": {
+        "coding_algorithm": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 13115,
+              "all_substitutes": 16233,
+              "changed_vs_group": 0,
+              "cold_per_call": 8715,
+              "extra": 816,
+              "peak_pins": 10,
+              "peak_needed": 42,
+              "lru": 2356,
+              "lfu": 2363,
+              "offline": 1523,
+              "lru_reference": 2399,
+              "lru_coupled": 2340,
+              "lfu_reference": 2395,
+              "lfu_coupled": 2346
+            },
+            "retained_sha256": "c6e830ef1600df2ed5671500409f0e7760e457033473571a30d5e4e806eb753d"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 10123,
+              "all_substitutes": 12479,
+              "changed_vs_group": 2952,
+              "cold_per_call": 10111,
+              "extra": 2212,
+              "peak_pins": 18,
+              "peak_needed": 44,
+              "lru": 2302,
+              "lfu": 2306,
+              "offline": 1523,
+              "lru_reference": 2399,
+              "lru_coupled": 2269,
+              "lfu_reference": 2395,
+              "lfu_coupled": 2274
+            },
+            "retained_sha256": "653288fe7a630513361c1891372074a6a3df2b700590d68ccf74b3b566ad5aa5"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 8504,
+              "all_substitutes": 10464,
+              "changed_vs_group": 4219,
+              "cold_per_call": 11476,
+              "extra": 3577,
+              "peak_pins": 26,
+              "peak_needed": 55,
+              "lru": 2277,
+              "lfu": 2279,
+              "offline": 1522,
+              "lru_reference": 2399,
+              "lru_coupled": 2234,
+              "lfu_reference": 2395,
+              "lfu_coupled": 2237
+            },
+            "retained_sha256": "e9d734edd30aea49d1c371f2f5adcf921fc22db2c0f840d8242f564b69c8a8c6"
+          }
+        },
+        "code_edit_burst": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 8576,
+              "all_substitutes": 10623,
+              "changed_vs_group": 0,
+              "cold_per_call": 4586,
+              "extra": 452,
+              "peak_pins": 13,
+              "peak_needed": 42,
+              "lru": 1277,
+              "lfu": 1259,
+              "offline": 883,
+              "lru_reference": 1292,
+              "lru_coupled": 1274,
+              "lfu_reference": 1276,
+              "lfu_coupled": 1258
+            },
+            "retained_sha256": "2dd816b6223a3c2cc5c7eb03d177740f85a83db19578f735031fba98fd70cb45"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 7387,
+              "all_substitutes": 9153,
+              "changed_vs_group": 1332,
+              "cold_per_call": 5307,
+              "extra": 1173,
+              "peak_pins": 18,
+              "peak_needed": 46,
+              "lru": 1268,
+              "lfu": 1250,
+              "offline": 882,
+              "lru_reference": 1292,
+              "lru_coupled": 1265,
+              "lfu_reference": 1276,
+              "lfu_coupled": 1248
+            },
+            "retained_sha256": "d433f019f700780fd45260c17b6fb64c10b52d9522e4b9e4eda69f8db3435d96"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 6224,
+              "all_substitutes": 7729,
+              "changed_vs_group": 2446,
+              "cold_per_call": 6323,
+              "extra": 2189,
+              "peak_pins": 20,
+              "peak_needed": 53,
+              "lru": 1256,
+              "lfu": 1238,
+              "offline": 882,
+              "lru_reference": 1292,
+              "lru_coupled": 1251,
+              "lfu_reference": 1276,
+              "lfu_coupled": 1234
+            },
+            "retained_sha256": "8a894020d12e778cfbd18a74827d9e1e0782d53c449df5b3e48f563f0672be09"
+          }
+        },
+        "reasoning_systems": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 9790,
+              "all_substitutes": 12351,
+              "changed_vs_group": 0,
+              "cold_per_call": 6411,
+              "extra": 880,
+              "peak_pins": 11,
+              "peak_needed": 43,
+              "lru": 1304,
+              "lfu": 1303,
+              "offline": 909,
+              "lru_reference": 1316,
+              "lru_coupled": 1299,
+              "lfu_reference": 1316,
+              "lfu_coupled": 1299
+            },
+            "retained_sha256": "f80dd21040196b703c58861b168ecc256ca160d2a7e0fdd94025e93dcc36617c"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 7736,
+              "all_substitutes": 9749,
+              "changed_vs_group": 2239,
+              "cold_per_call": 7801,
+              "extra": 2270,
+              "peak_pins": 12,
+              "peak_needed": 44,
+              "lru": 1283,
+              "lfu": 1282,
+              "offline": 909,
+              "lru_reference": 1316,
+              "lru_coupled": 1274,
+              "lfu_reference": 1316,
+              "lfu_coupled": 1275
+            },
+            "retained_sha256": "ca46058e420499181ded92a150a805551fcf0fcc81365574331f70b6252317fd"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 6670,
+              "all_substitutes": 8344,
+              "changed_vs_group": 3281,
+              "cold_per_call": 8826,
+              "extra": 3295,
+              "peak_pins": 16,
+              "peak_needed": 50,
+              "lru": 1272,
+              "lfu": 1271,
+              "offline": 909,
+              "lru_reference": 1316,
+              "lru_coupled": 1261,
+              "lfu_reference": 1316,
+              "lfu_coupled": 1261
+            },
+            "retained_sha256": "3ab2d08446a6a030b3efc1e7df0b9bfe5ca3f29d571ad0359c4cd87cf554da61"
+          }
+        },
+        "search": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 9388,
+              "all_substitutes": 11619,
+              "changed_vs_group": 0,
+              "cold_per_call": 7222,
+              "extra": 945,
+              "peak_pins": 10,
+              "peak_needed": 41,
+              "lru": 1660,
+              "lfu": 1658,
+              "offline": 1122,
+              "lru_reference": 1678,
+              "lru_coupled": 1649,
+              "lfu_reference": 1677,
+              "lfu_coupled": 1648
+            },
+            "retained_sha256": "d19603f66bb2364237fb6ee53c6a7b3c02a89c671d3b8d4c9550c639879a626a"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 7643,
+              "all_substitutes": 9401,
+              "changed_vs_group": 1947,
+              "cold_per_call": 8414,
+              "extra": 2137,
+              "peak_pins": 14,
+              "peak_needed": 42,
+              "lru": 1652,
+              "lfu": 1649,
+              "offline": 1122,
+              "lru_reference": 1678,
+              "lru_coupled": 1630,
+              "lfu_reference": 1677,
+              "lfu_coupled": 1633
+            },
+            "retained_sha256": "86f87a5db5258cb8dc90231c493f6927e35e385316ec912cf582d125ba2ad3b6"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 6519,
+              "all_substitutes": 8010,
+              "changed_vs_group": 2974,
+              "cold_per_call": 9480,
+              "extra": 3203,
+              "peak_pins": 23,
+              "peak_needed": 53,
+              "lru": 1639,
+              "lfu": 1635,
+              "offline": 1122,
+              "lru_reference": 1678,
+              "lru_coupled": 1613,
+              "lfu_reference": 1677,
+              "lfu_coupled": 1615
+            },
+            "retained_sha256": "caa142558bf98668668a32c471ab8d70b3b46bd54e5bdad3349eda02fca6c029"
+          }
+        },
+        "math": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 4801,
+              "all_substitutes": 5631,
+              "changed_vs_group": 0,
+              "cold_per_call": 1511,
+              "extra": 167,
+              "peak_pins": 5,
+              "peak_needed": 40,
+              "lru": 637,
+              "lfu": 637,
+              "offline": 469,
+              "lru_reference": 642,
+              "lru_coupled": 638,
+              "lfu_reference": 642,
+              "lfu_coupled": 638
+            },
+            "retained_sha256": "a7fac3cb32a8133547126d139f4e247ee8f456a9d45f035d224ec749f5779d3b"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 4269,
+              "all_substitutes": 4988,
+              "changed_vs_group": 595,
+              "cold_per_call": 1845,
+              "extra": 501,
+              "peak_pins": 7,
+              "peak_needed": 41,
+              "lru": 632,
+              "lfu": 632,
+              "offline": 469,
+              "lru_reference": 642,
+              "lru_coupled": 631,
+              "lfu_reference": 642,
+              "lfu_coupled": 631
+            },
+            "retained_sha256": "6bc4b0c4aa60b3933a93ba5c302dd61bea2517dd06c00008ec1d20a4188d1cd4"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 3864,
+              "all_substitutes": 4527,
+              "changed_vs_group": 1002,
+              "cold_per_call": 2182,
+              "extra": 838,
+              "peak_pins": 13,
+              "peak_needed": 49,
+              "lru": 632,
+              "lfu": 632,
+              "offline": 469,
+              "lru_reference": 642,
+              "lru_coupled": 631,
+              "lfu_reference": 642,
+              "lfu_coupled": 631
+            },
+            "retained_sha256": "23feff137740b5d51f293144383059c85ed1bf065ffaa5166f60141affb824b3"
+          }
+        },
+        "switch": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 10908,
+              "all_substitutes": 14126,
+              "changed_vs_group": 0,
+              "cold_per_call": 10604,
+              "extra": 1102,
+              "peak_pins": 17,
+              "peak_needed": 41,
+              "lru": 1418,
+              "lfu": 1418,
+              "offline": 1000,
+              "lru_reference": 1443,
+              "lru_coupled": 1412,
+              "lfu_reference": 1443,
+              "lfu_coupled": 1412
+            },
+            "retained_sha256": "5e036b5eeb4f08fafbb2239152a9480b6f3c631b8040c4bace518bb8a51f2793"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 8846,
+              "all_substitutes": 11419,
+              "changed_vs_group": 2383,
+              "cold_per_call": 12140,
+              "extra": 2638,
+              "peak_pins": 19,
+              "peak_needed": 45,
+              "lru": 1409,
+              "lfu": 1409,
+              "offline": 1000,
+              "lru_reference": 1443,
+              "lru_coupled": 1394,
+              "lfu_reference": 1443,
+              "lfu_coupled": 1394
+            },
+            "retained_sha256": "83a79509291e06d4e636a53e5106e15e631f719c0c338c1dbe2e340742e2ec47"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 7151,
+              "all_substitutes": 9200,
+              "changed_vs_group": 3921,
+              "cold_per_call": 13938,
+              "extra": 4436,
+              "peak_pins": 29,
+              "peak_needed": 49,
+              "lru": 1393,
+              "lfu": 1393,
+              "offline": 1000,
+              "lru_reference": 1443,
+              "lru_coupled": 1375,
+              "lfu_reference": 1443,
+              "lfu_coupled": 1375
+            },
+            "retained_sha256": "a7d4bbace871ca9fe1ab470084c6dca2110a3ba6d29a6b3ed2d7cbc7543c5490"
+          }
+        },
+        "review": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 7639,
+              "all_substitutes": 10323,
+              "changed_vs_group": 0,
+              "cold_per_call": 5916,
+              "extra": 819,
+              "peak_pins": 10,
+              "peak_needed": 41,
+              "lru": 1450,
+              "lfu": 1452,
+              "offline": 992,
+              "lru_reference": 1465,
+              "lru_coupled": 1440,
+              "lfu_reference": 1468,
+              "lfu_coupled": 1442
+            },
+            "retained_sha256": "8ef713e480a56b06c16868d5048a0d1394e7596e65691134ee8bba379ae4e6f5"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 6182,
+              "all_substitutes": 8380,
+              "changed_vs_group": 1701,
+              "cold_per_call": 6997,
+              "extra": 1900,
+              "peak_pins": 12,
+              "peak_needed": 47,
+              "lru": 1443,
+              "lfu": 1445,
+              "offline": 992,
+              "lru_reference": 1465,
+              "lru_coupled": 1424,
+              "lfu_reference": 1468,
+              "lfu_coupled": 1427
+            },
+            "retained_sha256": "b0502b86110bc0f76939c1b8a43b49eccb36eb1543dc83ad94c10cc29d1316db"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 5390,
+              "all_substitutes": 7255,
+              "changed_vs_group": 2535,
+              "cold_per_call": 7890,
+              "extra": 2793,
+              "peak_pins": 23,
+              "peak_needed": 51,
+              "lru": 1434,
+              "lfu": 1436,
+              "offline": 992,
+              "lru_reference": 1465,
+              "lru_coupled": 1413,
+              "lfu_reference": 1468,
+              "lfu_coupled": 1416
+            },
+            "retained_sha256": "9991248f3fdce163a156c6d583d3542d9c3d647ae7660a43d20f9798fb7d4885"
+          }
+        },
+        "sql": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 10898,
+              "all_substitutes": 12501,
+              "changed_vs_group": 0,
+              "cold_per_call": 7260,
+              "extra": 591,
+              "peak_pins": 14,
+              "peak_needed": 47,
+              "lru": 2048,
+              "lfu": 2051,
+              "offline": 1305,
+              "lru_reference": 2078,
+              "lru_coupled": 2024,
+              "lfu_reference": 2081,
+              "lfu_coupled": 2025
+            },
+            "retained_sha256": "b0ed5da56c886c293633f40479972aa1ab7da00b14330b1d8d7c04620104a680"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 9145,
+              "all_substitutes": 10501,
+              "changed_vs_group": 1807,
+              "cold_per_call": 8130,
+              "extra": 1461,
+              "peak_pins": 17,
+              "peak_needed": 47,
+              "lru": 2016,
+              "lfu": 2019,
+              "offline": 1304,
+              "lru_reference": 2078,
+              "lru_coupled": 1987,
+              "lfu_reference": 2081,
+              "lfu_coupled": 1990
+            },
+            "retained_sha256": "52fee6718a717df360b844f6987ed8cdb810536bca776fa6db313fca665d22e1"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 7862,
+              "all_substitutes": 9021,
+              "changed_vs_group": 2934,
+              "cold_per_call": 9124,
+              "extra": 2455,
+              "peak_pins": 23,
+              "peak_needed": 53,
+              "lru": 1992,
+              "lfu": 1994,
+              "offline": 1304,
+              "lru_reference": 2078,
+              "lru_coupled": 1951,
+              "lfu_reference": 2081,
+              "lfu_coupled": 1953
+            },
+            "retained_sha256": "0c28e0b7c769eaab31bb8ac6b37fb3ef99eb3c6e651ba336f0e4dba5616ad27c"
+          }
+        }
+      }
+    },
+    "epoch_short": {
+      "summary": {
+        "calls": 980,
+        "verified": 1960,
+        "kept": 1728,
+        "group": {
+          "retained_substitutes": 75115,
+          "all_substitutes": 85026,
+          "changed_vs_group": 0,
+          "cold_per_call": 59818,
+          "extra": 9200,
+          "peak_pins": 19,
+          "peak_needed": 26,
+          "lru": 11924,
+          "lfu": 11885,
+          "offline": 8036,
+          "lru_reference": 12075,
+          "lru_coupled": 11844,
+          "lfu_reference": 12038,
+          "lfu_coupled": 11814
+        },
+        "rolling": {
+          "retained_substitutes": 61331,
+          "all_substitutes": 69183,
+          "changed_vs_group": 13679,
+          "cold_per_call": 71147,
+          "extra": 20529,
+          "peak_pins": 20,
+          "peak_needed": 30,
+          "lru": 11778,
+          "lfu": 11754,
+          "offline": 8037,
+          "lru_reference": 12075,
+          "lru_coupled": 11650,
+          "lfu_reference": 12038,
+          "lfu_coupled": 11626
+        },
+        "capacity": {
+          "retained_substitutes": 52184,
+          "all_substitutes": 58689,
+          "changed_vs_group": 21302,
+          "cold_per_call": 80244,
+          "extra": 29626,
+          "peak_pins": 29,
+          "peak_needed": 39,
+          "lru": 11658,
+          "lfu": 11631,
+          "offline": 8036,
+          "lru_reference": 12075,
+          "lru_coupled": 11514,
+          "lfu_reference": 12038,
+          "lfu_coupled": 11488
+        }
+      },
+      "prompts": {
+        "coding_algorithm": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 13115,
+              "all_substitutes": 14395,
+              "changed_vs_group": 0,
+              "cold_per_call": 10885,
+              "extra": 1829,
+              "peak_pins": 13,
+              "peak_needed": 23,
+              "lru": 2271,
+              "lfu": 2267,
+              "offline": 1465,
+              "lru_reference": 2301,
+              "lru_coupled": 2257,
+              "lfu_reference": 2298,
+              "lfu_coupled": 2257
+            },
+            "retained_sha256": "c6e830ef1600df2ed5671500409f0e7760e457033473571a30d5e4e806eb753d"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 10123,
+              "all_substitutes": 11060,
+              "changed_vs_group": 2630,
+              "cold_per_call": 13186,
+              "extra": 4130,
+              "peak_pins": 20,
+              "peak_needed": 30,
+              "lru": 2210,
+              "lfu": 2212,
+              "offline": 1466,
+              "lru_reference": 2301,
+              "lru_coupled": 2192,
+              "lfu_reference": 2298,
+              "lfu_coupled": 2189
+            },
+            "retained_sha256": "653288fe7a630513361c1891372074a6a3df2b700590d68ccf74b3b566ad5aa5"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 8504,
+              "all_substitutes": 9261,
+              "changed_vs_group": 3744,
+              "cold_per_call": 14747,
+              "extra": 5691,
+              "peak_pins": 26,
+              "peak_needed": 36,
+              "lru": 2190,
+              "lfu": 2189,
+              "offline": 1465,
+              "lru_reference": 2301,
+              "lru_coupled": 2160,
+              "lfu_reference": 2298,
+              "lfu_coupled": 2155
+            },
+            "retained_sha256": "e9d734edd30aea49d1c371f2f5adcf921fc22db2c0f840d8242f564b69c8a8c6"
+          }
+        },
+        "code_edit_burst": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 8576,
+              "all_substitutes": 9400,
+              "changed_vs_group": 0,
+              "cold_per_call": 5009,
+              "extra": 785,
+              "peak_pins": 15,
+              "peak_needed": 26,
+              "lru": 1249,
+              "lfu": 1225,
+              "offline": 858,
+              "lru_reference": 1259,
+              "lru_coupled": 1243,
+              "lfu_reference": 1241,
+              "lfu_coupled": 1225
+            },
+            "retained_sha256": "2dd816b6223a3c2cc5c7eb03d177740f85a83db19578f735031fba98fd70cb45"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 7387,
+              "all_substitutes": 8097,
+              "changed_vs_group": 1178,
+              "cold_per_call": 6014,
+              "extra": 1790,
+              "peak_pins": 18,
+              "peak_needed": 27,
+              "lru": 1243,
+              "lfu": 1220,
+              "offline": 858,
+              "lru_reference": 1259,
+              "lru_coupled": 1237,
+              "lfu_reference": 1241,
+              "lfu_coupled": 1218
+            },
+            "retained_sha256": "d433f019f700780fd45260c17b6fb64c10b52d9522e4b9e4eda69f8db3435d96"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 6224,
+              "all_substitutes": 6826,
+              "changed_vs_group": 2173,
+              "cold_per_call": 7139,
+              "extra": 2915,
+              "peak_pins": 21,
+              "peak_needed": 32,
+              "lru": 1228,
+              "lfu": 1206,
+              "offline": 858,
+              "lru_reference": 1259,
+              "lru_coupled": 1221,
+              "lfu_reference": 1241,
+              "lfu_coupled": 1202
+            },
+            "retained_sha256": "8a894020d12e778cfbd18a74827d9e1e0782d53c449df5b3e48f563f0672be09"
+          }
+        },
+        "reasoning_systems": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 9790,
+              "all_substitutes": 11502,
+              "changed_vs_group": 0,
+              "cold_per_call": 7266,
+              "extra": 1270,
+              "peak_pins": 11,
+              "peak_needed": 20,
+              "lru": 1298,
+              "lfu": 1293,
+              "offline": 898,
+              "lru_reference": 1310,
+              "lru_coupled": 1290,
+              "lfu_reference": 1303,
+              "lfu_coupled": 1285
+            },
+            "retained_sha256": "f80dd21040196b703c58861b168ecc256ca160d2a7e0fdd94025e93dcc36617c"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 7736,
+              "all_substitutes": 9064,
+              "changed_vs_group": 2101,
+              "cold_per_call": 9030,
+              "extra": 3034,
+              "peak_pins": 12,
+              "peak_needed": 23,
+              "lru": 1273,
+              "lfu": 1271,
+              "offline": 898,
+              "lru_reference": 1310,
+              "lru_coupled": 1265,
+              "lfu_reference": 1303,
+              "lfu_coupled": 1259
+            },
+            "retained_sha256": "ca46058e420499181ded92a150a805551fcf0fcc81365574331f70b6252317fd"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 6670,
+              "all_substitutes": 7763,
+              "changed_vs_group": 3068,
+              "cold_per_call": 10136,
+              "extra": 4140,
+              "peak_pins": 16,
+              "peak_needed": 27,
+              "lru": 1264,
+              "lfu": 1262,
+              "offline": 898,
+              "lru_reference": 1310,
+              "lru_coupled": 1254,
+              "lfu_reference": 1303,
+              "lfu_coupled": 1248
+            },
+            "retained_sha256": "3ab2d08446a6a030b3efc1e7df0b9bfe5ca3f29d571ad0359c4cd87cf554da61"
+          }
+        },
+        "search": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 9388,
+              "all_substitutes": 10630,
+              "changed_vs_group": 0,
+              "cold_per_call": 7927,
+              "extra": 1298,
+              "peak_pins": 10,
+              "peak_needed": 20,
+              "lru": 1617,
+              "lfu": 1616,
+              "offline": 1112,
+              "lru_reference": 1638,
+              "lru_coupled": 1606,
+              "lfu_reference": 1639,
+              "lfu_coupled": 1606
+            },
+            "retained_sha256": "d19603f66bb2364237fb6ee53c6a7b3c02a89c671d3b8d4c9550c639879a626a"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 7643,
+              "all_substitutes": 8648,
+              "changed_vs_group": 1736,
+              "cold_per_call": 9329,
+              "extra": 2700,
+              "peak_pins": 14,
+              "peak_needed": 25,
+              "lru": 1611,
+              "lfu": 1612,
+              "offline": 1112,
+              "lru_reference": 1638,
+              "lru_coupled": 1588,
+              "lfu_reference": 1639,
+              "lfu_coupled": 1590
+            },
+            "retained_sha256": "86f87a5db5258cb8dc90231c493f6927e35e385316ec912cf582d125ba2ad3b6"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 6519,
+              "all_substitutes": 7374,
+              "changed_vs_group": 2675,
+              "cold_per_call": 10419,
+              "extra": 3790,
+              "peak_pins": 23,
+              "peak_needed": 33,
+              "lru": 1599,
+              "lfu": 1599,
+              "offline": 1112,
+              "lru_reference": 1638,
+              "lru_coupled": 1577,
+              "lfu_reference": 1639,
+              "lfu_coupled": 1578
+            },
+            "retained_sha256": "caa142558bf98668668a32c471ab8d70b3b46bd54e5bdad3349eda02fca6c029"
+          }
+        },
+        "math": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 4801,
+              "all_substitutes": 5294,
+              "changed_vs_group": 0,
+              "cold_per_call": 1670,
+              "extra": 288,
+              "peak_pins": 5,
+              "peak_needed": 17,
+              "lru": 633,
+              "lfu": 633,
+              "offline": 460,
+              "lru_reference": 636,
+              "lru_coupled": 632,
+              "lfu_reference": 636,
+              "lfu_coupled": 632
+            },
+            "retained_sha256": "a7fac3cb32a8133547126d139f4e247ee8f456a9d45f035d224ec749f5779d3b"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 4269,
+              "all_substitutes": 4687,
+              "changed_vs_group": 561,
+              "cold_per_call": 2102,
+              "extra": 720,
+              "peak_pins": 7,
+              "peak_needed": 18,
+              "lru": 628,
+              "lfu": 628,
+              "offline": 460,
+              "lru_reference": 636,
+              "lru_coupled": 625,
+              "lfu_reference": 636,
+              "lfu_coupled": 625
+            },
+            "retained_sha256": "6bc4b0c4aa60b3933a93ba5c302dd61bea2517dd06c00008ec1d20a4188d1cd4"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 3864,
+              "all_substitutes": 4243,
+              "changed_vs_group": 959,
+              "cold_per_call": 2486,
+              "extra": 1104,
+              "peak_pins": 13,
+              "peak_needed": 25,
+              "lru": 627,
+              "lfu": 627,
+              "offline": 460,
+              "lru_reference": 636,
+              "lru_coupled": 625,
+              "lfu_reference": 636,
+              "lfu_coupled": 625
+            },
+            "retained_sha256": "23feff137740b5d51f293144383059c85ed1bf065ffaa5166f60141affb824b3"
+          }
+        },
+        "switch": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 10908,
+              "all_substitutes": 12891,
+              "changed_vs_group": 0,
+              "cold_per_call": 11458,
+              "extra": 1504,
+              "peak_pins": 19,
+              "peak_needed": 25,
+              "lru": 1405,
+              "lfu": 1405,
+              "offline": 982,
+              "lru_reference": 1432,
+              "lru_coupled": 1396,
+              "lfu_reference": 1432,
+              "lfu_coupled": 1396
+            },
+            "retained_sha256": "5e036b5eeb4f08fafbb2239152a9480b6f3c631b8040c4bace518bb8a51f2793"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 8846,
+              "all_substitutes": 10408,
+              "changed_vs_group": 2190,
+              "cold_per_call": 13263,
+              "extra": 3309,
+              "peak_pins": 20,
+              "peak_needed": 27,
+              "lru": 1398,
+              "lfu": 1398,
+              "offline": 982,
+              "lru_reference": 1432,
+              "lru_coupled": 1381,
+              "lfu_reference": 1432,
+              "lfu_coupled": 1381
+            },
+            "retained_sha256": "83a79509291e06d4e636a53e5106e15e631f719c0c338c1dbe2e340742e2ec47"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 7151,
+              "all_substitutes": 8383,
+              "changed_vs_group": 3609,
+              "cold_per_call": 15035,
+              "extra": 5081,
+              "peak_pins": 29,
+              "peak_needed": 39,
+              "lru": 1371,
+              "lfu": 1371,
+              "offline": 982,
+              "lru_reference": 1432,
+              "lru_coupled": 1364,
+              "lfu_reference": 1432,
+              "lfu_coupled": 1364
+            },
+            "retained_sha256": "a7d4bbace871ca9fe1ab470084c6dca2110a3ba6d29a6b3ed2d7cbc7543c5490"
+          }
+        },
+        "review": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 7639,
+              "all_substitutes": 9238,
+              "changed_vs_group": 0,
+              "cold_per_call": 6092,
+              "extra": 1009,
+              "peak_pins": 10,
+              "peak_needed": 20,
+              "lru": 1422,
+              "lfu": 1423,
+              "offline": 970,
+              "lru_reference": 1442,
+              "lru_coupled": 1414,
+              "lfu_reference": 1440,
+              "lfu_coupled": 1413
+            },
+            "retained_sha256": "8ef713e480a56b06c16868d5048a0d1394e7596e65691134ee8bba379ae4e6f5"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 6182,
+              "all_substitutes": 7460,
+              "changed_vs_group": 1545,
+              "cold_per_call": 7352,
+              "extra": 2269,
+              "peak_pins": 12,
+              "peak_needed": 22,
+              "lru": 1411,
+              "lfu": 1413,
+              "offline": 970,
+              "lru_reference": 1442,
+              "lru_coupled": 1394,
+              "lfu_reference": 1440,
+              "lfu_coupled": 1396
+            },
+            "retained_sha256": "b0502b86110bc0f76939c1b8a43b49eccb36eb1543dc83ad94c10cc29d1316db"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 5390,
+              "all_substitutes": 6466,
+              "changed_vs_group": 2279,
+              "cold_per_call": 8198,
+              "extra": 3115,
+              "peak_pins": 23,
+              "peak_needed": 35,
+              "lru": 1399,
+              "lfu": 1401,
+              "offline": 970,
+              "lru_reference": 1442,
+              "lru_coupled": 1380,
+              "lfu_reference": 1440,
+              "lfu_coupled": 1382
+            },
+            "retained_sha256": "9991248f3fdce163a156c6d583d3542d9c3d647ae7660a43d20f9798fb7d4885"
+          }
+        },
+        "sql": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 10898,
+              "all_substitutes": 11676,
+              "changed_vs_group": 0,
+              "cold_per_call": 9511,
+              "extra": 1217,
+              "peak_pins": 15,
+              "peak_needed": 24,
+              "lru": 2029,
+              "lfu": 2023,
+              "offline": 1291,
+              "lru_reference": 2057,
+              "lru_coupled": 2006,
+              "lfu_reference": 2049,
+              "lfu_coupled": 2000
+            },
+            "retained_sha256": "b0ed5da56c886c293633f40479972aa1ab7da00b14330b1d8d7c04620104a680"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 9145,
+              "all_substitutes": 9759,
+              "changed_vs_group": 1738,
+              "cold_per_call": 10871,
+              "extra": 2577,
+              "peak_pins": 16,
+              "peak_needed": 26,
+              "lru": 2004,
+              "lfu": 2000,
+              "offline": 1291,
+              "lru_reference": 2057,
+              "lru_coupled": 1968,
+              "lfu_reference": 2049,
+              "lfu_coupled": 1968
+            },
+            "retained_sha256": "52fee6718a717df360b844f6987ed8cdb810536bca776fa6db313fca665d22e1"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 7862,
+              "all_substitutes": 8373,
+              "changed_vs_group": 2795,
+              "cold_per_call": 12084,
+              "extra": 3790,
+              "peak_pins": 26,
+              "peak_needed": 36,
+              "lru": 1980,
+              "lfu": 1976,
+              "offline": 1291,
+              "lru_reference": 2057,
+              "lru_coupled": 1933,
+              "lfu_reference": 2049,
+              "lfu_coupled": 1934
+            },
+            "retained_sha256": "0c28e0b7c769eaab31bb8ac6b37fb3ef99eb3c6e651ba336f0e4dba5616ad27c"
+          }
+        }
+      }
+    },
+    "call_short": {
+      "summary": {
+        "calls": 946,
+        "verified": 1892,
+        "kept": 1728,
+        "group": {
+          "retained_substitutes": 77081,
+          "all_substitutes": 83957,
+          "changed_vs_group": 0,
+          "cold_per_call": 59988,
+          "extra": 9148,
+          "peak_pins": 18,
+          "peak_needed": 26,
+          "lru": 12372,
+          "lfu": 12324,
+          "offline": 8269,
+          "lru_reference": 12537,
+          "lru_coupled": 12299,
+          "lfu_reference": 12499,
+          "lfu_coupled": 12254
+        },
+        "rolling": {
+          "retained_substitutes": 62944,
+          "all_substitutes": 68412,
+          "changed_vs_group": 13417,
+          "cold_per_call": 71047,
+          "extra": 20207,
+          "peak_pins": 19,
+          "peak_needed": 28,
+          "lru": 12206,
+          "lfu": 12166,
+          "offline": 8267,
+          "lru_reference": 12537,
+          "lru_coupled": 12093,
+          "lfu_reference": 12499,
+          "lfu_coupled": 12055
+        },
+        "capacity": {
+          "retained_substitutes": 53258,
+          "all_substitutes": 57884,
+          "changed_vs_group": 21141,
+          "cold_per_call": 80169,
+          "extra": 29329,
+          "peak_pins": 31,
+          "peak_needed": 42,
+          "lru": 12078,
+          "lfu": 12032,
+          "offline": 8264,
+          "lru_reference": 12537,
+          "lru_coupled": 11942,
+          "lfu_reference": 12499,
+          "lfu_coupled": 11909
+        }
+      },
+      "prompts": {
+        "coding_algorithm": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 13958,
+              "all_substitutes": 14342,
+              "changed_vs_group": 0,
+              "cold_per_call": 11573,
+              "extra": 1943,
+              "peak_pins": 15,
+              "peak_needed": 26,
+              "lru": 2319,
+              "lfu": 2310,
+              "offline": 1491,
+              "lru_reference": 2375,
+              "lru_coupled": 2305,
+              "lfu_reference": 2372,
+              "lfu_coupled": 2296
+            },
+            "retained_sha256": "c9c72c16a7fb5f8935f4aba289bf27aa71b7ef42791789578c068cee0d575522"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 10893,
+              "all_substitutes": 11209,
+              "changed_vs_group": 2487,
+              "cold_per_call": 13753,
+              "extra": 4123,
+              "peak_pins": 19,
+              "peak_needed": 28,
+              "lru": 2275,
+              "lfu": 2271,
+              "offline": 1491,
+              "lru_reference": 2375,
+              "lru_coupled": 2259,
+              "lfu_reference": 2372,
+              "lfu_coupled": 2251
+            },
+            "retained_sha256": "07da620da71a73e925f7b03b92006ca9e8f26fa98729bb1c477a17ee5e2a82c2"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 9085,
+              "all_substitutes": 9371,
+              "changed_vs_group": 3683,
+              "cold_per_call": 15360,
+              "extra": 5730,
+              "peak_pins": 28,
+              "peak_needed": 39,
+              "lru": 2234,
+              "lfu": 2228,
+              "offline": 1489,
+              "lru_reference": 2375,
+              "lru_coupled": 2212,
+              "lfu_reference": 2372,
+              "lfu_coupled": 2209
+            },
+            "retained_sha256": "686869fcd9ecf8fd68b61f2ce74e01cd431befd19f0c4ec9167dd0574b83d36a"
+          }
+        },
+        "code_edit_burst": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 8842,
+              "all_substitutes": 9463,
+              "changed_vs_group": 0,
+              "cold_per_call": 5007,
+              "extra": 803,
+              "peak_pins": 15,
+              "peak_needed": 25,
+              "lru": 1265,
+              "lfu": 1257,
+              "offline": 858,
+              "lru_reference": 1270,
+              "lru_coupled": 1258,
+              "lfu_reference": 1265,
+              "lfu_coupled": 1252
+            },
+            "retained_sha256": "4c3a74e37ed8f8d8e7ac960074eb0a64e3c904c09f100d0d6de2fe81f96b2bc3"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 7466,
+              "all_substitutes": 7996,
+              "changed_vs_group": 1313,
+              "cold_per_call": 6125,
+              "extra": 1921,
+              "peak_pins": 16,
+              "peak_needed": 26,
+              "lru": 1255,
+              "lfu": 1250,
+              "offline": 857,
+              "lru_reference": 1270,
+              "lru_coupled": 1241,
+              "lfu_reference": 1265,
+              "lfu_coupled": 1236
+            },
+            "retained_sha256": "c468ecc5609c72760fb6741abdfd544445dc3c384b1cfb459dd1bf7f409e9807"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 6246,
+              "all_substitutes": 6728,
+              "changed_vs_group": 2275,
+              "cold_per_call": 7251,
+              "extra": 3047,
+              "peak_pins": 21,
+              "peak_needed": 33,
+              "lru": 1246,
+              "lfu": 1241,
+              "offline": 856,
+              "lru_reference": 1270,
+              "lru_coupled": 1229,
+              "lfu_reference": 1265,
+              "lfu_coupled": 1224
+            },
+            "retained_sha256": "3bc74a6bf7921f490c20d4b516ce0a83ec2a23ce071e5075bb3ba74d1aeafd2c"
+          }
+        },
+        "reasoning_systems": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 9786,
+              "all_substitutes": 11208,
+              "changed_vs_group": 0,
+              "cold_per_call": 6991,
+              "extra": 1205,
+              "peak_pins": 10,
+              "peak_needed": 20,
+              "lru": 1324,
+              "lfu": 1314,
+              "offline": 904,
+              "lru_reference": 1337,
+              "lru_coupled": 1318,
+              "lfu_reference": 1328,
+              "lfu_coupled": 1309
+            },
+            "retained_sha256": "25adbef2f32a93627f10c4eb48ad246382e37cc77504b37e1371d86f62fe421c"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 7865,
+              "all_substitutes": 8942,
+              "changed_vs_group": 1978,
+              "cold_per_call": 8572,
+              "extra": 2786,
+              "peak_pins": 12,
+              "peak_needed": 22,
+              "lru": 1294,
+              "lfu": 1287,
+              "offline": 903,
+              "lru_reference": 1337,
+              "lru_coupled": 1289,
+              "lfu_reference": 1328,
+              "lfu_coupled": 1282
+            },
+            "retained_sha256": "e8462349629a44b6bac333690fdd21e0e5f6291d4eebe0a8c01757d8b83f640f"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 6696,
+              "all_substitutes": 7619,
+              "changed_vs_group": 2952,
+              "cold_per_call": 9691,
+              "extra": 3905,
+              "peak_pins": 17,
+              "peak_needed": 29,
+              "lru": 1269,
+              "lfu": 1259,
+              "offline": 903,
+              "lru_reference": 1337,
+              "lru_coupled": 1264,
+              "lfu_reference": 1328,
+              "lfu_coupled": 1256
+            },
+            "retained_sha256": "afbd12156d5ed4eea1d57ced954656832dcb29c10d83bcda5ce97b12f54b8aef"
+          }
+        },
+        "search": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 9754,
+              "all_substitutes": 10957,
+              "changed_vs_group": 0,
+              "cold_per_call": 8512,
+              "extra": 1296,
+              "peak_pins": 10,
+              "peak_needed": 21,
+              "lru": 1649,
+              "lfu": 1648,
+              "offline": 1144,
+              "lru_reference": 1684,
+              "lru_coupled": 1636,
+              "lfu_reference": 1678,
+              "lfu_coupled": 1632
+            },
+            "retained_sha256": "514a6683debc14c2c79ad4d23949bd5800fc7d0be3614f31022277916d33084f"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 7924,
+              "all_substitutes": 8879,
+              "changed_vs_group": 1825,
+              "cold_per_call": 10004,
+              "extra": 2788,
+              "peak_pins": 13,
+              "peak_needed": 24,
+              "lru": 1637,
+              "lfu": 1637,
+              "offline": 1144,
+              "lru_reference": 1684,
+              "lru_coupled": 1618,
+              "lfu_reference": 1678,
+              "lfu_coupled": 1617
+            },
+            "retained_sha256": "3ff48f7d7c4f041f4e00788e6b90af691b66b1c5a4b6542850eefe10186b1251"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 6730,
+              "all_substitutes": 7507,
+              "changed_vs_group": 2822,
+              "cold_per_call": 11165,
+              "extra": 3949,
+              "peak_pins": 23,
+              "peak_needed": 33,
+              "lru": 1627,
+              "lfu": 1627,
+              "offline": 1144,
+              "lru_reference": 1684,
+              "lru_coupled": 1608,
+              "lfu_reference": 1678,
+              "lfu_coupled": 1608
+            },
+            "retained_sha256": "b857dc3da5dff2079f7a6de26dce82684a9f79f37182b2ba111ef6df6d93ea28"
+          }
+        },
+        "math": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 4841,
+              "all_substitutes": 5186,
+              "changed_vs_group": 0,
+              "cold_per_call": 1655,
+              "extra": 287,
+              "peak_pins": 5,
+              "peak_needed": 17,
+              "lru": 620,
+              "lfu": 620,
+              "offline": 464,
+              "lru_reference": 622,
+              "lru_coupled": 621,
+              "lfu_reference": 622,
+              "lfu_coupled": 621
+            },
+            "retained_sha256": "cd1ee0a6ce52aa8d749a883b117c0fb7a43eec8da58fad80e41dfe3fd77fa4cf"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 4339,
+              "all_substitutes": 4631,
+              "changed_vs_group": 529,
+              "cold_per_call": 2050,
+              "extra": 682,
+              "peak_pins": 7,
+              "peak_needed": 18,
+              "lru": 623,
+              "lfu": 623,
+              "offline": 464,
+              "lru_reference": 622,
+              "lru_coupled": 621,
+              "lfu_reference": 622,
+              "lfu_coupled": 621
+            },
+            "retained_sha256": "846e38e72b8ba17656a430ccb90a985ab52eee74802776c56bbe93fec288f73c"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 3860,
+              "all_substitutes": 4111,
+              "changed_vs_group": 986,
+              "cold_per_call": 2491,
+              "extra": 1123,
+              "peak_pins": 11,
+              "peak_needed": 23,
+              "lru": 621,
+              "lfu": 621,
+              "offline": 464,
+              "lru_reference": 622,
+              "lru_coupled": 618,
+              "lfu_reference": 622,
+              "lfu_coupled": 618
+            },
+            "retained_sha256": "f19ab081203c960b3072b23c22b0a1e10fdf2b3e33430f6abce9e181537f3301"
+          }
+        },
+        "switch": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 11200,
+              "all_substitutes": 12095,
+              "changed_vs_group": 0,
+              "cold_per_call": 10659,
+              "extra": 1610,
+              "peak_pins": 18,
+              "peak_needed": 25,
+              "lru": 1843,
+              "lfu": 1843,
+              "offline": 1254,
+              "lru_reference": 1849,
+              "lru_coupled": 1824,
+              "lfu_reference": 1849,
+              "lfu_coupled": 1824
+            },
+            "retained_sha256": "666ca2f7f86c8986604aa1f354109beb5879c3c8090862c9975df0a940e6300e"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 9024,
+              "all_substitutes": 9733,
+              "changed_vs_group": 2017,
+              "cold_per_call": 12364,
+              "extra": 3315,
+              "peak_pins": 19,
+              "peak_needed": 27,
+              "lru": 1811,
+              "lfu": 1811,
+              "offline": 1254,
+              "lru_reference": 1849,
+              "lru_coupled": 1785,
+              "lfu_reference": 1849,
+              "lfu_coupled": 1785
+            },
+            "retained_sha256": "edf36358ff393fe6f437c747be3c603f989a148c379e6f36b4cb7243d70ba314"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 7541,
+              "all_substitutes": 8122,
+              "changed_vs_group": 3209,
+              "cold_per_call": 13786,
+              "extra": 4737,
+              "peak_pins": 31,
+              "peak_needed": 42,
+              "lru": 1797,
+              "lfu": 1797,
+              "offline": 1254,
+              "lru_reference": 1849,
+              "lru_coupled": 1766,
+              "lfu_reference": 1849,
+              "lfu_coupled": 1766
+            },
+            "retained_sha256": "ac6c940e42aaf3d56999f3a5d19aca6ab9dbbb0e929a23a97941fd3c8b554e6b"
+          }
+        },
+        "review": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 7718,
+              "all_substitutes": 8874,
+              "changed_vs_group": 0,
+              "cold_per_call": 5753,
+              "extra": 849,
+              "peak_pins": 10,
+              "peak_needed": 21,
+              "lru": 1248,
+              "lfu": 1247,
+              "offline": 844,
+              "lru_reference": 1255,
+              "lru_coupled": 1239,
+              "lfu_reference": 1254,
+              "lfu_coupled": 1238
+            },
+            "retained_sha256": "33df01d3922b19a33a417e8f77265d27d80a682816fc7a4e448f240282caeec0"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 6311,
+              "all_substitutes": 7222,
+              "changed_vs_group": 1445,
+              "cold_per_call": 6922,
+              "extra": 2018,
+              "peak_pins": 12,
+              "peak_needed": 23,
+              "lru": 1236,
+              "lfu": 1236,
+              "offline": 844,
+              "lru_reference": 1255,
+              "lru_coupled": 1223,
+              "lfu_reference": 1254,
+              "lfu_coupled": 1222
+            },
+            "retained_sha256": "bd9e13c6381a4b21ae09f6dcdc0ba99697d897319b9e972bb4aab2651b6d3e17"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 5428,
+              "all_substitutes": 6183,
+              "changed_vs_group": 2229,
+              "cold_per_call": 7822,
+              "extra": 2918,
+              "peak_pins": 21,
+              "peak_needed": 33,
+              "lru": 1229,
+              "lfu": 1229,
+              "offline": 844,
+              "lru_reference": 1255,
+              "lru_coupled": 1211,
+              "lfu_reference": 1254,
+              "lfu_coupled": 1210
+            },
+            "retained_sha256": "4976595adae223d75f93f21228fba02cddd25a50452e30c128efce3571d3986d"
+          }
+        },
+        "sql": {
+          "group": {
+            "counts": {
+              "retained_substitutes": 10982,
+              "all_substitutes": 11832,
+              "changed_vs_group": 0,
+              "cold_per_call": 9838,
+              "extra": 1155,
+              "peak_pins": 16,
+              "peak_needed": 25,
+              "lru": 2104,
+              "lfu": 2085,
+              "offline": 1310,
+              "lru_reference": 2145,
+              "lru_coupled": 2098,
+              "lfu_reference": 2131,
+              "lfu_coupled": 2082
+            },
+            "retained_sha256": "b43d5ebd20096fb2cceec6f0be944c1d67ac49a935fb5839eb0f91e0b8dedb1d"
+          },
+          "rolling": {
+            "counts": {
+              "retained_substitutes": 9122,
+              "all_substitutes": 9800,
+              "changed_vs_group": 1823,
+              "cold_per_call": 11257,
+              "extra": 2574,
+              "peak_pins": 18,
+              "peak_needed": 26,
+              "lru": 2075,
+              "lfu": 2051,
+              "offline": 1310,
+              "lru_reference": 2145,
+              "lru_coupled": 2057,
+              "lfu_reference": 2131,
+              "lfu_coupled": 2041
+            },
+            "retained_sha256": "81004aa2a1aac15443b49444e49c035d1b7b832ccee46ac624010631b0a30ec8"
+          },
+          "capacity": {
+            "counts": {
+              "retained_substitutes": 7672,
+              "all_substitutes": 8243,
+              "changed_vs_group": 2985,
+              "cold_per_call": 12603,
+              "extra": 3920,
+              "peak_pins": 24,
+              "peak_needed": 35,
+              "lru": 2055,
+              "lfu": 2030,
+              "offline": 1310,
+              "lru_reference": 2145,
+              "lru_coupled": 2034,
+              "lfu_reference": 2131,
+              "lfu_coupled": 2018
+            },
+            "retained_sha256": "74255b2fb6a33d63ba8c48c41d586b5d71a93bb985606751e8a707d04c3b9cde"
+          }
+        }
+      }
+    }
+  }
+}

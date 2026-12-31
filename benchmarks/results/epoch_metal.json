@@ -1,0 +1,34 @@
+{
+  "device": "Apple M2 Ultra",
+  "seed": 4603,
+  "epoch_width": 8,
+  "checks": [
+    {
+      "uniform": true,
+      "cases": 1408,
+      "positions": 6336,
+      "strided": 616,
+      "peak_mlx_bytes": 155528,
+      "ordered_ids_match_numpy": true,
+      "weights_bitwise_equal_to_whole_epochs": true,
+      "changed_vs_call_before_boundary": 489,
+      "changed_vs_call_after_boundary": 61
+    },
+    {
+      "uniform": false,
+      "cases": 1408,
+      "positions": 6336,
+      "strided": 616,
+      "peak_mlx_bytes": 155528,
+      "ordered_ids_match_numpy": true,
+      "weights_bitwise_equal_to_whole_epochs": true,
+      "changed_vs_call_before_boundary": 270,
+      "changed_vs_call_after_boundary": 44
+    }
+  ],
+  "sha256": {
+    "epoch_metal.py": "3466b737c03e9c202ce912862cd091d168693d59d361f756f1e14f5d4d5f7671",
+    "mass_metal.py": "c59d26426444382fa02f5f47044fba724c08305522c530fbd18189511d10247e",
+    "check_epoch_metal.py": "1c8b51d65f73a1c69902ba258e507cb2f7331996069d5e6ebbf0af01e9066e5c"
+  }
+}

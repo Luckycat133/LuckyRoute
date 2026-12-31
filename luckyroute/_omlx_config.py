@@ -1,48 +1,14 @@
-"""Runtime adapter hooking HotRoute (Head 1 + Head 2) into oMLX DeepSeek-V4.1 decode_moe.
-
-Design goals:
-- Zero modification to the 475 GB base model weights.
-- Zero overhead when disabled (OMLX_HOTROUTE_MODE=off).
-- Dynamic LFU slot-table awareness: reads live `slots_obj._slot_table_mx` on GPU
-  so Head 1 automatically tracks whichever experts are currently resident in RAM.
-- SOTA extensions incorporated from late-2026 literature:
-    * Sensitivity-allocated per-layer deltas (delta_L^*)
-    * Dynamic expert functional redundancy modulation (max_{r in R_L} <u_c, u_r>)
-    * CECAR-inspired LFU/reuse-aware soft scaling (protects recently warmed experts)
-    * MoE-Spec-inspired 2-stage Batch-Union Speculative Budgeting for nb>1 MTP verify:
-        - Tail draft tokens pay mildly higher cold-miss thresholds than anchor token 0.
-        - Once ANY token in the verify batch commits to fetching cold expert `e`,
-          `e` becomes FREE (0 extra SSD I/O) for every other token in the same batch!
-"""
+"""Runtime configuration, environment flags and lazy MLX imports."""
 
 from __future__ import annotations
 
-import json
-import math
 import os
 import re
-import threading
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
-import numpy as np
-
-from .dynamic_router import (
-    EntropyGateConfig,
-    route_entropy_gated_batch_union_numpy,
-    route_softmax_entropy_gated_batch_union_numpy,
-)
-from .online_luckyroute import (
-    CoActivationCliqueConfig,
-    OnlineCoActivationTracker,
-    OnlineLuckyRouteConfig,
-    OnlineSelfCalibratingLuckyRoute,
-    ZeroShotSensitivityConfig,
-    ZeroShotSensitivityProxy,
-    hamilton_round_capacities,
-    project_box_simplex_kl,
-)
+from ._dynamic_gates import EntropyGateConfig
 
 _DLR_PAIR_W1_RE = re.compile(r"^dlr_L(\d+)_to_L(\d+)_w1$")
 
@@ -99,7 +65,7 @@ def _get_nn() -> Any:
     return mod
 
 
-def _get_metal_kernels() -> Tuple[Any, Any, Any, Any]:
+def _get_metal_kernels() -> Tuple[Any, Any, Any, Any, Any]:
     fns = _MLX_CACHE.get("metal_kernels")
     if fns is None:
         from importlib import import_module
@@ -135,7 +101,7 @@ class HotRouteConfig:
     # MoE-Spec-inspired speculative verify-batch co-design
     batch_union: bool = False  # 2-stage batch-union free-ride routing when nb > 1
     causal_batch_union: bool = False  # strict causal prefix union (first_pos[e] <= b)
-    prefill_bypass_threshold: int = 16  # bypass penalty/union when nb > threshold (<=0 disables)
+    prefill_bypass_threshold: int = PREFILL_BATCH_THRESHOLD  # bypass penalty/union when nb > threshold (<=0 disables)
     spec_anchor_scale: float = 0.85  # lighter penalty on guaranteed anchor token b=0
     spec_pos_slope: float = 0.15  # incremental penalty slope per speculative draft position b>=1
     # Rank-aware protection (e.g. [0.6, 1.0, 1.0, 1.0, 1.0, 1.0] protects dominant rank-0 expert)

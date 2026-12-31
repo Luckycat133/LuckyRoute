@@ -1,0 +1,176 @@
+{
+  "plan_sha256": "641f43b9ff9a53fa0a11c03086a64dc159371905df8f46bcd974a076695e3690",
+  "segments": {
+    "early": {
+      "metrics": {
+        "moe_misses": {
+          "arms": {
+            "forecast": 79410,
+            "plain": 95389,
+            "roster": 81157
+          },
+          "delta": -15979,
+          "leave_one_group_out": {
+            "max": -14291,
+            "min": -14931
+          },
+          "mean": -665.7916666666666
+        },
+        "request_ms": {
+          "arms": {
+            "forecast": 375356,
+            "plain": 421022,
+            "roster": 371812
+          },
+          "delta": -45666,
+          "leave_one_group_out": {
+            "max": -37350,
+            "min": -46371
+          },
+          "mean": -1902.75
+        },
+        "ttft_hundredths_ms": {
+          "arms": {
+            "forecast": 18417167,
+            "plain": 19953698,
+            "roster": 18364406
+          },
+          "delta": -1536531,
+          "leave_one_group_out": {
+            "max": -1110952,
+            "min": -1642660
+          },
+          "mean": -64022.125
+        },
+        "verifier_misses": {
+          "arms": {
+            "forecast": 28439,
+            "plain": 38687,
+            "roster": 29167
+          },
+          "delta": -10248,
+          "leave_one_group_out": {
+            "max": -8868,
+            "min": -9737
+          },
+          "mean": -427.0
+        }
+      },
+      "n": 24
+    },
+    "full": {
+      "metrics": {
+        "moe_misses": {
+          "arms": {
+            "forecast": 538513,
+            "plain": 540171,
+            "roster": 544190
+          },
+          "delta": -1658,
+          "leave_one_group_out": {
+            "max": -1011,
+            "min": -2048
+          },
+          "mean": -7.675925925925926
+        },
+        "request_ms": {
+          "arms": {
+            "forecast": 2666055,
+            "plain": 2708215,
+            "roster": 2695216
+          },
+          "delta": -42160,
+          "leave_one_group_out": {
+            "max": -24435,
+            "min": -55922
+          },
+          "mean": -195.1851851851852
+        },
+        "ttft_hundredths_ms": {
+          "arms": {
+            "forecast": 143689794,
+            "plain": 141248075,
+            "roster": 146355680
+          },
+          "delta": 2441719,
+          "leave_one_group_out": {
+            "max": 2773926,
+            "min": 1266781
+          },
+          "mean": 11304.25462962963
+        },
+        "verifier_misses": {
+          "arms": {
+            "forecast": 132424,
+            "plain": 150817,
+            "roster": 137495
+          },
+          "delta": -18393,
+          "leave_one_group_out": {
+            "max": -16554,
+            "min": -17124
+          },
+          "mean": -85.15277777777777
+        }
+      },
+      "n": 216
+    },
+    "later": {
+      "metrics": {
+        "moe_misses": {
+          "arms": {
+            "forecast": 459103,
+            "plain": 444782,
+            "roster": 463033
+          },
+          "delta": 14321,
+          "leave_one_group_out": {
+            "max": 13581,
+            "min": 12388
+          },
+          "mean": 74.58854166666667
+        },
+        "request_ms": {
+          "arms": {
+            "forecast": 2290699,
+            "plain": 2287193,
+            "roster": 2323404
+          },
+          "delta": 3506,
+          "leave_one_group_out": {
+            "max": 16494,
+            "min": -9551
+          },
+          "mean": 18.260416666666668
+        },
+        "ttft_hundredths_ms": {
+          "arms": {
+            "forecast": 125272627,
+            "plain": 121294377,
+            "roster": 127991274
+          },
+          "delta": 3978250,
+          "leave_one_group_out": {
+            "max": 4222811,
+            "min": 2909441
+          },
+          "mean": 20720.052083333332
+        },
+        "verifier_misses": {
+          "arms": {
+            "forecast": 103985,
+            "plain": 112130,
+            "roster": 108328
+          },
+          "delta": -8145,
+          "leave_one_group_out": {
+            "max": -7097,
+            "min": -7878
+          },
+          "mean": -42.421875
+        }
+      },
+      "n": 192
+    }
+  }
+}

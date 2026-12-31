@@ -50,11 +50,9 @@ Combined per-token, per-expert cold penalty:
 
 Invariants Preserved:
   - Exact 0.0-ULP parity when p_L(e) == 0 (all gates multiply zero to exact 0.0f).
-  - Exact Stage-2 Batch-Union Free-Ride Monotonicity (Theorem 2): because
-    g_ent(x_t) >= 0 and g_conc(x_t, e) >= 0 depend ONLY on unperturbed router
-    outputs (never on Stage-1 choices P_1), Stage 2 zeroes penalties strictly
-    on e in R_L U P_1 while holding all other penalties unchanged, guaranteeing
-    U_2 \\ R_L subseteq U_1 \\ R_L (zero extra SSD reads).
+  - Stage 2 selects the highest original selection scores among resident
+    experts and eligible Stage-1 picks. This keeps the cold set contained
+    and the retained selection score nondecreasing for any rank schedule.
   - Single-threadgroup Metal execution (<10 us/layer, zero global scratch):
     `hotroute_entropy_gated_batch_union` (score+bias routers) and
     `hotroute_softmax_entropy_gated_batch_union` (softmax logit routers).
@@ -68,6 +66,8 @@ from functools import cache
 from typing import Any, Optional, Tuple
 
 import numpy as np
+
+from luckyroute._safety import _ordered_top
 
 @dataclass(frozen=True)
 class EntropyGateConfig:
@@ -169,7 +169,7 @@ def compute_entropy_concentration_gate(
     """Compute per-token, per-expert adaptive penalty multiplier g(x_t, e).
 
     Args:
-        scores: Unperturbed router weight scores of shape [nb, E] (or [E]).
+        scores: Unperturbed router weight scores of shape [..., E] (or [E]).
             For softmax routers where selection happens in logit space, pass
             unperturbed logits via `bias=None` and see `compute_softmax_entropy_gate`.
         bias: Optional router bias [E] added to scores for selection (z = scores + bias).
@@ -177,16 +177,16 @@ def compute_entropy_concentration_gate(
 
     Returns:
         (gate, h_norm, sc_ref):
-          - gate: Positive float32 multiplier of shape [nb, E].
-          - h_norm: Per-token normalized router entropy in [0, 1], shape [nb].
-          - sc_ref: Softmax-weighted reference score per token, shape [nb].
+          - gate: Positive float32 multiplier of shape [..., E].
+          - h_norm: Per-token normalized router entropy in [0, 1], shape [...].
+          - sc_ref: Softmax-weighted reference score per token, shape [...].
     """
     cfg = cfg or EntropyGateConfig()
     sc = np.asarray(scores, dtype=np.float32)
     squeeze = sc.ndim == 1
     if squeeze:
         sc = sc[None, :]
-    z = sc if bias is None else (sc + np.asarray(bias, dtype=np.float32)[None, :])
+    z = sc if bias is None else (sc + np.asarray(bias, dtype=np.float32))
 
     h_norm, probs, _ = compute_normalized_entropy(z, inv_temp=cfg.inv_temp)
     if cfg.eta == 0.0:
@@ -201,13 +201,13 @@ def compute_entropy_concentration_gate(
         g_conc = np.ones_like(sc, dtype=np.float32)
     else:
         ratio = np.clip(
-            sc_ref[:, None] / np.maximum(sc, np.float32(1e-6)),
+            sc_ref[..., None] / np.maximum(sc, np.float32(1e-6)),
             np.float32(cfg.c_min),
             np.float32(cfg.c_max),
         )
         g_conc = np.power(ratio, np.float32(cfg.beta)).astype(np.float32)
 
-    gate = (g_ent[:, None] * g_conc).astype(np.float32)
+    gate = (g_ent[..., None] * g_conc).astype(np.float32)
     if squeeze:
         return gate[0], h_norm[0], sc_ref[0]
     return gate, h_norm, sc_ref
@@ -249,13 +249,13 @@ def compute_softmax_entropy_gate(
         g_conc = np.ones_like(lg, dtype=np.float32)
     else:
         ratio = np.clip(
-            p_ref[:, None] / np.maximum(probs, np.float32(1e-6)),
+            p_ref[..., None] / np.maximum(probs, np.float32(1e-6)),
             np.float32(cfg.c_min),
             np.float32(cfg.c_max),
         )
         g_conc = np.power(ratio, np.float32(cfg.beta)).astype(np.float32)
 
-    gate = (g_ent[:, None] * g_conc).astype(np.float32)
+    gate = (g_ent[..., None] * g_conc).astype(np.float32)
     if squeeze:
         return gate[0], h_norm[0], probs[0], p_ref[0]
     return gate, h_norm, probs, p_ref
@@ -324,6 +324,52 @@ def _greedy_topk_select_row(
     return chosen
 
 
+def _batch_topk_numpy(
+    base: np.ndarray,
+    penalty: np.ndarray,
+    resident: np.ndarray,
+    rank_scale: np.ndarray,
+    topk: int,
+    batch_union: bool,
+    causal_batch_union: bool,
+) -> np.ndarray:
+    """Greedy Stage 1, then exact top-k over resident and committed experts.
+
+    Every row's own picks are eligible. A hard mask works for arbitrary rank
+    schedules, including decreasing ones where reapplying a finite penalty can
+    admit a new cold expert. Rows are positions in a single ordered sequence,
+    with no cross-layer sharing across leading batch/layer dimensions.
+    """
+    nb, ne = base.shape[-2:]
+    if not 1 <= topk <= ne:
+        raise ValueError(f"expected 1 <= topk <= {ne}, got {topk}")
+    taken = np.zeros(base.shape, dtype=bool)
+    idx = np.empty((*base.shape[:-1], topk), dtype=np.uint32)
+    rows = np.arange(taken.size // ne)
+    for rank in range(topk):
+        values = np.where(taken, -np.inf, base - rank_scale[..., rank, None, None] * penalty)
+        choice = np.argmax(values, axis=-1)
+        idx[..., rank] = choice
+        taken.reshape(-1, ne)[rows, choice.ravel()] = True
+    if not batch_union or (nb == 1 and not causal_batch_union):
+        return idx
+    if base.ndim == 2:
+        if resident[idx].all():
+            return idx
+    else:
+        all_hot = np.take_along_axis(resident[..., None, :], idx, axis=-1).all(axis=(-1, -2), keepdims=True)
+        if all_hot.all():
+            return idx
+    picked = np.logical_or.accumulate(taken, axis=-2) if causal_batch_union else taken.any(axis=-2, keepdims=True)
+    eligible = picked | resident[..., None, :]
+    keys = np.where(eligible, base, -np.inf)
+    if topk <= 12 and ne >= 64 and keys.size >= 8 * ne and not np.isnan(keys).any():
+        stage2 = _ordered_top(keys, topk).astype(np.uint32)
+    else:
+        stage2 = np.argsort(-keys, axis=-1, kind="stable")[..., :topk].astype(np.uint32)
+    return stage2 if base.ndim == 2 else np.where(all_hot, idx, stage2)
+
+
 def route_entropy_gated_batch_union_numpy(
     scores: np.ndarray,
     bias: np.ndarray,
@@ -335,6 +381,7 @@ def route_entropy_gated_batch_union_numpy(
     route_scale: float = 1.0,
     gate_cfg: Optional[EntropyGateConfig] = None,
     batch_union: bool = True,
+    causal_batch_union: bool = False,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Exact CPU NumPy reference for `hotroute_entropy_gated_batch_union`.
 
@@ -350,7 +397,8 @@ def route_entropy_gated_batch_union_numpy(
         rank_scale: Optional [topk] float32 rank protection multipliers.
         route_scale: Scalar route weight multiplier (e.g. 2.5 on DeepSeek-V4.1).
         gate_cfg: EntropyGateConfig controlling entropy + concentration gating.
-        batch_union: If True and nb > 1, runs Stage-2 Batch-Union Free-Ride.
+        batch_union: Enable Stage-2 reuse.
+        causal_batch_union: Restrict reuse to this position and its predecessors.
 
     Returns:
         (out_idx [nb, topk] uint32, out_w [nb, topk] float32)
@@ -373,24 +421,9 @@ def route_entropy_gated_batch_union_numpy(
     cold_mask = (~in_ram) & (cp > np.float32(0.0))
     pen1_mat = np.where(cold_mask[None, :], cp[None, :] * ps[:, None] * gate, np.float32(0.0)).astype(np.float32)
 
-    stage1_idx = np.empty((nb, topk), dtype=np.uint32)
-    picked = np.zeros(ne, dtype=bool)
-    has_cold = False
-    for b in range(nb):
-        chosen = _greedy_topk_select_row(base_mat[b], pen1_mat[b], rs, topk)
-        stage1_idx[b] = chosen
-        picked[chosen] = True
-        if np.any(~in_ram[chosen]):
-            has_cold = True
-
-    if batch_union and nb > 1 and has_cold:
-        free_mask = in_ram | picked
-        pen2_mat = np.where(free_mask[None, :], np.float32(0.0), pen1_mat)
-        out_idx = np.empty((nb, topk), dtype=np.uint32)
-        for b in range(nb):
-            out_idx[b] = _greedy_topk_select_row(base_mat[b], pen2_mat[b], rs, topk)
-    else:
-        out_idx = stage1_idx
+    out_idx = _batch_topk_numpy(
+        base_mat, pen1_mat, in_ram, rs, topk, batch_union, causal_batch_union
+    )
 
     chosen_sc = np.take_along_axis(sc, out_idx.astype(np.int64), axis=-1)
     w_sum = np.sum(chosen_sc, axis=-1, keepdims=True)
@@ -408,6 +441,7 @@ def route_softmax_entropy_gated_batch_union_numpy(
     gate_cfg: Optional[EntropyGateConfig] = None,
     batch_union: bool = True,
     norm_topk_prob: bool = True,
+    causal_batch_union: bool = False,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Exact CPU NumPy reference for `hotroute_softmax_entropy_gated_batch_union`."""
     lg = np.asarray(logits, dtype=np.float32)
@@ -424,24 +458,9 @@ def route_softmax_entropy_gated_batch_union_numpy(
     cold_mask = (~in_ram) & (cp > np.float32(0.0))
     pen1_mat = np.where(cold_mask[None, :], cp[None, :] * ps[:, None] * gate, np.float32(0.0)).astype(np.float32)
 
-    stage1_idx = np.empty((nb, topk), dtype=np.uint32)
-    picked = np.zeros(ne, dtype=bool)
-    has_cold = False
-    for b in range(nb):
-        chosen = _greedy_topk_select_row(lg[b], pen1_mat[b], rs, topk)
-        stage1_idx[b] = chosen
-        picked[chosen] = True
-        if np.any(~in_ram[chosen]):
-            has_cold = True
-
-    if batch_union and nb > 1 and has_cold:
-        free_mask = in_ram | picked
-        pen2_mat = np.where(free_mask[None, :], np.float32(0.0), pen1_mat)
-        out_idx = np.empty((nb, topk), dtype=np.uint32)
-        for b in range(nb):
-            out_idx[b] = _greedy_topk_select_row(lg[b], pen2_mat[b], rs, topk)
-    else:
-        out_idx = stage1_idx
+    out_idx = _batch_topk_numpy(
+        lg, pen1_mat, in_ram, rs, topk, batch_union, causal_batch_union
+    )
 
     chosen_p = np.take_along_axis(probs, out_idx.astype(np.int64), axis=-1)
     if norm_topk_prob:
@@ -463,6 +482,7 @@ def route_margin_gated_batch_union_numpy(
     route_scale: float = 1.0,
     gate_cfg: Optional[MarginGateConfig] = None,
     batch_union: bool = True,
+    causal_batch_union: bool = False,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Exact CPU NumPy reference for token-level Margin-Gated 2-Stage Batch-Union routing."""
     sc = np.asarray(scores, dtype=np.float32)
@@ -485,24 +505,9 @@ def route_margin_gated_batch_union_numpy(
         np.float32(0.0),
     ).astype(np.float32)
 
-    stage1_idx = np.empty((nb, topk), dtype=np.uint32)
-    picked = np.zeros(ne, dtype=bool)
-    has_cold = False
-    for b in range(nb):
-        chosen = _greedy_topk_select_row(base_mat[b], pen1_mat[b], rs, topk)
-        stage1_idx[b] = chosen
-        picked[chosen] = True
-        if np.any(~in_ram[chosen]):
-            has_cold = True
-
-    if batch_union and nb > 1 and has_cold:
-        free_mask = in_ram | picked
-        pen2_mat = np.where(free_mask[None, :], np.float32(0.0), pen1_mat)
-        out_idx = np.empty((nb, topk), dtype=np.uint32)
-        for b in range(nb):
-            out_idx[b] = _greedy_topk_select_row(base_mat[b], pen2_mat[b], rs, topk)
-    else:
-        out_idx = stage1_idx
+    out_idx = _batch_topk_numpy(
+        base_mat, pen1_mat, in_ram, rs, topk, batch_union, causal_batch_union
+    )
 
     chosen_sc = np.take_along_axis(sc, out_idx.astype(np.int64), axis=-1)
     w_sum = np.sum(chosen_sc, axis=-1, keepdims=True)
@@ -527,15 +532,17 @@ class EntropyGatedLuckyRoute:
         spec_anchor_scale: float = 0.85,
         spec_pos_slope: float = 0.15,
         rank_scales: Optional[Tuple[float, ...]] = None,
+        causal_batch_union: bool = False,
     ) -> None:
         self.gate_cfg = gate_cfg or EntropyGateConfig()
         self.batch_union = bool(batch_union)
+        self.causal_batch_union = bool(causal_batch_union)
         self.spec_anchor_scale = float(spec_anchor_scale)
         self.spec_pos_slope = float(spec_pos_slope)
         self.rank_scales = rank_scales
 
     def _pos_scale(self, nb: int) -> np.ndarray:
-        if nb <= 1:
+        if nb <= 1 and not (self.batch_union and self.causal_batch_union):
             return np.ones(1, dtype=np.float32)
         return (self.spec_anchor_scale + self.spec_pos_slope * np.arange(nb, dtype=np.float32)).astype(np.float32)
 
@@ -568,6 +575,7 @@ class EntropyGatedLuckyRoute:
             route_scale=route_scale,
             gate_cfg=self.gate_cfg,
             batch_union=self.batch_union,
+            causal_batch_union=self.causal_batch_union,
         )
 
     def route_softmax(
@@ -588,6 +596,7 @@ class EntropyGatedLuckyRoute:
             rank_scale=self._rank_scale(topk),
             gate_cfg=self.gate_cfg,
             batch_union=self.batch_union,
+            causal_batch_union=self.causal_batch_union,
             norm_topk_prob=norm_topk_prob,
         )
 
@@ -604,15 +613,17 @@ class MarginGatedLuckyRoute:
         spec_anchor_scale: float = 0.85,
         spec_pos_slope: float = 0.15,
         rank_scales: Optional[Tuple[float, ...]] = None,
+        causal_batch_union: bool = False,
     ) -> None:
         self.gate_cfg = gate_cfg or MarginGateConfig()
         self.batch_union = bool(batch_union)
+        self.causal_batch_union = bool(causal_batch_union)
         self.spec_anchor_scale = float(spec_anchor_scale)
         self.spec_pos_slope = float(spec_pos_slope)
         self.rank_scales = rank_scales
 
     def _pos_scale(self, nb: int) -> np.ndarray:
-        if nb <= 1:
+        if nb <= 1 and not (self.batch_union and self.causal_batch_union):
             return np.ones(1, dtype=np.float32)
         return (self.spec_anchor_scale + self.spec_pos_slope * np.arange(nb, dtype=np.float32)).astype(np.float32)
 
@@ -645,4 +656,5 @@ class MarginGatedLuckyRoute:
             route_scale=route_scale,
             gate_cfg=self.gate_cfg,
             batch_union=self.batch_union,
+            causal_batch_union=self.causal_batch_union,
         )

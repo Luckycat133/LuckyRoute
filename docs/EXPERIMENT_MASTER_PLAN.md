@@ -176,13 +176,13 @@ claude-subagent --provider minimax -m DeepSeek-Flash "你的任务"
 # 3) Saved default route (currently crouter / gemini-web / gemini-4-neon)
 claude-subagent "你的任务"
 ```
-*(Add `-C /Users/Shared/projects/moe-hotroute` when invoked outside the repo, `-R` for read-only reviews, or `-w` for isolated worktree edits. `claude-subagent` automatically injects `crouter <provider> --once --model <m>`, preserves native Claude Code defaults, and tracks `#1` sessions. Paid fallback if `:free` hits 429: `-m deepseek/deepseek-v4.1-flash-1214`.)*
+*(Add `-C <repo-root>` when invoked outside the repo, `-R` for read-only reviews, or `-w` for isolated worktree edits.)*
 
 ### Real-Time User Inspection Commands
 ```sh
 # Check latest benchmark summaries, zero steering flag, & SHA-256 code fingerprints
 jq '.results | to_entries[] | {key, summary: .value.summary, steer: .value.manifest.abliteration_steer_enabled}' \
-  /Users/Shared/projects/moe-hotroute/benchmarks/results/joint_breakthrough_report.json
+  benchmarks/results/joint_breakthrough_report.json
 
 # Watch live MTP / MoE hit-rate / SSD-read telemetry
 tail -f ~/.omlx/logs/server.log | grep -E "MTP\[|MoE offload:|Chat completion:"

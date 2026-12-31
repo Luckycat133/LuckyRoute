@@ -18,7 +18,10 @@ from ._generalize_eval_core import (
     _run_head2_v2_eval,
     load_frontier_model,
 )
+from .hot_router import compute_dynamic_redundancy
 from ._generalize_store import (
+    mx,
+    nn,
     EVAL_CORPUS_TEXTS,
     OUT_DIR,
     REPO_ROOT,

@@ -1,0 +1,248 @@
+{
+  "scope": "Fixed inputs. CPU-only development comparison. Fees common across policies within each table.",
+  "fee": {
+    "key": 0.21,
+    "augmented": 0.375
+  },
+  "width": 8,
+  "rank": 6,
+  "at_optimum_tolerance": 1e-10,
+  "tables": {
+    "key": {
+      "first": {
+        "search": {
+          "repeated": 14388,
+          "branches": 14,
+          "leaves": 2574,
+          "blocks": 2560
+        },
+        "exact_cost": "194582034564104673847/36028797018963968",
+        "policies": {
+          "native": {
+            "cost": 7105.769999999999,
+            "loads": 33837,
+            "loss": 0.0,
+            "at_optimum": 30,
+            "ratio": 1.3157039166897022
+          },
+          "purchase": {
+            "cost": 6015.746719779968,
+            "loads": 19364,
+            "loss": 1949.3067197799683,
+            "at_optimum": 406,
+            "ratio": 1.1138752761527229
+          },
+          "residual": {
+            "cost": 5967.871583747863,
+            "loads": 20730,
+            "loss": 1614.5715837478638,
+            "at_optimum": 405,
+            "dual": 5378.026849708641,
+            "ratio": 1.1050107190407572
+          },
+          "half": {
+            "cost": 5823.630747375487,
+            "loads": 24911,
+            "loss": 592.3207473754883,
+            "at_optimum": 231,
+            "dual": 3127.6518954387584,
+            "ratio": 1.0783030950448027
+          },
+          "horizon": {
+            "cost": 6347.823929138184,
+            "loads": 29042,
+            "loss": 249.0039291381836,
+            "at_optimum": 66,
+            "dual": 1894.0986653148427,
+            "ratio": 1.175362670903185
+          },
+          "offline": {
+            "cost": 5400.736373786927,
+            "loads": 20503,
+            "loss": 1095.1063737869263,
+            "at_optimum": 2560,
+            "ratio": 1.0000000000000002
+          }
+        }
+      },
+      "second": {
+        "search": {
+          "repeated": 15209,
+          "branches": 19,
+          "leaves": 2579,
+          "blocks": 2560
+        },
+        "exact_cost": "26055044631918992957/4503599627370496",
+        "policies": {
+          "native": {
+            "cost": 7435.050000000001,
+            "loads": 35405,
+            "loss": 0.0,
+            "at_optimum": 48,
+            "ratio": 1.2851441585504138
+          },
+          "purchase": {
+            "cost": 6440.6122472763045,
+            "loads": 21105,
+            "loss": 2008.5622472763062,
+            "at_optimum": 392,
+            "ratio": 1.1132561592827748
+          },
+          "residual": {
+            "cost": 6386.947318763731,
+            "loads": 22507,
+            "loss": 1660.477318763733,
+            "at_optimum": 392,
+            "dual": 5763.773301429832,
+            "ratio": 1.1039802069493059
+          },
+          "half": {
+            "cost": 6219.187718887329,
+            "loads": 26812,
+            "loss": 588.6677188873291,
+            "at_optimum": 207,
+            "dual": 3321.9238139352847,
+            "ratio": 1.0749830556427358
+          },
+          "horizon": {
+            "cost": 6731.242573509215,
+            "loads": 30881,
+            "loss": 246.2325735092163,
+            "at_optimum": 87,
+            "dual": 2026.4961574085987,
+            "ratio": 1.1634914456703345
+          },
+          "offline": {
+            "cost": 5785.382091598512,
+            "loads": 22248,
+            "loss": 1113.3020915985107,
+            "at_optimum": 2560,
+            "ratio": 1.0000000000000002
+          }
+        }
+      }
+    },
+    "augmented": {
+      "first": {
+        "search": {
+          "repeated": 14388,
+          "branches": 2,
+          "leaves": 2562,
+          "blocks": 2560
+        },
+        "exact_cost": "5419814393/524288",
+        "policies": {
+          "native": {
+            "cost": 12688.875,
+            "loads": 33837,
+            "loss": 0.0,
+            "at_optimum": 27,
+            "ratio": 1.227463601814897
+          },
+          "purchase": {
+            "cost": 11943.20381450653,
+            "loads": 18371,
+            "loss": 5054.078814506531,
+            "at_optimum": 262,
+            "ratio": 1.1553307894800449
+          },
+          "residual": {
+            "cost": 11737.470371246338,
+            "loads": 20748,
+            "loss": 3956.970371246338,
+            "at_optimum": 260,
+            "dual": 10307.373465538025,
+            "ratio": 1.135429079259246
+          },
+          "half": {
+            "cost": 11383.296898841858,
+            "loads": 26903,
+            "loss": 1294.671898841858,
+            "at_optimum": 108,
+            "dual": 6162.672448186296,
+            "ratio": 1.1011679610667435
+          },
+          "horizon": {
+            "cost": 12439.027729988098,
+            "loads": 31952,
+            "loss": 457.02772998809814,
+            "at_optimum": 29,
+            "dual": 3640.391934065417,
+            "ratio": 1.20329452221151
+          },
+          "offline": {
+            "cost": 10337.47557258606,
+            "loads": 20535,
+            "loss": 2636.8505725860596,
+            "at_optimum": 2560,
+            "ratio": 1.0
+          }
+        }
+      },
+      "second": {
+        "search": {
+          "repeated": 15209,
+          "branches": 9,
+          "leaves": 2569,
+          "blocks": 2560
+        },
+        "exact_cost": "5728371203/524288",
+        "policies": {
+          "native": {
+            "cost": 13276.875,
+            "loads": 35405,
+            "loss": 0.0,
+            "at_optimum": 30,
+            "ratio": 1.2151632625264421
+          },
+          "purchase": {
+            "cost": 12641.322052001953,
+            "loads": 19868,
+            "loss": 5190.822052001953,
+            "at_optimum": 271,
+            "ratio": 1.1569944092535442
+          },
+          "residual": {
+            "cost": 12389.94847869873,
+            "loads": 22272,
+            "loss": 4037.9484786987305,
+            "at_optimum": 271,
+            "dual": 10895.992899894714,
+            "ratio": 1.133987494490238
+          },
+          "half": {
+            "cost": 11982.98394203186,
+            "loads": 28590,
+            "loss": 1261.7339420318604,
+            "at_optimum": 118,
+            "dual": 6453.073949328571,
+            "ratio": 1.0967401487022663
+          },
+          "horizon": {
+            "cost": 13018.607526779175,
+            "loads": 33517,
+            "loss": 449.7325267791748,
+            "at_optimum": 32,
+            "dual": 3857.0462777294056,
+            "ratio": 1.1915253849864729
+          },
+          "offline": {
+            "cost": 10926.000982284546,
+            "loads": 22060,
+            "loss": 2653.500982284546,
+            "at_optimum": 2560,
+            "ratio": 1.0
+          }
+        }
+      }
+    }
+  },
+  "sha256": {
+    "priced_shortlists.npz": "9c8e96792a6ce17eaf929f015d7948fb8930213843ef4ec756ea81fea0389999",
+    "finite_price.py": "1c590104169d431e762043dca9d80d7d494b1c81b006f0df3b9cdbbabee421c9",
+    "priced_oracle.py": "eb8457762f95cb14b551609b98f192389230ece1bdb337e1da8b7ad262495ba4",
+    "priced_reuse.py": "0abe37db1a025cbad382222e685ac0b0be6a33b9ccdced70c6792a82492fb992",
+    "replay_priced.py": "f63692478e469004e7b31eebffac51a65ba3facdee44acf9f74bb760fbe8e512",
+    "audit_priced_optimum.py": "1618d4492d7bc048a5a4483ca95177826bfbe984728d48596f14818e017d0d28"
+  }
+}

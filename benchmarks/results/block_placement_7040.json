@@ -1,0 +1,1563 @@
+{
+  "evidence": "CPU trace replay on fixed top-k routes",
+  "assumptions": [
+    "Unit cost per distinct cold layer-expert pair per contiguous block. No carry-over.",
+    "Blocks start at token zero. A partial final block is counted.",
+    "Cold assignments count individual token-expert pairs before deduplication.",
+    "Only training IDs determine placement. Ties prefer lower layer then earlier rank and expert ID.",
+    "No routing changes, replacement, speculation acceptance, prefetching or hardware timing."
+  ],
+  "geometry": {
+    "layers": 40,
+    "experts_per_layer": 384,
+    "topk": 6
+  },
+  "budget": {
+    "slots": 7040,
+    "uniform": 176,
+    "minimum": 112,
+    "maximum": 344,
+    "quantum": 8
+  },
+  "training_folds": 5,
+  "selection_rule": "Minimize out-of-fold cold union with score (1-a)*token_count + a*block_count. Ties prefer larger a.",
+  "traces": {
+    "train": {
+      "tokens": 10240,
+      "source": "recorded_topk",
+      "route_ids_sha256_le_u32": "a7b00e4cc8500a910481757cf8bbd42da972ab9186e19e01c25c97f9819be936"
+    },
+    "val_prefill": {
+      "tokens": 2048,
+      "source": "recorded_topk",
+      "route_ids_sha256_le_u32": "5eed4c9d44d2105944ecf7075f1ae20d9d34bdd929315bf3b1c7a683e07605cd"
+    },
+    "external": {
+      "tokens": 8192,
+      "source": "topk_of_supplied_selection_keys",
+      "route_ids_sha256_le_u32": "21b05ec83448c2a1e2d20f4bd669c30f5d1019180667187b2dd42127d9660dad"
+    }
+  },
+  "by_width": {
+    "1": {
+      "blocks": {
+        "train": 10240,
+        "val_prefill": 2048,
+        "external": 8192
+      },
+      "selection": {
+        "block_weight": 1.0,
+        "train_out_of_fold_cold_union": {
+          "0.0": 182257,
+          "0.25": 182257,
+          "0.5": 182257,
+          "0.75": 182257,
+          "1.0": 182257
+        }
+      },
+      "policies": {
+        "uniform_token": {
+          "resident_mask_sha256_u8": "b2a56db7d01cc52ebf52139f483170a92cb97f18334ab35dd1cd92de412d9399",
+          "capacities": [
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176
+          ],
+          "train": {
+            "cold_union": 142622,
+            "cold_assignments": 142622
+          },
+          "val_prefill": {
+            "cold_union": 27277,
+            "cold_assignments": 27277
+          },
+          "external": {
+            "cold_union": 1252669,
+            "cold_assignments": 1252669
+          }
+        },
+        "uniform_block": {
+          "resident_mask_sha256_u8": "b2a56db7d01cc52ebf52139f483170a92cb97f18334ab35dd1cd92de412d9399",
+          "capacities": [
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176
+          ],
+          "train": {
+            "cold_union": 142622,
+            "cold_assignments": 142622
+          },
+          "val_prefill": {
+            "cold_union": 27277,
+            "cold_assignments": 27277
+          },
+          "external": {
+            "cold_union": 1252669,
+            "cold_assignments": 1252669
+          }
+        },
+        "global_token": {
+          "resident_mask_sha256_u8": "858730098f3be1aa2b701f3ce29688380ef6fb6d305d4ba150af208a20bec718",
+          "capacities": [
+            288,
+            272,
+            224,
+            192,
+            208,
+            216,
+            168,
+            168,
+            152,
+            160,
+            192,
+            176,
+            168,
+            184,
+            144,
+            216,
+            136,
+            160,
+            144,
+            200,
+            152,
+            152,
+            152,
+            184,
+            128,
+            128,
+            136,
+            176,
+            144,
+            168,
+            176,
+            168,
+            168,
+            168,
+            160,
+            176,
+            176,
+            184,
+            192,
+            184
+          ],
+          "train": {
+            "cold_union": 129893,
+            "cold_assignments": 129893
+          },
+          "val_prefill": {
+            "cold_union": 24384,
+            "cold_assignments": 24384
+          },
+          "external": {
+            "cold_union": 1247024,
+            "cold_assignments": 1247024
+          }
+        },
+        "global_block": {
+          "resident_mask_sha256_u8": "858730098f3be1aa2b701f3ce29688380ef6fb6d305d4ba150af208a20bec718",
+          "capacities": [
+            288,
+            272,
+            224,
+            192,
+            208,
+            216,
+            168,
+            168,
+            152,
+            160,
+            192,
+            176,
+            168,
+            184,
+            144,
+            216,
+            136,
+            160,
+            144,
+            200,
+            152,
+            152,
+            152,
+            184,
+            128,
+            128,
+            136,
+            176,
+            144,
+            168,
+            176,
+            168,
+            168,
+            168,
+            160,
+            176,
+            176,
+            184,
+            192,
+            184
+          ],
+          "train": {
+            "cold_union": 129893,
+            "cold_assignments": 129893
+          },
+          "val_prefill": {
+            "cold_union": 24384,
+            "cold_assignments": 24384
+          },
+          "external": {
+            "cold_union": 1247024,
+            "cold_assignments": 1247024
+          }
+        },
+        "cross_validated": {
+          "resident_mask_sha256_u8": "858730098f3be1aa2b701f3ce29688380ef6fb6d305d4ba150af208a20bec718",
+          "capacities": [
+            288,
+            272,
+            224,
+            192,
+            208,
+            216,
+            168,
+            168,
+            152,
+            160,
+            192,
+            176,
+            168,
+            184,
+            144,
+            216,
+            136,
+            160,
+            144,
+            200,
+            152,
+            152,
+            152,
+            184,
+            128,
+            128,
+            136,
+            176,
+            144,
+            168,
+            176,
+            168,
+            168,
+            168,
+            160,
+            176,
+            176,
+            184,
+            192,
+            184
+          ],
+          "train": {
+            "cold_union": 129893,
+            "cold_assignments": 129893
+          },
+          "val_prefill": {
+            "cold_union": 24384,
+            "cold_assignments": 24384
+          },
+          "external": {
+            "cold_union": 1247024,
+            "cold_assignments": 1247024
+          }
+        }
+      }
+    },
+    "2": {
+      "blocks": {
+        "train": 5120,
+        "val_prefill": 1024,
+        "external": 4096
+      },
+      "selection": {
+        "block_weight": 1.0,
+        "train_out_of_fold_cold_union": {
+          "0.0": 166104,
+          "0.25": 165786,
+          "0.5": 165721,
+          "0.75": 165463,
+          "1.0": 165344
+        }
+      },
+      "policies": {
+        "uniform_token": {
+          "resident_mask_sha256_u8": "b2a56db7d01cc52ebf52139f483170a92cb97f18334ab35dd1cd92de412d9399",
+          "capacities": [
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176
+          ],
+          "train": {
+            "cold_union": 136069,
+            "cold_assignments": 142622
+          },
+          "val_prefill": {
+            "cold_union": 26016,
+            "cold_assignments": 27277
+          },
+          "external": {
+            "cold_union": 956166,
+            "cold_assignments": 1252669
+          }
+        },
+        "uniform_block": {
+          "resident_mask_sha256_u8": "8b883561919af9e0a03c4f5c8cd4c832830b0c311289e08798b51177537e7fd2",
+          "capacities": [
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176
+          ],
+          "train": {
+            "cold_union": 135729,
+            "cold_assignments": 143009
+          },
+          "val_prefill": {
+            "cold_union": 25899,
+            "cold_assignments": 27201
+          },
+          "external": {
+            "cold_union": 958028,
+            "cold_assignments": 1254745
+          }
+        },
+        "global_token": {
+          "resident_mask_sha256_u8": "858730098f3be1aa2b701f3ce29688380ef6fb6d305d4ba150af208a20bec718",
+          "capacities": [
+            288,
+            272,
+            224,
+            192,
+            208,
+            216,
+            168,
+            168,
+            152,
+            160,
+            192,
+            176,
+            168,
+            184,
+            144,
+            216,
+            136,
+            160,
+            144,
+            200,
+            152,
+            152,
+            152,
+            184,
+            128,
+            128,
+            136,
+            176,
+            144,
+            168,
+            176,
+            168,
+            168,
+            168,
+            160,
+            176,
+            176,
+            184,
+            192,
+            184
+          ],
+          "train": {
+            "cold_union": 123143,
+            "cold_assignments": 129893
+          },
+          "val_prefill": {
+            "cold_union": 23051,
+            "cold_assignments": 24384
+          },
+          "external": {
+            "cold_union": 946860,
+            "cold_assignments": 1247024
+          }
+        },
+        "global_block": {
+          "resident_mask_sha256_u8": "277d71aa0a1a222e725272c5a28d5af74ae60f7d958ce7eeb83ce6938b2cafc4",
+          "capacities": [
+            296,
+            280,
+            224,
+            192,
+            208,
+            216,
+            168,
+            168,
+            152,
+            168,
+            192,
+            176,
+            168,
+            184,
+            144,
+            224,
+            136,
+            160,
+            144,
+            200,
+            144,
+            144,
+            144,
+            184,
+            136,
+            128,
+            136,
+            176,
+            144,
+            160,
+            176,
+            168,
+            168,
+            160,
+            160,
+            176,
+            176,
+            184,
+            192,
+            184
+          ],
+          "train": {
+            "cold_union": 122728,
+            "cold_assignments": 130351
+          },
+          "val_prefill": {
+            "cold_union": 22946,
+            "cold_assignments": 24330
+          },
+          "external": {
+            "cold_union": 947315,
+            "cold_assignments": 1247126
+          }
+        },
+        "cross_validated": {
+          "resident_mask_sha256_u8": "277d71aa0a1a222e725272c5a28d5af74ae60f7d958ce7eeb83ce6938b2cafc4",
+          "capacities": [
+            296,
+            280,
+            224,
+            192,
+            208,
+            216,
+            168,
+            168,
+            152,
+            168,
+            192,
+            176,
+            168,
+            184,
+            144,
+            224,
+            136,
+            160,
+            144,
+            200,
+            144,
+            144,
+            144,
+            184,
+            136,
+            128,
+            136,
+            176,
+            144,
+            160,
+            176,
+            168,
+            168,
+            160,
+            160,
+            176,
+            176,
+            184,
+            192,
+            184
+          ],
+          "train": {
+            "cold_union": 122728,
+            "cold_assignments": 130351
+          },
+          "val_prefill": {
+            "cold_union": 22946,
+            "cold_assignments": 24330
+          },
+          "external": {
+            "cold_union": 947315,
+            "cold_assignments": 1247126
+          }
+        }
+      }
+    },
+    "4": {
+      "blocks": {
+        "train": 2560,
+        "val_prefill": 512,
+        "external": 2048
+      },
+      "selection": {
+        "block_weight": 1.0,
+        "train_out_of_fold_cold_union": {
+          "0.0": 151349,
+          "0.25": 150754,
+          "0.5": 150246,
+          "0.75": 149500,
+          "1.0": 148720
+        }
+      },
+      "policies": {
+        "uniform_token": {
+          "resident_mask_sha256_u8": "b2a56db7d01cc52ebf52139f483170a92cb97f18334ab35dd1cd92de412d9399",
+          "capacities": [
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176
+          ],
+          "train": {
+            "cold_union": 129659,
+            "cold_assignments": 142622
+          },
+          "val_prefill": {
+            "cold_union": 24763,
+            "cold_assignments": 27277
+          },
+          "external": {
+            "cold_union": 745358,
+            "cold_assignments": 1252669
+          }
+        },
+        "uniform_block": {
+          "resident_mask_sha256_u8": "8c08b9179dba33f104aa5cb4f56e28ecafa09042b07ce6514f42fc908c4ec0bf",
+          "capacities": [
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176
+          ],
+          "train": {
+            "cold_union": 128522,
+            "cold_assignments": 144153
+          },
+          "val_prefill": {
+            "cold_union": 24309,
+            "cold_assignments": 26973
+          },
+          "external": {
+            "cold_union": 745954,
+            "cold_assignments": 1255905
+          }
+        },
+        "global_token": {
+          "resident_mask_sha256_u8": "858730098f3be1aa2b701f3ce29688380ef6fb6d305d4ba150af208a20bec718",
+          "capacities": [
+            288,
+            272,
+            224,
+            192,
+            208,
+            216,
+            168,
+            168,
+            152,
+            160,
+            192,
+            176,
+            168,
+            184,
+            144,
+            216,
+            136,
+            160,
+            144,
+            200,
+            152,
+            152,
+            152,
+            184,
+            128,
+            128,
+            136,
+            176,
+            144,
+            168,
+            176,
+            168,
+            168,
+            168,
+            160,
+            176,
+            176,
+            184,
+            192,
+            184
+          ],
+          "train": {
+            "cold_union": 116590,
+            "cold_assignments": 129893
+          },
+          "val_prefill": {
+            "cold_union": 21749,
+            "cold_assignments": 24384
+          },
+          "external": {
+            "cold_union": 734382,
+            "cold_assignments": 1247024
+          }
+        },
+        "global_block": {
+          "resident_mask_sha256_u8": "96607473d5c3b5964a572b805c3e62bfedfd29972292108f904bd611e68e7531",
+          "capacities": [
+            296,
+            280,
+            224,
+            192,
+            208,
+            216,
+            168,
+            168,
+            160,
+            168,
+            192,
+            176,
+            168,
+            192,
+            144,
+            224,
+            136,
+            160,
+            144,
+            208,
+            144,
+            144,
+            144,
+            184,
+            128,
+            120,
+            128,
+            176,
+            144,
+            160,
+            176,
+            168,
+            160,
+            160,
+            160,
+            176,
+            176,
+            192,
+            192,
+            184
+          ],
+          "train": {
+            "cold_union": 115399,
+            "cold_assignments": 131289
+          },
+          "val_prefill": {
+            "cold_union": 21189,
+            "cold_assignments": 23946
+          },
+          "external": {
+            "cold_union": 730510,
+            "cold_assignments": 1242464
+          }
+        },
+        "cross_validated": {
+          "resident_mask_sha256_u8": "96607473d5c3b5964a572b805c3e62bfedfd29972292108f904bd611e68e7531",
+          "capacities": [
+            296,
+            280,
+            224,
+            192,
+            208,
+            216,
+            168,
+            168,
+            160,
+            168,
+            192,
+            176,
+            168,
+            192,
+            144,
+            224,
+            136,
+            160,
+            144,
+            208,
+            144,
+            144,
+            144,
+            184,
+            128,
+            120,
+            128,
+            176,
+            144,
+            160,
+            176,
+            168,
+            160,
+            160,
+            160,
+            176,
+            176,
+            192,
+            192,
+            184
+          ],
+          "train": {
+            "cold_union": 115399,
+            "cold_assignments": 131289
+          },
+          "val_prefill": {
+            "cold_union": 21189,
+            "cold_assignments": 23946
+          },
+          "external": {
+            "cold_union": 730510,
+            "cold_assignments": 1242464
+          }
+        }
+      }
+    },
+    "8": {
+      "blocks": {
+        "train": 1280,
+        "val_prefill": 256,
+        "external": 1024
+      },
+      "selection": {
+        "block_weight": 1.0,
+        "train_out_of_fold_cold_union": {
+          "0.0": 137589,
+          "0.25": 136513,
+          "0.5": 135689,
+          "0.75": 134377,
+          "1.0": 133591
+        }
+      },
+      "policies": {
+        "uniform_token": {
+          "resident_mask_sha256_u8": "b2a56db7d01cc52ebf52139f483170a92cb97f18334ab35dd1cd92de412d9399",
+          "capacities": [
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176
+          ],
+          "train": {
+            "cold_union": 122658,
+            "cold_assignments": 142622
+          },
+          "val_prefill": {
+            "cold_union": 23467,
+            "cold_assignments": 27277
+          },
+          "external": {
+            "cold_union": 584236,
+            "cold_assignments": 1252669
+          }
+        },
+        "uniform_block": {
+          "resident_mask_sha256_u8": "fc0830a3783001761f8f1cadc3096fc7c0b3d75a55137ac09b24a95e56c2f431",
+          "capacities": [
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176
+          ],
+          "train": {
+            "cold_union": 120379,
+            "cold_assignments": 147426
+          },
+          "val_prefill": {
+            "cold_union": 22718,
+            "cold_assignments": 27007
+          },
+          "external": {
+            "cold_union": 583468,
+            "cold_assignments": 1259016
+          }
+        },
+        "global_token": {
+          "resident_mask_sha256_u8": "858730098f3be1aa2b701f3ce29688380ef6fb6d305d4ba150af208a20bec718",
+          "capacities": [
+            288,
+            272,
+            224,
+            192,
+            208,
+            216,
+            168,
+            168,
+            152,
+            160,
+            192,
+            176,
+            168,
+            184,
+            144,
+            216,
+            136,
+            160,
+            144,
+            200,
+            152,
+            152,
+            152,
+            184,
+            128,
+            128,
+            136,
+            176,
+            144,
+            168,
+            176,
+            168,
+            168,
+            168,
+            160,
+            176,
+            176,
+            184,
+            192,
+            184
+          ],
+          "train": {
+            "cold_union": 109868,
+            "cold_assignments": 129893
+          },
+          "val_prefill": {
+            "cold_union": 20502,
+            "cold_assignments": 24384
+          },
+          "external": {
+            "cold_union": 573441,
+            "cold_assignments": 1247024
+          }
+        },
+        "global_block": {
+          "resident_mask_sha256_u8": "6b61643a60102991b7ca7286bb4362670a69d284751ddffd888a041634adaab1",
+          "capacities": [
+            296,
+            288,
+            232,
+            192,
+            216,
+            208,
+            160,
+            168,
+            152,
+            168,
+            192,
+            176,
+            168,
+            192,
+            144,
+            224,
+            136,
+            160,
+            144,
+            208,
+            144,
+            136,
+            144,
+            184,
+            128,
+            120,
+            128,
+            176,
+            144,
+            160,
+            176,
+            168,
+            168,
+            160,
+            160,
+            176,
+            176,
+            192,
+            192,
+            184
+          ],
+          "train": {
+            "cold_union": 107619,
+            "cold_assignments": 133929
+          },
+          "val_prefill": {
+            "cold_union": 19641,
+            "cold_assignments": 23809
+          },
+          "external": {
+            "cold_union": 568598,
+            "cold_assignments": 1245119
+          }
+        },
+        "cross_validated": {
+          "resident_mask_sha256_u8": "6b61643a60102991b7ca7286bb4362670a69d284751ddffd888a041634adaab1",
+          "capacities": [
+            296,
+            288,
+            232,
+            192,
+            216,
+            208,
+            160,
+            168,
+            152,
+            168,
+            192,
+            176,
+            168,
+            192,
+            144,
+            224,
+            136,
+            160,
+            144,
+            208,
+            144,
+            136,
+            144,
+            184,
+            128,
+            120,
+            128,
+            176,
+            144,
+            160,
+            176,
+            168,
+            168,
+            160,
+            160,
+            176,
+            176,
+            192,
+            192,
+            184
+          ],
+          "train": {
+            "cold_union": 107619,
+            "cold_assignments": 133929
+          },
+          "val_prefill": {
+            "cold_union": 19641,
+            "cold_assignments": 23809
+          },
+          "external": {
+            "cold_union": 568598,
+            "cold_assignments": 1245119
+          }
+        }
+      }
+    },
+    "16": {
+      "blocks": {
+        "train": 640,
+        "val_prefill": 128,
+        "external": 512
+      },
+      "selection": {
+        "block_weight": 1.0,
+        "train_out_of_fold_cold_union": {
+          "0.0": 123406,
+          "0.25": 122182,
+          "0.5": 120688,
+          "0.75": 119574,
+          "1.0": 118171
+        }
+      },
+      "policies": {
+        "uniform_token": {
+          "resident_mask_sha256_u8": "b2a56db7d01cc52ebf52139f483170a92cb97f18334ab35dd1cd92de412d9399",
+          "capacities": [
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176
+          ],
+          "train": {
+            "cold_union": 113974,
+            "cold_assignments": 142622
+          },
+          "val_prefill": {
+            "cold_union": 21917,
+            "cold_assignments": 27277
+          },
+          "external": {
+            "cold_union": 455971,
+            "cold_assignments": 1252669
+          }
+        },
+        "uniform_block": {
+          "resident_mask_sha256_u8": "dbd4531e4eee6c2147e7fec706b616fd2065a733ad189fc72ad3b1a046875ef2",
+          "capacities": [
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176,
+            176
+          ],
+          "train": {
+            "cold_union": 110316,
+            "cold_assignments": 151375
+          },
+          "val_prefill": {
+            "cold_union": 20952,
+            "cold_assignments": 27212
+          },
+          "external": {
+            "cold_union": 451595,
+            "cold_assignments": 1251829
+          }
+        },
+        "global_token": {
+          "resident_mask_sha256_u8": "858730098f3be1aa2b701f3ce29688380ef6fb6d305d4ba150af208a20bec718",
+          "capacities": [
+            288,
+            272,
+            224,
+            192,
+            208,
+            216,
+            168,
+            168,
+            152,
+            160,
+            192,
+            176,
+            168,
+            184,
+            144,
+            216,
+            136,
+            160,
+            144,
+            200,
+            152,
+            152,
+            152,
+            184,
+            128,
+            128,
+            136,
+            176,
+            144,
+            168,
+            176,
+            168,
+            168,
+            168,
+            160,
+            176,
+            176,
+            184,
+            192,
+            184
+          ],
+          "train": {
+            "cold_union": 102089,
+            "cold_assignments": 129893
+          },
+          "val_prefill": {
+            "cold_union": 19104,
+            "cold_assignments": 24384
+          },
+          "external": {
+            "cold_union": 446727,
+            "cold_assignments": 1247024
+          }
+        },
+        "global_block": {
+          "resident_mask_sha256_u8": "bf4b5b29217fee0ad67e6b5d213424de806205530b0f693878acce65fe46c534",
+          "capacities": [
+            296,
+            288,
+            232,
+            192,
+            216,
+            216,
+            160,
+            168,
+            152,
+            168,
+            184,
+            176,
+            168,
+            192,
+            144,
+            224,
+            136,
+            160,
+            144,
+            216,
+            144,
+            136,
+            136,
+            192,
+            128,
+            120,
+            128,
+            176,
+            144,
+            160,
+            176,
+            168,
+            160,
+            168,
+            160,
+            176,
+            168,
+            192,
+            192,
+            184
+          ],
+          "train": {
+            "cold_union": 98562,
+            "cold_assignments": 138135
+          },
+          "val_prefill": {
+            "cold_union": 18194,
+            "cold_assignments": 24137
+          },
+          "external": {
+            "cold_union": 440856,
+            "cold_assignments": 1240690
+          }
+        },
+        "cross_validated": {
+          "resident_mask_sha256_u8": "bf4b5b29217fee0ad67e6b5d213424de806205530b0f693878acce65fe46c534",
+          "capacities": [
+            296,
+            288,
+            232,
+            192,
+            216,
+            216,
+            160,
+            168,
+            152,
+            168,
+            184,
+            176,
+            168,
+            192,
+            144,
+            224,
+            136,
+            160,
+            144,
+            216,
+            144,
+            136,
+            136,
+            192,
+            128,
+            120,
+            128,
+            176,
+            144,
+            160,
+            176,
+            168,
+            160,
+            168,
+            160,
+            176,
+            168,
+            192,
+            192,
+            184
+          ],
+          "train": {
+            "cold_union": 98562,
+            "cold_assignments": 138135
+          },
+          "val_prefill": {
+            "cold_union": 18194,
+            "cold_assignments": 24137
+          },
+          "external": {
+            "cold_union": 440856,
+            "cold_assignments": 1240690
+          }
+        }
+      }
+    }
+  }
+}
