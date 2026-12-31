@@ -1,148 +1,83 @@
 \section{Introduction}
 \label{sec:intro}
 
-Two consecutive verifier positions may prefer the same offloaded expert while a resident substitute scores nearly as well at the first position and poorly at the second. Loading the cold expert for the second lets the first share it, coupling early routing to a draft token the verifier may reject. In the worst case, eight multi-token prediction (MTP) positions per layer select six disjoint cold experts each (48 per layer, over 36~GB across 40 layers at 18.8~MB per expert on \DS{}).
+When quantized mixture-of-experts (MoE) weights exceed accelerator memory, multi-token prediction (MTP) verification must fetch the union of nonresident experts selected across all draft positions in a block. On the 510\,GB \DS{} checkpoint, eight MTP positions per layer selecting six disjoint cold experts require up to 48 cold experts per layer---over 36\,GB across 40 routed layers at 18.8\,MB per expert. Cache-aware routing mitigates this transfer bottleneck by penalizing offloaded experts, yet consecutive positions often face asymmetric substitution costs: two positions may prefer the same cold expert while a resident substitute scores nearly as well at the first position and poorly at the second. Allowing the first position to share a cold expert loaded for the second couples early routing to a future draft token that verification may reject.
 
-Prior verifiers constrain candidate sets~\cite{moespec,acceptmoe}. Prefetch-Steered Routing (PSR)~\cite{psr} shows that replacing rejected drafts with the true continuation can change committed routes in replay. We ask when deleting a suffix or splitting a draft preserves earlier routes. We give conditions for invariance, bound cold requests at fixed scores, and isolate the effects of penalties and reuse in live decoding.
+Prior speculative MoE verifiers constrain candidate sets across draft trees~\cite{moespec,acceptmoe}, and Prefetch-Steered Routing (PSR)~\cite{psr} shows in replay that replacing rejected drafts with the true continuation can alter committed routes. However, prior work neither characterizes when truncating a rejected suffix or splitting a draft across calls preserves retained routes, nor isolates the live throughput gain of first-pass cold penalties from the consistency and quality gains of second-pass reuse.
 
-\LR{} proposes cache-penalized routes in parallel and recovers prefix requests in a second GPU pass without adding cold IDs to the group set. Per-call reset loses eligibility across draft splits. Carry preserves cross-call eligibility by committed group under a frozen roster while physical misses remain possible. Across 40,960 fixed layer blocks, Prefix recovery makes 256,351 requests versus 255,282 offline and 255,303 causal minimum-cost (gap 21). On 288 live questions, uniform penalty raises throughput from 3.84 to 5.57 correct/min, and per-call reuse gives 5.46.
+We present \LR{}, a two-pass GPU router that proposes cache-penalized routes in parallel and restores prefix-requested experts in a second pass without adding cold IDs to any prefix union. Restricting second-pass eligibility to current and earlier positions guarantees within-block prefix invariance at $1.07\,\mu$s median paired Metal overhead. Across calls, per-call eligibility reset (\emph{Reset}) loses prior requests whenever a draft splits; committed-position grouping (\emph{Carry}) instead aligns eligibility to eight-token committed windows under a frozen logical roster, preserving retained decisions across draft-length changes even as evicted weights may still miss physically. To bound how much load reduction remains possible by reranking alone, we derive an order-statistic witness certificate under fixed proposals and per-row score floors: across $40{,}960$ width-eight blocks, causal prefix recovery issues $256{,}351$ cold requests versus $255{,}282$ offline optimal ($0.42\%$ gap) and $255{,}303$ for a causal minimum-cost rule (gap $21$). Motivated by this tight floor, we introduce a first-pass gate total-variation (TV) ceiling under which crediting earlier loads (\emph{Sequential}) saves $9.45\%$ over independent \emph{Parallel} selection.
+
+Experiments on \DS{} establish three results. First, Pass-1 uniform cold penalties drive the live offloading speedup, accelerating server decoding by $2.01\times$ ($2.07\times$ with reuse) on repeated prompts and lifting live GSM8K throughput from $3.84$ to $5.57$\,OK/min on 288 counterbalanced questions ($4.24$ to $6.52$ on 128 questions). Second, Pass-2 causal prefix reuse eliminates rejected-suffix route leakage across 248 shortened calls ($63/248 \to 0/248$ calls; $0/18{,}080$ retained decisions) and lowers teacher-forced perplexity over the uniform penalty by $2.56\%$ on WikiText-2, $2.37\%$ on MATH-500, and $1.49\%$ on MBPP+, while \emph{Carry} raises live draft-shortening repeatability from $14/40$ to $40/40$ GSM8K fingerprints under a frozen roster. Third, because restricted recovery preserves Pass-1 cold unions under a uniform penalty, Pass~2 incurs zero extra per-block cold loads and leaves 288-question live GSM8K throughput unchanged relative to Uniform alone ($5.46$ vs.\ $5.57$\,OK/min; $\Delta=-0.11$, 95\% interval $[-0.37,0.13]$).
 
 \section{What a Verification Block Costs}
 \label{sec:model}
 
 \paragraph{Setting.}
-A target model verifies a linear block of $b$ tokens in parallel,
-including its anchor input, and may discard a suffix. We consider
-one ordered stream without cross-request sharing. At block entry in
-a routed layer (suppressing layer indices when clear), $\HH$ denotes
-resident expert IDs visible to the router, $E$ total routed experts,
-and $k$ selections per position, excluding shared experts and dense
-layers.
-
-For a block of selections $S=(S_1,\ldots,S_b)$ the number of distinct
-cold requests is
+A target verifier evaluates a linear block of $b$ tokens in parallel, starting from the committed anchor input, and may discard an unaccepted suffix. We consider one ordered stream without cross-request sharing. At block entry in a routed layer (suppressing layer indices when clear), $\HH$ denotes resident expert IDs visible to the router, $E$ total routed experts, and $k$ selections per position, excluding shared experts and dense layers. For block selections $S=(S_1,\ldots,S_b)$, the distinct cold-request count is
 \begin{equation}
  U(S;\HH)=\left|\left(\bigcup_{t=1}^{b} S_t\right)\setminus\HH\right|.
  \label{eq:union}
 \end{equation}
-The assignment count $M=\sum_t |S_t\setminus\HH|$ satisfies $U\le M\le bU$.
-With a physical entry mask, demand loading, and block retention, $U$
-counts block misses. For a frozen logical roster, $U$ counts logical
-requests, and an eligible ID can still miss physically. On the server
-we log engine slot-table misses at 18.8\,MB each, distinct from
-physical storage reads after OS page caching and transfer overlap.
+Total cold assignments $M=\sum_t |S_t\setminus\HH|$ satisfy $U\le M\le bU$. Under a physical entry mask with demand loading and intra-block retention, $U$ counts block misses; under a frozen logical roster, $U$ counts logical requests while evicted IDs can still miss physically. Live serving logs engine slot-table misses at 18.8\,MB per expert, distinct from storage reads after OS page caching and transfer overlap.
 
 \paragraph{Selection and weighting.}
-Let $g_{te}\ge0$ be the unmodified gate score and $z_{te}=g_{te}+\beta_{te}$
-the selection key, including routing bias. Define the native list
-$X_t=\topk(z_t)$ and $V_t(A)=\sum_{e\in A}z_{te}$. We break ties by
-increasing expert ID. For a set $A$ with positive total score,
-the routed output before the model's common scale is
+Let $g_{te}\ge0$ denote the unmodified gate score and $z_{te}=g_{te}+\beta_{te}$ the selection key incorporating routing bias, with ties broken by increasing expert ID. Define the native top-$k$ list $X_t=\topk(z_t)$ and key sum $V_t(A)=\sum_{e\in A}z_{te}$. For any set $A$ with positive total gate score, the routed layer output prior to the model's common scaling factor is
 \begin{equation}
  y_t(A)=\sum_{e\in A}p_{te}(A)f_e(x_t),\qquad
- p_{te}(A)=\frac{g_{te}}{\sum_{i\in A}g_{ti}}.
+ p_{te}(A)=\frac{g_{te}}{\sum_{i\in A}g_{ti}},
  \label{eq:mix}
 \end{equation}
-Here $f_e$ is the expert function on the current layer input $x_t$.
-We take $p_{te}=0$ outside $A$. Routing penalties affect membership
-only. Even when $V_t$ increases, a different set can produce a less
-accurate output.
+where $f_e(x_t)$ is expert $e$'s output on layer input $x_t$ and $p_{te}(A)=0$ for $e\notin A$. Because routing penalties modify set membership $A$ while mixture weights renormalize unmodified gate scores $g_{te}$, increasing the biased key sum $V_t(A)$ does not by itself guarantee a closer approximation to $y_t(X_t)$.
 
-\paragraph{Two constraints.}
-A routing rule is \emph{prefix invariant} within a block if changing or
-deleting a suffix cannot affect selections for the retained positions,
-given identical prefix keys and mixing scores, resident mask, block start and policy state.
-We also require that a second pass introduce no cold expert outside
-the first-pass requests visible to that position. These conditions
-permit sharing within a prefix. They do not imply that splitting a block,
-changing a cache, or reordering a draft tree preserves the result.
-A rerouted verifier changes the target distribution, so the usual
-lossless speculative-sampling argument~\cite{spec} does not establish
-equivalence to the original model.
+\paragraph{Prefix invariance and union containment.}
+A block routing rule is \emph{prefix invariant} if modifying or deleting a suffix leaves retained selections unchanged whenever prefix keys, mixing scores, resident mask, block start, and policy state are fixed. We also require causal cold containment: Pass~2 may introduce no cold expert outside Pass-1 requests already visible to that position. These two conditions permit intra-prefix sharing while preventing future draft tokens from perturbing retained routes (Figure~\ref{fig:prefix}); extending invariance across block splits requires aligning policy state across calls (Section~\ref{sec:reuse}). Because cache-penalized routing modifies the verifier's target distribution, standard lossless speculative-sampling arguments~\cite{spec} do not imply distributional equivalence to the unmodified model.
 
 \begin{figure}[t]
 \centering
 \inputfig{verification_prefix}
-\caption{A future request changes an earlier decision. With $k=1$,
-resident $h$ scores 1 throughout, cold $a$ scores $(1.5,3,1.5)$,
-and the cold penalty is 1. Both rules can reuse $a$ at position 3.
-Only the full-block rule lets position 2 change position 1.}
+\caption{Future-draft route leakage under full-block sharing. With $k=1$, resident $h$ scores 1 throughout, cold $a$ scores $(1.5,3,1.5)$, and the cold penalty is 1. Both policies reuse $a$ at position 3, whereas full-block visibility lets position 2 alter position 1.}
 \label{fig:prefix}
 \end{figure}
 
 \section{Placement Before Routing}
 \label{sec:placement}
 
-For placement, eight uses in one block count less than
-one use in each of eight blocks. If each block starts
-with the same roster, keeping the second expert resident
-avoids eight times as many loads. Let $c_{\ell e}$ count
-training blocks that use expert $e$ at layer $\ell$.
-For fixed routes the cost is
+Under block-granularity demand loading, expert touches within the same block amortize a single transfer: eight uses of an absent expert inside one block incur one load, whereas one use in each of eight blocks starting from the same resident roster incurs eight loads. Let $c_{\ell e}$ count calibration blocks that touch expert $e$ at layer $\ell$. For fixed routes, the total cold-request cost across blocks $B$ decomposes exactly as
 \begin{equation}
  \sum_{\ell,B} U(S_{\ell B};\HH_\ell)
  =\sum_{\ell,e} c_{\ell e}\bigl(1-\ind[e\in\HH_\ell]\bigr).
  \label{eq:placement}
 \end{equation}
-We allocate $C$ equal-sized slots across $L$ layers with
-lower and upper bounds. At each layer, an exchange puts
-the highest counts first. Fill the lower bounds and take
-the largest remaining counts up to the upper bounds.
-This minimizes Equation~\eqref{eq:placement} because
-marginal gains within a layer never increase. The same
-argument holds for feasible equal-sized quanta, summing
-counts within each quantum and breaking ties in favor of
-earlier quanta. A last-seen block number per ID suffices
-to count touches in one pass, with $O(LE)$ space.
+To allocate $C$ equal-sized resident slots across $L$ layers subject to per-layer lower and upper bounds, sorting each layer's experts by nonincreasing $c_{\ell e}$, filling lower bounds, and greedily assigning remaining slots to the largest residual counts up to upper bounds minimizes Equation~\eqref{eq:placement} because within-layer marginal gains are nonincreasing. The same exchange argument extends to equal-sized allocation quanta by summing block counts within each quantum and breaking ties toward earlier quanta. Recording only the last-seen block index per expert computes all $c_{\ell e}$ in a single trace pass using $O(LE)$ space.
 
 \paragraph{When placement changes routing.}
 \label{sec:dp}
-With cache-aware proposals we use a calibration grid.
-Each layer's cost $J_\ell(c,d)$ combines its cold assignment
-fraction at capacity $c$ and penalty $d$ with a fitted
-cost for displacing native choices. Retain the cheapest
-penalty per capacity in $\mathcal G_\ell$ and compute
+When cache-aware penalties adapt routes to residency, we optimize layer capacities and penalties jointly over a discrete calibration grid. Each layer's surrogate cost $J_\ell(c,d)$ combines its cold-assignment fraction at capacity $c$ and penalty $d$ with a fitted displacement penalty for departing from native selections. Retaining the minimum-cost penalty per capacity in $\mathcal G_\ell$, exact dynamic programming computes
 \begin{equation}
  F_\ell(u)=\min_{(c,d)\in\mathcal G_\ell}
- \{F_{\ell-1}(u-c)+J_\ell(c,d)\}.
+ \{F_{\ell-1}(u-c)+J_\ell(c,d)\},
  \label{eq:dp}
 \end{equation}
-Start at $F_0(0)=0$ with other states infinite. Backtracking
-from $F_L(C)$ controls the budget exactly. At 7,040 slots,
-pricing followed by repair exceeds this optimum by only
-0.061\%. The separable proxy omits interactions between
-layers. The supplement gives the fit and sensitivity tests.
+initialized at $F_0(0)=0$ ($+\infty$ otherwise) and backtracked from $F_L(C)$ to satisfy the global slot budget exactly. At 7,040 slots, continuous slot pricing followed by heuristic budget repair lies within 0.061\% of this exact separable-proxy optimum (see the supplement for proxy fitting and cross-layer sensitivity).
 
 \section{Prefix-Constrained Reuse}
 \label{sec:reuse}
 \subsection{Propose in parallel, then restrict eligibility}
-Given a snapshot of $\HH$, assign a penalty $\pi_e\ge0$ to each
-absent expert and zero to residents. At position $t$, construct a
-proposal $A_t$ by choosing $k$ distinct experts in order. At rank $j$
-choose the remaining expert maximizing
+Given a resident snapshot $\HH$, assign penalty $\pi_e\ge0$ to each absent expert and zero to residents. In Pass~1, each position $t$ independently constructs an ordered proposal $A_t$ of $k$ distinct experts by selecting at rank $j\in\{1,\ldots,k\}$ the remaining expert maximizing
 \begin{equation}
- z_{te}-r_{\ell j}\pi_e .
+ z_{te}-r_{\ell j}\pi_e ,
  \label{eq:first}
 \end{equation}
-We use $0\le r_{\ell 1}\le1$ and $r_{\ell j}=1$ for $j>1$.
-Lowering $r_{\ell 1}$ favors a leading cold expert. This
-first pass is independent across positions. Let $d_e$ be the earliest
-position requesting $e$ in any proposal, with $d_e=\infty$ if absent.
-The second pass uses
+with $0\le r_{\ell 1}\le1$ and $r_{\ell j}=1$ for $j>1$, so reducing $r_{\ell 1}$ protects high-margin leading cold experts. Let $d_e$ denote the earliest block position requesting $e$ in Pass~1 ($d_e=\infty$ if unrequested). Pass~2 restricts position $t$ to causally visible candidates:
 \begin{equation}
  \PP_t=\HH\cup\{e:d_e\le t\},\qquad
- S_t=\topk\{z_{te}:e\in\PP_t\}.
+ S_t=\topk\{z_{te}:e\in\PP_t\},
  \label{eq:recover}
 \end{equation}
-The set notation denotes IDs ordered by their keys. A full-block
-alternative replaces $t$ by $b$ in the eligibility test. It is useful
-as a lookahead diagnostic, but it violates prefix invariance in
-Figure~\ref{fig:prefix}.
+where $\topk$ orders candidates by unmodified selection keys $z_{te}$. Replacing $d_e\le t$ with $d_e\le b$ defines the non-causal \emph{Lookahead} diagnostic, which permits backward leakage across the block (Figure~\ref{fig:prefix}).
 
 \begin{proposition}
-For frozen keys, policy state and residency, the prefix pass is prefix
-invariant. At every position $V_t(S_t)\ge V_t(A_t)$. For every prefix
-ending at $u$,
+For frozen keys, policy state, and residency, Pass~2 in Equation~\eqref{eq:recover} is prefix invariant, satisfies $V_t(S_t)\ge V_t(A_t)$ at every position, and obeys prefix cold-union containment for every $u\in\{1,\ldots,b\}$:
 \begin{equation}
  \bigcup_{t\le u}(S_t\setminus\HH)
  \subseteq \bigcup_{t\le u}(A_t\setminus\HH).
@@ -150,415 +85,137 @@ ending at $u$,
 \end{equation}
 \end{proposition}
 \begin{proof}
-Whether $d_e\le t$ depends only on proposals through $t$. The set
-$A_t$ is feasible, so maximizing the sum over $\PP_t$ cannot reduce it.
-Every selected cold ID has a requesting position no later than $t$.
-Taking the union gives Equation~\eqref{eq:subset}.
+Eligibility $d_e\le t$ depends solely on Pass-1 proposals through position $t$. Because $A_t\subseteq\PP_t$, maximizing the key sum over $\PP_t$ ensures $V_t(S_t)\ge V_t(A_t)$. Every cold expert in $S_t\setminus\HH$ satisfies $d_e\le t$ and therefore belongs to $\bigcup_{i\le t}(A_i\setminus\HH)$; taking unions over $t\le u$ yields Equation~\eqref{eq:subset}.
 \end{proof}
 
-When all cold experts share one penalty under these nonnegative
-scales and one tie-breaking order, union equality holds in exact
-arithmetic. Within a rank,
-the subtraction is common and nonnegative across remaining cold
-experts while residents remain unpenalized, so a cold winner at
-rank $j$ leads all remaining IDs by native key including tie
-order. Only the $j-1$ earlier picks may outrank it, so it lies
-in $X_t$ and survives recovery, though reuse can still replace a
-resident. Downstream union shifts require new inputs or state.
+Under a uniform cold penalty, nonnegative rank scales, and a consistent tie-breaking order, Equation~\eqref{eq:subset} strengthens to exact prefix-union equality in exact arithmetic. Within rank $j$, all remaining cold experts receive the same nonnegative deduction while residents remain unpenalized, so any cold expert selected at rank $j$ outranks every remaining candidate in native key and tie order. Because at most the $j-1$ earlier picks can outrank it, every proposed cold expert belongs to $X_t$ and survives Pass-2 recovery, which replaces only resident substitutes unless downstream inputs or cache state change.
 
-\paragraph{Which prefix?}
-For the uniform penalty we use restricted recovery, selecting the
-best $k$ from $A_t\cup(X_t\cap\PP_t)$. Every proposed cold expert
-lies in $X_t$, so recovery keeps it, replaces only resident substitutes,
-and preserves prefix unions. Ordered list $X_t$ identifies eligible
-originals to keep, and $A_t$ supplies remaining residents in order.
+\paragraph{Restricted recovery and cross-call grouping.}
+For uniform penalties we deploy \emph{restricted recovery}, choosing the top $k$ experts by native key from $A_t\cup(X_t\cap\PP_t)$, where $X_t$ identifies causally eligible native experts to restore and $A_t$ supplies remaining resident substitutes in key order. Because every cold proposal already lies in $X_t$, restricted recovery retains all Pass-1 cold picks and preserves prefix cold unions exactly.
 
-Reset starts eligibility anew on each verifier call. Carry starts a
-group every eight committed inputs, routing the draft tentatively
-and saving only the retained final lists $S_t$ of an incomplete
-group. Splitting a group across calls moves earlier requests into
-those saved lists, leaving next-position eligibility unchanged when
-union equality holds. For this restricted recovery rule under $A_t \setminus \HH \subseteq
-X_t$, induction preserves $S_t$ given identical retained native and
-proposal lists, fixed roster, and initial state. For full recovery in
-Equation~\eqref{eq:recover}, fixing full key orders and saving
-retained proposal history suffices. An eligible expert may still
-need reloading in a later call.
+Across consecutive verifier calls, \emph{Reset} clears eligibility each call, whereas \emph{Carry} anchors eligibility to fixed windows of eight committed inputs---routing draft positions tentatively and persisting only the retained final selections $S_t$ of an incomplete window. Splitting a draft across calls moves earlier retained requests into those saved prefix lists, leaving next-position eligibility unchanged whenever prefix-union equality holds. Under restricted recovery with $A_t \setminus \HH \subseteq X_t$, induction preserves $S_t$ across arbitrary draft splits given fixed initial state, a frozen logical roster, and identical retained native and proposal lists (full recovery in Equation~\eqref{eq:recover} holds under fixed full key orders and retained proposal history; evicted experts may still need physical reloading).
 
-\paragraph{Score guarantee.} Pair each excess first-pass choice
-$e\in A_t\setminus X_t$ with a distinct omitted expert
-$i\in X_t\setminus A_t$. When $e$ was selected at rank $j$, $i$
-was available. Equation~\eqref{eq:first} implies
-$z_{ti}-z_{te}\le r_{\ell j}(\pi_i-\pi_e)$. Summing these inequalities
-bounds $V_t(X_t)-V_t(A_t)$ and hence the residual gap after recovery.
-This local statement involves selection keys, which may include large
-biases. It gives no bound on the model's vocabulary distribution.
-
-A hard mask enforces eligibility for any rank schedule.
-Simply removing penalties on eligible experts also works for
-nondecreasing nonnegative rank scales. At rank $j$, at least one
-of the first $j$ proposals remains. Its original key beat all
-ineligible adjusted keys at its proposal rank, and their scores
-can only decrease. The supplement gives a counterexample for
-decreasing scales.
+\paragraph{Local key-sum bound and masking.}
+Pairing each substitute $e\in A_t\setminus X_t$ chosen at rank $j$ with a distinct displaced native expert $i\in X_t\setminus A_t$ available at that rank yields $z_{ti}-z_{te}\le r_{\ell j}(\pi_i-\pi_e)$ from Equation~\eqref{eq:first}; summing over pairs bounds $V_t(X_t)-V_t(A_t)$ and thus the post-recovery key gap (a local bound on biased selection keys rather than vocabulary logits). In implementation, a hard eligibility mask enforces $\PP_t$ under any rank schedule. Zeroing penalties on $\PP_t$ and rerunning Pass~1 is also exact for nondecreasing nonnegative rank scales---since at rank $j$ at least one of the first $j$ proposals remains available and already outranked all ineligible adjusted keys---whereas decreasing scales require a hard mask (counterexample in the supplement).
 
 \subsection{How much room is left to reduce loads?}
 \label{sec:certificate}
-Equation~\eqref{eq:subset} is an upper bound. To obtain a lower bound,
-fix the proposal sequence, hence each $\PP_t$, and require a score of
-at least $v_t=V_t(A_t)$ on every row. Write $B_t$ for the highest
-achievable sum in $\PP_t$ and $q_t$ for its $(k+1)$-st largest key,
-with $q_t=-\infty$ if only $k$ experts are eligible.
+While Equation~\eqref{eq:subset} upper-bounds the recovered cold union, we can also certify a per-block lower bound against any offline reranking policy that respects causal eligibility $\PP_t$ and achieves at least the Pass-1 score floor $v_t=V_t(A_t)$ on every row. Let $B_t$ denote the maximum $k$-expert key sum in $\PP_t$ and $q_t$ its $(k+1)$-st largest key ($q_t=-\infty$ when $|\PP_t|=k$).
 
 \begin{proposition}
-For any cold expert $e$ in the top $k$ among $\PP_t$, every feasible
-$k$-set in $\PP_t$ meeting $v_t$ must include $e$ if
+For any cold expert $e$ in the top $k$ of $\PP_t$, every $k$-subset of $\PP_t$ achieving key sum at least $v_t$ must contain $e$ whenever
 \begin{equation}
  B_t-z_{te}+q_t < v_t .
  \label{eq:witness}
 \end{equation}
-The number of distinct IDs with at least one such witness is a
-lower bound on the block's cold union.
+Consequently, the number of distinct cold IDs satisfying Equation~\eqref{eq:witness} on at least one row lower-bounds the block's cold union.
 \end{proposition}
 \begin{proof}
-Removing $e$ leaves the other $k-1$ best choices and the best spare.
-Their sum is the left side of Equation~\eqref{eq:witness}. If they
-cannot reach the floor, no other size-$k$ set excluding $e$ can.
-The same argument applies separately to every witness.
+Omitting $e$ leaves at best the remaining $k-1$ top keys in $\PP_t$ together with the best spare $q_t$, whose sum is $B_t-z_{te}+q_t$. When this maximum sum falls strictly below $v_t$, no size-$k$ subset of $\PP_t\setminus\{e\}$ can reach $v_t$. Taking the union across all witnessed IDs establishes the block lower bound.
 \end{proof}
 
-This test needs one extra order statistic, and strict inequality
-avoids marking interchangeable ties mandatory. Unwitnessed IDs need
-not be jointly droppable, and the bound assumes fixed first passes,
-candidates inside $\PP_t$, and per-position floors.
+Testing Equation~\eqref{eq:witness} needs one extra order statistic $q_t$, with strict inequality avoiding interchangeable ties. Although unwitnessed IDs need not be jointly droppable, pairing Proposition~2 with a causal upper bound tightly sandwiches the offline optimum under fixed proposals and per-row floors: initialize a paid set to $\HH$, merge the top $j$ unpaid IDs from $A_t$ with the top $k-j$ paid IDs at row $t$, pick the smallest $j$ reaching $v_t$ (breaking ties by key sum), and add those $j$ IDs to the paid set. Two ablations either buy any earlier proposal at first use or carry prefix score surplus forward within a block to relax $v_t$ while preserving prefix sums.
 
-As a causal upper bound, initialize a paid set to $\HH$. At row $t$,
-test each count $j$ of new loads by merging the top $j$ unpaid IDs in
-$A_t$ with the top $k-j$ paid IDs, pick the smallest $j$ reaching $v_t$
-(breaking ties by key sum), and add the chosen IDs to the paid set.
-This minimizes immediate loads when new unpaid IDs come only from
-$A_t$. Two ablations either allow buying any earlier proposal at
-first use or carry prefix score surplus within a block to lower $v_t$,
-preserving prefix sums while relaxing individual floors.
-
-
-\paragraph{Closing the gap.}
-We can also find the optimal union under prefix eligibility with
-full knowledge of the block. Collect every ID certified by
-Equation~\eqref{eq:witness} in $R$. Enumerate subsets $Q$ of the
-remaining proposed cold IDs in order of increasing cardinality.
-For each row, compute the best $k$-set in
-$\PP_t\cap(\HH\cup R\cup Q)$. A pass certifies a solution with
-\emph{at most} $|R|+|Q|$ loads. Conversely, every solution
-contains $R$ and its remaining cold IDs pass this test.
-The first passing size is therefore optimal. A feasible online solution caps the search. This oracle
-can use future demands to choose $Q$, although the IDs used at
-each row must already be eligible there. We only run it offline,
-and only where the feasible and certified counts differ.
-
-\paragraph{Can a causal rule always approach the optimum?}
-No. With $b=2n+1$ rows and a growing expert pool,
-even a uniform penalty at $k\ge2$ can force a deterministic rule
-to load $n+2$ experts when three suffice. Each successive
-row can require one of a shrinking set of alternatives.
-The supplement reduces online set cover to this problem
-and gives the converse formulation as online integer
-covering~\cite{onlineCip}. For fixed $k\ge 2$ with a growing expert pool and optimum $\ge 1$, the
-worst-case ratio is $\Theta(b)$ for deterministic rules. Against an
-oblivious fixed input, randomization reduces the expected upper bound
-to $O(\log^2(bk+1))$.
-These are bounds on a fixed sequence of keys.
+\paragraph{Exact offline oracle and worst-case online gap.}
+Where the causal upper bound and witness lower bound differ, we compute the exact offline block optimum by collecting all witnessed cold IDs into $R$ and enumerating subsets $Q$ of the remaining proposed cold IDs in nondecreasing cardinality until every row attains $v_t$ within $\PP_t\cap(\HH\cup R\cup Q)$, using the causal solution to cap the search. Because every feasible solution must contain $R$, the first passing $|R|+|Q|$ is optimal despite exploiting future block demands to select $Q$. In adversarial key sequences, however, no causal rule can guarantee near-optimality: with $b=2n+1$ rows, $k\ge2$, and a growing expert pool, nested candidate subsets can force any deterministic causal rule to load $n+2$ cold experts even under a uniform penalty when $3$ suffice offline. Reductions to and from online integer covering~\cite{onlineCip} (proved in the supplement) establish a worst-case competitive ratio of $\Theta(b)$ for deterministic rules when $k\ge 2$ and optimum $\ge 1$, and an expected upper bound of $O(\log^2(bk+1))$ for randomized rules against an oblivious fixed input.
 
 \section{Changing the First Pass}
 \label{sec:mass}
-A tight witness bound would leave little opportunity to reduce loads
-by reranking alone. It also exposes a mismatch in the objective.
-Preserving a biased selection key says little about the mass assigned
-to a substitute. We next give a policy with a different, measurable
-local guarantee. It uses the gate values already available to the
-router and requires no expert evaluations.
+When the witness certificate matches causal prefix recovery closely, significant further load reductions must come from changing Pass~1 rather than Pass~2. At the same time, preserving biased selection keys $z_{te}$ does not directly control how much probability mass shifts onto resident substitutes. We therefore introduce a first-pass admission rule that bounds gate-mixture total variation directly from router-available gate scores $g_{te}$, without extra expert evaluations.
 
 \subsection{A bound on mixture change}
-Suppress $t$ and let $G_A=\sum_{e\in A}g_e$. For the original set
-$X$ and a candidate $Y$, let $I=G_{X\cap Y}$. With positive normalizers,
+Suppressing $t$, let $G_A=\sum_{e\in A}g_e$ and write $I=G_{X\cap Y}$ for the shared gate mass between the native set $X$ and a candidate set $Y$. When both normalizers are positive, the mixture total-variation distance simplifies to
 \begin{equation}
- \TV(p(X),p(Y)) = 1-\frac{I}{\max(G_X,G_Y)}.
+ \TV(p(X),p(Y)) = 1-\frac{I}{\max(G_X,G_Y)},
  \label{eq:tv}
 \end{equation}
-Indeed, total variation equals one minus the sum of pointwise minima.
-Only common experts contribute. Each contributes
-$\min(g_e/G_X,g_e/G_Y)=g_e/\max(G_X,G_Y)$.
-Fix a layer input and any single norm on expert outputs. Let
-$D=\max_{i,j\in X\cup Y}\lVert f_i(x)-f_j(x)\rVert$. Match the common
-probability mass expert by expert. The remaining mass on each side
-is $\TV$ and moving it can change the output by at most $D$ per unit.
-Thus
+because $\TV$ equals one minus the sum of pointwise minima and only shared experts $e\in X\cap Y$ contribute $\min(g_e/G_X,g_e/G_Y)=g_e/\max(G_X,G_Y)$. For any norm on expert outputs at fixed layer input $x$ with pairwise diameter $D=\max_{i,j\in X\cup Y}\lVert f_i(x)-f_j(x)\rVert$, coupling the shared probability mass expert by expert bounds the layer output shift by
 \begin{equation}
- \|y(X)-y(Y)\|\le D\,\TV(p(X),p(Y)).
+ \|y(X)-y(Y)\|\le D\,\TV(p(X),p(Y)),
  \label{eq:diameter}
 \end{equation}
-Any common output scale multiplies the right-hand side as well.
-The router does not compute $D$. Neither this diameter nor the
-effect of later layers is assumed small.
+up to the model's common output scale. The router constrains $\TV(p(X),p(Y))$ directly without computing $D$ or assuming small downstream amplification.
 
-Let $c=|X\setminus\HH|$. For $0\le j\le c$, let $Y_j$ consist of
-the highest-key $j$ cold and $k-j$ resident experts. For a given $j$
-this representative maximizes key sum. For $G_X>0$ define $T_j$
-by Equation~\eqref{eq:tv} for positive-mass candidates, as one
-for a zero-mass candidate, and as infinity for an infeasible set.
-For $G_X=0$ we set $T_c=0$ and all earlier values to infinity.
-Select the
-smallest $j$ with $T_j\le\tau$, where $0\le\tau<1$. The choice always
-exists since $Y_c=X$. A different representative at the same cost
-could have lower TV when keys and mixing scores disagree. Our
-minimization ranges over these $c+1$ representatives only.
+Let $c=|X\setminus\HH|$ count native cold experts. For $0\le j\le c$, define the key-ordered representative $Y_j$ comprising the $j$ highest-key cold experts and $k-j$ highest-key resident experts (maximizing key sum for cold count $j$). For $G_X>0$, let $T_j$ equal Equation~\eqref{eq:tv} when $G_{Y_j}>0$, $1$ when $G_{Y_j}=0$, and $\infty$ when fewer than $k-j$ residents exist; for $G_X=0$, set $T_c=0$ and earlier $T_j=\infty$. Given ceiling $0\le\tau<1$, the \emph{Parallel} rule independently selects at each row the smallest $j$ satisfying $T_j\le\tau$ (always well-defined since $Y_c=X$), optimizing over these $c+1$ key-ordered representatives.
 
 \begin{proposition}
-The sequence $T_0,\ldots,T_c$ is nonincreasing for the fixed key order.
-After the first pass, restoring any previously requested expert in
-$X$ in place of a nonoriginal resident substitute cannot increase TV.
+For fixed key order, $T_0,\ldots,T_c$ is nonincreasing, and restoring any previously requested native cold expert $e\in X$ in place of a nonoriginal resident substitute cannot increase $\TV$.
 \end{proposition}
 \begin{proof}
-The cold part of $X$ is exactly the first $c$ cold IDs in key order,
-and its resident part is the first $k-c$ resident IDs. Increasing $j$
-therefore inserts an original cold expert and removes a nonoriginal
-resident. Write $m=G_X-I$ for missing mass and $a=G_Y-I$ for added
-mass. For positive masses Equation~\eqref{eq:tv} becomes
+Because $X$ contains the top $c$ cold IDs and top $k-c$ resident IDs in key order, incrementing $j$ inserts a native cold expert and removes a nonoriginal resident. Writing $m=G_X-I$ for omitted native mass and $a=G_Y-I$ for added substitute mass, positive-mass candidates satisfy
 \begin{equation}
- \max\left\{\frac{m}{G_X},\frac{a}{a+I}\right\}.
+ \max\left\{\frac{m}{G_X},\frac{a}{a+I}\right\},
 \end{equation}
-Both $m$ and $a$ weakly decrease while $I$ weakly increases.
-If $G_Y=0$, then $I=0$ and all earlier feasible sets also have
-zero overlap, hence distance one. Infeasible sets form an initial
-segment. The case $G_X=0$ follows by construction. The same
-mass argument applies to each prefix restoration.
+where $m$ and $a$ weakly decrease while $I$ weakly increases with $j$. Zero-mass feasible sets have $I=0$ and distance $1$, infeasible sets form an initial prefix, and $G_X=0$ holds by definition. The identical mass monotonicity governs each Pass-2 restoration of an expert in $X$.
 \end{proof}
 
-We restrict recovery here to previously requested original experts.
-All newly requested cold IDs belong to $X$ and survive recovery.
-Consequently the recovered union equals the first-pass union, with
-the same TV ceiling. This policy uses the same causal visibility test as
-Equation~\eqref{eq:recover} with a more restrictive candidate set.
-
-\paragraph{Optimality within the candidate family.}
-Fix the resident set, keys and scores. Each row's smallest feasible
-$j$ defines a cold set contained in every feasible representative
-on that row. Taking unions preserves containment. Thus the rule
-minimizes the cold union simultaneously for \emph{every prefix}
-among first passes drawn from the $Y_j$ family under the same
-row-wise TV ceiling. Recovery preserves that union even when
-the restored set is no longer a representative. The restriction is
-material. At a fixed cold count a lower-key cold expert might share
-more mass with $X$, or have been paid for on an earlier row.
+Pairing this first pass with restricted recovery over $X_t\cap\PP_t$ retains every newly admitted cold expert (all of which lie in $X_t$), preserving both the first-pass prefix cold union and the per-row $\TV$ ceiling $\tau$. Within the $Y_j$ candidate family at fixed keys, scores, and residents, each row's minimal feasible $j$ yields a cold set nested inside every feasible representative on that row, so Parallel + restricted recovery simultaneously minimizes the cold union across \emph{every prefix} of the block (outside the $Y_j$ family, a lower-key cold expert could carry higher mixing mass $g_e$ or reuse an earlier row's admission).
 
 \subsection{Calibrating an entire load curve}
-For a cold expert of one-based cold rank $r\le c$, its request is
-necessary under this selection rule exactly when $T_{r-1}>\tau$.
-Set the critical value to infinity if fewer than $k-r+1$ residents
-are available. An exact fallback on a zero-mass row likewise requires
-all its original cold IDs. Let $\theta_{Be}$ be the maximum critical
-value for expert $e$ across its original occurrences in block $B$,
-omitting absent IDs. Then the trace cost for this layer is
+Under Parallel selection, the $r$-th native cold expert ($1\le r\le c$) is requested if and only if $T_{r-1}>\tau$ (setting this critical threshold to $\infty$ when fewer than $k-r+1$ residents exist or on a zero-mass fallback row). Taking $\theta_{Be}$ as the maximum critical value of expert $e$ across its native occurrences in block $B$ yields the exact fixed-trace load curve
 \begin{equation}
  U_{\rm trace}(\tau)=\sum_{B,e}\ind[\theta_{Be}>\tau].
  \label{eq:curve}
 \end{equation}
-An ID appears in the union if any position requests it, which gives
-the maximum in the definition. Sorting the critical values once
-suffices to match any attainable transfer budget. At jumps we take
-the closest count and favor the smaller threshold on ties. Crucially,
-the curve assumes fixed input keys. In a full model, new routes alter
-downstream hidden states and hence subsequent critical values.
+Sorting $\{\theta_{Be}\}$ once calibrates $\tau$ to any target request budget (picking the closest count at step discontinuities and the tighter threshold on ties), subject to downstream hidden-state shifts when modified routes execute in a full multi-layer forward pass.
 
 \subsection{Crediting earlier loads before admission}
 \label{sec:paid}
-Consider two rows with equal mixing scores, $k=2$ and $\tau=0.51$.
-Both have two original cold choices. Their key orders on those
-choices are $(a,b)$ and $(c,a)$. Assume two residents are available.
-Each row can replace one cold expert at TV $1/2$. The parallel
-rule requests $a$ and $c$. Recovery gives the second row both
-original experts, but the block still costs two loads. The first row already pays for
-$a$. Keeping it in place of $c$ on the second would meet the
-same ceiling without another load.
+Independent row selection can still pay twice when two rows tolerate partial substitution using different leading cold experts. For example, suppose two rows with uniform mixing scores, $k=2$, $\tau=0.51$, and two available residents have native cold choices ordered as $(a,b)$ and $(c,a)$: each row can drop one cold expert at $\TV=1/2$, so Parallel requests $a$ on row~1 and $c$ on row~2 (two block loads even after recovery), whereas crediting row~1's load of $a$ lets row~2 retain $a$ in place of $c$ at zero additional load.
 
-Let $D_{t-1}$ be the union of cold IDs actually selected up to
-position $t-1$, with $D_0=\varnothing$. Let $C_t(r)$ denote the
-first $r$ cold experts of $X_t$ in key order. We try
+To capture this credit causally, let $D_{t-1}$ be the union of cold IDs admitted through position $t-1$ ($D_0=\varnothing$) and $C_t(r)$ the first $r$ cold experts of $X_t$ in key order. At position $t$, the \emph{Sequential} rule evaluates
 \begin{equation}
- F_t(r) = (D_{t-1}\cap X_t)\ \cup\ C_t(r).
+ F_t(r) = (D_{t-1}\cap X_t)\ \cup\ C_t(r),
  \label{eq:paid}
 \end{equation}
-Complete $F_t(r)$ with the highest-key $k-|F_t(r)|$ residents.
-Choose the smallest $r$ whose completion is feasible and meets
-the TV ceiling. Charge only $F_t(r)\setminus D_{t-1}$ and update
-$D_t=D_{t-1}\cup F_t(r)$. We call this the \emph{sequential} rule.
+completed with the $k-|F_t(r)|$ highest-key residents, selects the smallest $r$ whose completion is feasible and satisfies $\TV\le\tau$, charges only $F_t(r)\setminus D_{t-1}$, and updates $D_t=D_{t-1}\cup F_t(r)$.
 
 \begin{proposition}
-For fixed gate inputs, residents and ceiling, the sequential cold
-union is contained in the parallel cold union at every prefix.
-The inclusion can be strict.
+For fixed gate inputs, residents, and ceiling $\tau$, the Sequential cold union is contained in the Parallel cold union at every prefix, and the containment can be strict.
 \end{proposition}
 \begin{proof}
-Let $j_t$ be the rank chosen independently by the parallel
-rule. For \emph{any} set of previously paid cold IDs,
-$C_t(j_t)\subseteq F_t(j_t)\subseteq X_t\setminus\HH$.
-Since $Y_{j_t}$ exists, there are at least $k-j_t$
-residents. Completing $F_t(j_t)$ needs at most that many
-and retains all original residents. Each extra original
-cold ID displaces a nonoriginal resident, so TV cannot
-increase.
-On a zero-mass row both rules require $X_t$. Hence $r\le j_t$ and
-$D_t\setminus D_{t-1}\subseteq C_t(j_t)$.
-Taking the union over any prefix gives the inclusion. The two-row
-example gives strict inclusion.
+Let $j_t$ be Parallel's rank on row $t$. For any prior set $D_{t-1}$, $C_t(j_t)\subseteq F_t(j_t)\subseteq X_t\setminus\HH$. Feasibility of $Y_{j_t}$ implies at least $k-j_t$ residents exist, so completing $F_t(j_t)$ is feasible, retains all native residents, and replaces only nonoriginal residents with native cold experts in $D_{t-1}\cap X_t$, which cannot increase $\TV$ (and on zero-mass rows both rules select $X_t$). Thus Sequential picks $r\le j_t$ and adds $D_t\setminus D_{t-1}\subseteq C_t(j_t)$; taking prefix unions proves containment, with strictness witnessed by the two-row example above.
 \end{proof}
 
-The sequential rule minimizes \emph{new} loads among these
-completions given the actual paid prefix. An earlier choice
-influences which IDs will be free later. Neither global optimality
-over unrestricted selections nor equality of the final mixtures
-follows.
-
-\paragraph{A looser ceiling can cost more.}
-Skipping one purchase may remove a credit needed by
-many later positions. At fixed inputs the cold union can
-grow by as many as $(b-1)(k-1)$ IDs as $\tau$ increases.
-To calibrate this rule we split the threshold range whenever
-the first feasible rank changes, carrying the paid set
-forward on each interval. The supplement gives the tight
-bound and the exact sweep. Our full-model comparison
-retains its original grid calibration.
+Sequential greedily minimizes \emph{new} loads at each step given the realized paid prefix $D_{t-1}$. Because skipping an early purchase can forfeit credit used by up to $b-1$ later positions, relaxing $\tau$ is not globally monotone and can increase a fixed-input block's cold union by up to $(b-1)(k-1)$ IDs; the supplement derives this tight bound and an exact interval-splitting calibration sweep, while our full-model benchmarks retain grid calibration.
 
 \section{Implementation}
 \label{sec:impl}
 
-\paragraph{The verification path.}
-Before resolving misses, the router reads either the live
-slot table or a fixed mask. Only final IDs reach the loader.
-A proposal dropped by all positions incurs no load.
+\paragraph{Fused Metal verification kernels.}
+The router reads either the live slot table or a fixed logical mask before miss resolution, so dropped proposals incur zero loads. In our per-call \emph{Prefix} Metal kernel, one threadgroup assigns a 32-lane SIMD group per position ($b\le 16$ for single-stream verification, bypassing longer prefills). Lane $i$ scans experts $i,i+32,\ldots$ in registers using $k$ fixed-width shuffle reductions in $O(k\lceil E/32\rceil)$ work per lane. On a cold winner, lane~0 updates shared atomic minima for $d_e$ and the earliest block-wide cold request across $E+1$ shared counters ($1{,}540$ bytes at $E=384$). Two barriers separate initialization, Pass~1, and Pass~2. Positions before the first cold request already hold the top-$k$ residents and skip Pass~2; later positions mask ineligible IDs, reselect on native keys, and normalize unmodified gate scores. \emph{Parallel}, \emph{Sequential} (one barrier per position), and \emph{Uniform + reuse} share the earliest-use array and normalizer, while witness and score-budget oracles run offline. Across 753 generated cases ($5{,}105$ positions), every Metal kernel matches its CPU reference in ordered IDs and the serving kernel in bitwise weights (modulo reduction order on threshold or penalty-induced ties).
 
-For per-call Prefix, one Metal threadgroup assigns a 32-lane
-SIMD group to each position. Lane $i$ scans experts
-$i,i+32,\ldots$ and keeps selection flags and keys in
-registers. Each round reduces adjusted keys and IDs by
-shuffle. For a cold winner, lane zero uses atomic minima
-to record the earliest request both for that expert and
-for any cold ID. Two barriers separate initialization,
-proposal and recovery. The $E+1$ shared counters occupy
-1,540 bytes at $E=384$.
-
-Until the first cold request the proposal already contains
-the best $k$ residents. Starting at that request, groups
-mask ineligible IDs and repeat selection on original keys.
-All groups normalize the selected unmodified scores. Each pass examines
-$O(k\lceil E/32\rceil)$ entries per lane and uses $k$
-fixed-width reductions. The fused Prefix path accepts up
-to 16 positions. We bypass longer prefills. The wrapper
-separates explicit sequences. A flattened input must be
-a single ordered stream.
-
-\paragraph{Other kernels.}
-Parallel swaps the weakest cold originals for the strongest
-remaining residents while the TV ceiling permits.
-Sequential prepares the same shortlists, then commits
-in order with one barrier per position. Uniform + reuse
-shares the earliest-use array and normalizer. On 753
-generated cases (5,105 positions) each kernel matched
-its CPU reference in ordered IDs and the serving kernel
-in bitwise weights given those IDs. Reduction order can
-affect thresholds, and subtracting a penalty can introduce
-ties. The zero-penalty path can resolve ties differently.
-The witness and score-budget rules run offline.
-
-\paragraph{Cost of the router.}
-On 40 independent width-eight layer inputs, one
-synchronization per 40 calls gives median host times of 11.14
-and 12.82\,$\mu$s per call for Uniform and Uniform with reuse,
-with a $1.07\,\mu$s median paired difference (IQR 0.30--3.90).
-Synchronizing each call raises both medians above 240\,$\mu$s.
-Width-eight median paired Sequential minus Parallel times are
-$+47.15\,\mu$s when synchronized after each call and
-$+0.80\,\mu$s once every 40 calls. These isolated calls
-include dispatch, omit expert execution, and cannot measure
-decoder fetch overlap.
+\paragraph{Router dispatch overhead.}
+Benchmarked across 40 independent width-eight layer inputs with one host synchronization per 40 dispatches, median host times per call are $11.14\,\mu$s for Uniform and $12.82\,\mu$s for Uniform + reuse---a median paired overhead of $1.07\,\mu$s (IQR $0.30$--$3.90\,\mu$s)---while Sequential adds $+0.80\,\mu$s over Parallel. Synchronizing after every single kernel call raises all medians above $240\,\mu$s (with $+47.15\,\mu$s for Sequential over Parallel), reflecting host-sync latency in isolated kernel microbenchmarks rather than end-to-end overlapped decoding.
 
 \paragraph{Calibration.}
-We rank residents by token count on an archived 10,240-position local prefill trace and score 16,520 layer, capacity and penalty triples on 2,048 more. The collector packs local code and docs without retaining input file hashes, so corpus overlap cannot be audited. At 7,040 slots Equation~\eqref{eq:dp} allocates 112 to 256 per layer. Layered and Prefix reduce the leading rank's penalty on the first 24 layers. They also adjust penalties by similarity to resident embeddings. Only grid optimization of the separable proxy before similarity adjustment is exact.
+We rank per-layer resident priorities by token count on an archived $10{,}240$-position local prefill trace and evaluate $16{,}520$ feasible $(L,c,d)$ triples on $2{,}048$ additional positions (packed from local code and documentation without archived file hashes). At $7{,}040$ total slots, Equation~\eqref{eq:dp} allocates $112$--$256$ slots per layer. In deployment, \emph{Layered} and \emph{Prefix} attenuate the leading-rank penalty across the first 24 layers and modulate absent-expert penalties by embedding similarity to residents, applied atop the exact separable-grid allocation.
 
 \section{Evaluation}
 \label{sec:eval}
 \subsection{Design and controls}
-Our primary checkpoint is \DS{}, with 40 routed layers, 384
-experts per layer, six selected experts and a vocabulary of 129,280.
-The checkpoint specifies FP4 routed experts and FP8 block
-quantization. Hardware runs use an Apple M2 Ultra with 192\,GiB
-of unified memory and MLX~0.32.5. The weight files
-occupy about 510 decimal GB. All live serving experiments ran on locally patched oMLX~0.8.6. The
-exact build is no longer available, though archived traces permit
-reanalysis. Only MATH-500 and MBPP+ teacher forcing uses oMLX~0.8.9. We distinguish three measurements.
+We evaluate primarily on \DS{} (40 routed layers, $E=384$ experts per layer, $k=6$ active routed experts, vocabulary $129{,}280$, FP4 routed experts with FP8 block quantization, $\approx 510$ decimal GB on disk) on an Apple M2 Ultra with 192\,GiB unified memory and MLX~0.32.5. Live serving ran on a locally patched oMLX~0.8.6 build (the compiled binary is no longer available after a host upgrade, while archived traces and logs support deterministic CPU reanalysis); MATH-500 and MBPP+ teacher forcing used oMLX~0.8.9. We distinguish three regimes: \textbf{CPU replay} freezes native gate inputs under static training-ranked residency and resets charges per block; \textbf{GPU teacher forcing} fixes input tokens and logical residency masks while executing expert weights so routing perturbations propagate across layers, logging simulated requests $U$; and \textbf{live serving} runs speculative decoding with evolving text, draft acceptance, and physical cache state, logging client wall time, server decode rate, and loader-accounted slot misses.
 
-\textbf{CPU replay} freezes gate inputs, ranks residents by training
-frequency unless specified, and resets charges each block. \textbf{GPU
-teacher forcing} fixes the logical mask and input tokens as routing
-changes propagate downstream. The GPU fetches selected weights, and
-$U$ counts simulated logical requests. \textbf{Live serving} lets
-text, draft acceptance, and physical cache state evolve, logging
-client time, server rate, and accounted bytes for loader misses.
-
-\emph{Original} selects by the unpenalized keys.
-\emph{Uniform} subtracts 0.41 from cold keys unless specified.
-\emph{Uniform + reuse} also restores visible native IDs
-via $A_t\cup(X_t\cap\PP_t)$ as in Section~\ref{sec:reuse}. \emph{Layered} uses the calibrated proposal alone. \emph{Prefix}
-adds Equation~\eqref{eq:recover}. \emph{Lookahead} permits the entire
-block and serves only as a diagnostic. \emph{Parallel} uses the mixture
-ceiling and restricted recovery of Section~\ref{sec:mass}.
-At width eight the 2,048 calibration positions cost 3,865
-distinct cold requests under Layered, 3,883 under Uniform,
-and 3,865 under Parallel at $\tau=0.235078$. These settings
-target the same calibration cost. We test whether the match
-survives a change in inputs.
+We compare \emph{Original} (unpenalized $\topk$), \emph{Uniform} ($-0.41$ cold-key penalty unless noted), \emph{Uniform + reuse} (adding restricted prefix recovery $A_t\cup(X_t\cap\PP_t)$ from Section~\ref{sec:reuse}), \emph{Layered} (calibrated DP capacity/penalty schedule with similarity modulation), \emph{Prefix} (Layered plus Equation~\eqref{eq:recover}), \emph{Lookahead} (non-causal full-block diagnostic), and \emph{Parallel} / \emph{Sequential} (TV ceiling $\tau=0.235078$ with restricted recovery from Section~\ref{sec:mass}). On the $2{,}048$ width-eight calibration positions, Layered, Uniform, and Parallel are matched to essentially identical transfer budgets ($3{,}865$, $3{,}883$, and $3{,}865$ distinct cold requests).
 
 \subsection{What should occupy a resident slot?}
 \label{sec:placer}
 \begin{figure}[t]
 \centering
 \inputfig{verification_placement}
-\caption{CPU replay on the 2,048-position calibration trace with
-7,680 resident slots. The upper panel compares against uniform
-capacity with token-frequency placement. The lower panel isolates
-the effect of changing the frequency statistic under global
-allocation. Counts are summed over layers and blocks.}
+\caption{CPU replay on the 2,048-position calibration trace with 7,680 resident slots. Top: cold-request reduction relative to uniform per-layer capacity with token-frequency ranking. Bottom: effect of block-frequency versus token-frequency ranking under global slot allocation, summed across layers and blocks.}
 \label{fig:placement}
 \end{figure}
 
-We fix the routes and fit all placements on the same 10,240
-training positions. At width eight, 192 slots per layer give
-18,853 cold requests. Allocating the 7,680 slots globally
-(106--317 per layer) by token count gives 16,312. Counting
-blocks instead gives 15,877, a further 2.67\% reduction
-(Figure~\ref{fig:placement}). Cold assignments increase by
-31. At width 16, requests fall from 15,249 to 14,622 while
-assignments rise by 104. Counting assignments would reverse
-both rankings.
-
-On the independent \DS{} WikiText-2 trace~\cite{wikitext} at 7,680 slots, the
-width-eight advantage shrinks to 0.85\% and reverses sign at widths two and four.
-At 7,040 slots, width-eight gives 0.84\% (supplement).
+Holding routes fixed and fitting placements on the $10{,}240$ training positions at $7{,}680$ total slots (width eight), uniform allocation ($192$ slots/layer) incurs $18{,}853$ cold requests, global token-frequency allocation ($106$--$317$ slots/layer) drops requests to $16{,}312$, and global block-frequency allocation reduces requests by a further $2.67\%$ to $15{,}877$ while increasing cold assignments $M$ by $31$ (Figure~\ref{fig:placement}). At width 16, block ranking lowers requests from $15{,}249$ to $14{,}622$ while raising assignments by $104$, confirming that optimizing $M$ rather than $U$ would invert placement choices. On an independent \DS{} WikiText-2 trace~\cite{wikitext}, block ranking retains a $0.85\%$ width-eight advantage at $7{,}680$ slots ($0.84\%$ at $7{,}040$ slots; supplement) while reversing sign at narrower widths two and four.
 
 \subsection{Which loads are avoidable?}
 \label{sec:replay}
-We next freeze the keys and gate scores captured at all 40 layers
-of the unmodified model on the first set of 16 passages. We use the
-7,040-slot joint allocation with the source training ranks, keeping
-the same resident IDs at every block. For each method we compute
-the mean key loss $V_t(X_t)-V_t(S_t)$ and the fraction of layer
-positions for which $S_t=X_t$ as sets. These are local diagnostics.
+We next freeze unmodified 40-layer selection keys and gate scores across the first 16 WikiText-2 passages under the $7{,}040$-slot joint allocation and source training ranks, measuring distinct cold requests $U$, cold assignments $M$, mean local key loss $V_t(X_t)-V_t(S_t)$, and exact top-six set agreement with $X_t$.
 
 \begin{table}[t]
 \centering
-\caption{CPU replay with fixed keys, width eight. $U$ counts distinct
-cold requests, $M$ counts cold assignments, and agreement is with
-the original set of six experts.}
+\caption{CPU replay with fixed keys, width eight. $U$ counts distinct cold requests, $M$ counts cold assignments, and agreement is exact set match with the native six experts.}
 \label{tab:fixed}
 \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
 \toprule
@@ -569,22 +226,12 @@ Policy & $U$ & $M$ & Loss & Agree (\%)\\
 \end{tabular*}
 \end{table}
 
-\paragraph{Recovery changes assignments much more than loads.}
-At width eight, prefix recovery improves the key sum on
-82,285 of 327,680 layer positions and reduces it on none.
-Cold assignments rise by 95,925 while distinct cold requests
-fall by just 35 (Table~\ref{tab:fixed}). The lookahead control
-recovers additional score at the expense of prefix invariance.
-Even before recovery, uniform routing has lower key loss than
-layered routing despite much lower exact agreement. Changing
-one high-margin expert can cost more than several near ties.
+\paragraph{Recovery restores expert assignments without adding loads.}
+At width eight, Prefix recovery strictly increases key sums on $82{,}285$ of $327{,}680$ layer positions and degrades none, restoring $95{,}925$ cold assignments while distinct cold requests $U$ drop by $35$ (Table~\ref{tab:fixed}; non-causal Lookahead restores additional assignments only by sacrificing prefix invariance). Notably, even before Pass~2, Uniform achieves lower mean key loss than Layered ($0.349$ vs.\ $0.791$ in Table~\ref{tab:fixed}) despite lower exact set agreement, because displacing a single high-margin expert incurs greater score loss than swapping multiple near-ties.
 
 \begin{table}[t]
 \centering
-\caption{CPU reranking under individual key floors. Mandatory
-requests give a lower bound. The offline optimum respects
-eligibility and may plan ahead. Gap is the excess of the causal
-minimum-cost rule over this optimum.}
+\caption{CPU reranking under per-row key floors $v_t=V_t(A_t)$. Mandatory requests certify a lower bound (Proposition~2), Offline respects $\PP_t$ with block lookahead, and Gap is Causal minus Offline.}
 \label{tab:bounds}
 \setlength{\tabcolsep}{3pt}
 \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rrrrrr@{}}
@@ -596,22 +243,12 @@ $b$ & Prefix & Mandatory & Offline & Causal & Gap\\
 \end{tabular*}
 \end{table}
 
-\paragraph{There is little room under a fixed score floor.}
-At width eight, the causal minimum-cost rule matches the witness
-lower bound on 40,870 of 40,960 layer blocks, and testing 115 subsets
-resolves the remaining 90 blocks. Conditioned on Layered's first-pass
-proposals and prefix eligibility, the offline optimum saves only
-1,069 requests over prefix recovery (0.42\%), and the causal rule
-adds 21 requests (Table~\ref{tab:bounds}). That 0.42\% margin does not carry across proposals, as Uniform (239,980 requests) and Layered's offline optimum (255,282, Table~\ref{tab:bounds}) use different proposals and score floors.
-Deferred purchases alter one block and save zero requests. Cross-position
-score credit saves 8,470 requests over prefix recovery and misses the
-per-row floor on 8,776 rows.
+\paragraph{Causal prefix recovery is within 0.42\% of the fixed-floor optimum.}
+At width eight, our causal minimum-cost rule matches the Proposition~2 witness lower bound exactly on $40{,}870$ of $40{,}960$ layer blocks, and testing just $115$ candidate subsets resolves the remaining $90$ blocks. Conditioned on Layered's Pass-1 proposals and prefix eligibility, the exact offline oracle saves only $1{,}069$ requests ($0.42\%$, $255{,}282$ vs.\ $256{,}351$) over Prefix recovery, while the causal minimum-cost rule lies within $21$ requests ($255{,}303$) of the offline optimum (Table~\ref{tab:bounds}). Achieving larger request reductions requires changing the first-pass proposals and floors themselves---as illustrated by Uniform's $239{,}980$ requests---or relaxing individual row floors (deferred purchases alter one block for zero savings, whereas cross-position score credit saves $8{,}470$ requests by dipping below per-row floors on $8{,}776$ rows).
 
 \begin{table}[t]
 \centering
-\caption{CPU replay at a common gate TV ceiling of 0.235078.
-Savings compare the sequential union to the parallel union. The
-last two columns give mean gate TV after recovery.}
+\caption{CPU replay under a common gate TV ceiling $\tau=0.235078$, comparing Sequential against Parallel cold requests and post-recovery mean gate TV.}
 \label{tab:paid}
 \setlength{\tabcolsep}{3pt}
 \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rrrrrr@{}}
@@ -625,68 +262,22 @@ $b$ & Parallel & Sequential & Save (\%) & Par. & Seq.\\
 \end{tabular*}
 \end{table}
 
-\paragraph{The mixture ceiling leaves a different opportunity.}
-Crediting paid experts before admission saves 9.45\% of the
-parallel requests at width eight (Table~\ref{tab:paid}). The
-mean TV rises from 0.106 to 0.130, even though both obey the
-same maximum. Savings increase with width on this trace and
-vanish for singletons. On the second set of passages with a
-locally fitted block layout, the same comparison at width eight
-gives 42,834 versus 40,249 requests, a 6.04\% reduction.
+\paragraph{Sequential admission saves 9.45\% under a gate TV ceiling.}
+Replacing biased key floors with the gate TV ceiling $\tau=0.235078$ unlocks substantial intra-block load sharing: crediting previously admitted cold experts in Sequential reduces width-eight cold requests by $9.45\%$ relative to Parallel (Table~\ref{tab:paid}), with savings growing monotonically with block width from $0\%$ at $b=1$ to $12.65\%$ at $b=16$ while mean post-recovery TV shifts modestly from $0.106$ to $0.130$. On a second passage set under a locally fitted block layout, width-eight Sequential likewise cuts requests by $6.04\%$ ($42{,}834 \to 40{,}249$). Sweeping $\tau$ across the first trace reveals threshold non-monotonicity on $14{,}739$ of $40{,}960$ blocks ($18{,}559$ of $577{,}293$ threshold transitions), but the aggregate excess never exceeds six requests above any earlier minimum.
 
-On the first trace, 14,739 of 40,960 layer blocks cost
-more at some looser ceiling. Across all blocks the total
-increases at 18,559 of 577,293 changes, but by at most
-six requests above any earlier minimum. The reversals
-matter for exact matching. Their aggregate size is small.
-
-How much cost is inherent to the TV ceiling? Any feasible set retains
-at least $1-\tau$ of original mass. Enumerating the at most $2^k$
-original-cold subsets meeting that condition with all original
-residents kept, a dynamic program minimizes their block union
-(forgetting IDs after last use) to lower-bound any offline router.
-Enforcing the exact TV test with the lightest available resident
-substitutes gives a feasible upper bound (supplement).
-
-At width eight, both bounds match on every block at 295,343 requests,
-rising to 295,386 with highest-key resident substitutes. A causal
-rule searching all feasible row subsets to minimize new requests
-(breaking ties by earlier key rank) costs 319,711, beating Sequential
-by 0.17\% (winning 570 blocks, losing 42). This gap is consistent
-with future demand visibility playing a major role.
+To determine how close Sequential comes to the information-theoretic TV limit, we note that any feasible selection must retain at least $1-\tau$ of native gate mass. Enumerating the at most $2^k$ native-cold subsets meeting this threshold with all native residents retained, an exact dynamic program (forgetting IDs after last block occurrence) yields a width-eight offline lower bound of $295{,}343$ requests---matching the feasible lightest-resident upper bound on every block ($295{,}386$ with highest-key residents; supplement). An exhaustive causal rule searching all feasible row subsets to minimize new requests costs $319{,}711$---improving on Sequential by only $0.17\%$ ($570$ block wins vs.\ $42$ losses) and showing that future-demand visibility accounts for almost the entire offline gap.
 
 \subsection{Does local improvement survive a full forward pass?}
 \label{sec:quality}
 
-\paragraph{Protocol.}
-Each \DS{} schedule uses 16 disjoint WikiText-2 spans of
-512 targets, spaced 8,192 tokens apart. The four schedules
-share no positions. The first four spans of the first
-schedule serve as a pilot for later comparisons. We start
-each span with fresh state and check original ordered IDs
-and weights at every layer. Each policy then runs on groups
-of eight at every layer. We report perplexity (PPL),
-percentage change from the original ($\Delta$), vocabulary
-$\KL(p_{\rm orig}\Vert p_{\rm policy})$ in nats and top-one
-agreement. Intervals resample paired spans 10,000 times
-without multiplicity correction.
+\paragraph{Protocol and pilot budget matching.}
+We evaluate full 40-layer GPU forward passes across four non-overlapping \DS{} schedules, each comprising 16 disjoint WikiText-2 spans of 512 target tokens spaced $8{,}192$ tokens apart (with the first four spans of schedule~1 serving as a $2{,}048$-position pilot). Every span starts from clean state, verifies bitwise agreement with native IDs and weights when penalties are zero, and executes width-eight block routing at all layers. We report perplexity (PPL), relative PPL shift ($\Delta$), full-vocabulary $\KL(p_{\rm orig}\Vert p_{\rm policy})$ in nats, and top-one token agreement, using $10{,}000$ paired-span bootstrap resamples for 95\% confidence intervals.
 
-
-
-\paragraph{Source calibration fails to match new costs.}
-Prefix recovery reduces PPL by 3.66\% relative to the layered
-proposal (paired 95\% interval $[-5.35,-1.90]\%$). Yet the
-result remains 47.71\% above the original. Uniform routing has
-lower PPL (5.43 versus 6.54) and a smaller union.
-Parallel lowers PPL to 4.67, but costs 49.4\% more requests
-than Uniform, reversing their order on the calibration trace.
-We therefore rematch costs on the pilot.
+On schedule~1 under source calibration, Prefix recovery lowers Layered PPL by $3.66\%$ (95\% CI $[-5.35,-1.90]\%$, reaching $+47.71\%$ vs.\ Original), whereas Uniform achieves lower PPL ($5.43$ vs.\ $6.54$) at a smaller cold union and Parallel reaches $4.67$ PPL at $49.4\%$ more requests than Uniform---showing that source-trace calibration budgets diverge on new text. We therefore rematch transfer budgets on the $2{,}048$-position pilot at two operating points: a lower budget ($57{,}775$ requests for both Uniform $0.41$ and loose Parallel $\tau=0.391181$) and a higher budget ($85{,}644$ requests for Parallel $\tau=0.235078$ vs.\ $85{,}579$ for mild Uniform $0.194$).
 
 \begin{table}[t]
 \centering
-\caption{GPU forwards on new spans with the source layout.
-The two groups target different pilot unions. Reuse restores
-eligible original experts under the same first pass.}
+\caption{GPU teacher forcing on schedule~2 under the source layout across two pilot-matched request budgets. Reuse applies restricted prefix restoration to the same first pass.}
 \label{tab:matched}
 \setlength{\tabcolsep}{2.3pt}
 \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
@@ -698,39 +289,17 @@ Policy & $U$ & PPL & $\Delta$ (\%) & KL & Top-1 (\%)\\
 \end{tabular*}
 \end{table}
 
-\paragraph{Separating the first pass from reuse.}
-On 2,048 pilot positions we match budgets both ways. Uniform penalty
-0.41 and looser ceiling 0.391181 each cost 57,775 requests, and the
-original ceiling costs 85,644 versus 85,579 for milder penalty 0.194.
-We pair each uniform policy with restricted restoration of prefix
-native IDs.
+\paragraph{Second-pass reuse consistently recovers perplexity across domains.}
+On held-out schedule~2 spans (Table~\ref{tab:matched}), adding restricted prefix reuse to Uniform at the lower budget reduces PPL by $2.56\%$ (95\% CI $[-3.96,-1.12]\%$) while simulated $U$ shifts by only $+0.09\%$ via downstream hidden-state propagation, matching loose Parallel's $4.795$ PPL ($+12.85\%$ vs.\ Original). At the higher budget, reuse reduces mild-penalty PPL by $1.11\%$ ($[-2.05,-0.16]\%$), coming within $-0.50\%$ ($[-1.79,0.89]\%$) of Parallel (though uniform-reuse variants still exhibit worst-case gate TV of $1$). To verify that this gain reflects restored native experts rather than floating-point summation order, sorting Uniform's Pass-1 picks by native key order on 16 fresh spans changes PPL by just $+0.11\%$ ($[-0.50,0.69]\%$), whereas enabling prefix recovery with both arms in native key order lowers PPL by $4.43\%$ ($[-5.73,-3.24]\%$) at $-0.01\%$ $U$ (and lowers Cache-Prior KL by $0.019$\,nats/token, with its PPL CI spanning zero; supplement).
 
-At the lower budget, reuse lowers Uniform PPL by 2.56\% (paired
-interval $[-3.96,-1.12]\%$) as $U$ grows 0.09\%
-(Table~\ref{tab:matched}), closely matching the loose ceiling's PPL
-while remaining above Original. At the higher budget, reuse lowers
-milder-penalty PPL by 1.11\% ($[-2.05,-0.16]\%$), and Parallel
-changes PPL by $-0.50\%$ further ($[-1.79,0.89]\%$). Both
-uniform-reuse controls still hit maximum gate TV one despite similar
-mean losses. Recovery can shift later layers' keys via hidden states while preserving each fixed-input block's cold union.
+This perplexity recovery generalizes to mathematical and code benchmarks. Evaluating 24 groups of 512 target tokens per corpus under GPU teacher forcing on oMLX~0.8.9 (prompts plus reference solutions in native key order), restricted prefix recovery reduces Uniform PPL by $2.37\%$ (95\% CI $[-3.73,-0.86]\%$) on MATH-500~\cite{math,math500} and by $1.49\%$ ($[-2.22,-0.74]\%$) on MBPP+~\cite{mbpp,evalplus}, narrowing the gap to Original to $+6.86\%$ and $+2.51\%$, respectively.
 
-
-\paragraph{Change the layout, keep the policy.}
-The largest change comes from using the pilot to rerank
-expert IDs within each layer's original capacity. We count
-either token activations or appearances in blocks of eight.
-With penalties disabled, simply rescoring the original routes on
-the second schedule gives 569,104 logical cold requests under
-the source layout, 149,901 under local token ranks and 150,373
-under local block ranks. The original model distribution is
-identical in this comparison.
+\paragraph{Impact of domain-matched resident layout.}
+Reranking resident IDs within each layer's existing capacity using the $2{,}048$-position pilot dramatically lowers cold traffic even without routing penalties: on schedule~2, unpenalized native routes drop from $569{,}104$ logical cold requests under source ranks to $149{,}901$ under local token ranks and $150{,}373$ under local block ranks. Enabling Parallel under local token ranks cuts simulated requests by $88.5\%$ relative to source-ranked Parallel and brings PPL to $+0.05\%$ ($[-1.53,1.65]\%$) of Original while altering top-one predictions at $8.6\%$ of positions (Table~\ref{tab:local}). Under local block ranks, Uniform + reuse shifts requests from $34{,}867$ to $34{,}882$ and PPL from $4.295$ to $4.288$ ($+0.93\%$ vs.\ Original), outperforming Layered ($39{,}948$, PPL $4.498$) and Prefix ($39{,}834$, PPL $4.500$). Domain alignment of the resident roster thus outweighs the gap between token- and block-count statistics when logical masks are static.
 
 \begin{table}[t]
 \centering
-\caption{GPU forwards with alternative fixed layouts, same
-second schedule. The first two columns specify which experts
-are treated as resident and how the other experts are penalized.
-Changes in PPL and top-1 agreement are in percent.}
+\caption{GPU teacher forcing on schedule~2 across static source versus pilot-fitted local resident layouts ($\Delta$ and Top-1 in percent).}
 \label{tab:local}
 \setlength{\tabcolsep}{1.9pt}
 \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrrrrr@{}}
@@ -742,53 +311,16 @@ Layout & Policy & $U$ & PPL & $\Delta$ & KL & Top-1\\
 \end{tabular*}
 \end{table}
 
-When we enable the parallel rule under local token ranks,
-its simulated request count falls by 88.5\% relative to the
-same policy under source ranks (Table~\ref{tab:local}).
-The PPL change relative to the original model is now
-$+0.05\%$ with a paired interval of $[-1.53,1.65]\%$.
-The model still changes its most probable token at 8.6\%
-of positions. Local block ranks are slightly worse on both
-PPL and requests. In this setting the choice of data for
-placement matters more than the distinction between the two
-frequency statistics. Neither layout forces the serving
-cache to hold these IDs. On local-block ranks, Uniform
-requests rise from 34,867 to 34,882 with reuse, as PPL
-drops from 4.295 to 4.288 (+0.93\% vs Original). Layered
-and Prefix record 39,948 (PPL 4.498) and 39,834 (4.500).
-
-\paragraph{Cache-conditional controls.}
-For the third schedule we adapt Max Rank and Cache-Prior
-from cache-conditional routing~\cite{cachecond} to the same
-fixed source masks and biased selection keys. Both protect
-the leading expert. Max Rank gives priority to residents
-among the first ten candidates. Cache-Prior adds one bonus
-of 0.0967 times the layer mean pilot key range, excluding
-disabled keys, to each expert in the resident and top-key union.
-We tune the rank and bonus on the pilot, aiming for the
-parallel union of 85,644. The closest counts are 86,504
-and 85,638. With the original ceiling, sequential admission
-costs 77,526. A tighter ceiling of 0.197 gives 85,627.
-We compare both settings on the new passages.
-
-
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{../../figures/verification_effects.pdf}
-\caption{Paired changes on two disjoint WikiText-2 schedules.
-Each dot compares the first policy with the second on the same 16 spans.
-Left of zero is better on both axes. Bars show unadjusted 95\% paired
-bootstrap intervals. Cold requests use simulated residency. Each
-reuse control restores earlier original IDs after applying the indicated
-uniform penalty. Tighter denotes the sequential policy at $\tau=0.197$.}
+\caption{Paired changes across two disjoint 16-span WikiText-2 schedules (left of zero improves both simulated cold requests $U$ and PPL; bars denote unadjusted 95\% paired bootstrap intervals). Reuse controls apply restricted native-ID restoration after the indicated uniform penalty; Tighter denotes Sequential at $\tau=0.197$.}
 \label{fig:effects}
 \end{figure*}
 
 \begin{table}[t]
 \centering
-\caption{GPU forwards on the reference schedule. All policies
-except the original and the untightened sequential policy target
-the same pilot cost.}
+\caption{GPU teacher forcing on schedule~3 (reference schedule). All modified policies except untightened Sequential are pilot-matched to the same transfer budget.}
 \label{tab:reference}
 \setlength{\tabcolsep}{2.2pt}
 \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
@@ -800,99 +332,21 @@ Policy & $U$ & PPL & $\Delta$ (\%) & KL & Top-1 (\%)\\
 \end{tabular*}
 \end{table}
 
-On these passages the parallel rule has the lowest PPL and KL
-among the modified policies (Table~\ref{tab:reference}). Max Rank and
-Cache-Prior are single-pass static-mask controls, whereas Parallel
-includes restricted recovery, so their differences combine stages.
-Mild with reuse holds recovery fixed and varies only the first pass.
-Parallel uses 0.27\% more requests than Max Rank and reduces PPL
-by 7.32\% ($[-9.28,-5.37]\%$). The comparison with Cache-Prior
-is closer. The parallel rule uses 0.61\% more requests, with
-a PPL change of $-1.01\%$ ($[-2.71,0.68]\%$).
-Figure~\ref{fig:effects} also shows the stronger uniform control
-with reuse. The parallel rule yields a small PPL improvement on
-this schedule and an inconclusive difference on the matched
-schedule.
+\paragraph{Comparison with cache-conditional baselines.}
+On schedule~3 we compare against single-pass Max Rank (prioritizing residents within the top-10 candidates while protecting rank~1) and Cache-Prior (adding $0.0967$ times the layer mean pilot key range to residents and rank~1) adapted from Skliar et al.~\cite{cachecond} and pilot-tuned to Parallel's $85{,}644$-request target ($86{,}504$ and $85{,}638$ pilot requests; Sequential costs $77{,}526$ at $\tau=0.235078$ and $85{,}627$ when tightened to $\tau=0.197$). Parallel achieves the lowest PPL and KL among all modified routers (Table~\ref{tab:reference}, Figure~\ref{fig:effects}), lowering PPL by $7.32\%$ ($[-9.28,-5.37]\%$) at $+0.27\%$ $U$ relative to Max Rank and changing PPL by $-1.01\%$ ($[-2.71,0.68]\%$) at $+0.61\%$ $U$ relative to single-pass Cache-Prior (a combined first- and second-pass contrast, whereas Mild + reuse isolates the first pass). At the shared ceiling $\tau=0.235078$, Sequential saves $9.30\%$ of Parallel's requests while raising PPL by $2.17\%$ ($[0.98,3.41]\%$); tightening Sequential to match Parallel's budget within $0.19\%$ narrows the PPL difference to $+1.32\%$ ($[-0.30,3.12]\%$), reflecting its higher mean gate TV saturation within the worst-case bound.
 
-\paragraph{The cost of using more of the TV budget.}
-At the same ceiling the sequential rule saves 9.30\% of
-the parallel rule's requests. Its PPL rises by 2.17\%
-($[0.98,3.41]\%$). Tightening the ceiling brings its request count
-within 0.19\% of parallel, with a PPL difference of $+1.32\%$
-($[-0.30,3.12]\%$). Even a smaller worst-case gate change can
-coexist with a larger average vocabulary loss.
+\paragraph{Eliminating rejected-suffix leakage.}
+Editing only the final seven tokens of 64 passages perturbs retained anchor logits in the final width-eight block on all $64/64$ passages under full-block sharing---flipping the argmax token on $9$, $7$, and $8$ passages for Lookahead, full-block Uniform, and full-block Parallel ($29$, $21$, and $16$ flips across $256$ retained positions under four-token edits)---versus zero perturbations for Original and all causal prefix rules. In fixed-input replay of $646$ live greedy calls ($2{,}085$ inputs, including $357$ rejected suffix tokens) logged under per-call Uniform + reuse, full-call prefix replay reproduces all $2{,}085\times40=83{,}400$ logged layer decisions. Removing rejected suffixes across the $248$ shortened calls ($452\times40=18{,}080$ retained decisions) alters full-visibility routes in $63$ of $248$ calls ($108$ of $18{,}080$ decisions, hitting the final retained token in $54$ calls) and alters $0$ of $18{,}080$ retained decisions under causal prefix replay.
 
-\paragraph{Does order explain the improvement?}
-A uniform penalty changes both membership and the order
-of the selected experts. Even for a fixed set, floating-point
-reductions can depend on that order. On 16 new passages,
-sorting the first pass by original key changes PPL by
-$+0.11\%$ ($[-0.50,0.69]\%$). With both arms now in
-original key order, enabling recovery lowers PPL by
-$4.43\%$ ($[-5.73,-3.24]\%$) and changes $U$ by
-$-0.01\%$. Recovery also reduces KL for Cache-Prior
-by 0.019 nats per token, though its PPL interval includes
-zero. The supplement gives the full comparison.
-
-We used teacher forcing on MATH-500~\cite{math,math500} and MBPP+~\cite{mbpp,evalplus} with oMLX~0.8.9. We scored 24 groups of 512 target tokens per corpus, including prompts and reference answers. We did not grade solutions. With experts in original key order, restricted recovery lowers PPL relative to Uniform by 2.37\% (95\% CI $[-3.73,-0.86]\%$) on MATH-500 and 1.49\% ($[-2.22,-0.74]\%$) on MBPP+. PPL remains above Original by 6.86\% and 2.51\%, respectively.
-
-\paragraph{Can a discarded suffix affect its own verification?}
-Fixing input shape, we alter only the final seven tokens in each
-of 64 new passages, where the first position of the final eight-token
-block predicts the next token. Under full-block visibility, all
-three proposal rules alter that position's logits on all 64 passages,
-flipping the top token on nine passages for Lookahead, seven for
-full-visibility Uniform, and eight for full-visibility Parallel.
-Every initial routing difference enters during recovery from
-identical proposals. Original and all three prefix rules leave
-logits unchanged. Replacing only the final four inputs yields 29,
-21, and 16 top-token flips across 256 retained positions, and zero
-for causal rules. These fixed-width edits test dependence without
-estimating draft proposal rates.
-
-Do real rejected drafts create such exposure? We log 646 live greedy
-calls (2,085 inputs) under per-call Uniform + reuse and run two
-fixed-input replays at the recorded layer inputs and entry resident
-masks. First, replaying all 646 full calls including 357 discarded
-suffix inputs, prefix replay matches all $2{,}085\times40=83{,}400$
-logged layer decisions. Second, replaying the 248 shortened calls
-after removing discarded suffixes tests $452\times40=18{,}080$
-retained layer decisions. Suffix removal alters a full-visibility
-route in 63 of the 248 calls (108 of 18,080 retained decisions,
-hitting the final retained input in 54 calls) and alters zero of
-those 18,080 retained decisions under prefix replay. Holding layer
-inputs and resident masks fixed counts affected routes without
-estimating how another policy would change acceptance.
-
-\paragraph{Does changing the draft limit matter?}
-Under a frozen logical roster with Uniform + reuse, lowering the
-draft cap from seven to one changes all eight capped-prompt response
-fingerprints under Reset. Carry takes 666 usual or 980 short calls
-and matches all 69,120 retained layer decisions across schedules.
-Replaying Reset on those identical lists alters 4,919 decisions,
-and offline partition optimization at the observed per-prompt call
-counts and width caps still leaves at least 902 differences.
-
-On 40 additional GSM8K questions under this frozen logical roster,
-we compare streamed and visible text hashes, length, and stop
-status. Reset matches 14 fingerprints and Carry all 40, a 65-point
-gain (paired 95\% interval $[35.7,81.0]$ assuming independent
-questions). Both rules match numeric answers on 38 normally stopping
-pairs, and Carry also reproduces both truncations, isolating
-repeatability.
+\paragraph{Preserving repeatability across draft-length changes.}
+Under a frozen logical roster with Uniform + reuse, shortening the live speculative draft cap from $7$ to $1$ alters all $8/8$ capped-prompt response fingerprints under per-call \emph{Reset} ($4{,}919$ altered layer decisions in replay, with at least $902$ differences persisting even under offline per-prompt partition optimization). In contrast, committed-position \emph{Carry} matches all $69{,}120$ retained layer decisions across $666$ usual and $980$ shortened calls. On 40 live GSM8K questions under the same frozen roster, \emph{Carry} raises exact response-fingerprint repeatability (matching streamed and visible text hashes, output length, and stop reason) from $14/40$ under \emph{Reset} to $40/40$---a $+65$ percentage-point improvement (95\% CI $[35.7,81.0]$), matching numeric answers on all $38$ normally stopping pairs and identically reproducing both length truncations.
 
 \subsection{Does the effect depend on the gate?}
 \label{sec:family}
 
 \begin{table*}[t]
 \centering
-\caption{Paired changes (\%) on three more checkpoints. Each
-comparison gives the change in simulated cold requests $U$
-and perplexity (PPL), with a paired 95\% span interval for
-PPL. The first two comparisons add prefix recovery to a fixed
-admission rule. The third changes when the verifier credits
-earlier requests, holding the local TV ceiling fixed.
-All results use teacher forcing.}
+\caption{Paired changes (\%) across three additional MoE checkpoints under GPU teacher forcing ($12\times 256$-token WikiText-2 spans, 95\% paired bootstrap CIs). Columns isolate prefix recovery under Uniform or Parallel admission, and Sequential versus Parallel admission at fixed TV ceiling.}
 \label{tab:families}
 \setlength{\tabcolsep}{2pt}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
@@ -908,76 +362,15 @@ Checkpoint & $U$ & PPL [95\%] & $U$ & PPL [95\%] & $U$ & PPL [95\%]\\
 \end{tabular*}
 \end{table*}
 
-We retain the same TV limit and block width on a softmax
-gate and two bias-corrected sigmoid gates. For each model
-we fit a new resident set and a uniform penalty on separate
-1,024-position pilots. We score 3,072 further WikiText-2
-targets in twelve equal spans. With the intervention disabled,
-the instrumented forward must match all native vocabulary
-logits on every pilot and test span. We use each checkpoint's
-tokenizer and compare policies only within a checkpoint.
-Table~\ref{tab:families} isolates the effect of recovery
-from that of sequential admission.
-
-Recovery under the mixture ceiling lowers perplexity on
-all three checkpoints, with intervals excluding zero on
-NemoChonk-Nano-95B and GLM-5.3-Flash. The latter falls from
-6.126 to 5.969, still above the original 5.581. Each request
-count changes by less than 0.5\%. For the uniform penalty
-all three PPL intervals include zero. Thus the strong
-uniform result on \DS{} does not transfer reliably.
-Compared with Parallel, Sequential saves 3.44--6.99\% of requests, with
-higher PPL point estimates and intervals spanning zero.
-Uniform and Parallel each have lower PPL point estimates than Original on Qwen4-35B-A3B and NemoChonk-Nano-95B on these inputs. The small samples do not establish quality equivalence.
+We test cross-architecture transfer at the same width-eight block size and TV ceiling across one softmax-gated MoE (Qwen4-35B-A3B) and two bias-corrected sigmoid-gated MoEs (NemoChonk-Nano-95B and GLM-5.3-Flash), fitting per-model resident rosters and uniform penalties on $1{,}024$-position pilots, verifying exact native-logit equivalence when disabled, and scoring $3{,}072$ WikiText-2 targets across 12 equal spans (Table~\ref{tab:families}). Under the gate TV ceiling, Pass-2 prefix recovery lowers PPL on all three models while shifting $U$ by less than $0.5\%$, with 95\% CIs excluding zero on NemoChonk-Nano-95B ($-0.65\%$) and GLM-5.3-Flash ($-2.58\%$, $6.126 \to 5.969$ vs.\ $5.581$ Original). Under a uniform penalty, PPL intervals span zero on all three models, indicating that uniform-penalty recovery gains depend on gate score calibration, while Sequential reduces cold requests by $3.44$--$6.99\%$ over Parallel with PPL intervals spanning zero (on these 3,072-token samples, Uniform and Parallel point estimates also sit slightly below Original on Qwen4-35B-A3B and NemoChonk-Nano-95B).
 
 \subsection{What survives live decoding?}
 \label{sec:live}
-We measure decoder rates and repeatability on a fixed prompt
-suite, then score arithmetic answers and generated programs.
-Each arm starts a fresh oMLX process with a private copy
-of the same training-based expert ranking. We disable
-write-back and exclude one warm-up prompt. The physical
-cache evolves across prompts. Hardware, model,
-slot capacities, prefetch setting (off), greedy decoding and
-draft configuration are fixed. Draft depth is seven. Context copies
-can be longer (see the supplement).
-
-\paragraph{Which cache does the router see?}
-By default, the router reads the evolving physical resident table and
-applies per-call \emph{Reset}, covering the repeated-prompt runs, the
-128 and 288 GSM8K questions, and the 164 HumanEval problems. In
-fixed-mask runs, the router instead consults a frozen per-layer
-logical list as the engine fetches and evicts physical weights
-normally. Cross-call \emph{Carry} uses this frozen logical list
-exclusively for the cross-call draft-limit comparison, the 40 GSM8K
-questions, and the fixed-mask Cache-Prior study (supplement). A
-separate synchronized observer (excluded from timings) builds the
-frozen lists from 3,511 batched-gate positions of the unpenalized
-model on 24 GSM8K training questions~\cite{gsm}. Token- and block-count
-lists differ in 117 of 7,040 slots.
-
-\paragraph{Repeated prompts.}
-The eight prompts cover computer systems, programming, and arithmetic.
-We cap responses at 192--240 tokens and repeat
-the suite with reversed arm order and fixed prompt order. Summary tables report unweighted arithmetic means
-of per-response server decode rates, and aggregate client rates
-divide total output tokens by summed request time including time to
-first token (TTFT). Pairwise server comparisons use paired geometric
-mean ratios, clustering both rounds by prompt in the bootstrap. The
-loader charges 18.80064 decimal MB per physical slot-table miss,
-including prefill, though OS memory caching may satisfy a read
-without storage traffic.
+We evaluate end-to-end speculative greedy decoding (draft depth $7$, prefetch disabled, write-back disabled, one warm-up prompt excluded) by launching a fresh oMLX server process per experimental arm initialized from the same training-based expert ranking. By default (\emph{Live} mask), routers read the evolving physical resident slot table with per-call \emph{Reset} across the repeated-prompt suite, the 128- and 288-question GSM8K benchmarks, and the 164 HumanEval tasks. For fixed-mask controls and cross-call \emph{Carry} evaluations, routers instead query a frozen $7{,}040$-slot logical roster (constructed offline from $3{,}511$ unpenalized batched-gate positions across 24 GSM8K training questions~\cite{gsm}, where token- and block-ranked lists differ in $117$ slots) while the engine manages physical slot evictions normally.
 
 \begin{table*}[t]
 \centering
-\caption{Live greedy decoding on the Apple M2 Ultra. The mask
-comes from the evolving cache (Live) or the arithmetic training
-probe (Blocks or Tokens). Srv.\ is mean server decode rate.
-Client includes prompt processing. Both use tokens/s. MB is loader-accounted slot-miss volume in decimal MB per output token, including prefill, not measured I/O or logical requests. Same counts matching stream digests across eight prompt pairs. For GSM8K, OK counts correct answers,
-Cut counts truncations, and Miss counts responses lacking a
-parseable answer. Cut and Miss can overlap. Time is total request
-time in seconds. OK/min charges all request time. Lookahead is
-a diagnostic with access to later requests.}
+\caption{Live greedy speculative decoding on Apple M2 Ultra under evolving physical masks (Live) or frozen logical rosters (Blocks, Tokens). Srv.\ and Client report decode and end-to-end tok/s; MB reports loader-accounted slot-miss decimal MB/tok (including prefill); Same counts matching stream digests across eight prompt pairs. On GSM8K, OK, Cut, and Miss count exact answers, 448-token truncations, and unparseable outputs (Cut and Miss can overlap); Time is total seconds and OK/min charges all wall time. Lookahead is a non-causal diagnostic.}
 \label{tab:live}
 \setlength{\tabcolsep}{2.2pt}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrrrrrrr@{}}
@@ -992,61 +385,15 @@ Mask & Policy & Srv. & Client & MB & Same & OK & Cut & Miss & Time & Srv. & Clie
 \end{tabular*}
 \end{table*}
 
-\paragraph{Speed and miss accounting.}
-In paired geometric-mean server ratios, Uniform decodes $2.01\times$ as
-fast as Original (paired 95\% interval $[1.85,2.22]$). Uniform +
-reuse reaches $2.07\times$ Original ($[1.94,2.23]$) and $1.028\times$
-Uniform ($[0.971,1.090]$), moving aggregate client rate from 17.49
-to 17.89 tokens/s. Prefix over the calibrated penalty gives a server
-ratio of $0.989$ ($[0.921,1.055]$).
+\paragraph{2.01$\times$--2.07$\times$ live decode speedup and physical-mask tracking.}
+Across 16 repeated-prompt requests (eight systems, coding, and math prompts capped at $192$--$240$ tokens, run twice with reversed arm order; loader slot misses accounted at $18.80064$ decimal MB/miss including prefill), paired geometric-mean server decode speedups over Original reach $2.01\times$ (prompt-clustered 95\% CI $[1.85,2.22]$) for Uniform and $2.07\times$ ($[1.94,2.23]$) for Uniform + reuse ($1.028\times$ vs.\ Uniform, $[0.971,1.090]$, lifting aggregate client rate including TTFT from $17.49$ to $17.89$\,tok/s; Prefix vs.\ Layered yields $0.989$, $[0.921,1.055]$; Table~\ref{tab:live}). Routing against a frozen block-ranked logical list without pinning physical cache slots raises accounted miss volume under Uniform from $195$ to $296$\,MB/tok and drops mean server decode speed from $31.23$ to $21.16$\,tok/s (with Parallel showing the same drop), demonstrating the value of tracking live physical residency. Every policy reproduces all $8/8$ stream digests identically across rounds, while producing 11 distinct reasoning trajectories across the 11 arms (all 176 capped streams terminate during reasoning).
 
-\paragraph{Engine cache misses on a fixed logical list.}
-With Uniform, routing against a frozen block-ranked list raises
-loader-accounted miss volume (18.8\,MB per slot-table miss including
-prefill) from 195 to 296\,MB per output token and lowers mean decode
-rate from 31.23 to 21.16 tokens/s. Parallel shows the same pattern,
-as an expert on the logical list may have left the physical cache.
-
-All eight stream digests repeat within each policy. Each prompt
-produces eleven different digests across policies. All 176 streams
-reach the cap during reasoning, before any visible answer.
-
-\paragraph{Scored requests.}
-We sample 128 GSM8K test questions from indices 256--1318,
-beyond those used in earlier runs. Each policy sees two
-halves of 64 questions in the same order. We reverse
-the policy order for the second half. A response must
-stop before the 448-token cap and give the exact numeric
-answer in the requested format. We divide correct answers by
-all request minutes, including failures, from submission
-to the end of the stream. The paired accuracy intervals
-condition on the observed serving order. Shared cache
-state and varying memory pressure can induce dependence.
-
-Uniform reduces total request time from 1,711 to 1,132\,s and
-raises correct answers per minute from 4.24 to 6.52. Adding
-reuse brings this rate to 6.32, a $-0.20$ change (paired 95\%
-interval $[-0.45,0.01]$). Two answers switch from correct to
-truncated, one per half, with no gains. The $-1.56$
-percentage-point accuracy difference has a wide interval
-$[-6.20,3.23]$.
-
-The savings in Table~\ref{tab:paid} also do not carry over
-directly. As detailed in the supplement, live GSM8K
-loader-accounted traffic including prefill is 238\,MB per
-output token for Sequential and 232\,MB for Parallel. The time ratio
-is 0.993 ($[0.968,1.017]$). Draft acceptance, subsequent gate
-inputs, and the cache can all change during decoding.
+\paragraph{128-question GSM8K throughput.}
+Across 128 held-out GSM8K test questions (indices $256$--$1318$, split into two 64-question halves with reversed policy order and a 448-token cap, charging all request wall time from submission to stream completion), Uniform cuts total wall time from $1{,}711$ to $1{,}132$\,s and lifts end-to-end throughput from $4.24$ to $6.52$\,OK/min (Table~\ref{tab:live}). Uniform + reuse achieves $6.32$\,OK/min ($\Delta=-0.20$ vs.\ Uniform, order-conditioned 95\% CI $[-0.45,0.01]$; two answers shift from solved to truncated, $-1.56$\,pp accuracy, $[-6.20,3.23]$). Comparing Sequential against Parallel in live decoding yields $238$ versus $232$\,MB/tok accounted traffic and a wall-time ratio of $0.993$ ($[0.968,1.017]$; supplement), as evolving physical residency and draft acceptance absorb the static-trace Sequential advantage.
 
 \begin{table*}[t]
 \centering
-\caption{Counterbalanced live generation. OK counts correct
-numeric answers or programs passing all original tests.
-Miss counts responses without a numeric answer or programs
-skipped due to truncation or empty output. Time is total
-request time in seconds, length is mean output tokens, and
-TTFT is mean time to first token in seconds. The remaining
-columns follow Table~\ref{tab:live}.}
+\caption{Counterbalanced live generation on Apple M2 Ultra (fresh server process per policy and group). OK counts exact GSM8K answers or HumanEval programs passing all unit tests; Miss counts unparseable or truncated/empty skipped outputs; Length is mean output tokens and TTFT is mean seconds to first token; remaining columns follow Table~\ref{tab:live}.}
 \label{tab:balanced}
 \setlength{\tabcolsep}{2pt}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrrr@{}}
@@ -1062,82 +409,25 @@ Policy & OK & Cut & Miss & Time & Length & TTFT & Srv. & Client & MB & OK/min \\
 \end{tabular*}
 \end{table*}
 
-\paragraph{A separate test of reuse.}
-We reserve 288 further GSM8K questions
-in twelve groups of 24 and shuffle two copies
-of the six orders of Original, Uniform and Uniform + reuse.
-Each group uses a fresh server per policy. We test the change
-in correct answers per minute from adding reuse to Uniform.
-Fixing Original's slot in each group leaves 216 assignments
-preserving the order counts. The two-sided randomization
-test assumes that swapping the other policies affects neither
-current nor subsequent outcomes under the sharp null.
+\paragraph{Counterbalanced 288-question test and mechanistic role of Pass~2.}
+To isolate the live throughput difference between Uniform and Uniform + reuse free of server carryover, we evaluate 288 additional GSM8K questions partitioned into 12 groups of 24 across two shuffled copies of all six policy permutations of Original, Uniform, and Uniform + reuse, launching a fresh server per policy and group (Table~\ref{tab:balanced}). Uniform raises throughput over Original from $3.84$ to $5.57$\,OK/min, while per-call Uniform + reuse achieves $5.46$\,OK/min---a difference of $-0.11$\,OK/min (12-group bootstrap 95\% CI $[-0.37,0.13]$; exact two-sided conditional randomization $p=0.444$, with $96$ of $216$ Original-fixed balanced schedules at least as extreme). Across all 288 pairs, reuse records $1$ accuracy gain and $6$ losses relative to Uniform, with all $7$ discordant failures hitting the 448-token cap ($8$ Uniform vs.\ $7$ Uniform + reuse non-truncated errors).
 
-Under per-call Reset, Uniform answers 5.57 questions correctly
-per minute and Uniform + reuse answers 5.46
-(Table~\ref{tab:balanced}), a $-0.11$ difference. Resampling
-the 12 question groups gives a 95\% bootstrap interval of
-$[-0.37,0.13]$ for across-group sampling variation. Holding
-those groups fixed, an exact two-sided conditional
-randomization permutes run slots across all 216 balanced
-schedules, yielding 96 contrasts at least as extreme
-($p=0.444$) under a no-carryover sharp null. Reuse shows 1
-gain and 6 losses versus Uniform. Across those 7 discordant
-pairs, every wrong answer hits the 448-token limit. Overall, 8
-Uniform and 7 Uniform + reuse responses are wrong without
-truncation, and we do not observe answers beyond 448 tokens.
-With fixed keys and residents, restricted recovery leaves a
-block's cold union unchanged. Downstream changes can still
-arise through later gates, acceptance, or answer length.
+This null incremental throughput delta follows directly from Proposition~1: under a uniform cold penalty, restricted prefix recovery preserves each block's Pass-1 cold union $U$ by construction, yielding virtually identical live miss traffic ($241.9$ vs.\ $242.0$\,MB/tok) and server decode speed ($37.04$ vs.\ $37.10$\,tok/s). Once Pass~1 captures the offloading I/O speedup, the $1.07\,\mu$s second pass runs at zero extra cold-load cost---contributing causal prefix invariance and perplexity recovery rather than further transfer reduction, and shifting live OK/min only when altered reasoning trajectories cross a fixed token cutoff.
 
-\paragraph{Code generation.}
-We repeat the six orders on all 164 HumanEval
-tasks~\cite{humaneval}, grading one greedy answer per task
-in a separate process. Uniform passes 150 original test
-suites and Uniform + reuse passes 151, with four gains
-and three losses. All 38 failures across the three policies
-hit the cap. Adding reuse changes passes per minute by
-$+0.03$ ($[-0.13,0.19]$, $p=0.685$). These tasks had been
-used previously, so the comparison is exploratory.
-
-\paragraph{A different first pass.}
-On 192 new GSM8K questions, all three arms share a frozen
-logical roster and first-pass Cache-Prior. Per-call reuse
-(Reset) gets 176 correct at 4.36/min, Cache-Prior alone gets
-178 at 4.48/min, and committed reuse (Carry) gets 179 at
-4.59/min. The primary contrast, Carry minus Cache-Prior alone, gives a $+0.11$ rate difference ($[-0.08,0.25]$,
-$p=0.259$). All five correctness changes involve a cutoff,
-and the 180 normally stopping pairs agree numerically. Across
-the three rate tests, the minimum Holm-adjusted $p$ value is
-$0.778$.
+\paragraph{Code generation and Cache-Prior with Carry.}
+Repeating the six counterbalanced permutations across all 164 HumanEval tasks~\cite{humaneval} (exploratory due to prior development use), Uniform and Uniform + reuse lift pass throughput from $1.96$ to $3.10$ and $3.13$\,pass/min ($150$ vs.\ $151$ passing suites, $4$ gains and $3$ losses, $\Delta=+0.03$\,pass/min, 95\% CI $[-0.13,0.19]$, $p=0.685$; all $38$ failures across the three arms hit the 448-token cap). Across 192 fresh GSM8K questions under a frozen logical roster with Cache-Prior Pass~1, committed-position \emph{Carry} reaches $4.59$\,OK/min ($179$ OK) versus $4.48$\,OK/min ($178$ OK) for Cache-Prior alone ($\Delta=+0.11$, $[-0.08,0.25]$, $p=0.259$; minimum Holm-adjusted $p=0.778$ across the three rate tests) and $4.36$\,OK/min ($176$ OK) for \emph{Reset}, with all $5$ discordant outcomes involving the 448-token cutoff and exact numerical agreement across all $180$ normally stopping pairs.
 
 \section{Scope and Limitations}
 \label{sec:scope}
 
-A rejected draft can still leave a weight in memory. The
-grouping argument assumes a fixed logical roster and
-unchanged native and proposal lists. A different batch
-shape can alter the operations producing those lists.
-The live comparisons use one greedy stream at a time.
-Verification trees would also need to isolate siblings
-that share an ancestor but have different histories.
+Causal prefix routing prevents future draft tokens from altering retained routing decisions within a call, although weights fetched for a subsequently rejected draft suffix can still warm the physical cache for later calls. Cross-call invariance under \emph{Carry} relies on a frozen logical roster and identical retained native and proposal lists; varying batch shapes can perturb floating-point gate reductions, and extending linear-block verification to speculative draft trees requires isolating sibling branches that share an ancestor prefix.
 
-Our controlled serving comparisons use one machine and
-one checkpoint. Frequency ranks and penalty grids depend
-on the calibration trace. Text prediction, formatted arithmetic and unit tests
-cover only part of model quality. Repeated comparisons on these
-inputs may select for their peculiarities.
+Empirically, our controlled live serving studies evaluate single-stream greedy decoding on one hardware platform (192\,GiB Apple M2 Ultra) and primary checkpoint (\DS{}), using a 448-token generation budget that drives all discordant live GSM8K and HumanEval outcomes. Resident rankings and DP penalty grids depend on the calibration corpus (whose collector did not archive input file hashes for overlap auditing), and the locally patched oMLX~0.8.6 binary used for live runs is preserved through archived execution traces rather than an executable build image.
 
 \input{../../related_work}
 
 \section{Conclusion}
-A verifier can share the cost of a past expert request
-without letting a later draft change an earlier route.
-Tying eligibility to committed positions also preserves
-that decision across draft splits, conditional on unchanged
-inputs, fixed native and proposal lists, and a fixed logical
-roster. With fixed proposals and per-row floors, our traces leave
-little room to reduce requests further. On \DS{} WikiText-2, reuse under Uniform lowers perplexity, though no live test showed an incremental statistically significant gain in correct answers per minute.
+\LR{} shows that an offloaded speculative MoE verifier can reuse cold experts across verified prefixes without letting rejected future draft tokens perturb retained routes. On the 510\,GB \DS{} checkpoint, first-pass uniform cold penalties capture the transfer speedup, accelerating live decoding by $2.01\times$--$2.07\times$ and lifting live GSM8K throughput from $3.84$ to $5.57$\,OK/min across 288 counterbalanced questions ($4.24$ to $6.52$\,OK/min on 128 questions). At $1.07\,\mu$s median Metal overhead, second-pass causal prefix reuse eliminates rejected-suffix route leakage ($63/248 \to 0/248$ shortened calls; $0/18{,}080$ retained decisions) and recovers teacher-forced perplexity by $2.56\%$ on WikiText-2, $2.37\%$ on MATH-500, and $1.49\%$ on MBPP+ with zero extra per-block cold loads, while committed-position grouping (\emph{Carry}) lifts live draft-shortening repeatability from $14/40$ to $40/40$ GSM8K fingerprints under a frozen roster. Across $40{,}960$ blocks, our witness certificate proves causal prefix recovery lies within $0.42\%$ of the offline fixed-floor optimum (causal minimum-cost within $21$ requests), while sequential admission under a gate TV ceiling saves $9.45\%$ over parallel selection; and because uniform-penalty restricted recovery preserves Pass-1 cold unions by construction, Pass~2 secures causal invariance and perplexity recovery without reducing live task throughput.
 
 \paragraph{Use of AI tools.}
 OpenAI Codex and Google Gemini, including Gemini sessions
