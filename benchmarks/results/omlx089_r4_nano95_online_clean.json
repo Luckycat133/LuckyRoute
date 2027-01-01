@@ -1,0 +1,319 @@
+{
+  "tag": "nano95_r4_online_clean",
+  "mode": "zero_shot_online",
+  "dry_run": false,
+  "timestamp": "2027-01-01T14:42:48.803769+00:00",
+  "manifest": {
+    "profile": "nano95",
+    "model_key": "nano95",
+    "model_id": "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
+    "model_dir": "/Volumes/Models/omlx-models",
+    "model_path": "/Volumes/Models/omlx-models/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
+    "exists": true,
+    "model_settings": {
+      "version": 4,
+      "models": {
+        "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp": {
+          "moe_expert_offload_enabled": true,
+          "moe_expert_offload_resident_fraction": 0.48,
+          "mtp_enabled": true,
+          "deepseek_v41_engram_ssd_offload": false,
+          "is_pinned": true
+        }
+      }
+    },
+    "host": "127.0.0.1",
+    "port": 18012,
+    "temperature": 0.0,
+    "seed": 42,
+    "omlx_steer_profiles_set": false,
+    "command": [
+      "/opt/homebrew/opt/omlx/libexec/bin/python3",
+      "-m",
+      "luckyroute.omlx_accel_089",
+      "serve",
+      "--model-dir",
+      "/Volumes/Models/omlx-models",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "18012",
+      "--base-path",
+      "/var/folders/6f/dt9bhd111sv32zcmkhdq1zz00000gp/T/luckyroute_r4_nano95_j1c71nxs/base",
+      "--paged-ssd-cache-dir",
+      "/var/folders/6f/dt9bhd111sv32zcmkhdq1zz00000gp/T/luckyroute_r4_nano95_j1c71nxs/ssd_cache",
+      "--memory-guard",
+      "off",
+      "--headless"
+    ],
+    "applied_env": {
+      "OMLX_HOTROUTE_CAUSAL_UNION": "1",
+      "OMLX_HOTROUTE_CLIQUE_PREFETCH": "1",
+      "OMLX_HOTROUTE_ENTROPY_GATE": "1",
+      "OMLX_HOTROUTE_PREFILL_BYPASS_NB": "16",
+      "OMLX_HOTROUTE_PROFILE": "zero_shot_online",
+      "OMLX_HOTROUTE_REPO": "<user_home>/projects/LuckyRoute",
+      "OMLX_HOTROUTE_ZERO_SHOT_ONLINE": "1"
+    },
+    "prompts": [
+      {
+        "name": "warmup",
+        "max_tokens": 16,
+        "measured": false
+      },
+      {
+        "name": "coding_warm",
+        "max_tokens": 160,
+        "measured": true
+      },
+      {
+        "name": "code_edit_burst",
+        "max_tokens": 200,
+        "measured": true
+      },
+      {
+        "name": "topic_switch_zh",
+        "max_tokens": 160,
+        "measured": true
+      },
+      {
+        "name": "prefix_prime",
+        "max_tokens": 16,
+        "measured": false
+      },
+      {
+        "name": "prefix_suffix",
+        "max_tokens": 96,
+        "measured": true
+      }
+    ]
+  },
+  "swap_start_mb": 1867.0,
+  "swap_end_mb": 1867.0,
+  "swap_delta_mb": 0.0,
+  "results": [
+    {
+      "name": "warmup",
+      "measured": false,
+      "max_tokens": 16,
+      "elapsed_s": 10.050132250064053,
+      "usage": {
+        "prompt_tokens": 22,
+        "completion_tokens": 16,
+        "total_tokens": 38,
+        "input_tokens": 22,
+        "output_tokens": 16,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 15
+        },
+        "model_load_duration": 4.26,
+        "time_to_first_token": 3.5,
+        "total_time": 5.78,
+        "prompt_eval_duration": 3.5,
+        "generation_duration": 2.28,
+        "prompt_tokens_per_second": 6.28,
+        "generation_tokens_per_second": 7.02
+      },
+      "sanity": {
+        "char_len": 60,
+        "non_empty": true
+      },
+      "metrics": {
+        "server_tok_s": 7.0,
+        "mtp_tok_per_cycle": null,
+        "moe_hit_pct": 51.5,
+        "ssd_fetched_mb": null,
+        "prefill_evictions": null,
+        "ttft_ms": null
+      }
+    },
+    {
+      "name": "coding_warm",
+      "measured": true,
+      "max_tokens": 160,
+      "elapsed_s": 5.992900167009793,
+      "usage": {
+        "prompt_tokens": 57,
+        "completion_tokens": 160,
+        "total_tokens": 217,
+        "input_tokens": 57,
+        "output_tokens": 160,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 159
+        },
+        "time_to_first_token": 1.97,
+        "total_time": 5.99,
+        "prompt_eval_duration": 1.97,
+        "generation_duration": 4.02,
+        "prompt_tokens_per_second": 28.96,
+        "generation_tokens_per_second": 39.79
+      },
+      "sanity": {
+        "char_len": 726,
+        "non_empty": true
+      },
+      "metrics": {
+        "server_tok_s": 39.8,
+        "mtp_tok_per_cycle": null,
+        "moe_hit_pct": 93.4,
+        "ssd_fetched_mb": null,
+        "prefill_evictions": null,
+        "ttft_ms": null
+      }
+    },
+    {
+      "name": "code_edit_burst",
+      "measured": true,
+      "max_tokens": 200,
+      "elapsed_s": 7.007136959000491,
+      "usage": {
+        "prompt_tokens": 307,
+        "completion_tokens": 200,
+        "total_tokens": 507,
+        "input_tokens": 307,
+        "output_tokens": 200,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 199
+        },
+        "time_to_first_token": 2.48,
+        "total_time": 7.0,
+        "prompt_eval_duration": 2.48,
+        "generation_duration": 4.53,
+        "prompt_tokens_per_second": 123.87,
+        "generation_tokens_per_second": 44.19
+      },
+      "sanity": {
+        "char_len": 923,
+        "non_empty": true
+      },
+      "metrics": {
+        "server_tok_s": 44.2,
+        "mtp_tok_per_cycle": null,
+        "moe_hit_pct": 92.6,
+        "ssd_fetched_mb": null,
+        "prefill_evictions": null,
+        "ttft_ms": null
+      }
+    },
+    {
+      "name": "topic_switch_zh",
+      "measured": true,
+      "max_tokens": 160,
+      "elapsed_s": 4.233970707980916,
+      "usage": {
+        "prompt_tokens": 76,
+        "completion_tokens": 160,
+        "total_tokens": 236,
+        "input_tokens": 76,
+        "output_tokens": 160,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 159
+        },
+        "time_to_first_token": 1.23,
+        "total_time": 4.23,
+        "prompt_eval_duration": 1.23,
+        "generation_duration": 3.0,
+        "prompt_tokens_per_second": 61.86,
+        "generation_tokens_per_second": 53.29
+      },
+      "sanity": {
+        "char_len": 572,
+        "non_empty": true
+      },
+      "metrics": {
+        "server_tok_s": 53.3,
+        "mtp_tok_per_cycle": null,
+        "moe_hit_pct": 95.0,
+        "ssd_fetched_mb": null,
+        "prefill_evictions": null,
+        "ttft_ms": null
+      }
+    },
+    {
+      "name": "prefix_prime",
+      "measured": false,
+      "max_tokens": 16,
+      "elapsed_s": 5.551931041991338,
+      "usage": {
+        "prompt_tokens": 2602,
+        "completion_tokens": 16,
+        "total_tokens": 2618,
+        "input_tokens": 2602,
+        "output_tokens": 16,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 15
+        },
+        "time_to_first_token": 5.26,
+        "total_time": 5.55,
+        "prompt_eval_duration": 5.26,
+        "generation_duration": 0.28,
+        "prompt_tokens_per_second": 494.45,
+        "generation_tokens_per_second": 56.29
+      },
+      "sanity": {
+        "char_len": 79,
+        "non_empty": true
+      },
+      "metrics": {
+        "server_tok_s": 56.3,
+        "mtp_tok_per_cycle": null,
+        "moe_hit_pct": 64.6,
+        "ssd_fetched_mb": null,
+        "prefill_evictions": null,
+        "ttft_ms": null
+      }
+    },
+    {
+      "name": "prefix_suffix",
+      "measured": true,
+      "max_tokens": 96,
+      "elapsed_s": 3.7697997499490157,
+      "usage": {
+        "prompt_tokens": 2624,
+        "completion_tokens": 96,
+        "total_tokens": 2720,
+        "input_tokens": 2624,
+        "output_tokens": 96,
+        "prompt_tokens_details": {
+          "cached_tokens": 2048
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 95
+        },
+        "time_to_first_token": 1.85,
+        "total_time": 3.76,
+        "prompt_eval_duration": 1.85,
+        "generation_duration": 1.92,
+        "prompt_tokens_per_second": 311.9,
+        "generation_tokens_per_second": 50.08
+      },
+      "sanity": {
+        "char_len": 489,
+        "non_empty": true
+      },
+      "metrics": {
+        "server_tok_s": 50.1,
+        "mtp_tok_per_cycle": null,
+        "moe_hit_pct": 91.2,
+        "ssd_fetched_mb": null,
+        "prefill_evictions": null,
+        "ttft_ms": null
+      }
+    }
+  ]
+}

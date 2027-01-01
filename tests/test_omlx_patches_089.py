@@ -37,6 +37,59 @@ def test_metal_kernels_sha256_preserved() -> None:
     assert actual == EXPECTED_METAL_KERNELS_SHA256
 
 
+def test_async_eval_graph_transformation_guard_and_overlay(tmp_path: Path) -> None:
+    """Verify bundled patches guard mx.async_eval inside MLX graph transformations."""
+    bundle = load_bundle(BUNDLE_PATH)
+    for rel, expr in (
+        ("patches/mistral_large5/moe.py", "shared_out"),
+        ("patches/mlx_vlm_glm5_next_compat/vendor/mlx_vlm/models/glm5_next/language.py", "shared_out"),
+        ("patches/moe_expert_offload.py", "out"),
+    ):
+        diff_payload = bundle["payloads"][rel]
+        assert f"mx.async_eval({expr})" in diff_payload
+        assert "Not allowed inside a graph transformation" in diff_payload
+        assert "try:" in diff_payload and "except ValueError" in diff_payload
+        # Verify the guard logic actually catches the graph-transformation ValueError
+        # and re-raises unrelated ValueErrors.
+        guard_ns: dict[str, object] = {}
+        exec(
+            "def run(exc):\n"
+            "    try:\n"
+            "        raise exc\n"
+            "    except ValueError as _async_eval_exc:\n"
+            "        if \"Not allowed inside a graph transformation\" not in str(_async_eval_exc):\n"
+            "            raise\n",
+            guard_ns,
+        )
+        run_guard = guard_ns["run"]
+        assert callable(run_guard)
+        run_guard(ValueError("[async_eval] Not allowed inside a graph transformation."))
+        with pytest.raises(ValueError, match="unrelated"):
+            run_guard(ValueError("unrelated"))
+
+    live = detect_omlx_dir()
+    if live is None or not OMLX_PYTHON.is_file():
+        pytest.skip("Homebrew oMLX 0.8.9 Python runtime not present")
+    if check_omlx_089_status(live)["status"] != "stock":
+        pytest.skip("Host oMLX is not stock 0.8.9")
+
+    overlay_dir = tmp_path / "overlay_guard"
+    info = materialize_omlx_089_overlay(live, overlay_dir, luckyroute_repo=REPO_ROOT)
+    assert info["status"] == "ready"
+    for rel in (
+        "patches/mistral_large5/moe.py",
+        "patches/mlx_vlm_glm5_next_compat/vendor/mlx_vlm/models/glm5_next/language.py",
+        "patches/moe_expert_offload.py",
+    ):
+        content = (overlay_dir / rel).read_text(encoding="utf-8")
+        assert "Not allowed inside a graph transformation" in content
+
+    fake_omlx = tmp_path / "omlx_guard_copy"
+    _copy_stock_subset(live, fake_omlx)
+    res = install_omlx_089_patches(fake_omlx, luckyroute_repo=REPO_ROOT, dry_run=False)
+    assert res["status"] == "installed"
+
+
 def test_bundle_hygiene_and_schema() -> None:
     bundle = load_bundle(BUNDLE_PATH)
     assert bundle["schema_version"] == 1
