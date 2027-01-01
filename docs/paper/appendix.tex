@@ -2149,10 +2149,33 @@ startup, prompt processing, harness waits and shutdown.
 Each arm conditioned later prompts on its own responses.
 There is one trajectory per arm.
 
+\paragraph{Iso-memory 2-bit trellis (\texttt{oQ2h}) provenance.}
+The 2-bit Hadamard--trellis \DS{} comparison cited in the main text is drawn from archived runs on the same 192\,GiB Apple M2 Ultra host (\texttt{speed\_B1\_ds\_oq2h\_omlx.json} and \texttt{wikitext2\_ppl\_oq2h.json}, $r=0.80$, $\sim$146\,GiB resident; $176.88$\,GiB effective footprint excluding SSD-mmap Engram tables exceeds the $172$\,GiB wired GPU cap). On cold start, \texttt{oQ2h} records $14.8$\,tok/s with $85.4\%$ MoE hit rate and $102.5$\,GB SSD reads ($7.2$\,W GPU power); across two repeated warm coding prompts at $100.0\%$ cache hit and $0.0$\,MB SSD reads ($44.9$/$40.9$\,W), decode saturates at $30.77$ and $28.47$\,tok/s (mean $29.6$\,tok/s), with $19.9$\,tok/s on topic switch ($97.9\%$ hit, $17.1$\,GB SSD) and $19.7$/$23.3$\,tok/s at $16\text{k}$/$50\text{k}$ context. On the archived 2,048-token WikiText-2 evaluation, \texttt{oQ2h} records PPL~$3.1578$ versus $2.9953$ for exact FP4 ($+5.43\%$). As with the earlier long-context archive, these measurements are reported separately from the counterbalanced oMLX~0.8.6 GSM8K/HumanEval trials.
+
 \section{Live Reproducibility Bridge on oMLX 0.8.9}
 \label{app:omlx089}
 
-Because a host upgrade removed the patched oMLX~0.8.6 binary used in the controlled serving trials of the main paper, we ran an independent, self-contained live reproducibility bridge on stock Homebrew oMLX~0.8.9 using a Cellar-free runtime overlay (frozen bundle digest \texttt{a182308207ebd949}) on the same 192\,GiB Apple M2 Ultra. Every arm runs an identical six-prompt greedy suite ($T=0$, seed 42: one warm-up prompt, four measured decode prompts covering coding, code editing, multilingual topic switching, and prefix-cached continuation, plus a prefix-priming prompt) with steering disabled, isolated server state, zero prefill evictions, swap delta at most $+0.5$\,MB, and 6/6 output sanity checks passed. We report these oMLX~0.8.9 runs separately from the oMLX~0.8.6 counterbalanced studies and exclude later arms affected by unrelated host memory contention (leaving a relaxed 1,024-token GSM8K cap study for future work).
+Because a host upgrade removed the patched oMLX~0.8.6 binary used in the controlled serving trials of the main paper, we ran an independent, self-contained live reproducibility bridge on stock Homebrew oMLX~0.8.9 using a Cellar-free runtime overlay (frozen bundle digest \texttt{a182308207ebd949}) on the same 192\,GiB Apple M2 Ultra. Every arm runs an identical six-prompt greedy suite ($T=0$, seed 42: one warm-up prompt, four measured decode prompts covering coding, code editing, multilingual topic switching, and prefix-cached continuation, plus a prefix-priming prompt) with steering disabled, isolated server state, zero prefill evictions, swap delta at most $+0.5$\,MB, and 6/6 output sanity checks passed. We report these oMLX~0.8.9 runs separately from the oMLX~0.8.6 counterbalanced studies and exclude earlier arms affected by unrelated host memory contention.
+
+\paragraph{Relaxed 1,024-token GSM8K sensitivity check (oMLX~0.8.9).}
+Because all seven discordant \texttt{Uniform} versus \texttt{Uniform + reuse} failures in the 288-question counterbalanced GSM8K study occurred at the 448-token cap, we re-evaluated all 15 questions truncated by any arm across those 288 items (including all 7 discordant pairs) plus 9 non-truncated controls from Block~0 (24 questions total, \texttt{max\_tokens=1024}, $T=0$, seed 42, fresh server per arm, $0.0$\,MB swap delta, zero prefill evictions) on \DS{} ($r=0.48$, frozen overlay \texttt{a182308207ebd949}; Table~\ref{tab:gsm8k-1024}). Relaxing the cap eliminates all 7 previous \texttt{Uniform + reuse} truncation disagreements: \texttt{Uniform + reuse} solves $7/7$ ($100\%$, $0$ truncated, matching \texttt{Original} $7/7$, versus $6/7$ for \texttt{Uniform} with $1$ truncation), solves $11/15$ previously truncated questions ($2$ truncated vs.\ $3$ for \texttt{Original} and $4$ for \texttt{Uniform}), matches \texttt{Original} identically on all 3 non-truncated errors (zero routing-induced non-truncated errors across all 24 items), cuts total SSD traffic by $62.6\%$ ($2{,}961.9 \to 1{,}108.4$\,GB), and raises end-to-end throughput from $1.14$ (\texttt{Original}) and $1.62$ (\texttt{Uniform}) to $2.00$\,OK/min ($1.75\times$ over \texttt{Original}).
+
+\begin{table}[t]
+\centering
+\caption{Relaxed \texttt{max\_tokens=1024} GSM8K sensitivity check on \DS{} ($r=0.48$, oMLX~0.8.9 overlay \texttt{a182308207ebd949}, $0.0$\,MB swap delta, zero prefill evictions) across all 15 previously truncated 288-study items (including all 7 discordant Uniform vs.\ Uniform+reuse pairs) plus 9 controls.}
+\label{tab:gsm8k-1024}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Arm & All-24 & Trunc-15 & Disc-7 & Cut & SSD (GB) & OK/min \\
+\midrule
+Original & 18/24 & 10/15 & 7/7 & 3 & 2,961.9 & 1.14 \\
+Uniform & 17/24 & 9/15 & 6/7 & 4 & 1,129.1 & 1.62 \\
+Uniform + reuse & 19/24 & 11/15 & 7/7 & 2 & 1,108.4 & 2.00 \\
+\bottomrule
+\end{tabular*}
+\end{table}
 
 \begin{table*}[t]
 \centering
