@@ -1,4 +1,5 @@
 \section{Calibration and Allocation}
+\label{app:cal}
 
 \paragraph{Geometry.}
 The \DS{} experiment uses $40\times384=15{,}360$ possible
@@ -126,7 +127,7 @@ Slots & Before repair & DP objective & Gap (\%)\\
 \end{table}
 
 \paragraph{From calibration to inference.}
-We fit the grid in Equation~\eqref{eq:dp} using 10,240 positions
+We fit the grid in Equation~\eqref{app:eq:dp} using 10,240 positions
 for frequency ranks and 2,048 additional positions for costs.
 The grid contains 16,520 feasible triples of layer, capacity and
 penalty. Capacities range from 112 to 384 by eight. We fix
@@ -153,7 +154,7 @@ With $\mathcal{G}_\ell$ the resulting set of choices, compute
 \begin{equation}
  F_\ell(u)=\min_{(c,d)\in\mathcal{G}_\ell}
  \left\{F_{\ell-1}(u-c)+J_\ell(c,d)\right\}.
- \label{eq:dp}
+ \label{app:eq:dp}
 \end{equation}
 Only $F_0(0)$ is initially finite, with value zero.
 Removing the last choice from an optimal solution leaves an optimal
@@ -2111,14 +2112,14 @@ task comparisons from claims about held-out accuracy.
 fraction of 0.48. Percentage change and KL in nats use each
 checkpoint's original routing as the reference.}
 \label{tab:external-ppl}
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}lrrrr@{}}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
 \toprule
 Model & Original & Adapted & $\Delta$ (\%) & KL\\
 \midrule
 \ExternalRows
 \bottomrule
-\end{tabular}
+\end{tabular*}
 \end{table}
 
 \paragraph{Warm caches and long prompts.}
@@ -2147,3 +2148,41 @@ with only the lossless kernel changes. The first arm averaged
 startup, prompt processing, harness waits and shutdown.
 Each arm conditioned later prompts on its own responses.
 There is one trajectory per arm.
+
+\section{Live Reproducibility Bridge on oMLX 0.8.9}
+\label{app:omlx089}
+
+Because a host upgrade removed the patched oMLX~0.8.6 binary used in the controlled serving trials of the main paper, we ran an independent, self-contained live reproducibility bridge on stock Homebrew oMLX~0.8.9 using a Cellar-free runtime overlay (frozen bundle digest \texttt{a182308207ebd949}) on the same 192\,GiB Apple M2 Ultra. Every arm runs an identical six-prompt greedy suite ($T=0$, seed 42: one warm-up prompt, four measured decode prompts covering coding, code editing, multilingual topic switching, and prefix-cached continuation, plus a prefix-priming prompt) with steering disabled, isolated server state, zero prefill evictions, swap delta at most $+0.5$\,MB, and 6/6 output sanity checks passed. We report these oMLX~0.8.9 runs separately from the oMLX~0.8.6 counterbalanced studies and exclude later arms affected by unrelated host memory contention (leaving a relaxed 1,024-token GSM8K cap study for future work).
+
+\begin{table*}[t]
+\centering
+\caption{Controlled live greedy decoding on oMLX~0.8.9 (Apple M2 Ultra, frozen overlay \texttt{a182308207ebd949}, identical six-prompt suite, $\le +0.5$\,MB swap, 6/6 sane outputs). Tok/s averages the four measured decode prompts; MTP (tok/cycle) and Hit~(\%) average across measured prompts; SSD (GB) is coding-warm fetched volume; Prime is prefix-priming TTFT.}
+\label{tab:omlx089-bridge}
+\small
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrrr@{}}
+\toprule
+Model & Arm & tok/s & vs.\ Stock & Prime & MTP & Hit (\%) & SSD (GB) & Swap $\Delta$ \\
+\midrule
+\DS{} ($r=0.48$) & Stock oMLX~0.8.9 & 9.35 & $1.00\times$ & 36.6\,s & 3.13 & 86.8 & 87.1 & $-16$\,MB \\
+\DS{} ($r=0.48$) & Lossless overlay & 8.85 & $0.95\times$ & 44.3\,s & 3.39 & 86.7 & 87.3 & $0$\,MB \\
+\DS{} ($r=0.48$) & Uniform & 14.57 & $1.56\times$ & 28.8\,s & 3.87 & 91.8 & 53.1 & $0$\,MB \\
+\DS{} ($r=0.48$) & Uniform + reuse & 17.48 & $1.87\times$ & 24.8\,s & 3.96 & 91.5 & 52.7 & $-32$\,MB \\
+\DS{} ($r=0.48$) & Pareto (calibrated) & 15.75 & $1.68\times$ & 26.8\,s & 3.93 & 91.2 & 56.7 & $-8$\,MB \\
+\DS{} ($r=0.48$) & Zero-shot online & 19.70 & $2.11\times$ & 26.3\,s & 4.07 & 92.3 & 46.1 & $-16$\,MB \\
+\midrule
+GLM-5.3-Flash ($r=0.48$) & Stock oMLX~0.8.9 & 6.17 & $1.00\times$ & 30.8\,s & 2.51 & 72.2 & 155.4 & $+0.3$\,MB \\
+GLM-5.3-Flash ($r=0.48$) & Lossless overlay & 6.70 & $1.09\times$ & 24.0\,s & 2.51 & 75.8 & 155.9 & $0$\,MB \\
+GLM-5.3-Flash ($r=0.48$) & Lucky Pareto & 9.50 & $1.54\times$ & 29.0\,s & 2.61 & 82.9 & 99.6 & $0$\,MB \\
+GLM-5.3-Flash ($r=0.48$) & Lucky Speed & 11.20 & $1.82\times$ & 27.3\,s & 2.86 & 84.3 & 85.7 & $+0.5$\,MB \\
+\midrule
+Nano-95B (full RAM) & Stock oMLX~0.8.9 & 69.28 & $1.00\times$ & 5.58\,s & 2.39 & --- & --- & $-200$\,MB \\
+Nano-95B (full RAM) & Lossless overlay & 100.43 & $1.45\times$ & 2.80\,s & 2.67 & --- & --- & $0$\,MB \\
+Nano-95B ($r=0.48$, MTP) & Lossless overlay$^\dagger$ & 31.70 & unblocked & 5.22\,s & 2.46 & 87.6 & 20.1 & $0$\,MB \\
+\bottomrule
+\end{tabular*}
+\vspace{2pt}
+\par\noindent\footnotesize $^\dagger$Stock oMLX~0.8.9 rejects offloaded MTP on NemoChonk-Nano-95B (Nano-95B) with HTTP~409; the lossless overlay enables resident MTP alongside $r=0.48$ expert offloading.
+\end{table*}
+
+Table~\ref{tab:omlx089-bridge} confirms that the live offloading gains reproduce on current oMLX~0.8.9 and extend beyond \DS{}. On \DS{} ($r=0.48$), Uniform reaches $14.57$\,tok/s ($1.56\times$ stock), Uniform + reuse reaches $17.48$\,tok/s ($1.87\times$ stock, $+20.0\%$ over Uniform while reducing prefix-priming TTFT from $28.8$\,s to $24.8$\,s), and calibration-free zero-shot online routing reaches $19.70$\,tok/s ($2.11\times$ stock, cutting coding-warm SSD reads by $47.1\%$ from $87.1$ to $46.1$\,GB). On offloaded GLM-5.3-Flash ($r=0.48$), the lossless overlay lifts mean decode from $6.17$ to $6.70$\,tok/s ($1.09\times$), while Lucky Pareto and Lucky Speed reach $9.50$\,tok/s ($1.54\times$) and $11.20$\,tok/s ($1.82\times$, cutting SSD reads by $44.9\%$ from $155.4$ to $85.7$\,GB). On NemoChonk-Nano-95B, fused lossless kernels accelerate full-RAM decoding from $69.28$ to $100.43$\,tok/s ($1.45\times$, cutting priming TTFT $2.0\times$) and unblock offloaded MTP decoding at $31.70$\,tok/s ($r=0.48$).

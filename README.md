@@ -75,6 +75,15 @@ luckyroute install-omlx --dry-run
 luckyroute uninstall-omlx --dry-run
 ```
 
+For stock `oMLX 0.8.9` installations, LuckyRoute ships a SHA-256-backed lossless Metal/I/O/MTP + LuckyRoute patch bundle (`luckyroute/_omlx089_patches/omlx089_bundle.json.gz`). To run accelerated `oMLX 0.8.9` **without modifying the installed Homebrew/site-packages tree** (recommended when another launcher or monkeypatch shares the same `oMLX 0.8.9` environment), launch via the `sys.meta_path` overlay:
+
+```bash
+PYTHONPATH=. /opt/homebrew/opt/omlx/libexec/bin/python3 -m luckyroute.omlx_accel_089 serve \
+  --model-dir "$MODEL_DIR" --port 18011
+```
+
+On standalone hosts with no conflicting launcher, the same patch set can be inspected, installed reversibly with SHA-256 backups, or removed cleanly via `luckyroute install-omlx --accel --check`, `luckyroute install-omlx --accel`, and `luckyroute uninstall-omlx --accel`.
+
 Use `--omlx-pkg-dir` if the CLI and server use different Python environments. The installer preserves an existing native bridge. Its optional shim exposes two entry points. `unsupported_by_shim` lists references the small shim would lack, even when the native installation already supplies them. A successful inspection or install alone cannot establish that a running model uses the router. The live experiment programs check activation markers and the resident-slot total.
 
 Use [the quiet runner](scripts/quiet_gpu_runner.sh) for **every full-model benchmark**. It checks recent Darkbloom traffic, pauses the provider and watchdog, and restores them on exit. The [benchmark guide](docs/paper/CAMERA_READY_CHECKLIST.md) explains the isolated server settings, inputs, fresh output paths, when to resume and how to check the restored service. No live job is triggered by the CPU suite.

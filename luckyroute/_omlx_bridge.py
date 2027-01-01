@@ -29,11 +29,18 @@ def _profile_path(model_dir: Path) -> Optional[Path]:
         return Path(override).expanduser()
     repo = Path(os.environ.get("OMLX_HOTROUTE_REPO") or Path(__file__).resolve().parents[1])
     bundles = repo / "artifacts" / "bundles"
-    candidates = (
+    candidates = [
         model_dir / "luckyroute" / "profiles.json",
         bundles / f"{model_dir.name}_profiles.json",
         bundles / model_dir.name / "profiles.json",
-    )
+        bundles / f"{model_dir.name}_r48" / "profiles.json",
+    ]
+    if bundles.is_dir():
+        for match in sorted(bundles.glob(f"{model_dir.name}_r*/profiles.json")):
+            if match not in candidates:
+                candidates.append(match)
+    if model_dir.name.startswith("DeepSeek-V4.1"):
+        candidates.append(repo / "artifacts" / "deepseek_v41_profiles_v2.json")
     return next((path for path in candidates if path.is_file()), None)
 
 

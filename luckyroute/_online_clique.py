@@ -99,45 +99,47 @@ class OnlineCoActivationTracker:
         steps), preventing catastrophic forgetting of dormant topic highways across long
         multi-domain switches while staying O(1) and adaptive to drift.
         """
+        src_list = [int(u) for u in src_experts]
         dst_list = [int(d) for d in dst_experts]
+        if not src_list or not dst_list:
+            return
         decay = np.float32(self.edge_decay)
+        src_arr = np.asarray(src_list, dtype=np.intp)
+        row_w[src_layer, src_arr] = row_w[src_layer, src_arr] * decay + np.float32(1.0)
+        weights[src_layer, src_arr] *= decay
+        row_ts[src_layer, src_arr] = step
         b_cap = self.top_b
-        for u_raw in src_experts:
-            u = int(u_raw)
-            row_w[src_layer, u] = row_w[src_layer, u] * decay + np.float32(1.0)
-            weights[src_layer, u] *= decay
-            row_ts[src_layer, u] = step
-
-            row_ids = ids[src_layer, u]
-            row_ws = weights[src_layer, u]
+        for u in src_list:
+            r_ids = ids[src_layer, u].tolist()
+            r_ws = weights[src_layer, u].tolist()
             for d in dst_list:
-                # Linear scan over tiny B (<=16) fits in 1 cache line!
-                hit_slot = -1
-                empty_slot = -1
+                try:
+                    hit_slot = r_ids.index(d)
+                    r_ws[hit_slot] += 1.0
+                    continue
+                except ValueError:
+                    pass
+                try:
+                    empty_slot = r_ids.index(-1)
+                    r_ids[empty_slot] = d
+                    r_ws[empty_slot] = 1.0
+                    continue
+                except ValueError:
+                    pass
                 min_slot = 0
-                min_w = float(row_ws[0])
-                for s in range(b_cap):
-                    cid = int(row_ids[s])
-                    if cid == d:
-                        hit_slot = s
-                        break
-                    if cid < 0 and empty_slot < 0:
-                        empty_slot = s
-                    w_s = float(row_ws[s])
+                min_w = r_ws[0]
+                for s in range(1, b_cap):
+                    w_s = r_ws[s]
                     if w_s < min_w:
                         min_w = w_s
                         min_slot = s
-                if hit_slot >= 0:
-                    row_ws[hit_slot] += np.float32(1.0)
-                elif empty_slot >= 0:
-                    row_ids[empty_slot] = np.int16(d)
-                    row_ws[empty_slot] = np.float32(1.0)
+                if min_w <= 1.0:
+                    r_ids[min_slot] = d
+                    r_ws[min_slot] = 1.0
                 else:
-                    if min_w <= 1.0:
-                        row_ids[min_slot] = np.int16(d)
-                        row_ws[min_slot] = np.float32(1.0)
-                    else:
-                        row_ws[min_slot] -= np.float32(0.5)
+                    r_ws[min_slot] = min_w - 0.5
+            ids[src_layer, u] = r_ids
+            weights[src_layer, u] = r_ws
 
     def update(
         self,
@@ -252,23 +254,19 @@ class OnlineCoActivationTracker:
         w_sum = float(np.sum(upstream_activity[nz]))
         if w_sum <= 1e-8:
             return sup
-        decay = self.edge_decay  # noqa: F841
-        kappa = self.kappa
-        b_cap = self.top_b
-        for u_raw in nz:
-            u = int(u_raw)
-            w_u = float(upstream_activity[u]) / w_sum
-            rw = float(self.h1_row_w[src_l, u])
-            if rw <= 1e-9:
-                continue
-            denom = rw + kappa
-            row_ids = self.h1_ids[src_l, u]
-            row_ws = self.h1_w[src_l, u]
-            for s in range(b_cap):
-                d = int(row_ids[s])
-                if d < 0:
-                    continue
-                sup[d] += np.float32(w_u * float(row_ws[s]) / denom)
+        rw = self.h1_row_w[src_l, nz]
+        keep = rw > 1e-9
+        if not np.any(keep):
+            return sup
+        nz = nz[keep]
+        scales = (upstream_activity[nz].astype(np.float32) / np.float32(w_sum)) / (
+            rw[keep] + np.float32(self.kappa)
+        )
+        ids = self.h1_ids[src_l, nz]
+        ws = self.h1_w[src_l, nz] * scales[:, None]
+        valid = ids >= 0
+        if np.any(valid):
+            np.add.at(sup, ids[valid], ws[valid])
         return sup
 
     def hybrid_prefetch_scores(

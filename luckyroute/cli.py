@@ -163,10 +163,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_inst.add_argument("--omlx-pkg-dir", type=Path, default=None, help="Explicit path to oMLX package directory")
     p_inst.add_argument("--check", action="store_true", help="Check installation status without modifying files")
     p_inst.add_argument("--dry-run", action="store_true", help="Preview installation without modifying files")
+    p_inst.add_argument("--accel", action="store_true", help="Also install SHA-256-backed oMLX 0.8.9 lossless kernel/I/O + LuckyRoute patches")
 
     p_uninst = sub.add_parser("uninstall-omlx", help="Uninstall LuckyRoute hook bridge and restore backup")
     p_uninst.add_argument("--omlx-pkg-dir", type=Path, default=None, help="Explicit path to oMLX package directory")
     p_uninst.add_argument("--dry-run", action="store_true", help="Preview uninstallation without modifying files")
+    p_uninst.add_argument("--accel", action="store_true", help="Also uninstall SHA-256-backed oMLX 0.8.9 patches and restore stock files")
     return ap
 
 
@@ -297,24 +299,44 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
 
         plot_main()
     elif args.cmd == "install-omlx":
-        from .omlx_installer import check_status, install_omlx_bridge
+        if getattr(args, "accel", False):
+            from .omlx_patches_089 import check_omlx_089_status, install_omlx_089_patches
 
-        if getattr(args, "check", False):
-            result = check_status(getattr(args, "omlx_pkg_dir", None))
+            if getattr(args, "check", False):
+                result = check_omlx_089_status(getattr(args, "omlx_pkg_dir", None))
+            else:
+                result = install_omlx_089_patches(
+                    getattr(args, "omlx_pkg_dir", None),
+                    luckyroute_repo=REPO_ROOT,
+                    dry_run=bool(getattr(args, "dry_run", False)),
+                )
         else:
-            result = install_omlx_bridge(
-                getattr(args, "omlx_pkg_dir", None),
-                luckyroute_repo=REPO_ROOT,
-                dry_run=bool(getattr(args, "dry_run", False)),
-            )
+            from .omlx_installer import check_status, install_omlx_bridge
+
+            if getattr(args, "check", False):
+                result = check_status(getattr(args, "omlx_pkg_dir", None))
+            else:
+                result = install_omlx_bridge(
+                    getattr(args, "omlx_pkg_dir", None),
+                    luckyroute_repo=REPO_ROOT,
+                    dry_run=bool(getattr(args, "dry_run", False)),
+                )
         print(json.dumps(result, indent=2))
     elif args.cmd == "uninstall-omlx":
-        from .omlx_installer import uninstall_omlx_bridge
+        if getattr(args, "accel", False):
+            from .omlx_patches_089 import uninstall_omlx_089_patches
 
-        result = uninstall_omlx_bridge(
-            getattr(args, "omlx_pkg_dir", None),
-            dry_run=bool(getattr(args, "dry_run", False)),
-        )
+            result = uninstall_omlx_089_patches(
+                getattr(args, "omlx_pkg_dir", None),
+                dry_run=bool(getattr(args, "dry_run", False)),
+            )
+        else:
+            from .omlx_installer import uninstall_omlx_bridge
+
+            result = uninstall_omlx_bridge(
+                getattr(args, "omlx_pkg_dir", None),
+                dry_run=bool(getattr(args, "dry_run", False)),
+            )
         print(json.dumps(result, indent=2))
 
 
