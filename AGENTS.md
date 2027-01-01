@@ -8,6 +8,12 @@ Memory-constrained MoE + MTP speculative decoding routing/prefetch acceleration 
 - **GPU safety:** Never run full-model GPU benchmarks directly without `scripts/quiet_gpu_runner.sh` (auto-pauses and restores Darkbloom). Routine unit tests must stay CPU-only or <50 MB VRAM.
 - **Public repo hygiene:** Never commit private home paths, API keys, or local network routes.
 
+## Paper & Upstream Hygiene
+
+- **Academic paper prose:** Keep the abstract concise and open directly with technical architecture/core rather than popular-science over-explaining. Frame around GPU/VRAM-constrained MoE serving across architectures instead of overfitting to unified memory or a fixed count of model families.
+- **Chinese companion draft:** When delivering paper updates or rewrites, provide an up-to-date plain-text Chinese version (`docs/paper/luckyroute_paper_zh.tex`/`.pdf` or plain text) alongside the English build.
+- **Upstream PR target:** When asked to open PRs for an inference backend (e.g., oMLX), target the upstream repository rather than the user's own fork unless explicitly directed otherwise.
+
 ## Verification Commands
 
 - Routine pytest (CPU-only): `python3 -m pytest -q -m "not gpu"`
