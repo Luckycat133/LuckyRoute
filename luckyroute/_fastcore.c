@@ -786,3 +786,361 @@ void fast_safeopt_predict_select(
     }
     if (out_best_idx) *out_best_idx = best_idx;
 }
+
+void fast_online_clique_step_all_layers(
+    int32_t n_layers,
+    int32_t n_experts,
+    int32_t top_b,
+    int32_t track_h2,
+    int32_t t_step,
+    int32_t pf_window_horizon,
+    float edge_decay,
+    float kappa,
+    float lrfu_gamma,
+    float switch_gamma,
+    float clique_fast_gamma,
+    float clique_evict_weight,
+    float switch_boost_mult,
+    float switch_miss_ratio,
+    float prefetch_threshold,
+    float horizon2_weight,
+    int32_t prefetch_k,
+    int32_t has_zeroshot,
+    const int32_t *layer_experts,
+    const int32_t *layer_counts,
+    int32_t max_experts_per_layer,
+    const float *zeroshot_scores,
+    const int64_t *capacities,
+    int16_t *h1_ids,
+    float *h1_w,
+    float *h1_row_w,
+    int32_t *h1_row_ts,
+    int16_t *h2_ids,
+    float *h2_w,
+    float *h2_row_w,
+    int32_t *h2_row_ts,
+    uint8_t *resident,
+    int64_t *res_count,
+    int32_t *last_used,
+    float *crf,
+    float *act_fast,
+    int32_t *pf_pin_step,
+    int32_t *pf_pending_step,
+    double *miss_ema_short,
+    double *miss_ema_long,
+    int64_t *stats_io,
+    int32_t *out_prefetched_ids,
+    int32_t *out_prefetched_counts
+) {
+    if (n_layers <= 0 || n_experts <= 0) return;
+    int32_t n_h1 = n_layers > 1 ? n_layers - 1 : 0;
+    int32_t n_h2 = (track_h2 && n_layers >= 3) ? n_layers - 2 : 0;
+    int32_t stride_le = n_layers * n_experts;
+
+    for (int32_t i = 0; i < stride_le; ++i) {
+        act_fast[i] *= clique_fast_gamma;
+    }
+
+    for (int32_t l = 0; l < n_layers; ++l) {
+        int32_t cnt = layer_counts[l];
+        const int32_t *raw_ex = layer_experts + (int64_t)l * max_experts_per_layer;
+        int32_t uniq_ex[256];
+        int32_t stack_buf = 1;
+        int32_t *u_ex = uniq_ex;
+        int32_t *heap_ex = NULL;
+        if (cnt > 256) {
+            heap_ex = (int32_t *)malloc((size_t)(cnt > 0 ? cnt : 1) * sizeof(int32_t));
+            if (heap_ex) { u_ex = heap_ex; stack_buf = 0; }
+        }
+        int32_t u_cnt = 0;
+        for (int32_t i = 0; i < cnt; ++i) {
+            int32_t e = raw_ex[i];
+            if (e < 0 || e >= n_experts) continue;
+            int32_t dup = 0;
+            for (int32_t j = 0; j < u_cnt; ++j) if (u_ex[j] == e) { dup = 1; break; }
+            if (!dup) u_ex[u_cnt++] = e;
+        }
+        stats_io[0] += u_cnt;
+
+        uint8_t *res_l = resident + (int64_t)l * n_experts;
+        int32_t *lu_l = last_used + (int64_t)l * n_experts;
+        float *crf_l = crf + (int64_t)l * n_experts;
+        float *af_l = act_fast + (int64_t)l * n_experts;
+        int32_t *pin_l = pf_pin_step + (int64_t)l * n_experts;
+        int32_t *pend_l = pf_pending_step + (int64_t)l * n_experts;
+
+        int32_t l_misses = 0;
+        uint8_t res_snapshot[256];
+        uint8_t *res_snap = res_snapshot;
+        uint8_t *heap_snap = NULL;
+        if (u_cnt > 256) {
+            heap_snap = (uint8_t *)malloc((size_t)u_cnt);
+            if (heap_snap) res_snap = heap_snap;
+        }
+        for (int32_t i = 0; i < u_cnt; ++i) {
+            int32_t e = u_ex[i];
+            res_snap[i] = res_l[e];
+            if (!res_l[e]) l_misses++;
+        }
+        stats_io[1] += l_misses;
+
+        int64_t cap = capacities[l];
+        if (l_misses > 0 && cap > 0) {
+            int64_t cur_rc = res_count[l];
+            int64_t add_n = l_misses < cap ? l_misses : cap;
+            int64_t need_evict = cur_rc + add_n - cap;
+            if (need_evict > 0) {
+                int32_t n_res = 0;
+                for (int32_t e = 0; e < n_experts; ++e) if (res_l[e]) n_res++;
+                int32_t k_ev = (int32_t)need_evict;
+                if (k_ev > n_res) k_ev = n_res;
+                if (k_ev > 0 && n_res > 0) {
+                    int32_t *res_idx = (int32_t *)malloc((size_t)n_res * sizeof(int32_t));
+                    float *scores = (float *)malloc((size_t)n_res * sizeof(float));
+                    float *bases = (float *)malloc((size_t)n_res * sizeof(float));
+                    float *bases_sorted = (float *)malloc((size_t)n_res * sizeof(float));
+                    if (res_idx && scores && bases && bases_sorted) {
+                        int32_t p = 0;
+                        int32_t in_sw = (miss_ema_short[l] > switch_miss_ratio * (miss_ema_long[l] > 0.02 ? miss_ema_long[l] : 0.02)) ? 1 : 0;
+                        float g_eff = in_sw ? switch_gamma : lrfu_gamma;
+                        for (int32_t e = 0; e < n_experts; ++e) {
+                            if (!res_l[e]) continue;
+                            res_idx[p] = e;
+                            int32_t dt = t_step - lu_l[e];
+                            if (dt < 0) dt = 0;
+                            float c_v = crf_l[e] > 0.0f ? crf_l[e] : 0.0f;
+                            float b = log1pf(c_v) * powf(g_eff, (float)dt);
+                            bases[p] = b; bases_sorted[p] = b; p++;
+                        }
+                        for (int32_t a = 1; a < n_res; ++a) {
+                            float key = bases_sorted[a];
+                            int32_t b_i = a - 1;
+                            while (b_i >= 0 && bases_sorted[b_i] > key) { bases_sorted[b_i + 1] = bases_sorted[b_i]; b_i--; }
+                            bases_sorted[b_i + 1] = key;
+                        }
+                        float med = bases_sorted[n_res / 2];
+                        if (n_res % 2 == 0) med = 0.5f * (bases_sorted[n_res / 2 - 1] + bases_sorted[n_res / 2]);
+                        float b_scale = med + 0.5f;
+                        float lam_c = clique_evict_weight * (in_sw ? switch_boost_mult : 1.0f);
+                        float *c_sup = (float *)calloc((size_t)n_experts, sizeof(float));
+                        if (c_sup && l > 0 && lam_c > 0.0f && n_h1 > 0) {
+                            int32_t src_l = l - 1;
+                            const float *prev_af = act_fast + (int64_t)src_l * n_experts;
+                            float w_sum = 0.0f;
+                            for (int32_t e = 0; e < n_experts; ++e) if (prev_af[e] > 0.05f) w_sum += prev_af[e];
+                            if (w_sum > 1e-8f) {
+                                float inv_w = 1.0f / w_sum;
+                                for (int32_t e = 0; e < n_experts; ++e) {
+                                    float ae = prev_af[e];
+                                    if (ae <= 0.05f) continue;
+                                    float rw = h1_row_w[(int64_t)src_l * n_experts + e];
+                                    if (rw <= 1e-9f) continue;
+                                    float sc = (ae * inv_w) / (rw + kappa);
+                                    const int16_t *r_ids = h1_ids + ((int64_t)src_l * n_experts + e) * top_b;
+                                    const float *r_ws = h1_w + ((int64_t)src_l * n_experts + e) * top_b;
+                                    for (int32_t s = 0; s < top_b; ++s) {
+                                        int16_t d = r_ids[s];
+                                        if (d >= 0 && d < n_experts) c_sup[d] += r_ws[s] * sc;
+                                    }
+                                }
+                            }
+                        }
+                        for (int32_t i = 0; i < n_res; ++i) {
+                            int32_t e = res_idx[i];
+                            float pin_b = (pin_l[e] == t_step) ? 1e5f : 0.0f;
+                            float rec_t = 1e-6f * (float)lu_l[e];
+                            scores[i] = bases[i] + (lam_c * b_scale) * (c_sup ? c_sup[e] : 0.0f) + pin_b + rec_t;
+                        }
+                        free(c_sup);
+                        uint8_t *picked = (uint8_t *)calloc((size_t)n_res, 1);
+                        if (picked) {
+                            for (int32_t k = 0; k < k_ev; ++k) {
+                                int32_t best = -1; float best_s = 1e30f;
+                                for (int32_t i = 0; i < n_res; ++i) if (!picked[i] && scores[i] < best_s) { best_s = scores[i]; best = i; }
+                                if (best >= 0) { picked[best] = 1; int32_t vic = res_idx[best]; res_l[vic] = 0; pend_l[vic] = -1; stats_io[5] += 1; }
+                            }
+                            free(picked);
+                        }
+                    }
+                    free(res_idx); free(scores); free(bases); free(bases_sorted);
+                }
+            }
+            int32_t start_i = l_misses > cap ? l_misses - (int32_t)cap : 0;
+            int32_t m_seen = 0;
+            for (int32_t i = 0; i < u_cnt; ++i) if (!res_snap[i]) { if (m_seen >= start_i) res_l[u_ex[i]] = 1; m_seen++; }
+            int64_t rc_new = 0;
+            for (int32_t e = 0; e < n_experts; ++e) if (res_l[e]) rc_new++;
+            res_count[l] = rc_new;
+        }
+
+        for (int32_t i = 0; i < u_cnt; ++i) {
+            int32_t e = u_ex[i];
+            if (res_snap[i]) {
+                if (pin_l[e] == t_step) stats_io[3] += 1;
+                int32_t pts = pend_l[e];
+                if (pts >= 0 && (t_step - pts) <= pf_window_horizon) { stats_io[4] += 1; pend_l[e] = -1; }
+            }
+            int32_t lu = lu_l[e];
+            int32_t dt = (lu >= 0 && t_step > lu) ? (t_step - lu) : 0;
+            crf_l[e] = (float)((double)crf_l[e] * pow((double)lrfu_gamma, (double)dt) + 1.0);
+            lu_l[e] = t_step;
+            af_l[e] += 1.0f;
+        }
+
+        double l_mr = (double)l_misses / (double)(u_cnt > 1 ? u_cnt : 1);
+        double prev_short = miss_ema_short[l];
+        miss_ema_short[l] = 0.80 * miss_ema_short[l] + 0.20 * l_mr;
+        miss_ema_long[l] = 0.985 * miss_ema_long[l] + 0.015 * l_mr;
+        double thresh = (double)switch_miss_ratio * (miss_ema_long[l] > 0.02 ? miss_ema_long[l] : 0.02);
+        if (prev_short <= thresh && miss_ema_short[l] > thresh) stats_io[6] += 1;
+
+        for (int32_t h = 1; h <= 2; ++h) {
+            int32_t n_h = (h == 1) ? n_h1 : n_h2;
+            if (l >= h && n_h > 0) {
+                int32_t src_l = l - h;
+                int32_t p_cnt = layer_counts[src_l];
+                const int32_t *p_raw = layer_experts + (int64_t)src_l * max_experts_per_layer;
+                if (p_cnt > 0 && u_cnt > 0) {
+                    int32_t *p_u = (int32_t *)malloc((size_t)p_cnt * sizeof(int32_t));
+                    int32_t p_uc = 0;
+                    if (p_u) {
+                        for (int32_t i = 0; i < p_cnt; ++i) {
+                            int32_t e = p_raw[i];
+                            if (e < 0 || e >= n_experts) continue;
+                            int32_t dup = 0;
+                            for (int32_t j = 0; j < p_uc; ++j) if (p_u[j] == e) { dup = 1; break; }
+                            if (!dup) p_u[p_uc++] = e;
+                        }
+                        if (p_uc > 0) {
+                            int16_t *ids_l = ((h == 1) ? h1_ids : h2_ids) + (int64_t)src_l * n_experts * top_b;
+                            float *w_l = ((h == 1) ? h1_w : h2_w) + (int64_t)src_l * n_experts * top_b;
+                            float *rw_l = ((h == 1) ? h1_row_w : h2_row_w) + (int64_t)src_l * n_experts;
+                            int32_t *ts_l = ((h == 1) ? h1_row_ts : h2_row_ts) + (int64_t)src_l * n_experts;
+                            for (int32_t ki = 0; ki < p_uc; ++ki) {
+                                int32_t s_e = p_u[ki];
+                                rw_l[s_e] = rw_l[s_e] * edge_decay + 1.0f;
+                                ts_l[s_e] = t_step;
+                                int16_t *r_ids = ids_l + (int64_t)s_e * top_b;
+                                float *r_ws = w_l + (int64_t)s_e * top_b;
+                                for (int32_t slot = 0; slot < top_b; ++slot) r_ws[slot] *= edge_decay;
+                                for (int32_t di = 0; di < u_cnt; ++di) {
+                                    int32_t d_e = u_ex[di];
+                                    int32_t hit = -1;
+                                    for (int32_t slot = 0; slot < top_b; ++slot) if ((int32_t)r_ids[slot] == d_e) { hit = slot; break; }
+                                    if (hit >= 0) { r_ws[hit] += 1.0f; continue; }
+                                    int32_t empty = -1;
+                                    for (int32_t slot = 0; slot < top_b; ++slot) if (r_ids[slot] < 0) { empty = slot; break; }
+                                    if (empty >= 0) { r_ids[empty] = (int16_t)d_e; r_ws[empty] = 1.0f; continue; }
+                                    int32_t min_s = 0;
+                                    for (int32_t slot = 1; slot < top_b; ++slot) if (r_ws[slot] < r_ws[min_s]) min_s = slot;
+                                    if (r_ws[min_s] <= 1.0f) { r_ids[min_s] = (int16_t)d_e; r_ws[min_s] = 1.0f; } else { r_ws[min_s] -= 0.5f; }
+                                }
+                            }
+                        }
+                        free(p_u);
+                    }
+                }
+            }
+        }
+
+        if (l + 1 < n_layers && prefetch_k > 0 && capacities[l + 1] > 0) {
+            int32_t dst_l = l + 1;
+            double *log_not = (double *)calloc((size_t)n_experts, sizeof(double));
+            float *m_vec = (float *)calloc((size_t)n_experts, sizeof(float));
+            if (log_not && m_vec) {
+                if (n_h1 > 0) {
+                    const int16_t *ids_l = h1_ids + (int64_t)l * n_experts * top_b;
+                    const float *w_l = h1_w + (int64_t)l * n_experts * top_b;
+                    const float *rw_l = h1_row_w + (int64_t)l * n_experts;
+                    for (int32_t ki = 0; ki < u_cnt; ++ki) {
+                        int32_t s_e = u_ex[ki]; float rw = rw_l[s_e]; if (rw <= 1e-9f) continue;
+                        float denom = rw + kappa;
+                        const int16_t *r_ids = ids_l + (int64_t)s_e * top_b;
+                        const float *r_ws = w_l + (int64_t)s_e * top_b;
+                        for (int32_t slot = 0; slot < top_b; ++slot) {
+                            int16_t d = r_ids[slot]; if (d < 0 || d >= n_experts) continue;
+                            float p_u = r_ws[slot] / denom;
+                            if (p_u > 1e-6f) log_not[d] += log(1.0 - (p_u < 0.999f ? (double)p_u : 0.999));
+                        }
+                    }
+                }
+                for (int32_t d = 0; d < n_experts; ++d) if (log_not[d] < 0.0) m_vec[d] = (float)(1.0 - exp(log_not[d]));
+                if (n_h2 > 0 && l >= 1 && horizon2_weight > 0.0f) {
+                    int32_t src_l = l - 1;
+                    int32_t p2_cnt = layer_counts[src_l];
+                    const int32_t *p2_raw = layer_experts + (int64_t)src_l * max_experts_per_layer;
+                    double *log_not2 = (double *)calloc((size_t)n_experts, sizeof(double));
+                    if (log_not2) {
+                        const int16_t *ids2 = h2_ids + (int64_t)src_l * n_experts * top_b;
+                        const float *w2 = h2_w + (int64_t)src_l * n_experts * top_b;
+                        const float *rw2 = h2_row_w + (int64_t)src_l * n_experts;
+                        for (int32_t ki = 0; ki < p2_cnt; ++ki) {
+                            int32_t s_e = p2_raw[ki]; if (s_e < 0 || s_e >= n_experts) continue;
+                            float rw = rw2[s_e]; if (rw <= 1e-9f) continue;
+                            float denom = rw + kappa;
+                            const int16_t *r_ids = ids2 + (int64_t)s_e * top_b;
+                            const float *r_ws = w2 + (int64_t)s_e * top_b;
+                            for (int32_t slot = 0; slot < top_b; ++slot) {
+                                int16_t d = r_ids[slot]; if (d < 0 || d >= n_experts) continue;
+                                float p_u = r_ws[slot] / denom;
+                                if (p_u > 1e-6f) log_not2[d] += log(1.0 - (p_u < 0.999f ? (double)p_u : 0.999));
+                            }
+                        }
+                        for (int32_t d = 0; d < n_experts; ++d) {
+                            if (log_not2[d] < 0.0) m_vec[d] = (float)(1.0 - (1.0 - (double)m_vec[d]) * (1.0 - (double)horizon2_weight * (1.0 - exp(log_not2[d]))));
+                        }
+                        free(log_not2);
+                    }
+                }
+                float *scores = m_vec;
+                float *zs_norm = NULL;
+                if (has_zeroshot && zeroshot_scores) {
+                    const float *zs = zeroshot_scores + (int64_t)dst_l * n_experts;
+                    float z_lo = zs[0], z_hi = zs[0];
+                    for (int32_t d = 1; d < n_experts; ++d) { if (zs[d] < z_lo) z_lo = zs[d]; if (zs[d] > z_hi) z_hi = zs[d]; }
+                    float span = z_hi - z_lo; if (span < 1e-6f) span = 1e-6f;
+                    zs_norm = (float *)malloc((size_t)n_experts * sizeof(float));
+                    if (zs_norm) { for (int32_t d = 0; d < n_experts; ++d) zs_norm[d] = 0.55f * ((zs[d] - z_lo) / span) + 0.45f * m_vec[d]; scores = zs_norm; }
+                }
+                uint8_t *dst_res = resident + (int64_t)dst_l * n_experts;
+                int64_t *dst_rc = res_count + dst_l;
+                int32_t *dst_pin = pf_pin_step + (int64_t)dst_l * n_experts;
+                int32_t *dst_pend = pf_pending_step + (int64_t)dst_l * n_experts;
+                int64_t dst_cap = capacities[dst_l];
+                int32_t k_eff = prefetch_k < n_experts ? prefetch_k : n_experts;
+                int32_t pf_cnt = 0;
+                uint8_t *used_cand = (uint8_t *)calloc((size_t)n_experts, 1);
+                if (used_cand) {
+                    for (int32_t k = 0; k < k_eff; ++k) {
+                        int32_t best_d = -1; float best_sc = -1e30f;
+                        for (int32_t d = 0; d < n_experts; ++d) {
+                            if (used_cand[d]) continue;
+                            float sc = dst_res[d] ? -1.0f : scores[d];
+                            if (sc > best_sc) { best_sc = sc; best_d = d; }
+                        }
+                        if (best_d >= 0 && best_sc >= prefetch_threshold) {
+                            used_cand[best_d] = 1;
+                            if (!dst_res[best_d] && dst_cap > 0) {
+                                if (*dst_rc >= dst_cap) {
+                                    int32_t vic = -1, min_lu = 0x7fffffff;
+                                    const int32_t *d_lu = last_used + (int64_t)dst_l * n_experts;
+                                    for (int32_t e = 0; e < n_experts; ++e) if (dst_res[e] && d_lu[e] < min_lu) { min_lu = d_lu[e]; vic = e; }
+                                    if (vic >= 0) { dst_res[vic] = 0; dst_pend[vic] = -1; *dst_rc -= 1; stats_io[5] += 1; }
+                                }
+                                dst_res[best_d] = 1; *dst_rc += 1; dst_pin[best_d] = t_step; dst_pend[best_d] = t_step; stats_io[2] += 1;
+                                if (out_prefetched_ids && pf_cnt < prefetch_k) out_prefetched_ids[(int64_t)dst_l * prefetch_k + pf_cnt] = best_d;
+                                pf_cnt++;
+                            }
+                        }
+                    }
+                    free(used_cand);
+                }
+                free(zs_norm); free(m_vec);
+            }
+            free(log_not);
+            if (out_prefetched_counts) out_prefetched_counts[dst_l] = pf_cnt;
+        }
+        if (!stack_buf) free(heap_ex);
+        if (heap_snap) free(heap_snap);
+    }
+}

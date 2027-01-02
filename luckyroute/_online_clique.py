@@ -231,10 +231,10 @@ class CoActivationCliqueCache:
             raise ValueError(f"Expected {cfg.n_layers} capacities, got {len(capacities)}")
         self.cfg = cfg
         self.n_layers, self.n_experts = int(cfg.n_layers), int(cfg.n_experts)
-        self.capacities = np.asarray(capacities, dtype=np.int64).copy()
+        self.capacities = np.ascontiguousarray(capacities, dtype=np.int64).copy()
         self.prefetch_window_horizon = max(1, int(prefetch_window_horizon))
         self.tracker = OnlineCoActivationTracker(cfg)
-        self.resident = np.zeros((self.n_layers, self.n_experts), dtype=bool)
+        self.resident = np.ascontiguousarray(np.zeros((self.n_layers, self.n_experts), dtype=np.uint8))
         self.res_count = np.zeros(self.n_layers, dtype=np.int64)
         self.last_used = np.full((self.n_layers, self.n_experts), -1, dtype=np.int32)
         self.crf = np.zeros((self.n_layers, self.n_experts), dtype=np.float32)
@@ -245,12 +245,24 @@ class CoActivationCliqueCache:
         self._miss_ema_long = np.full(self.n_layers, 0.15, dtype=np.float64)
         self.step = 0
         self.stats = CliqueCacheStats()
+        self._ptrs = self._cache_ptrs()
+
+    def _cache_ptrs(self) -> Tuple[int, ...]:
+        t = self.tracker
+        return (
+            int(self.capacities.ctypes.data),
+            int(t.h1_ids.ctypes.data), int(t.h1_w.ctypes.data), int(t.h1_row_w.ctypes.data), int(t.h1_row_ts.ctypes.data),
+            int(t.h2_ids.ctypes.data), int(t.h2_w.ctypes.data), int(t.h2_row_w.ctypes.data), int(t.h2_row_ts.ctypes.data),
+            int(self.resident.ctypes.data), int(self.res_count.ctypes.data), int(self.last_used.ctypes.data),
+            int(self.crf.ctypes.data), int(self.act_fast.ctypes.data), int(self.pf_pin_step.ctypes.data),
+            int(self.pf_pending_step.ctypes.data), int(self._miss_ema_short.ctypes.data), int(self._miss_ema_long.ctypes.data),
+        )
 
     def get_resident_mask(self, layer_idx: int) -> np.ndarray:
-        return self.resident[int(layer_idx)]
+        return self.resident[int(layer_idx)].view(bool)
 
     def get_slot_table(self, layer_idx: int) -> np.ndarray:
-        mask = self.resident[int(layer_idx)]
+        mask = self.resident[int(layer_idx)].view(bool)
         table = np.full(self.n_experts, -1, dtype=np.int32)
         idx = np.flatnonzero(mask)
         table[idx] = np.arange(idx.size, dtype=np.int32)
@@ -258,7 +270,7 @@ class CoActivationCliqueCache:
 
     def _eviction_scores(self, layer_idx: int, step: int) -> Tuple[np.ndarray, np.ndarray]:
         l = int(layer_idx)  # noqa: E741
-        res_idx = np.flatnonzero(self.resident[l])
+        res_idx = np.flatnonzero(self.resident[l].view(bool))
         if res_idx.size == 0:
             return res_idx, np.empty(0, dtype=np.float32)
         in_switch = self._miss_ema_short[l] > self.cfg.switch_miss_ratio * max(self._miss_ema_long[l], 0.02)
@@ -280,7 +292,7 @@ class CoActivationCliqueCache:
         k = min(int(n_evict), int(res_idx.size))
         order = np.argpartition(scores, k - 1)[:k]
         vics = res_idx[order]
-        self.resident[l, vics] = False
+        self.resident[l, vics] = 0
         self.res_count[l] -= k
         self.pf_pending_step[l, vics] = -1
         self.stats.evictions += k
@@ -292,7 +304,7 @@ class CoActivationCliqueCache:
         if res_idx.size == 0:
             return -1
         vic = int(res_idx[int(np.argmin(scores))])
-        self.resident[l, vic] = False
+        self.resident[l, vic] = 0
         self.res_count[l] -= 1
         self.pf_pending_step[l, vic] = -1
         self.stats.evictions += 1
@@ -307,7 +319,7 @@ class CoActivationCliqueCache:
             return
         if self.res_count[l] >= cap:
             self._evict_n(l, step, int(self.res_count[l]) - cap + 1)
-        self.resident[l, e] = True
+        self.resident[l, e] = 1
         self.res_count[l] += 1
         if is_prefetch:
             self.pf_pin_step[l, e] = step
@@ -331,7 +343,7 @@ class CoActivationCliqueCache:
             return []
         if zeroshot_gate_scores is not None:
             sc_vec = self.tracker.hybrid_prefetch_scores(dst_layer, prev1_experts, step, zeroshot_gate_scores, prev2_experts=prev2_experts)
-            cand_scores = np.where(~self.resident[dst_layer], sc_vec, np.float32(-1.0))
+            cand_scores = np.where(~self.resident[dst_layer].view(bool), sc_vec, np.float32(-1.0))
             k_eff = min(pf_k, self.n_experts)
             top_idx = np.argpartition(-cand_scores, k_eff - 1)[:k_eff]
             top_idx = top_idx[np.argsort(-cand_scores[top_idx])]
@@ -348,6 +360,44 @@ class CoActivationCliqueCache:
         if len(layer_experts) != self.n_layers:
             raise ValueError(f"Expected {self.n_layers} layers, got {len(layer_experts)}")
         t = self.step
+        lib = _fastcore.LIB
+        if lib is not None and hasattr(lib, "fast_online_clique_step_all_layers"):
+            counts = np.array([len(layer_experts[l]) for l in range(self.n_layers)], dtype=np.int32)
+            max_c = max(int(counts.max()) if counts.size else 0, 1)
+            le_arr = np.full((self.n_layers, max_c), -1, dtype=np.int32)
+            for l in range(self.n_layers):  # noqa: E741
+                arr = np.asarray(layer_experts[l], dtype=np.int32).ravel()
+                if arr.size:
+                    le_arr[l, :arr.size] = arr
+            has_zs = 1 if zeroshot_gate_scores is not None else 0
+            zs_arr = np.ascontiguousarray(zeroshot_gate_scores, dtype=np.float32) if has_zs else None
+            pf_k = max(int(self.cfg.prefetch_k), 1)
+            out_pf_ids = np.full((self.n_layers, pf_k), -1, dtype=np.int32)
+            out_pf_cnt = np.zeros(self.n_layers, dtype=np.int32)
+            stats_io = np.zeros(7, dtype=np.int64)
+            ptrs = self._ptrs
+            cfg = self.cfg
+            lib.fast_online_clique_step_all_layers(
+                self.n_layers, self.n_experts, self.tracker.top_b, int(self.tracker.track_h2), t,
+                self.prefetch_window_horizon,
+                ctypes.c_float(cfg.edge_decay), ctypes.c_float(cfg.dirichlet_kappa), ctypes.c_float(cfg.lrfu_gamma),
+                ctypes.c_float(cfg.switch_gamma), ctypes.c_float(cfg.clique_fast_gamma), ctypes.c_float(cfg.clique_evict_weight),
+                ctypes.c_float(cfg.switch_boost_mult), ctypes.c_float(cfg.switch_miss_ratio),
+                ctypes.c_float(cfg.prefetch_threshold), ctypes.c_float(cfg.horizon2_weight),
+                int(cfg.prefetch_k), has_zs,
+                le_arr.ctypes.data, counts.ctypes.data, max_c,
+                zs_arr.ctypes.data if zs_arr is not None else None,
+                ptrs[0], ptrs[1], ptrs[2], ptrs[3], ptrs[4], ptrs[5], ptrs[6], ptrs[7], ptrs[8],
+                ptrs[9], ptrs[10], ptrs[11], ptrs[12], ptrs[13], ptrs[14], ptrs[15], ptrs[16], ptrs[17],
+                stats_io.ctypes.data, out_pf_ids.ctypes.data, out_pf_cnt.ctypes.data,
+            )
+            st = self.stats
+            st.total_refs += int(stats_io[0]); st.demand_misses += int(stats_io[1]); st.prefetches_issued += int(stats_io[2])
+            st.prefetch_immediate_hits += int(stats_io[3]); st.prefetch_window_hits += int(stats_io[4])
+            st.evictions += int(stats_io[5]); st.switch_events += int(stats_io[6])
+            pf_by_l = [list(map(int, out_pf_ids[l, :out_pf_cnt[l]])) for l in range(self.n_layers)]
+            self.step += 1
+            return int(stats_io[1]), int(stats_io[0]), pf_by_l
         self.act_fast *= np.float32(self.cfg.clique_fast_gamma)
         gamma_rec = float(self.cfg.lrfu_gamma)
         step_misses = step_refs = 0
@@ -355,23 +405,18 @@ class CoActivationCliqueCache:
         prev1 = prev2 = None
         for l in range(self.n_layers):  # noqa: E741
             uniq_ex = np.unique(np.asarray(layer_experts[l], dtype=np.int64).ravel())
-            l_refs = int(uniq_ex.size)
-            step_refs += l_refs
-            self.stats.total_refs += l_refs
-            res_l = self.resident[l, uniq_ex]
-            miss_ex = uniq_ex[~res_l]
-            l_misses = int(miss_ex.size)
-            step_misses += l_misses
-            self.stats.demand_misses += l_misses
-            if l_misses > 0:
+            l_refs = int(uniq_ex.size); step_refs += l_refs; self.stats.total_refs += l_refs
+            res_l = self.resident[l, uniq_ex].view(bool)
+            miss_ex = uniq_ex[~res_l]; l_misses = int(miss_ex.size)
+            step_misses += l_misses; self.stats.demand_misses += l_misses
+            if l_misses > 0 and int(self.capacities[l]) > 0:
                 cap = int(self.capacities[l])
-                if cap > 0:
-                    need_evict = max(0, int(self.res_count[l]) + min(l_misses, cap) - cap)
-                    if need_evict > 0:
-                        self._evict_n(l, t, need_evict)
-                    admit_ex = miss_ex[-cap:] if l_misses > cap else miss_ex
-                    self.resident[l, admit_ex] = True
-                    self.res_count[l] = int(np.sum(self.resident[l]))
+                need_evict = max(0, int(self.res_count[l]) + min(l_misses, cap) - cap)
+                if need_evict > 0:
+                    self._evict_n(l, t, need_evict)
+                admit_ex = miss_ex[-cap:] if l_misses > cap else miss_ex
+                self.resident[l, admit_ex] = 1
+                self.res_count[l] = int(np.sum(self.resident[l]))
             hit_ex = uniq_ex[res_l]
             if hit_ex.size > 0:
                 imm = self.pf_pin_step[l, hit_ex] == t
@@ -383,9 +428,7 @@ class CoActivationCliqueCache:
             last_u = self.last_used[l, uniq_ex]
             dt_e = np.where(last_u >= 0, np.maximum(t - last_u, 0), 0).astype(np.float64)
             self.crf[l, uniq_ex] = (self.crf[l, uniq_ex].astype(np.float64) * np.power(gamma_rec, dt_e) + 1.0).astype(np.float32)
-            self.last_used[l, uniq_ex] = t
-            self.act_fast[l, uniq_ex] += np.float32(1.0)
-
+            self.last_used[l, uniq_ex] = t; self.act_fast[l, uniq_ex] += np.float32(1.0)
             l_mr = l_misses / max(l_refs, 1)
             prev_short = self._miss_ema_short[l]
             self._miss_ema_short[l] = 0.80 * self._miss_ema_short[l] + 0.20 * l_mr
