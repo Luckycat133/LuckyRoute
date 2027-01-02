@@ -16,8 +16,7 @@ class TieredAllocatorConfig:
         if self.n_layers <= 0 or self.n_experts <= 0 or self.bytes_per_expert_4bit <= 0 or self.bytes_per_expert_2bit <= 0: raise ValueError("Invalid allocator sizes")
         if self.bytes_per_expert_2bit >= self.bytes_per_expert_4bit: raise ValueError("2-bit bytes must be < 4-bit bytes")
         if not (0 <= self.min_4bit_per_layer <= self.n_experts): raise ValueError("Invalid min_4bit_per_layer")
-        min_req = self.n_layers * self.min_4bit_per_layer * self.bytes_per_expert_4bit
-        if self.ram_budget_bytes < min_req: raise ValueError("Insufficient ram_budget_bytes")
+        if self.ram_budget_bytes < self.n_layers * self.min_4bit_per_layer * self.bytes_per_expert_4bit: raise ValueError("Insufficient ram_budget_bytes")
 
     @property
     def byte_ratio(self) -> float: return float(self.bytes_per_expert_2bit) / float(self.bytes_per_expert_4bit)
@@ -71,32 +70,26 @@ class TieredPrecisionAllocator:
     def solve(self, layer_expert_probs: np.ndarray, layer_sensitivity: Optional[np.ndarray] = None, layer_margins: Optional[np.ndarray] = None, decoder_block_indices: Optional[Sequence[int]] = None, n_decoder_blocks: Optional[int] = None, n_bisect: int = 64, routing_penalty_scale: float = 1.0) -> TierAllocationPlan:
         cfg, b4, b2, budget = self.cfg, int(self.cfg.bytes_per_expert_4bit), int(self.cfg.bytes_per_expert_2bit), int(self.cfg.ram_budget_bytes)
         probs = np.asarray(layer_expert_probs, dtype=np.float64)
-        if probs.shape != (cfg.n_layers, cfg.n_experts): raise ValueError(f"Expected shape {(cfg.n_layers, cfg.n_experts)}, got {probs.shape}")
-        ps = np.sort(np.maximum(probs, 0.0), axis=-1)[:, ::-1]
-        ps = ps / np.maximum(np.sum(ps, axis=-1, keepdims=True), 1e-15)
+        if probs.shape != (cfg.n_layers, cfg.n_experts): raise ValueError("Expected shape " + str((cfg.n_layers, cfg.n_experts)) + ", got " + str(probs.shape))
+        ps = np.sort(np.maximum(probs, 0.0), axis=-1)[:, ::-1]; ps = ps / np.maximum(np.sum(ps, axis=-1, keepdims=True), 1e-15)
         cdfs = np.zeros((cfg.n_layers, cfg.n_experts + 1), dtype=np.float64); cdfs[:, 1:] = np.cumsum(ps, axis=-1); cdfs[:, -1] = 1.0
-        if layer_sensitivity is None:
-            sens = ZeroShotSensitivityProxy(cfg.n_layers, decoder_block_indices=decoder_block_indices, n_decoder_blocks=n_decoder_blocks, cfg=ZeroShotSensitivityConfig()).estimate_sensitivity(normalize=True)
+        if layer_sensitivity is None: sens = ZeroShotSensitivityProxy(cfg.n_layers, decoder_block_indices=decoder_block_indices, n_decoder_blocks=n_decoder_blocks, cfg=ZeroShotSensitivityConfig()).estimate_sensitivity(normalize=True)
         else:
             sens = np.maximum(np.asarray(layer_sensitivity, dtype=np.float64), 1e-12)
             if sens.shape != (cfg.n_layers,): raise ValueError("Invalid layer_sensitivity shape")
             sens = sens / float(np.mean(sens))
         q_coeffs = self.compute_layer_quant_coeffs(sens, cfg.quant_nll_total)
         lo, hi = cfg.min_4bit_per_layer, cfg.max_per_layer
-        beta = np.full(cfg.n_layers, cfg.lam_latency * cfg.tau_ssd_ms, dtype=np.float64)
-        alpha = q_coeffs + cfg.lam_latency * cfg.tau_deq_ms
+        beta = np.full(cfg.n_layers, cfg.lam_latency * cfg.tau_ssd_ms, dtype=np.float64); alpha = q_coeffs + cfg.lam_latency * cfg.tau_deq_ms
         active = np.array([cfg.allow_2bit and breakeven_condition_holds(q_coeffs[l], cfg.tau_deq_ms, cfg.tau_ssd_ms, cfg.byte_ratio, cfg.lam_latency) and beta[l] > alpha[l] for l in range(cfg.n_layers)], dtype=bool)
         def _eval_mu(mu_val: float):
             if not np.any(active):
                 u = np.clip(np.sum(ps >= (mu_val * b4) / np.maximum(beta, 1e-18)[:, None], axis=1), lo, hi).astype(int)
                 return u.tolist(), u.tolist(), [False] * cfg.n_layers, int(np.sum(b4 * u))
-            tu = (mu_val * (b4 - b2)) / np.maximum(alpha, 1e-18)
-            tv = (mu_val * b2) / np.maximum(beta - alpha, 1e-18)
-            u = np.clip(np.sum(ps >= tu[:, None], axis=1), lo, hi).astype(int)
-            v = np.maximum(u, np.minimum(hi, np.sum(ps >= tv[:, None], axis=1).astype(int)))
+            u = np.clip(np.sum(ps >= ((mu_val * (b4 - b2)) / np.maximum(alpha, 1e-18))[:, None], axis=1), lo, hi).astype(int)
+            v = np.maximum(u, np.minimum(hi, np.sum(ps >= ((mu_val * b2) / np.maximum(beta - alpha, 1e-18))[:, None], axis=1).astype(int)))
             u_alt = np.clip(np.sum(ps >= (mu_val * b4) / np.maximum(beta, 1e-18)[:, None], axis=1), lo, hi).astype(int)
-            u = np.where(active, u, u_alt)
-            v = np.where(active, v, u)
+            u = np.where(active, u, u_alt); v = np.where(active, v, u)
             return u.tolist(), v.tolist(), active.tolist(), int(np.sum(b4 * u + b2 * (v - u)))
         u_sol, v_sol, act_sol, used_zero = _eval_mu(0.0); mu_star = 0.0
         if used_zero > budget:
@@ -110,58 +103,37 @@ class TieredPrecisionAllocator:
                 if used_m <= budget: best_u, best_v, best_act, mu_star, mu_hi = u_m, v_m, act_m, mu_mid, mu_mid
                 else: mu_lo = mu_mid
             u_sol, v_sol, act_sol = best_u, best_v, best_act
-        u_arr, v_arr = list(u_sol), list(v_sol)
-        used_bytes = sum(b4 * u_arr[l] + b2 * (v_arr[l] - u_arr[l]) for l in range(cfg.n_layers))
+        u_arr, v_arr = list(u_sol), list(v_sol); used_bytes = sum(b4 * u_arr[l] + b2 * (v_arr[l] - u_arr[l]) for l in range(cfg.n_layers))
         while used_bytes > budget:
             best_c, move = float("inf"), None
             for l in range(cfg.n_layers):
                 co = self._layer_objective_from_uv(cdfs[l], q_coeffs[l], u_arr[l], v_arr[l])[0]
-                if v_arr[l] > u_arr[l]:
-                    c = (self._layer_objective_from_uv(cdfs[l], q_coeffs[l], u_arr[l], v_arr[l] - 1)[0] - co) / b2
-                    if c < best_c: best_c, move = c, (l, "d1", b2)
+                if v_arr[l] > u_arr[l] and (c := (self._layer_objective_from_uv(cdfs[l], q_coeffs[l], u_arr[l], v_arr[l] - 1)[0] - co) / b2) < best_c: best_c, move = c, (l, "d1", b2)
                 if u_arr[l] > lo:
-                    no = self._layer_objective_from_uv(cdfs[l], q_coeffs[l], u_arr[l] - 1, v_arr[l] if cfg.allow_2bit else u_arr[l] - 1)[0]
-                    db = (b4 - b2) if cfg.allow_2bit else b4
+                    db = (b4 - b2) if cfg.allow_2bit else b4; no = self._layer_objective_from_uv(cdfs[l], q_coeffs[l], u_arr[l] - 1, v_arr[l] if cfg.allow_2bit else u_arr[l] - 1)[0]
                     if (no - co) / db < best_c: best_c, move = (no - co) / db, (l, "d0", db)
             if move is None: break
-            l, k, f = move
-            if k == "d1": v_arr[l] -= 1
-            elif cfg.allow_2bit: u_arr[l] -= 1
-            else: u_arr[l] -= 1; v_arr[l] -= 1
-            used_bytes -= f
+            l, k, f = move; v_arr[l] -= (1 if k == "d1" or not cfg.allow_2bit else 0); u_arr[l] -= (0 if k == "d1" else 1); used_bytes -= f
         for _ in range(cfg.n_layers * 8):
             rem = budget - used_bytes
             if rem < min(b2, b4 - b2): break
             best_b, move = 0.0, None
             for l in range(cfg.n_layers):
                 ul, vl = u_arr[l], v_arr[l]; co = self._layer_objective_from_uv(cdfs[l], q_coeffs[l], ul, vl)[0]
-                if vl > ul and rem >= (b4 - b2):
-                    bpb = (co - self._layer_objective_from_uv(cdfs[l], q_coeffs[l], ul + 1, vl)[0]) / (b4 - b2)
-                    if bpb > best_b: best_b, move = bpb, (l, "u", b4 - b2)
-                if cfg.allow_2bit and vl < hi and rem >= b2:
-                    bpb = (co - self._layer_objective_from_uv(cdfs[l], q_coeffs[l], ul, vl + 1)[0]) / b2
-                    if bpb > best_b: best_b, move = bpb, (l, "a1", b2)
-                if vl == ul and ul < hi and rem >= b4:
-                    bpb = (co - self._layer_objective_from_uv(cdfs[l], q_coeffs[l], ul + 1, vl + 1)[0]) / b4
-                    if bpb > best_b: best_b, move = bpb, (l, "a0", b4)
+                if vl > ul and rem >= (b4 - b2) and (bpb := (co - self._layer_objective_from_uv(cdfs[l], q_coeffs[l], ul + 1, vl)[0]) / (b4 - b2)) > best_b: best_b, move = bpb, (l, "u", b4 - b2)
+                if cfg.allow_2bit and vl < hi and rem >= b2 and (bpb := (co - self._layer_objective_from_uv(cdfs[l], q_coeffs[l], ul, vl + 1)[0]) / b2) > best_b: best_b, move = bpb, (l, "a1", b2)
+                if vl == ul and ul < hi and rem >= b4 and (bpb := (co - self._layer_objective_from_uv(cdfs[l], q_coeffs[l], ul + 1, vl + 1)[0]) / b4) > best_b: best_b, move = bpb, (l, "a0", b4)
             if move is None or best_b <= 1e-18: break
-            l, k, cb = move
-            if k == "u": u_arr[l] += 1
-            elif k == "a1": v_arr[l] += 1
-            else: u_arr[l] += 1; v_arr[l] += 1
-            used_bytes += cb
-        cap_4, cap_2 = tuple(int(u) for u in u_arr), tuple(int(v - u) for u, v in zip(u_arr, v_arr))
-        cap_ssd = tuple(int(cfg.n_experts - v) for v in v_arr)
+            l, k, cb = move; u_arr[l] += (0 if k == "a1" else 1); v_arr[l] += (0 if k == "u" else 1); used_bytes += cb
+        cap_4, cap_2 = tuple(int(u) for u in u_arr), tuple(int(v - u) for u, v in zip(u_arr, v_arr)); cap_ssd = tuple(int(cfg.n_experts - v) for v in v_arr)
         margins = np.full(cfg.n_layers, 0.05, dtype=np.float64) if layer_margins is None else np.maximum(np.asarray(layer_margins, dtype=np.float64), 1e-4)
         inv_exp = 1.0 / max(cfg.kl_power - 1.0, 0.25); d2_list, dssd_list = [], []
         for l in range(cfg.n_layers):
             if routing_penalty_scale <= 0.0: d2_list.append(0.0); dssd_list.append(0.0); continue
             a_l, m_l = float(sens[l]), float(margins[l])
             d_ssd = 0.0 if cap_ssd[l] == 0 else float(routing_penalty_scale) * m_l * float(np.clip(((cfg.lam_latency * cfg.tau_ssd_ms) / max(a_l * 0.004, 1e-6)) ** (0.40 * inv_exp), 0.0, 2.8))
-            if cap_2[l] == 0: d_2 = 0.0
-            else:
-                t1_frac = float(np.clip((q_coeffs[l] + cfg.lam_latency * cfg.tau_deq_ms) / max(cfg.lam_latency * cfg.tau_ssd_ms, 1e-9), 0.0, 0.50))
-                d_2 = float(routing_penalty_scale) * m_l * min(0.30, 0.45 * t1_frac) if d_ssd == 0.0 else float(min(d_ssd, d_ssd * t1_frac))
+            t1_frac = float(np.clip((q_coeffs[l] + cfg.lam_latency * cfg.tau_deq_ms) / max(cfg.lam_latency * cfg.tau_ssd_ms, 1e-9), 0.0, 0.50))
+            d_2 = 0.0 if cap_2[l] == 0 else (float(routing_penalty_scale) * m_l * min(0.30, 0.45 * t1_frac) if d_ssd == 0.0 else float(min(d_ssd, d_ssd * t1_frac)))
             if cap_ssd[l] > 0: d_2 = min(d_2, d_ssd)
             d2_list.append(max(0.0, d_2)); dssd_list.append(max(0.0, d_ssd))
         tot_obj = tot_p0 = tot_p1 = tot_p2 = tot_q = tot_lat = 0.0
