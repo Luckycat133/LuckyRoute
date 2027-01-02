@@ -5,390 +5,143 @@ import numpy as np
 from ._tree_path import path_depths, path_visibility
 
 def _req_int(v: Any, name: str) -> int:
-    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)): raise TypeError(f"{name} int")
-    if int(v) <= 0: raise ValueError(f"{name} <= 0")
+    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)): raise TypeError(name + " int")
+    if int(v) <= 0: raise ValueError(name + " <= 0")
     return int(v)
 
 def _req_arr(arr: Any, name: str, min_size: int, dtype: Any = None) -> None:
     sz = getattr(arr, "size", None)
-    if not isinstance(sz, (int, np.integer)) or int(sz) < min_size: raise ValueError(f"{name} size")
-    if dtype is not None and getattr(arr, "dtype", None) != dtype: raise TypeError(f"{name} dtype")
+    if not isinstance(sz, (int, np.integer)) or int(sz) < min_size: raise ValueError(name + " size")
+    if dtype is not None and getattr(arr, "dtype", None) != dtype: raise TypeError(name + " dtype")
 
 def _tree_inputs(mx, nb, ne, topk, max_depth, node_depth, parent_indices, feature, cold_pen, slot_table, depth_scale, branch_weight, rank_scale, bias=None, route_scale=None):
     nb_i, ne_i, topk_i, depth_i = _req_int(nb, "nb"), _req_int(ne, "ne"), _req_int(topk, "topk"), _req_int(max_depth, "max_depth")
     if not (1 <= nb_i <= 16) or not (1 <= topk_i <= ne_i): raise ValueError("bounds")
-    for a, n, s in ((feature, "feature", nb_i * ne_i), (cold_pen, "cold_pen", ne_i), (depth_scale, "depth_scale", depth_i), (branch_weight, "branch_weight", nb_i), (rank_scale, "rank_scale", topk_i)):
-        _req_arr(a, n, s, mx.float32)
+    for a, n, s in ((feature, "feature", nb_i * ne_i), (cold_pen, "cold_pen", ne_i), (depth_scale, "depth_scale", depth_i), (branch_weight, "branch_weight", nb_i), (rank_scale, "rank_scale", topk_i)): _req_arr(a, n, s, mx.float32)
     _req_arr(slot_table, "slot_table", ne_i, mx.int32)
     if bias is not None: _req_arr(bias, "bias", ne_i, mx.float32)
     if route_scale is not None and (getattr(route_scale, "size", None) != 1 or getattr(route_scale, "dtype", None) != mx.float32): raise ValueError("route_scale")
-    if parent_indices is None:
-        _req_arr(node_depth, "node_depth", nb_i, mx.uint32)
-        return node_depth, mx.full((nb_i,), (1 << nb_i) - 1, dtype=mx.uint32)
-    depths_in = np.asarray(node_depth) if node_depth is not None else None
-    return mx.array(path_depths(parent_indices, nb_i, depths_in), dtype=mx.uint32), mx.array(path_visibility(parent_indices, nb_i), dtype=mx.uint32)
+    if parent_indices is None: _req_arr(node_depth, "node_depth", nb_i, mx.uint32); return node_depth, mx.full((nb_i,), (1 << nb_i) - 1, dtype=mx.uint32)
+    return mx.array(path_depths(parent_indices, nb_i, np.asarray(node_depth) if node_depth is not None else None), dtype=mx.uint32), mx.array(path_visibility(parent_indices, nb_i), dtype=mx.uint32)
 
 HOTROUTE_TREE_BATCH_UNION_SRC = r"""
     constexpr int PER = (NE + 31) / 32;
-    const uint lane = thread_index_in_simdgroup;
-    const uint b = simdgroup_index_in_threadgroup;
-    const uint tid = thread_index_in_threadgroup;
-    const uint nthreads = threads_per_threadgroup.x;
-
-    // One bit per proposing node, plus a shared cold-miss flag
-    threadgroup atomic_uint picked[NE];
-    threadgroup atomic_uint has_cold;
-    for (uint e = tid; e < uint(NE); e += nthreads) {
-        atomic_store_explicit(&picked[e], 0u, memory_order_relaxed);
-    }
+    const uint lane = thread_index_in_simdgroup, b = simdgroup_index_in_threadgroup, tid = thread_index_in_simdgroup, nthreads = threads_per_threadgroup.x;
+    threadgroup atomic_uint picked[NE]; threadgroup atomic_uint has_cold;
+    for (uint e = tid; e < uint(NE); e += nthreads) atomic_store_explicit(&picked[e], 0u, memory_order_relaxed);
     if (tid == 0u) atomic_store_explicit(&has_cold, 0u, memory_order_relaxed);
     threadgroup_barrier(mem_flags::mem_threadgroup);
-
     auto sc = scores + b * uint(NE);
-    const uint d_raw = node_depth[b];
-    const uint d_idx = (d_raw < uint(MAX_DEPTH)) ? d_raw : uint(MAX_DEPTH - 1);
+    const uint d_raw = node_depth[b], d_idx = (d_raw < uint(MAX_DEPTH)) ? d_raw : uint(MAX_DEPTH - 1);
     const float node_scale = depth_scale[d_idx] * branch_weight[b];
-
-    float base_v[PER];
-    float pen1[PER];
-    bool taken[PER];
-
+    float base_v[PER], pen1[PER]; bool taken[PER];
     #pragma clang loop unroll(full)
     for (int i = 0; i < PER; ++i) {
         const uint e = lane + 32u * uint(i);
-        if (e < uint(NE)) {
-            base_v[i] = sc[e] + bias[e];
-            const float cp = cold_pen[e];
-            pen1[i] = (slot_table[e] >= 0 || cp <= 0.0f) ? 0.0f : (cp * node_scale);
-        } else {
-            base_v[i] = -INFINITY;
-            pen1[i] = 0.0f;
-        }
+        if (e < uint(NE)) { base_v[i] = sc[e] + bias[e]; const float cp = cold_pen[e]; pen1[i] = (slot_table[e] >= 0 || cp <= 0.0f) ? 0.0f : (cp * node_scale); }
+        else { base_v[i] = -INFINITY; pen1[i] = 0.0f; }
         taken[i] = false;
     }
-
     int chosen[TOPK];
-    // Stage 1: Tree-depth-, branch-confidence-, & rank-weighted selection
     for (int k = 0; k < TOPK; ++k) {
-        const float rs = rank_scale[k];
-        float best = -INFINITY;
-        int bi = 0x7FFFFFFF;
+        const float rs = rank_scale[k]; float best = -INFINITY; int bi = 0x7FFFFFFF;
         #pragma clang loop unroll(full)
-        for (int i = 0; i < PER; ++i) {
-            const int e = int(lane) + 32 * i;
-            if (e < NE && !taken[i]) {
-                const float val = base_v[i] - rs * pen1[i];
-                if (val > best || (val == best && e < bi)) {
-                    best = val;
-                    bi = e;
-                }
-            }
-        }
-        for (uint off = 16u; off > 0u; off >>= 1u) {
-            const float ov = simd_shuffle_xor(best, off);
-            const int oi = simd_shuffle_xor(bi, off);
-            if (ov > best || (ov == best && oi < bi)) {
-                best = ov;
-                bi = oi;
-            }
-        }
+        for (int i = 0; i < PER; ++i) { const int e = int(lane) + 32 * i; if (e < NE && !taken[i]) { const float val = base_v[i] - rs * pen1[i]; if (val > best || (val == best && e < bi)) { best = val; bi = e; } } }
+        for (uint off = 16u; off > 0u; off >>= 1u) { const float ov = simd_shuffle_xor(best, off); const int oi = simd_shuffle_xor(bi, off); if (ov > best || (ov == best && oi < bi)) { best = ov; bi = oi; } }
         chosen[k] = bi;
-        if (lane == 0u && bi < NE) {
-            atomic_fetch_or_explicit(&picked[bi], 1u << b, memory_order_relaxed);
-            if (slot_table[bi] < 0) atomic_store_explicit(&has_cold, 1u, memory_order_relaxed);
-        }
+        if (lane == 0u && bi < NE) { atomic_fetch_or_explicit(&picked[bi], 1u << b, memory_order_relaxed); if (slot_table[bi] < 0) atomic_store_explicit(&has_cold, 1u, memory_order_relaxed); }
         #pragma clang loop unroll(full)
-        for (int i = 0; i < PER; ++i) {
-            if (int(lane) + 32 * i == bi) taken[i] = true;
-        }
+        for (int i = 0; i < PER; ++i) { if (int(lane) + 32 * i == bi) taken[i] = true; }
     }
-
     if (BATCH_UNION != 0) {
         threadgroup_barrier(mem_flags::mem_threadgroup);
-
-        // Fast exit: if NO node in the tree/burst batch committed a cold expert
-        // all picks are already ordered by unpenalized keys.
         if (atomic_load_explicit(&has_cold, memory_order_relaxed) != 0u) {
             bool eligible[PER];
             #pragma clang loop unroll(full)
-            for (int i = 0; i < PER; ++i) {
-                const uint e = lane + 32u * uint(i);
-                if (e < uint(NE)) {
-                    eligible[i] = (slot_table[e] >= 0 || (atomic_load_explicit(&picked[e], memory_order_relaxed) & visible_mask[b]) != 0u);
-                } else {
-                    eligible[i] = false;
-                }
-                taken[i] = false;
-            }
-
-            // Stage 2: hard eligibility over the visible first-pass union and residents
+            for (int i = 0; i < PER; ++i) { const uint e = lane + 32u * uint(i); eligible[i] = (e < uint(NE)) && (slot_table[e] >= 0 || (atomic_load_explicit(&picked[e], memory_order_relaxed) & visible_mask[b]) != 0u); taken[i] = false; }
             for (int k = 0; k < TOPK; ++k) {
-                float best = -INFINITY;
-                int bi = 0x7FFFFFFF;
+                float best = -INFINITY; int bi = 0x7FFFFFFF;
                 #pragma clang loop unroll(full)
-                for (int i = 0; i < PER; ++i) {
-                    const int e = int(lane) + 32 * i;
-                    if (e < NE && !taken[i] && eligible[i]) {
-                        const float val = base_v[i];
-                        if (val > best || (val == best && e < bi)) {
-                            best = val;
-                            bi = e;
-                        }
-                    }
-                }
-                for (uint off = 16u; off > 0u; off >>= 1u) {
-                    const float ov = simd_shuffle_xor(best, off);
-                    const int oi = simd_shuffle_xor(bi, off);
-                    if (ov > best || (ov == best && oi < bi)) {
-                        best = ov;
-                        bi = oi;
-                    }
-                }
+                for (int i = 0; i < PER; ++i) { const int e = int(lane) + 32 * i; if (e < NE && !taken[i] && eligible[i]) { const float val = base_v[i]; if (val > best || (val == best && e < bi)) { best = val; bi = e; } } }
+                for (uint off = 16u; off > 0u; off >>= 1u) { const float ov = simd_shuffle_xor(best, off); const int oi = simd_shuffle_xor(bi, off); if (ov > best || (ov == best && oi < bi)) { best = ov; bi = oi; } }
                 chosen[k] = bi;
                 #pragma clang loop unroll(full)
-                for (int i = 0; i < PER; ++i) {
-                    if (int(lane) + 32 * i == bi) taken[i] = true;
-                }
+                for (int i = 0; i < PER; ++i) { if (int(lane) + 32 * i == bi) taken[i] = true; }
             }
         }
     }
-
     if (lane == 0u) {
         float wsum = 0.0f;
-        for (int j = 0; j < TOPK; ++j) {
-            wsum += sc[chosen[j]];
-        }
+        for (int j = 0; j < TOPK; ++j) wsum += sc[chosen[j]];
         const float inv = route_scale[0] / (wsum + 1e-20f);
-        for (int j = 0; j < TOPK; ++j) {
-            out_idx[b * uint(TOPK) + uint(j)] = uint(chosen[j]);
-            out_w[b * uint(TOPK) + uint(j)] = sc[chosen[j]] * inv;
-        }
+        for (int j = 0; j < TOPK; ++j) { out_idx[b * uint(TOPK) + uint(j)] = uint(chosen[j]); out_w[b * uint(TOPK) + uint(j)] = sc[chosen[j]] * inv; }
     }
 """
 
 HOTROUTE_SOFTMAX_TREE_BATCH_UNION_SRC = r"""
     constexpr int PER = (NE + 31) / 32;
-    const uint lane = thread_index_in_simdgroup;
-    const uint b = simdgroup_index_in_threadgroup;
-    const uint tid = thread_index_in_threadgroup;
-    const uint nthreads = threads_per_threadgroup.x;
-
-    threadgroup atomic_uint picked[NE];
-    threadgroup atomic_uint has_cold;
-    for (uint e = tid; e < uint(NE); e += nthreads) {
-        atomic_store_explicit(&picked[e], 0u, memory_order_relaxed);
-    }
+    const uint lane = thread_index_in_simdgroup, b = simdgroup_index_in_threadgroup, tid = thread_index_in_simdgroup, nthreads = threads_per_threadgroup.x;
+    threadgroup atomic_uint picked[NE]; threadgroup atomic_uint has_cold;
+    for (uint e = tid; e < uint(NE); e += nthreads) atomic_store_explicit(&picked[e], 0u, memory_order_relaxed);
     if (tid == 0u) atomic_store_explicit(&has_cold, 0u, memory_order_relaxed);
     threadgroup_barrier(mem_flags::mem_threadgroup);
-
     auto lg = logits + b * uint(NE);
-    const uint d_raw = node_depth[b];
-    const uint d_idx = (d_raw < uint(MAX_DEPTH)) ? d_raw : uint(MAX_DEPTH - 1);
+    const uint d_raw = node_depth[b], d_idx = (d_raw < uint(MAX_DEPTH)) ? d_raw : uint(MAX_DEPTH - 1);
     const float node_scale = depth_scale[d_idx] * branch_weight[b];
-
-    float lval[PER];
-    float pen1[PER];
-    bool taken[PER];
-    float local_max = -INFINITY;
-
+    float lval[PER], pen1[PER]; bool taken[PER]; float local_max = -INFINITY;
     #pragma clang loop unroll(full)
     for (int i = 0; i < PER; ++i) {
         const uint e = lane + 32u * uint(i);
-        if (e < uint(NE)) {
-            const float v = lg[e];
-            lval[i] = v;
-            if (v > local_max) local_max = v;
-            const float cp = cold_pen[e];
-            pen1[i] = (slot_table[e] >= 0 || cp <= 0.0f) ? 0.0f : (cp * node_scale);
-        } else {
-            lval[i] = -INFINITY;
-            pen1[i] = 0.0f;
-        }
+        if (e < uint(NE)) { const float v = lg[e]; lval[i] = v; if (v > local_max) local_max = v; const float cp = cold_pen[e]; pen1[i] = (slot_table[e] >= 0 || cp <= 0.0f) ? 0.0f : (cp * node_scale); }
+        else { lval[i] = -INFINITY; pen1[i] = 0.0f; }
         taken[i] = false;
     }
-
-    const float max_l = simd_max(local_max);
-    float local_sum = 0.0f;
+    const float max_l = simd_max(local_max); float local_sum = 0.0f;
     #pragma clang loop unroll(full)
-    for (int i = 0; i < PER; ++i) {
-        const uint e = lane + 32u * uint(i);
-        if (e < uint(NE)) {
-            const float d0 = lval[i] - max_l;
-            const float ex = (d0 > -80.0f) ? metal::exp(d0) : 0.0f;
-            local_sum += ex;
-        }
-    }
+    for (int i = 0; i < PER; ++i) { const uint e = lane + 32u * uint(i); if (e < uint(NE)) { const float d0 = lval[i] - max_l; local_sum += (d0 > -80.0f) ? metal::exp(d0) : 0.0f; } }
     const float inv_sum = 1.0f / (simd_sum(local_sum) + 1e-20f);
-
     int chosen[TOPK];
-    // Stage 1: Tree-depth-, branch-confidence-, & rank-weighted logit selection
     for (int k = 0; k < TOPK; ++k) {
-        const float rs = rank_scale[k];
-        float best = -INFINITY;
-        int bi = 0x7FFFFFFF;
+        const float rs = rank_scale[k]; float best = -INFINITY; int bi = 0x7FFFFFFF;
         #pragma clang loop unroll(full)
-        for (int i = 0; i < PER; ++i) {
-            const int e = int(lane) + 32 * i;
-            if (e < NE && !taken[i]) {
-                const float val = lval[i] - rs * pen1[i];
-                if (val > best || (val == best && e < bi)) {
-                    best = val;
-                    bi = e;
-                }
-            }
-        }
-        for (uint off = 16u; off > 0u; off >>= 1u) {
-            const float ov = simd_shuffle_xor(best, off);
-            const int oi = simd_shuffle_xor(bi, off);
-            if (ov > best || (ov == best && oi < bi)) {
-                best = ov;
-                bi = oi;
-            }
-        }
+        for (int i = 0; i < PER; ++i) { const int e = int(lane) + 32 * i; if (e < NE && !taken[i]) { const float val = lval[i] - rs * pen1[i]; if (val > best || (val == best && e < bi)) { best = val; bi = e; } } }
+        for (uint off = 16u; off > 0u; off >>= 1u) { const float ov = simd_shuffle_xor(best, off); const int oi = simd_shuffle_xor(bi, off); if (ov > best || (ov == best && oi < bi)) { best = ov; bi = oi; } }
         chosen[k] = bi;
-        if (lane == 0u && bi < NE) {
-            atomic_fetch_or_explicit(&picked[bi], 1u << b, memory_order_relaxed);
-            if (slot_table[bi] < 0) atomic_store_explicit(&has_cold, 1u, memory_order_relaxed);
-        }
+        if (lane == 0u && bi < NE) { atomic_fetch_or_explicit(&picked[bi], 1u << b, memory_order_relaxed); if (slot_table[bi] < 0) atomic_store_explicit(&has_cold, 1u, memory_order_relaxed); }
         #pragma clang loop unroll(full)
-        for (int i = 0; i < PER; ++i) {
-            if (int(lane) + 32 * i == bi) taken[i] = true;
-        }
+        for (int i = 0; i < PER; ++i) { if (int(lane) + 32 * i == bi) taken[i] = true; }
     }
-
     if (BATCH_UNION != 0) {
         threadgroup_barrier(mem_flags::mem_threadgroup);
         if (atomic_load_explicit(&has_cold, memory_order_relaxed) != 0u) {
             bool eligible[PER];
             #pragma clang loop unroll(full)
-            for (int i = 0; i < PER; ++i) {
-                const uint e = lane + 32u * uint(i);
-                if (e < uint(NE)) {
-                    eligible[i] = (slot_table[e] >= 0 || (atomic_load_explicit(&picked[e], memory_order_relaxed) & visible_mask[b]) != 0u);
-                } else {
-                    eligible[i] = false;
-                }
-                taken[i] = false;
-            }
+            for (int i = 0; i < PER; ++i) { const uint e = lane + 32u * uint(i); eligible[i] = (e < uint(NE)) && (slot_table[e] >= 0 || (atomic_load_explicit(&picked[e], memory_order_relaxed) & visible_mask[b]) != 0u); taken[i] = false; }
             for (int k = 0; k < TOPK; ++k) {
-                float best = -INFINITY;
-                int bi = 0x7FFFFFFF;
+                float best = -INFINITY; int bi = 0x7FFFFFFF;
                 #pragma clang loop unroll(full)
-                for (int i = 0; i < PER; ++i) {
-                    const int e = int(lane) + 32 * i;
-                    if (e < NE && !taken[i] && eligible[i]) {
-                        const float val = lval[i];
-                        if (val > best || (val == best && e < bi)) {
-                            best = val;
-                            bi = e;
-                        }
-                    }
-                }
-                for (uint off = 16u; off > 0u; off >>= 1u) {
-                    const float ov = simd_shuffle_xor(best, off);
-                    const int oi = simd_shuffle_xor(bi, off);
-                    if (ov > best || (ov == best && oi < bi)) {
-                        best = ov;
-                        bi = oi;
-                    }
-                }
+                for (int i = 0; i < PER; ++i) { const int e = int(lane) + 32 * i; if (e < NE && !taken[i] && eligible[i]) { const float val = lval[i]; if (val > best || (val == best && e < bi)) { best = val; bi = e; } } }
+                for (uint off = 16u; off > 0u; off >>= 1u) { const float ov = simd_shuffle_xor(best, off); const int oi = simd_shuffle_xor(bi, off); if (ov > best || (ov == best && oi < bi)) { best = ov; bi = oi; } }
                 chosen[k] = bi;
                 #pragma clang loop unroll(full)
-                for (int i = 0; i < PER; ++i) {
-                    if (int(lane) + 32 * i == bi) taken[i] = true;
-                }
+                for (int i = 0; i < PER; ++i) { if (int(lane) + 32 * i == bi) taken[i] = true; }
             }
         }
     }
-
     if (lane == 0u) {
-        float chosen_p[TOPK];
-        for (int j = 0; j < TOPK; ++j) {
-            const float d0 = lg[chosen[j]] - max_l;
-            const float ex = (d0 > -80.0f) ? metal::exp(d0) : 0.0f;
-            chosen_p[j] = ex * inv_sum;
-        }
-        float wsum = 0.0f;
-        if (NORM_TOPK != 0) {
-            for (int j = 0; j < TOPK; ++j) {
-                wsum += chosen_p[j];
-            }
-        }
+        float chosen_p[TOPK], wsum = 0.0f;
+        for (int j = 0; j < TOPK; ++j) { const float d0 = lg[chosen[j]] - max_l; chosen_p[j] = ((d0 > -80.0f) ? metal::exp(d0) : 0.0f) * inv_sum; if (NORM_TOPK != 0) wsum += chosen_p[j]; }
         const float inv = (NORM_TOPK != 0) ? (1.0f / (wsum + 1e-20f)) : 1.0f;
-        for (int j = 0; j < TOPK; ++j) {
-            out_idx[b * uint(TOPK) + uint(j)] = uint(chosen[j]);
-            out_w[b * uint(TOPK) + uint(j)] = chosen_p[j] * inv;
-        }
+        for (int j = 0; j < TOPK; ++j) { out_idx[b * uint(TOPK) + uint(j)] = uint(chosen[j]); out_w[b * uint(TOPK) + uint(j)] = chosen_p[j] * inv; }
     }
 """
 
-def build_tree_metal_source(
-    kind: str = "score",
-    ne: int = 384,
-    topk: int = 6,
-    max_depth: int = 16,
-    batch_union: int = 1,
-    norm_topk: int = 1,
-) -> str:
-    """Wrap tree batch-union kernel body into a standalone .metal file for offline `xcrun metal`."""
+def build_tree_metal_source(kind: str = "score", ne: int = 384, topk: int = 6, max_depth: int = 16, batch_union: int = 1, norm_topk: int = 1) -> str:
     if kind == "score":
-        return f"""#include <metal_stdlib>
-using namespace metal;
-constant int NE = {int(ne)};
-constant int TOPK = {int(topk)};
-constant int MAX_DEPTH = {int(max_depth)};
-constant int BATCH_UNION = {int(batch_union)};
-
-kernel void hotroute_tree_batch_union(
-    const device float* scores [[buffer(0)]],
-    const device float* bias [[buffer(1)]],
-    const device float* cold_pen [[buffer(2)]],
-    const device int* slot_table [[buffer(3)]],
-    const device uint* node_depth [[buffer(4)]],
-    const device float* depth_scale [[buffer(5)]],
-    const device float* branch_weight [[buffer(6)]],
-    const device float* rank_scale [[buffer(7)]],
-    const device float* route_scale [[buffer(8)]],
-    const device uint* visible_mask [[buffer(9)]],
-    device uint* out_idx [[buffer(10)]],
-    device float* out_w [[buffer(11)]],
-    uint thread_index_in_simdgroup [[thread_index_in_simdgroup]],
-    uint simdgroup_index_in_threadgroup [[simdgroup_index_in_threadgroup]],
-    uint thread_index_in_threadgroup [[thread_index_in_threadgroup]],
-    uint3 threads_per_threadgroup [[threads_per_threadgroup]]
-) {{
-{HOTROUTE_TREE_BATCH_UNION_SRC}
-}}
-"""
+        return "#include <metal_stdlib>\nusing namespace metal;\nconstant int NE = " + str(int(ne)) + ";\nconstant int TOPK = " + str(int(topk)) + ";\nconstant int MAX_DEPTH = " + str(int(max_depth)) + ";\nconstant int BATCH_UNION = " + str(int(batch_union)) + ";\nkernel void hotroute_tree_batch_union(const device float* scores [[buffer(0)]], const device float* bias [[buffer(1)]], const device float* cold_pen [[buffer(2)]], const device int* slot_table [[buffer(3)]], const device uint* node_depth [[buffer(4)]], const device float* depth_scale [[buffer(5)]], const device float* branch_weight [[buffer(6)]], const device float* rank_scale [[buffer(7)]], const device float* route_scale [[buffer(8)]], const device uint* visible_mask [[buffer(9)]], device uint* out_idx [[buffer(10)]], device float* out_w [[buffer(11)]], uint thread_index_in_simdgroup [[thread_index_in_simdgroup]], uint simdgroup_index_in_threadgroup [[simdgroup_index_in_threadgroup]], uint3 threads_per_threadgroup [[threads_per_threadgroup]]) {\n" + HOTROUTE_TREE_BATCH_UNION_SRC + "\n}\n"
     if kind == "softmax":
-        return f"""#include <metal_stdlib>
-using namespace metal;
-constant int NE = {int(ne)};
-constant int TOPK = {int(topk)};
-constant int MAX_DEPTH = {int(max_depth)};
-constant int BATCH_UNION = {int(batch_union)};
-constant int NORM_TOPK = {int(norm_topk)};
-
-kernel void hotroute_softmax_tree_batch_union(
-    const device float* logits [[buffer(0)]],
-    const device float* cold_pen [[buffer(1)]],
-    const device int* slot_table [[buffer(2)]],
-    const device uint* node_depth [[buffer(3)]],
-    const device float* depth_scale [[buffer(4)]],
-    const device float* branch_weight [[buffer(5)]],
-    const device float* rank_scale [[buffer(6)]],
-    const device uint* visible_mask [[buffer(7)]],
-    device uint* out_idx [[buffer(8)]],
-    device float* out_w [[buffer(9)]],
-    uint thread_index_in_simdgroup [[thread_index_in_simdgroup]],
-    uint simdgroup_index_in_threadgroup [[simdgroup_index_in_threadgroup]],
-    uint thread_index_in_threadgroup [[thread_index_in_threadgroup]],
-    uint3 threads_per_threadgroup [[threads_per_threadgroup]]
-) {{
-{HOTROUTE_SOFTMAX_TREE_BATCH_UNION_SRC}
-}}
-"""
-    raise ValueError(f"Unknown Metal kernel kind: {kind!r} (expected 'score' or 'softmax')")
+        return "#include <metal_stdlib>\nusing namespace metal;\nconstant int NE = " + str(int(ne)) + ";\nconstant int TOPK = " + str(int(topk)) + ";\nconstant int MAX_DEPTH = " + str(int(max_depth)) + ";\nconstant int BATCH_UNION = " + str(int(batch_union)) + ";\nconstant int NORM_TOPK = " + str(int(norm_topk)) + ";\nkernel void hotroute_softmax_tree_batch_union(const device float* logits [[buffer(0)]], const device float* cold_pen [[buffer(1)]], const device int* slot_table [[buffer(2)]], const device uint* node_depth [[buffer(3)]], const device float* depth_scale [[buffer(4)]], const device float* branch_weight [[buffer(5)]], const device float* rank_scale [[buffer(6)]], const device uint* visible_mask [[buffer(7)]], device uint* out_idx [[buffer(8)]], device float* out_w [[buffer(9)]], uint thread_index_in_simdgroup [[thread_index_in_simdgroup]], uint simdgroup_index_in_threadgroup [[simdgroup_index_in_threadgroup]], uint3 threads_per_threadgroup [[threads_per_threadgroup]]) {\n" + HOTROUTE_SOFTMAX_TREE_BATCH_UNION_SRC + "\n}\n"
+    raise ValueError("Unknown Metal kernel kind: " + repr(kind) + " (expected 'score' or 'softmax')")
 
 @cache
 def _tree_batch_union_metal_kernel() -> Any:
