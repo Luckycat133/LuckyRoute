@@ -28,7 +28,9 @@ class CandidateConfig:
         d = np.asarray(self.deltas, dtype=np.float64); n = d.size; q1, q2 = max(1, n // 3), (max(2, (2 * n) // 3) if n >= 3 else n)
         s_m, m_m = float(np.mean(d[:q1])), (float(np.mean(d[q1:q2])) if q2 > q1 else float(np.mean(d[:q1])))
         d_m, d_l2 = (float(np.mean(d[q2:])) if n > q2 else m_m), float(math.sqrt(np.mean(d * d)))
-        cap_shift = float(np.mean(np.abs(np.asarray(self.caps, dtype=np.float64) - np.asarray(base_caps, dtype=np.float64)) / np.maximum(np.asarray(base_caps, dtype=np.float64), 1.0))) if (base_caps is not None and len(base_caps) == n) else 0.0
+        if base_caps is not None and len(base_caps) == n:
+            bc = np.asarray(base_caps, dtype=np.float64); cap_shift = float(np.mean(np.abs(np.asarray(self.caps, dtype=np.float64) - bc) / np.maximum(bc, 1.0)))
+        else: cap_shift = 0.0
         return np.array([s_m, m_m, d_m, d_l2, float(np.max(d)), s_m * s_m, d_l2 * d_l2, float(np.mean(d)) * float(self.rank0_scale), cap_shift], dtype=np.float64)
 
 @dataclass(frozen=True)
@@ -53,13 +55,12 @@ class SafeOptKLPosterior:
         self._kl_var, self._tps_var = float(cfg.kl_noise_std ** 2), float(cfg.tps_noise_std ** 2)
         self._A_kl, self._b_kl = np.eye(self.feature_dim) * (float(cfg.kl_prior_lambda) / float(cfg.rbf_signal_std ** 2)), np.zeros(self.feature_dim)
         self._A_tps, self._b_tps = np.eye(self.feature_dim + 1) * float(cfg.tps_prior_lambda), np.zeros(self.feature_dim + 1)
-        self._obs_X: List[np.ndarray] = []; self._obs_kl: List[float] = []; self.n_observations = 0
-        self._lin_cache = self._rbf_cache = None
+        self._obs_X: List[np.ndarray] = []; self._obs_kl: List[float] = []; self.n_observations = 0; self._lin_cache = self._rbf_cache = None
     def beta_t(self) -> float: return float(self.cfg.beta_0 * math.sqrt(max(1.0, math.log(1.0 + max(1, self.n_observations) / self.cfg.confidence_delta))))
     def _rbf(self, x1: np.ndarray, x2: np.ndarray) -> np.ndarray:
         diff = x1[:, None, :] - x2[None, :, :]
         return float(self.cfg.rbf_signal_std ** 2) * np.exp(-0.5 * np.sum(diff * diff, axis=-1) / float(self.cfg.rbf_lengthscale ** 2))
-    def _phi_matrix(self, candidates: Sequence[CandidateConfig]) -> np.ndarray: return np.vstack([c.feature_vector(base_caps=self.base_caps) for c in candidates])
+    def _phi_matrix(self, candidates: Sequence[CandidateConfig]) -> np.ndarray: return np.ascontiguousarray(np.vstack([c.feature_vector(base_caps=self.base_caps) for c in candidates]), dtype=np.float64)
     def update(self, candidate: CandidateConfig, observed_kl: float, observed_tps: float) -> None:
         kl_v, tps_v = float(observed_kl), float(observed_tps)
         if not (math.isfinite(kl_v) and kl_v >= 0.0 and math.isfinite(tps_v)): raise ValueError("Invalid KL/TPS observation")
@@ -70,8 +71,9 @@ class SafeOptKLPosterior:
     def _lin_factor(self):
         n = self.n_observations
         if self._lin_cache is not None and self._lin_cache[0] == n: return self._lin_cache[1:]
-        A_kl_inv = np.linalg.inv(self._A_kl); A_tps_inv = np.linalg.inv(self._A_tps)
-        self._lin_cache = (n, A_kl_inv, A_kl_inv @ self._b_kl, A_tps_inv, A_tps_inv @ self._b_tps); return self._lin_cache[1:]
+        A_kl_inv = np.ascontiguousarray(np.linalg.inv(self._A_kl), dtype=np.float64); A_tps_inv = np.ascontiguousarray(np.linalg.inv(self._A_tps), dtype=np.float64)
+        self._lin_cache = (n, A_kl_inv, np.ascontiguousarray(A_kl_inv @ self._b_kl, dtype=np.float64), A_tps_inv, np.ascontiguousarray(A_tps_inv @ self._b_tps, dtype=np.float64))
+        return self._lin_cache[1:]
     def _rbf_factor(self):
         n = self.n_observations
         if self._rbf_cache is not None and self._rbf_cache[0] == n: return self._rbf_cache[1:]
@@ -79,25 +81,43 @@ class SafeOptKLPosterior:
         noise = np.full(X_obs.shape[0], self._kl_var); noise[0] = 1e-10
         K_inv = np.linalg.inv(self._rbf(X_obs, X_obs) + np.diag(noise)); alpha = K_inv @ np.asarray([0.0] + self._obs_kl, dtype=np.float64)
         self._rbf_cache = (n, X_obs, alpha, K_inv); return self._rbf_cache[1:]
-    def predict_batch(self, candidates: Sequence[CandidateConfig], *, phi: Optional[np.ndarray] = None) -> List[SafeOptPosteriorEstimate]:
-        if not candidates: return []
-        beta = self.beta_t(); tau_kl = float(self.cfg.tau_kl); sig2 = float(self.cfg.rbf_signal_std ** 2)
-        Phi = self._phi_matrix(candidates) if phi is None else phi; Phi_t = np.column_stack([np.ones(len(candidates), dtype=np.float64), Phi])
+    def _predict_arrays(self, candidates: Sequence[CandidateConfig], *, phi: Optional[np.ndarray] = None, blocked_keys: Optional[set[str]] = None, exploration_bonus: float = 0.25):
+        m = len(candidates); beta = self.beta_t(); tau_kl = float(self.cfg.tau_kl); sig2 = float(self.cfg.rbf_signal_std ** 2)
+        Phi = self._phi_matrix(candidates) if phi is None else np.ascontiguousarray(phi, dtype=np.float64)
         A_kl_inv, w_kl, A_tps_inv, w_tps = self._lin_factor()
-        mu_tps = Phi_t @ w_tps; ucb_tps = mu_tps + beta * np.sqrt(np.maximum(0.0, np.einsum("ij,jk,ik->i", Phi_t, A_tps_inv, Phi_t)))
+        exact_mask = np.array([1 if (c.is_exact and float(np.linalg.norm(Phi[i])) == 0.0) else 0 for i, c in enumerate(candidates)], dtype=np.uint8)
+        lib = _fastcore.LIB
+        if self.cfg.kernel != "rbf" and lib is not None and hasattr(lib, "fast_safeopt_predict_select"):
+            blk = np.array([1 if (blocked_keys and c.theta_key in blocked_keys) else 0 for c in candidates], dtype=np.uint8)
+            mu_kl = np.empty(m, dtype=np.float64); sig_kl = np.empty(m, dtype=np.float64); ucb_kl = np.empty(m, dtype=np.float64)
+            mu_tps = np.empty(m, dtype=np.float64); sig_tps = np.empty(m, dtype=np.float64); ucb_tps = np.empty(m, dtype=np.float64); best_idx = ctypes.c_int32(-1)
+            lib.fast_safeopt_predict_select(m, Phi.shape[1], Phi.ctypes.data, w_kl.ctypes.data, A_kl_inv.ctypes.data, w_tps.ctypes.data, A_tps_inv.ctypes.data, beta, tau_kl, float(exploration_bonus), blk.ctypes.data, exact_mask.ctypes.data, mu_kl.ctypes.data, sig_kl.ctypes.data, ucb_kl.ctypes.data, mu_tps.ctypes.data, sig_tps.ctypes.data, ucb_tps.ctypes.data, ctypes.byref(best_idx))
+            return beta, tau_kl, mu_kl, sig_kl, ucb_kl, mu_tps, sig_tps, ucb_tps, int(best_idx.value)
+        Phi_t = np.column_stack([np.ones(m, dtype=np.float64), Phi])
+        mu_tps = Phi_t @ w_tps; sig_tps = np.sqrt(np.maximum(0.0, np.einsum("ij,jk,ik->i", Phi_t, A_tps_inv, Phi_t))); ucb_tps = mu_tps + beta * sig_tps
         if self.cfg.kernel == "rbf":
             X_obs, alpha, K_inv = self._rbf_factor(); K_star = self._rbf(Phi, X_obs)
             mu_kl = np.maximum(0.0, K_star @ alpha); sig_kl = np.sqrt(np.maximum(0.0, sig2 - np.einsum("ij,jk,ik->i", K_star, K_inv, K_star)))
         else:
             mu_kl = np.maximum(0.0, Phi @ w_kl); sig_kl = np.sqrt(np.maximum(0.0, np.einsum("ij,jk,ik->i", Phi, A_kl_inv, Phi)))
-        exact_mask = np.array([c.is_exact and float(np.linalg.norm(Phi[i])) == 0.0 for i, c in enumerate(candidates)], dtype=bool)
-        if np.any(exact_mask): mu_kl[exact_mask] = 0.0; sig_kl[exact_mask] = 0.0
-        ucb_kl = mu_kl + beta * sig_kl; lcb_kl = np.maximum(0.0, mu_kl - beta * sig_kl); safe_mask = ucb_kl <= tau_kl + 1e-12
-        return [SafeOptPosteriorEstimate(c.theta_key, float(mu_kl[i]), float(sig_kl[i]), float(ucb_kl[i]), float(lcb_kl[i]), bool(safe_mask[i]), beta, float(mu_tps[i]), float(np.sqrt(np.maximum(0.0, np.einsum("ij,jk,ik->i", Phi_t, A_tps_inv, Phi_t)))[i]), float(ucb_tps[i])) for i, c in enumerate(candidates)]
+        if np.any(exact_mask): em = exact_mask.astype(bool); mu_kl[em] = 0.0; sig_kl[em] = 0.0
+        ucb_kl = mu_kl + beta * sig_kl
+        return beta, tau_kl, mu_kl, sig_kl, ucb_kl, mu_tps, sig_tps, ucb_tps, -1
+    def predict_batch(self, candidates: Sequence[CandidateConfig], *, phi: Optional[np.ndarray] = None) -> List[SafeOptPosteriorEstimate]:
+        if not candidates: return []
+        beta, tau_kl, mu_kl, sig_kl, ucb_kl, mu_tps, sig_tps, ucb_tps, _ = self._predict_arrays(candidates, phi=phi)
+        lcb_kl = np.maximum(0.0, mu_kl - beta * sig_kl); safe_mask = ucb_kl <= tau_kl + 1e-12
+        return [SafeOptPosteriorEstimate(c.theta_key, float(mu_kl[i]), float(sig_kl[i]), float(ucb_kl[i]), float(lcb_kl[i]), bool(safe_mask[i]), beta, float(mu_tps[i]), float(sig_tps[i]), float(ucb_tps[i])) for i, c in enumerate(candidates)]
     def predict(self, candidate: CandidateConfig) -> SafeOptPosteriorEstimate: return self.predict_batch([candidate])[0]
     def certified_safe_set(self, candidates: Sequence[CandidateConfig]) -> List[Tuple[CandidateConfig, SafeOptPosteriorEstimate]]: return [(c, e) for c, e in zip(candidates, self.predict_batch(candidates)) if e.is_safe]
     def select_safe_candidate(self, candidates: Sequence[CandidateConfig], *, blocked_keys: Optional[set[str]] = None, exploration_bonus: float = 0.25) -> Optional[Tuple[CandidateConfig, SafeOptPosteriorEstimate]]:
-        blocked = blocked_keys or set(); safe = [(c, e) for c, e in self.certified_safe_set(candidates) if c.theta_key not in blocked]
+        if not candidates: return None
+        blocked = blocked_keys or set()
+        beta, tau_kl, mu_kl, sig_kl, ucb_kl, mu_tps, sig_tps, ucb_tps, best_idx = self._predict_arrays(candidates, blocked_keys=blocked, exploration_bonus=exploration_bonus)
+        if best_idx >= 0:
+            c, i = candidates[best_idx], best_idx; lcb = max(0.0, float(mu_kl[i]) - beta * float(sig_kl[i]))
+            return c, SafeOptPosteriorEstimate(c.theta_key, float(mu_kl[i]), float(sig_kl[i]), float(ucb_kl[i]), lcb, True, beta, float(mu_tps[i]), float(sig_tps[i]), float(ucb_tps[i]))
+        safe = [(c, SafeOptPosteriorEstimate(c.theta_key, float(mu_kl[i]), float(sig_kl[i]), float(ucb_kl[i]), max(0.0, float(mu_kl[i]) - beta * float(sig_kl[i])), True, beta, float(mu_tps[i]), float(sig_tps[i]), float(ucb_tps[i]))) for i, c in enumerate(candidates) if float(ucb_kl[i]) <= tau_kl + 1e-12 and c.theta_key not in blocked]
         return max(safe, key=lambda it: (it[1].ucb_tps + exploration_bonus * (it[1].sigma_kl / self.cfg.tau_kl), -it[1].ucb_kl, it[0].theta_key)) if safe else None
 
 class AsyncShadowProbeEstimator:
@@ -131,14 +151,12 @@ class SPRTReplayGate:
         arr = np.asarray(token_kls, dtype=np.float64).ravel()
         if arr.size == 0: return self.decision()
         if not np.all(np.isfinite(arr)) or np.any(arr < -1e-9): raise ValueError("token_kls must be finite and >= 0")
-        arr = np.maximum(arr, 0.0); n_add = int(arr.size)
-        lib = _fastcore.LIB
+        arr = np.maximum(arr, 0.0); n_add = int(arr.size); lib = _fastcore.LIB
         if lib is not None and hasattr(lib, "fast_sprt_observe_kls"):
             c_arr = np.ascontiguousarray(arr, dtype=np.float64)
-            n_t = ctypes.c_double(float(self._n_tokens)); s_kl = ctypes.c_double(float(self._sum_kl))
-            s_sq = ctypes.c_double(float(self._sum_kl_sq)); llr = ctypes.c_double(float(self._llr))
+            n_t, s_kl, s_sq, llr = ctypes.c_double(float(self._n_tokens)), ctypes.c_double(float(self._sum_kl)), ctypes.c_double(float(self._sum_kl_sq)), ctypes.c_double(float(self._llr))
             coeff = float((self.tau_1 - self.tau_0) / float(self.cfg.sprt_token_kl_std ** 2)); mid = 0.5 * (self.tau_0 + self.tau_1)
-            lib.fast_sprt_observe_kls(n_add, c_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_double)), coeff, mid, ctypes.byref(n_t), ctypes.byref(s_kl), ctypes.byref(s_sq), ctypes.byref(llr))
+            lib.fast_sprt_observe_kls(n_add, c_arr.ctypes.data, coeff, mid, ctypes.byref(n_t), ctypes.byref(s_kl), ctypes.byref(s_sq), ctypes.byref(llr))
             self._n_tokens, self._sum_kl, self._sum_kl_sq, self._llr = int(n_t.value), float(s_kl.value), float(s_sq.value), float(llr.value)
         else:
             self._n_tokens += n_add; self._sum_kl += float(np.sum(arr)); self._sum_kl_sq += float(np.sum(arr * arr))
@@ -244,7 +262,7 @@ class SafeOptRSIController:
     def propose_safe_candidate(self, candidates: Sequence[CandidateConfig], step: Optional[int] = None) -> Optional[Tuple[CandidateConfig, SafeOptPosteriorEstimate]]:
         if not candidates: return None
         blocked = self.blacklist.blocked_keys_for_regime(self.fingerprint, self.regime_cluster, self._active_step if step is None else int(step))
-        ests = self.posterior.predict_batch(candidates, phi=self._cached_phi(candidates))
+        phi = self._cached_phi(candidates); ests = self.posterior.predict_batch(candidates, phi=phi)
         best = None
         for c, e in zip(candidates, ests):
             if e.is_safe and c.theta_key not in blocked:

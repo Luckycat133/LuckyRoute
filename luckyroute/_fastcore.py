@@ -86,6 +86,14 @@ def _load_lib() -> Optional[ctypes.CDLL]:
         ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
         P_I32, P_I64, P_I64, P_F64, P_I64, P_I32, P_I32,
     ]
+    lib.fast_safeopt_predict_select.argtypes = [
+        ctypes.c_int32, ctypes.c_int32,
+        P_F64, P_F64, P_F64, P_F64, P_F64,
+        ctypes.c_double, ctypes.c_double, ctypes.c_double,
+        P_I16, P_I16,
+        P_F64, P_F64, P_F64, P_F64, P_F64, P_F64,
+        P_I32,
+    ]
     return lib
 
 

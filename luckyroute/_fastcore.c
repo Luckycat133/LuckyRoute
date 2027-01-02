@@ -706,3 +706,83 @@ LR_EXPORT void fast_elastic_sim_profile(
     *out_all_conserved = conserved;
     free(caps);
 }
+
+void fast_safeopt_predict_select(
+    int32_t m_cands,
+    int32_t d_feat,
+    const double *phi,
+    const double *w_kl,
+    const double *a_kl_inv,
+    const double *w_tps,
+    const double *a_tps_inv,
+    double beta,
+    double tau_kl,
+    double exploration_bonus,
+    const uint8_t *blocked_mask,
+    const uint8_t *exact_mask,
+    double *out_mu_kl,
+    double *out_sig_kl,
+    double *out_ucb_kl,
+    double *out_mu_tps,
+    double *out_sig_tps,
+    double *out_ucb_tps,
+    int32_t *out_best_idx
+) {
+    int32_t d_t = d_feat + 1;
+    int32_t best_idx = -1;
+    double best_score = -1e300;
+    double best_ucb_kl = 1e300;
+    double inv_tau = tau_kl > 0.0 ? (1.0 / tau_kl) : 0.0;
+
+    for (int32_t i = 0; i < m_cands; i++) {
+        const double *pi = phi + (size_t)i * (size_t)d_feat;
+        double mu_kl = 0.0, q_kl = 0.0;
+        for (int32_t j = 0; j < d_feat; j++) {
+            double pj = pi[j];
+            mu_kl += pj * w_kl[j];
+            const double *row = a_kl_inv + (size_t)j * (size_t)d_feat;
+            double acc = 0.0;
+            for (int32_t k = 0; k < d_feat; k++) acc += row[k] * pi[k];
+            q_kl += pj * acc;
+        }
+        if (mu_kl < 0.0) mu_kl = 0.0;
+        if (q_kl < 0.0) q_kl = 0.0;
+        double sig_kl = sqrt(q_kl);
+
+        double mu_tps = w_tps[0], q_tps = a_tps_inv[0];
+        for (int32_t j = 0; j < d_feat; j++) {
+            double pj = pi[j];
+            mu_tps += pj * w_tps[j + 1];
+            q_tps += 2.0 * pj * a_tps_inv[(j + 1) * d_t];
+        }
+        for (int32_t j = 0; j < d_feat; j++) {
+            double pj = pi[j];
+            const double *row = a_tps_inv + (size_t)(j + 1) * (size_t)d_t + 1;
+            double acc = 0.0;
+            for (int32_t k = 0; k < d_feat; k++) acc += row[k] * pi[k];
+            q_tps += pj * acc;
+        }
+        if (q_tps < 0.0) q_tps = 0.0;
+        double sig_tps = sqrt(q_tps);
+
+        if (exact_mask && exact_mask[i]) { mu_kl = 0.0; sig_kl = 0.0; }
+        double ucb_kl = mu_kl + beta * sig_kl;
+        double ucb_tps = mu_tps + beta * sig_tps;
+
+        if (out_mu_kl) out_mu_kl[i] = mu_kl;
+        if (out_sig_kl) out_sig_kl[i] = sig_kl;
+        if (out_ucb_kl) out_ucb_kl[i] = ucb_kl;
+        if (out_mu_tps) out_mu_tps[i] = mu_tps;
+        if (out_sig_tps) out_sig_tps[i] = sig_tps;
+        if (out_ucb_tps) out_ucb_tps[i] = ucb_tps;
+
+        int is_blocked = blocked_mask ? (blocked_mask[i] != 0) : 0;
+        if (!is_blocked && (ucb_kl <= tau_kl + 1e-12)) {
+            double score = ucb_tps + exploration_bonus * (sig_kl * inv_tau);
+            if (best_idx < 0 || score > best_score || (score == best_score && ucb_kl < best_ucb_kl)) {
+                best_idx = i; best_score = score; best_ucb_kl = ucb_kl;
+            }
+        }
+    }
+    if (out_best_idx) *out_best_idx = best_idx;
+}
