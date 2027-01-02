@@ -50,7 +50,8 @@ class EntryAdapter(VerifierAdapter):
                 if self._staged is not None: mask = self._staged[lid]
                 else:
                     if self._entry_masks is None or len(self._entry_masks) != layers: raise RuntimeError("missing frozen entry masks")
-                    mask = self._entry_score_mask(lid, self._entry_masks[lid])
+                    mask = self._entry_masks[lid]
+                mask = self._entry_score_mask(lid, mask)
             else: mask = slots
             mx, key = self.mx, (self._owner, route_scale, self.rt.limits[lid])
             if key not in self._params: self._params[key] = mx.array(key[1:], dtype=mx.float32)
