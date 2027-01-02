@@ -640,3 +640,134 @@ def test_real_deepseek_40_layer_multi_session_router_trace() -> None:
     assert shared["max_wait_steps"] <= shared["theoretical_w_max"]
     # Point estimate lies cleanly inside paired ratio bootstrap CI
     assert shared["speedup_ci95"][0] - 1e-6 <= shared["speedup_vs_fcfs"] <= shared["speedup_ci95"][1] + 1e-6
+
+
+# ---------------------------------------------------------------------------
+# 8. v2 Pillar C Regressions: 3-Request Supermodular Counterexample & VIP Quota
+# ---------------------------------------------------------------------------
+
+
+def test_theorem1_three_request_supermodular_counterexample() -> None:
+    """3-request supermodular counterexample Q={a, b1, b2}, B=2:
+    Single-seed greedy starts from isolated low-cost `a` (J({a})=1.0 > J({b1})=0.0)
+    and achieves only J=1.0, Psi=0.0; Multi-Seed Greedy achieves global optimum
+    S*={b1, b2} with J=2.0, Psi=2.0.
+    """
+    n_layers, ne, topk = 1, 16, 2
+    res_mask = np.zeros((n_layers, ne), dtype=np.bool_)
+    res_mask[:, :8] = True  # [0..7] resident, [8..15] cold
+
+    # a: 1 hot (0) + 1 cold (8) -> Phi({a}) = 1.0, J({a}) = 2.0 - 1.0 = 1.0
+    # b1, b2: share 2 cold experts (10, 11) -> Phi({b1})=Phi({b2})=2.0, J({b1})=0.0,
+    #         Phi({b1, b2})=2.0 -> J({b1, b2})=2.0, Psi({b1, b2})=2.0
+    req_a = _make_profiled_request("a", [[0, 8]], n_experts=ne, topk=topk, age=0, domain="iso", steps=10)
+    req_b1 = _make_profiled_request("b1", [[10, 11]], n_experts=ne, topk=topk, age=0, domain="pair", steps=10)
+    req_b2 = _make_profiled_request("b2", [[10, 11]], n_experts=ne, topk=topk, age=0, domain="pair", steps=10)
+    reqs = [req_a, req_b1, req_b2]
+
+    # Single-seed greedy without 1-swap polish gets trapped at {a, b1} with J=1.0, Psi=0.0
+    sched_single = AffinityBatchScheduler(
+        AffinitySchedulerConfig(
+            batch_budget=2,
+            lambda_io=1.0,
+            alpha_age=0.5,
+            base_weight=2.0,
+            max_seeds=1,
+            enable_swap_polish=False,
+        )
+    )
+    res_single = sched_single.select_batch(reqs, res_mask)
+    assert res_single.objective_value == pytest.approx(1.0, abs=1e-6)
+    assert res_single.coalesced_cold_savings == pytest.approx(0.0, abs=1e-6)
+    assert "a" in res_single.selected_ids
+
+    # Multi-Seed Greedy achieves global optimum {b1, b2} with J=2.0, Psi=2.0
+    sched_multi = AffinityBatchScheduler(
+        AffinitySchedulerConfig(
+            batch_budget=2,
+            lambda_io=1.0,
+            alpha_age=0.5,
+            base_weight=2.0,
+            max_seeds=3,
+            enable_swap_polish=False,
+        )
+    )
+    res_multi = sched_multi.select_batch(reqs, res_mask)
+    assert set(res_multi.selected_ids) == {"b1", "b2"}
+    assert res_multi.objective_value == pytest.approx(2.0, abs=1e-6)
+    assert res_multi.coalesced_cold_savings == pytest.approx(2.0, abs=1e-6)
+    assert res_multi.expected_cold_union == pytest.approx(2.0, abs=1e-6)
+
+
+def test_theorem3_vip_slot_quota_isolation_under_non_vip_burst_pressure() -> None:
+    """Verify Theorem 3 VIP reserved slot quota prevents non-VIP burst traffic from
+    evicting VIP hot experts, preserving 100% VIP steady-state hit rate & latency isolation.
+    """
+    from luckyroute._batch_affinity import VIPSlotQuotaConfig, VIPSlotQuotaGuard
+
+    n_layers, ne, cap, vip_quota = 2, 64, 16, 8
+    init_res = np.zeros((n_layers, ne), dtype=np.bool_)
+    init_res[:, :cap] = True
+    init_vip = np.zeros((n_layers, ne), dtype=np.bool_)
+    init_vip[:, :vip_quota] = True  # VIP hot working set [0..7]
+
+    vip_guard = VIPSlotQuotaGuard(
+        VIPSlotQuotaConfig(
+            n_layers=n_layers,
+            n_experts=ne,
+            capacities=(cap, cap),
+            vip_min_quotas=(vip_quota, vip_quota),
+            admission_hysteresis=1.0,  # Aggressive non-VIP admission stress!
+        ),
+        initial_resident_masks=init_res.copy(),
+        initial_vip_masks=init_vip.copy(),
+    )
+    stock_lfu = StockLFUSlotCache(
+        n_layers=n_layers,
+        n_experts=ne,
+        capacities=(cap, cap),
+        decay=0.75,
+        initial_resident_masks=init_res.copy(),
+    )
+
+    vip_working_set = list(range(0, vip_quota))
+    rng = np.random.default_rng(2027)
+    vip_hits_guard = 0
+    vip_misses_guard = 0
+    vip_hits_lfu = 0
+    vip_misses_lfu = 0
+
+    for step in range(1, 121):
+        # Adversarial non-VIP burst every step scanning 14 cold experts outside VIP working set;
+        # VIP tenant arrives intermittently (every 4th step) so LFU decay would evict VIP slots!
+        burst_std = rng.choice(np.arange(vip_quota, ne), size=14, replace=False).tolist()
+        vip_exps = vip_working_set if (step % 4 == 0) else []
+
+        for l_idx in range(n_layers):
+            st = vip_guard.access_batch(l_idx, vip_experts=vip_exps, standard_experts=burst_std, step=step)
+            # Hard Theorem 3 invariants: exact capacity & ZERO non-VIP evictions of VIP quota
+            assert int(np.sum(vip_guard.resident[l_idx])) <= cap
+            assert st.vip_evicted_by_standard == 0
+            assert st.vip_protected_slots == vip_quota
+            vip_hits_guard += st.vip_hits
+            vip_misses_guard += st.vip_misses
+
+            # Compare against unprotected StockLFU on identical combined traffic
+            if vip_exps:
+                for ve in vip_exps:
+                    if stock_lfu.resident[l_idx, ve]:
+                        vip_hits_lfu += 1
+                    else:
+                        vip_misses_lfu += 1
+            stock_lfu.access_batch(l_idx, vip_exps + burst_std, step=step)
+
+    guard_vip_hit_rate = vip_hits_guard / float(vip_hits_guard + vip_misses_guard)
+    lfu_vip_hit_rate = vip_hits_lfu / float(vip_hits_lfu + vip_misses_lfu)
+
+    # VIP quota guard guarantees 100% VIP hit rate despite adversarial non-VIP burst scans,
+    # whereas unprotected StockLFU suffers severe VIP eviction & cache-miss latency spikes.
+    assert guard_vip_hit_rate == pytest.approx(1.0, abs=1e-12)
+    assert lfu_vip_hit_rate < 0.70
+    assert vip_misses_guard == 0
+    assert vip_misses_lfu > 50
+

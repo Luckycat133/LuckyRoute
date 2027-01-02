@@ -516,3 +516,292 @@ class AffinityBatchScheduler:
             marginal_gains=tuple(gains),
         )
 
+
+@dataclass(frozen=True)
+class VIPSlotQuotaConfig:
+    """Configuration for Theorem 3 VIP guaranteed resident slot quota isolation.
+
+    Reserves a minimum per-layer resident slot quota ``C_{L,vip}^{min}`` so
+    non-VIP cold fetches can never evict VIP tenants' reserved hot expert slots,
+    closing the numerical-vs-cache-eviction isolation gap in Theorem 3.
+    """
+
+    n_layers: int
+    n_experts: int
+    capacities: Tuple[int, ...]
+    vip_min_quotas: Tuple[int, ...]
+    lrfu_fast_decay: float = 0.85
+    lrfu_slow_decay: float = 0.992
+    lrfu_fast_weight: float = 0.45
+    admission_hysteresis: float = 1.05
+
+    def __post_init__(self) -> None:
+        if self.n_layers <= 0 or self.n_experts <= 0:
+            raise ValueError("n_layers and n_experts must be positive")
+        if len(self.capacities) != self.n_layers or len(self.vip_min_quotas) != self.n_layers:
+            raise ValueError("capacities and vip_min_quotas must match n_layers")
+        for cap, vip_q in zip(self.capacities, self.vip_min_quotas):
+            if cap < 0 or cap > self.n_experts:
+                raise ValueError(f"Invalid layer capacity {cap} for n_experts={self.n_experts}")
+            if vip_q < 0 or vip_q > cap:
+                raise ValueError(f"vip_min_quota={vip_q} must lie in [0, capacity={cap}]")
+        if self.admission_hysteresis < 1.0:
+            raise ValueError("admission_hysteresis must be >= 1.0")
+
+
+@dataclass(frozen=True)
+class VIPSlotAccessStats:
+    """Per-step telemetry for ``VIPSlotQuotaGuard``."""
+
+    vip_hits: int
+    vip_misses: int
+    standard_hits: int
+    standard_misses: int
+    vip_protected_slots: int
+    vip_evicted_by_standard: int  # Always 0 by Theorem 3 quota invariant
+    standard_evictions: int
+    standard_bypassed: int
+
+
+class VIPSlotQuotaGuard:
+    """Theorem 3 cache-eviction isolation guard enforcing reserved VIP slot quotas.
+
+    Guarantees two hard invariants at every layer ``L`` and step ``t``:
+      1. **Exact Capacity Conservation**: ``sum(resident[L]) <= capacities[L]``.
+      2. **Zero Non-VIP Eviction of Reserved VIP Quota**: Up to ``vip_min_quotas[L]``
+         highest-value resident experts owned by active ``lossless_vip=True`` tenants
+         are strictly non-evictable by non-VIP cold misses, preserving VIP cache hit
+         rate and tail latency under adversarial non-VIP burst traffic.
+    """
+
+    def __init__(
+        self,
+        cfg: VIPSlotQuotaConfig,
+        initial_resident_masks: Optional[np.ndarray] = None,
+        initial_vip_masks: Optional[np.ndarray] = None,
+    ) -> None:
+        self.cfg = cfg
+        self.resident: np.ndarray = np.zeros((cfg.n_layers, cfg.n_experts), dtype=np.bool_)
+        self.vip_owned: np.ndarray = np.zeros((cfg.n_layers, cfg.n_experts), dtype=np.bool_)
+        self._vip_fast: np.ndarray = np.zeros((cfg.n_layers, cfg.n_experts), dtype=np.float64)
+        self._vip_slow: np.ndarray = np.zeros((cfg.n_layers, cfg.n_experts), dtype=np.float64)
+        self._std_fast: np.ndarray = np.zeros((cfg.n_layers, cfg.n_experts), dtype=np.float64)
+        self._std_slow: np.ndarray = np.zeros((cfg.n_layers, cfg.n_experts), dtype=np.float64)
+        self._last_step: np.ndarray = np.zeros(cfg.n_layers, dtype=np.int64)
+
+        if initial_resident_masks is not None:
+            init = np.asarray(initial_resident_masks, dtype=np.bool_)
+            if init.shape != (cfg.n_layers, cfg.n_experts):
+                raise ValueError(f"initial_resident_masks shape {init.shape} mismatch")
+            for l_idx in range(cfg.n_layers):
+                chosen = np.flatnonzero(init[l_idx])[: cfg.capacities[l_idx]]
+                self.resident[l_idx, chosen] = True
+                self._std_slow[l_idx, chosen] = 1.0
+        else:
+            for l_idx in range(cfg.n_layers):
+                cap = cfg.capacities[l_idx]
+                self.resident[l_idx, :cap] = True
+                self._std_slow[l_idx, :cap] = 1.0
+
+        if initial_vip_masks is not None:
+            vinit = np.asarray(initial_vip_masks, dtype=np.bool_)
+            if vinit.shape != (cfg.n_layers, cfg.n_experts):
+                raise ValueError(f"initial_vip_masks shape {vinit.shape} mismatch")
+            for l_idx in range(cfg.n_layers):
+                v_chosen = np.flatnonzero(vinit[l_idx] & self.resident[l_idx])[: cfg.capacities[l_idx]]
+                self.vip_owned[l_idx, v_chosen] = True
+                self._vip_slow[l_idx, v_chosen] = 2.0
+
+    def _decay_layer(self, layer_idx: int, step: int) -> None:
+        prev = int(self._last_step[layer_idx])
+        if step > prev:
+            dt = step - prev
+            f_dec = self.cfg.lrfu_fast_decay ** dt
+            s_dec = self.cfg.lrfu_slow_decay ** dt
+            self._vip_fast[layer_idx] *= f_dec
+            self._vip_slow[layer_idx] *= s_dec
+            self._std_fast[layer_idx] *= f_dec
+            self._std_slow[layer_idx] *= s_dec
+            self._last_step[layer_idx] = step
+
+    def _vip_scores(self, layer_idx: int) -> np.ndarray:
+        w = self.cfg.lrfu_fast_weight
+        return w * self._vip_fast[layer_idx] + (1.0 - w) * self._vip_slow[layer_idx]
+
+    def _std_scores(self, layer_idx: int) -> np.ndarray:
+        w = self.cfg.lrfu_fast_weight
+        return w * self._std_fast[layer_idx] + (1.0 - w) * self._std_slow[layer_idx]
+
+    def protected_vip_experts(self, layer_idx: int) -> Set[int]:
+        """Return the set of currently resident VIP experts protected by C_{L,vip}^{min}."""
+        quota = int(self.cfg.vip_min_quotas[layer_idx])
+        if quota <= 0:
+            return set()
+        vip_res = np.flatnonzero(self.resident[layer_idx] & self.vip_owned[layer_idx])
+        if vip_res.size <= quota:
+            return {int(e) for e in vip_res}
+        vscores = self._vip_scores(layer_idx)
+        ordered = sorted((int(e) for e in vip_res), key=lambda e: (-float(vscores[e]), e))
+        return set(ordered[:quota])
+
+    def vip_resident_count(self, layer_idx: int) -> int:
+        return int(np.sum(self.resident[layer_idx] & self.vip_owned[layer_idx]))
+
+    def access_batch(
+        self,
+        layer_idx: int,
+        vip_experts: Iterable[int],
+        standard_experts: Iterable[int],
+        step: int,
+    ) -> VIPSlotAccessStats:
+        """Process one micro-batch's VIP and standard expert accesses at ``layer_idx``.
+
+        VIP cold misses may reclaim slots from non-VIP residents to uphold
+        ``vip_min_quotas[layer_idx]``. Non-VIP cold misses can NEVER evict any
+        expert in ``protected_vip_experts(layer_idx)`` or any intra-step pinned expert.
+        """
+        self._decay_layer(layer_idx, step)
+        res_l = self.resident[layer_idx]
+        vip_l = self.vip_owned[layer_idx]
+        cap = int(self.cfg.capacities[layer_idx])
+        vip_quota = int(self.cfg.vip_min_quotas[layer_idx])
+
+        vip_uniq = sorted({int(e) for e in vip_experts if 0 <= int(e) < self.cfg.n_experts})
+        std_uniq = sorted({int(e) for e in standard_experts if 0 <= int(e) < self.cfg.n_experts})
+        pinned = set(vip_uniq) | set(std_uniq)
+
+        vip_hits = 0
+        vip_cold: List[int] = []
+        for eid in vip_uniq:
+            self._vip_fast[layer_idx, eid] += 1.0
+            self._vip_slow[layer_idx, eid] += 1.0
+            if res_l[eid]:
+                vip_hits += 1
+                vip_l[eid] = True
+            else:
+                vip_cold.append(eid)
+
+        std_hits = 0
+        std_cold: List[int] = []
+        for eid in std_uniq:
+            self._std_fast[layer_idx, eid] += 1.0
+            self._std_slow[layer_idx, eid] += 1.0
+            if res_l[eid]:
+                std_hits += 1
+            elif eid not in vip_uniq:
+                std_cold.append(eid)
+
+        if cap == 0:
+            return VIPSlotAccessStats(
+                vip_hits=vip_hits,
+                vip_misses=len(vip_cold),
+                standard_hits=std_hits,
+                standard_misses=len(std_cold),
+                vip_protected_slots=0,
+                vip_evicted_by_standard=0,
+                standard_evictions=0,
+                standard_bypassed=len(std_cold),
+            )
+
+        vscores = self._vip_scores(layer_idx)
+        sscores = self._std_scores(layer_idx)
+        cur_count = int(np.sum(res_l))
+
+        # Phase 1: Admit VIP cold misses (priority access up to vip_quota; evict non-VIP first)
+        vip_cold.sort(key=lambda e: (-float(vscores[e]), e))
+        for eid in vip_cold:
+            if cur_count < cap:
+                res_l[eid] = True
+                vip_l[eid] = True
+                cur_count += 1
+                continue
+
+            # Prefer evicting lowest-value non-VIP non-pinned resident first
+            non_vip_victims = [
+                int(v) for v in np.flatnonzero(res_l & (~vip_l)) if int(v) not in pinned
+            ]
+            if non_vip_victims:
+                victim = min(non_vip_victims, key=lambda v: (float(sscores[v]), -v))
+                res_l[victim] = False
+                vip_l[victim] = False
+                res_l[eid] = True
+                vip_l[eid] = True
+                continue
+
+            # If all non-pinned slots are VIP-owned (or non-VIP slots are pinned this step),
+            # evict lowest-value non-pinned VIP resident (only if >0 available)
+            vip_victims = [int(v) for v in np.flatnonzero(res_l & vip_l) if int(v) not in pinned]
+            if vip_victims:
+                victim = min(vip_victims, key=lambda v: (float(vscores[v]), -v))
+                res_l[victim] = False
+                vip_l[victim] = False
+                res_l[eid] = True
+                vip_l[eid] = True
+                continue
+
+            # Fallback if standard pinned slots occupy capacity while VIP is below quota:
+            # VIP quota strictly takes precedence over non-VIP residents
+            if self.vip_resident_count(layer_idx) < vip_quota:
+                any_non_vip = [int(v) for v in np.flatnonzero(res_l & (~vip_l)) if int(v) not in vip_uniq]
+                if any_non_vip:
+                    victim = min(any_non_vip, key=lambda v: (float(sscores[v]), -v))
+                    res_l[victim] = False
+                    vip_l[victim] = False
+                    res_l[eid] = True
+                    vip_l[eid] = True
+
+        # Recompute strict protected VIP quota set BEFORE processing standard cold misses
+        protected_vip = self.protected_vip_experts(layer_idx)
+        std_evictions = 0
+        std_bypassed = 0
+
+        # Phase 2: Admit standard (non-VIP) cold misses STRICTLY excluding protected_vip
+        std_cold.sort(key=lambda e: (-float(sscores[e]), e))
+        for eid in std_cold:
+            if cur_count < cap:
+                res_l[eid] = True
+                vip_l[eid] = False
+                cur_count += 1
+                continue
+
+            evictable = [
+                int(v)
+                for v in np.flatnonzero(res_l)
+                if int(v) not in pinned and int(v) not in protected_vip
+            ]
+            if not evictable:
+                std_bypassed += 1
+                continue
+
+            def _evict_key(v: int) -> Tuple[int, float, int]:
+                # Evict non-VIP residents before overflow VIP residents
+                is_vip_overflow = 1 if vip_l[v] else 0
+                val = float(vscores[v] + sscores[v]) if vip_l[v] else float(sscores[v])
+                return (is_vip_overflow, val, -v)
+
+            victim = min(evictable, key=_evict_key)
+            victim_val = float(vscores[victim] + sscores[victim]) if vip_l[victim] else float(sscores[victim])
+            if float(sscores[eid]) >= self.cfg.admission_hysteresis * victim_val:
+                res_l[victim] = False
+                vip_l[victim] = False
+                res_l[eid] = True
+                vip_l[eid] = False
+                std_evictions += 1
+            else:
+                std_bypassed += 1
+
+        protected_after = self.protected_vip_experts(layer_idx)
+        # Hard invariant assertion: zero protected VIP slots may be evicted by standard traffic
+        vip_evicted_by_std = len(protected_vip - protected_after)
+        return VIPSlotAccessStats(
+            vip_hits=vip_hits,
+            vip_misses=len(vip_cold),
+            standard_hits=std_hits,
+            standard_misses=len(std_cold),
+            vip_protected_slots=len(protected_after),
+            vip_evicted_by_standard=vip_evicted_by_std,
+            standard_evictions=std_evictions,
+            standard_bypassed=std_bypassed,
+        )
+
+
