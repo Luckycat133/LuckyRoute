@@ -1448,139 +1448,49 @@ def _transform_kda_source_512(kda_source: str) -> Optional[str]:
         "  for (int j = 0; j < DK / 16; j++) {\n" "    const int dv_idx = int(sg) + 16 * j;", 1, )
     return src
 def _build_kda_512_step(dk_mod: Any) -> Any:
-    kda_source = getattr(dk_mod, "_KDA_SOURCE", None)
-    qmv_header = getattr(dk_mod, "_QMV_HEADER", "")
-    source_fn = getattr(dk_mod, "_source", None)
-    affine_parts_fn = getattr(dk_mod, "_affine_parts", None)
-    stats = getattr(dk_mod, "STATS", None)
-    if not callable(source_fn) or not callable(affine_parts_fn):
-        return None
-    transformed = _transform_kda_source_512(kda_source)
+    kda_source, qmv_header = getattr(dk_mod, "_KDA_SOURCE", None), getattr(dk_mod, "_QMV_HEADER", "")
+    source_fn, affine_parts_fn, stats = getattr(dk_mod, "_source", None), getattr(dk_mod, "_affine_parts", None), getattr(dk_mod, "STATS", None)
+    transformed = _transform_kda_source_512(kda_source) if (callable(source_fn) and callable(affine_parts_fn)) else None
     if transformed is None:
         return None
-    import functools
-    import mlx.core as mx  # type: ignore
+    import functools, mlx.core as mx  # type: ignore
     @functools.lru_cache(maxsize=None)
     def _cached_kernel(has_conv_state: bool, has_state: bool, pre_ag: bool, gate5: bool):
         inputs = ["proj_rows", "conv_w", "a_log", "dt_bias", "norm_w", "consts"]
-        if has_conv_state:
-            inputs.append("conv_state_rows")
-        if has_state:
-            inputs.append("state_in_rows")
-        if pre_ag:
-            inputs += ["a_pre_rows", "gate_pre_rows"]
-        else:
-            inputs += ["fb_w", "fb_s", "fb_b", "gb_w", "gb_s", "gb_b"]
-        return mx.fast.metal_kernel(
-            name=( f"glm5_kda_decode512_c{int(has_conv_state)}_s{int(has_state)}_p{int(pre_ag)}" f"{'_q5' if gate5 else ''}" ),
-            input_names=inputs,
-            output_names=["y_rows", "conv_state_out_rows", "state_out_rows"],
-            header=qmv_header,
-            source=source_fn(
-                transformed,
-                HAS_CONV_STATE=int(has_conv_state),
-                HAS_STATE=int(has_state),
-                PRE_AG=int(pre_ag),
-                GATE5=int(gate5),
-            ),
-        )
-    def _kda_decode_step_512(
-        proj: Any,
-        conv_state: Any,
-        conv_w: Any,
-        a_log: Any,
-        dt_bias: Any,
-        state: Any,
-        norm_w: Any,
-        *,
-        heads: int,
-        head_dim: int,
-        off_fa: int,
-        off_ga: int,
-        off_b: int,
-        q_scale: float,
-        l2_eps: float,
-        norm_eps: float,
-        lower_bound: float,
-        f_b: Any = None,
-        g_b: Any = None,
-        a_pre: Any = None,
-        gate_pre: Any = None,
-    ):
+        inputs += (["conv_state_rows"] if has_conv_state else []) + (["state_in_rows"] if has_state else [])
+        inputs += ["a_pre_rows", "gate_pre_rows"] if pre_ag else ["fb_w", "fb_s", "fb_b", "gb_w", "gb_s", "gb_b"]
+        return mx.fast.metal_kernel(name=f"glm5_kda_decode512_c{int(has_conv_state)}_s{int(has_state)}_p{int(pre_ag)}{'_q5' if gate5 else ''}", input_names=inputs, output_names=["y_rows", "conv_state_out_rows", "state_out_rows"], header=qmv_header, source=source_fn(transformed, HAS_CONV_STATE=int(has_conv_state), HAS_STATE=int(has_state), PRE_AG=int(pre_ag), GATE5=int(gate5)))
+    def _kda_decode_step_512(proj: Any, conv_state: Any, conv_w: Any, a_log: Any, dt_bias: Any, state: Any, norm_w: Any, *, heads: int, head_dim: int, off_fa: int, off_ga: int, off_b: int, q_scale: float, l2_eps: float, norm_eps: float, lower_bound: float, f_b: Any = None, g_b: Any = None, a_pre: Any = None, gate_pre: Any = None):
         if proj.ndim != 3 or proj.dtype not in (mx.bfloat16, mx.float16):
             return None
         B, T, width = proj.shape
         qkv = heads * head_dim
-        if not 1 <= T <= 8 or head_dim != 128 or heads < 1:
+        if not (1 <= T <= 8 and head_dim == 128 and heads >= 1) or conv_w.shape != (3 * qkv, 4, 1) or conv_w.dtype != proj.dtype or norm_w.shape != (head_dim,) or norm_w.dtype != proj.dtype or a_log.size != heads or a_log.dtype != mx.float32 or dt_bias.size != qkv or dt_bias.dtype != mx.float32:
             return None
-        if conv_w.shape != (3 * qkv, 4, 1) or conv_w.dtype != proj.dtype:
-            return None
-        if norm_w.shape != (head_dim,) or norm_w.dtype != proj.dtype:
-            return None
-        if a_log.size != heads or a_log.dtype != mx.float32:
-            return None
-        if dt_bias.size != qkv or dt_bias.dtype != mx.float32:
-            return None
-        if conv_state is not None and ( conv_state.shape != (B, 3, 3 * qkv) or conv_state.dtype != proj.dtype ):
-            return None
-        if state is not None and ( state.shape != (B, heads, head_dim, head_dim) or state.dtype != mx.float32 ):
+        if (conv_state is not None and (conv_state.shape != (B, 3, 3 * qkv) or conv_state.dtype != proj.dtype)) or (state is not None and (state.shape != (B, heads, head_dim, head_dim) or state.dtype != mx.float32)):
             return None
         pre = a_pre is not None
-        inputs_extra = []
-        template = [
-            ("T", proj.dtype),
-            ("TOK", T),
-            ("DK", head_dim),
-            ("QKV", qkv),
-            ("PROJ_W", width),
-            ("OFF_FA", off_fa),
-            ("OFF_GA", off_ga),
-            ("OFF_B", off_b),
-        ]
         if pre:
-            if gate_pre is None or a_pre.shape != (B, T, qkv) or gate_pre.shape != (B, T, qkv):
+            if gate_pre is None or a_pre.shape != (B, T, qkv) or gate_pre.shape != (B, T, qkv) or a_pre.dtype != proj.dtype or gate_pre.dtype != proj.dtype:
                 return None
-            if a_pre.dtype != proj.dtype or gate_pre.dtype != proj.dtype:
-                return None
-            inputs_extra = [a_pre, gate_pre]
-            template += [("BITS", 8), ("GS", 64)]
+            inputs_extra, bits, gs = [a_pre, gate_pre], 8, 64
         else:
             parts = [affine_parts_fn(m) for m in (f_b, g_b)]
             if any(p is None for p in parts):
                 return None
             (fw, fs, fbias, fbits, fgs), (gw, gs_, gbias, gbits, ggs) = parts
-            if (fbits, fgs) != (gbits, ggs) or fgs not in (32, 64, 128):
+            if (fbits, fgs) != (gbits, ggs) or fgs not in (32, 64, 128) or (fbits not in (4, 8) and not (fbits == 5 and T == 1)) or fw.shape != (qkv, 128 * fbits // 32) or gw.shape != fw.shape or fs.dtype != proj.dtype or gs_.dtype != proj.dtype:
                 return None
-            if fbits not in (4, 8) and not (fbits == 5 and T == 1):
-                return None
-            if fw.shape != (qkv, 128 * fbits // 32) or gw.shape != fw.shape:
-                return None
-            if fs.dtype != proj.dtype or gs_.dtype != proj.dtype:
-                return None
-            inputs_extra = [fw, fs, fbias, gw, gs_, gbias]
-            template += [("BITS", fbits), ("GS", fgs)]
-        consts = mx.array( [q_scale, l2_eps, norm_eps, lower_bound, 1.0 / head_dim], dtype=mx.float32 )
-        inputs = [proj, conv_w, a_log.reshape(-1), dt_bias.reshape(-1), norm_w, consts]
-        if conv_state is not None:
-            inputs.append(conv_state)
-        if state is not None:
-            inputs.append(state)
-        inputs += inputs_extra
-        gate5 = not pre and dict(template)["BITS"] == 5
+            inputs_extra, bits, gs = [fw, fs, fbias, gw, gs_, gbias], fbits, fgs
+        consts = mx.array([q_scale, l2_eps, norm_eps, lower_bound, 1.0 / head_dim], dtype=mx.float32)
+        inputs = [proj, conv_w, a_log.reshape(-1), dt_bias.reshape(-1), norm_w, consts] + ([conv_state] if conv_state is not None else []) + ([state] if state is not None else []) + inputs_extra
+        gate5 = not pre and bits == 5
         kernel = _cached_kernel(conv_state is not None, state is not None, pre, gate5)
         if isinstance(stats, dict):
             stats["kda"] = stats.get("kda", 0) + 1
             if gate5:
                 stats["kda_gate5"] = stats.get("kda_gate5", 0) + 1
-        y, conv_out, state_out = kernel(
-            inputs=inputs,
-            template=template,
-            grid=(512 * heads, B, 1),
-            threadgroup=(512, 1, 1),
-            output_shapes=[(B, T, qkv), (B, 3, 3 * qkv), (B, heads, head_dim, head_dim)],
-            output_dtypes=[proj.dtype, proj.dtype, mx.float32],
-        )
-        return y, conv_out, state_out
+        return kernel(inputs=inputs, template=[("T", proj.dtype), ("TOK", T), ("DK", head_dim), ("QKV", qkv), ("PROJ_W", width), ("OFF_FA", off_fa), ("OFF_GA", off_ga), ("OFF_B", off_b), ("BITS", bits), ("GS", gs)], grid=(512 * heads, B, 1), threadgroup=(512, 1, 1), output_shapes=[(B, T, qkv), (B, 3, 3 * qkv), (B, heads, head_dim, head_dim)], output_dtypes=[proj.dtype, proj.dtype, mx.float32])
     return _kda_decode_step_512
 def _install_glm5_decode_fusion() -> bool:
     if not _env_bool("OMLX_LR_GLM5_DECODE_FUSION", False):
@@ -1688,81 +1598,46 @@ def _install_glm5_routing(profile: str, target_miss: Optional[float]) -> Optiona
     return "glm5_next" if patched else None
 def _install_mistral5_routing(profile: str, target_miss: Optional[float]) -> Optional[str]:
     try:
-        m_moe = importlib.import_module("omlx.patches.mistral_large5.moe")
+        latent_cls = getattr(importlib.import_module("omlx.patches.mistral_large5.moe"), "MistralLatentMoE", None)
     except ImportError:
         return None
-    latent_cls = getattr(m_moe, "MistralLatentMoE", None)
     if latent_cls is None or not hasattr(latent_cls, "_route"):
         return None
-    if ( not getattr(latent_cls, "_lr_0810_routed", False) and not getattr(getattr(latent_cls, "_route", None), "_lr_0810_routed", False) ):
+    routed = getattr(latent_cls, "_lr_0810_routed", False) or getattr(getattr(latent_cls, "_route", None), "_lr_0810_routed", False)
+    if not routed:
         orig_route = latent_cls._route
-        get_rt, _ = _load_plugin_helpers()
         def _wrapped_route(self: Any, router_input: Any) -> Any:
             cache = getattr(getattr(self, "switch_mlp", None), "cache", None)
             rt = getattr(self, "_luckyroute_runtime", None) or getattr(cache, "_luckyroute_runtime", None)
             lid = getattr(self, "_luckyroute_layer_id", None)
             if lid is None:
                 lid = getattr(cache, "_luckyroute_layer_id", None)
-            nb = (
-                int(router_input.shape[0] * router_input.shape[1])
-                if getattr(router_input, "ndim", 0) == 3
-                else int(getattr(router_input, "shape", [1])[0])
-            )
+            nb = int(router_input.shape[0] * router_input.shape[1]) if getattr(router_input, "ndim", 0) == 3 else int(getattr(router_input, "shape", [1])[0])
             bypass_nb = int(os.environ.get("OMLX_LR_MISTRAL_BYPASS_NB", "16") or 16)
             if is_routing_enabled() and cache is not None and rt is not None and lid is not None and 1 <= nb <= bypass_nb:
                 try:
-                    slot_table = _get_cache_slot_table(cache)
-                    route_fn = getattr(rt, "route_speculative_batch_union", None)
+                    slot_table, route_fn = _get_cache_slot_table(cache), getattr(rt, "route_speculative_batch_union", None)
                     if callable(route_fn):
                         import mlx.core as mx  # type: ignore
-                        gate = getattr(self, "gate", None)
-                        decode_fn = getattr(self, "decode_exact_linear", None)
-                        if callable(decode_fn) and gate is not None:
-                            logits = decode_fn(gate, router_input)
-                        elif callable(gate):
-                            logits = gate(router_input)
-                        elif gate is not None and hasattr(gate, "weight"):
-                            logits = router_input.astype(mx.float32) @ gate.weight.astype(mx.float32).T
-                        else:
-                            logits = router_input.astype(mx.float32)
+                        gate, decode_fn = getattr(self, "gate", None), getattr(self, "decode_exact_linear", None)
+                        logits = decode_fn(gate, router_input) if (callable(decode_fn) and gate is not None) else (gate(router_input) if callable(gate) else (router_input.astype(mx.float32) @ gate.weight.astype(mx.float32).T if (gate is not None and hasattr(gate, "weight")) else router_input.astype(mx.float32)))
                         logits_f32 = logits.astype(mx.float32)
                         top_k = int(getattr(self, "top_k", 8) or 8)
-                        num_experts = int(getattr(self, "num_experts", logits_f32.shape[-1]) or logits_f32.shape[-1])
-                        zero_sync_from = _env_int("OMLX_LR_ZERO_SYNC_FROM_LAYER", -1)
-                        do_zero_sync = (
-                            zero_sync_from >= 0
-                            and int(lid) >= zero_sync_from
-                            and slot_table is not None
-                            and _cache_ready_for_zero_sync(cache, top_k)
-                        )
                         switch_mlp = getattr(self, "switch_mlp", None)
-                        if do_zero_sync:
-                            scale = float(getattr(self, "routed_scaling_factor", 1.0) or 1.0)
-                            inds, slots_idx, weights = _fused_sigmoid_zero_sync_route(
-                                logits_f32, getattr(self, "router_biases", None), slot_table, top_k, scale
-                            )
-                            out_inds = inds.reshape(*logits_f32.shape[:-1], top_k)
-                            out_weights = weights.reshape(*logits_f32.shape[:-1], top_k)
+                        zero_sync_from = _env_int("OMLX_LR_ZERO_SYNC_FROM_LAYER", -1)
+                        if zero_sync_from >= 0 and int(lid) >= zero_sync_from and slot_table is not None and _cache_ready_for_zero_sync(cache, top_k):
+                            inds, slots_idx, weights = _fused_sigmoid_zero_sync_route(logits_f32, getattr(self, "router_biases", None), slot_table, top_k, float(getattr(self, "routed_scaling_factor", 1.0) or 1.0))
+                            out_inds, out_weights = inds.reshape(*logits_f32.shape[:-1], top_k), weights.reshape(*logits_f32.shape[:-1], top_k)
                             if switch_mlp is not None:
                                 setattr(switch_mlp, "_lr_zs_pending", (out_inds, slots_idx.reshape(*logits_f32.shape[:-1], top_k)))
                             safe_async_eval(out_inds, out_weights)
                             return out_inds, out_weights
-                        scores = mx.sigmoid(logits_f32)
-                        routed_inds, routed_weights = route_fn(
-                            lid,
-                            scores.reshape(nb, num_experts),
-                            getattr(self, "router_biases", None),
-                            None,
-                            top_k,
-                            float(getattr(self, "routed_scaling_factor", 1.0) or 1.0),
-                            cache_ver=int(getattr(cache, "misses", 0)),
-                            slot_table=slot_table,
-                        )
+                        num_experts = int(getattr(self, "num_experts", logits_f32.shape[-1]) or logits_f32.shape[-1])
+                        routed_inds, routed_weights = route_fn(lid, mx.sigmoid(logits_f32).reshape(nb, num_experts), getattr(self, "router_biases", None), None, top_k, float(getattr(self, "routed_scaling_factor", 1.0) or 1.0), cache_ver=int(getattr(cache, "misses", 0)), slot_table=slot_table)
                         if int(lid) == 0 and not getattr(rt, "_lr_mistral5_logged", False):
                             setattr(rt, "_lr_mistral5_logged", True)
                             _LOG.info("MISTRAL5_LR_ACTIVE: lid=0 nb=%d", nb)
-                        inds = routed_inds.reshape(*logits.shape[:-1], top_k)
-                        weights = routed_weights.reshape(*logits.shape[:-1], top_k)
+                        inds, weights = routed_inds.reshape(*logits.shape[:-1], top_k), routed_weights.reshape(*logits.shape[:-1], top_k)
                         safe_async_eval(inds, weights)
                         return inds, weights
                 except Exception:
@@ -1773,38 +1648,25 @@ def _install_mistral5_routing(profile: str, target_miss: Optional[float]) -> Opt
             safe_async_eval(inds, weights)
             return inds, weights
     orig_call = getattr(latent_cls, "__call__", None)
-    if (
-        not getattr(latent_cls, "_lr_0810_routed", False)
-        and not getattr(getattr(latent_cls, "_route", None), "_lr_0810_routed", False)
-        and callable(orig_call)
-        and not getattr(orig_call, "_lr_0810_safe_call", False)
-    ):
-            def _wrapped_call(self: Any, *args: Any, **kwargs: Any) -> Any:
-                cache = getattr(getattr(self, "switch_mlp", None), "cache", None)
-                rt = getattr(self, "_luckyroute_runtime", None)
-                lid = getattr(self, "_luckyroute_layer_id", None)
-                h0 = getattr(cache, "hits", 0) if cache is not None else 0
-                m0 = getattr(cache, "misses", 0) if cache is not None else 0
-                res = orig_call(self, *args, **kwargs)
-                if cache is not None and rt is not None and lid is not None:
-                    try:
-                        dh = getattr(cache, "hits", 0) - h0
-                        dm = getattr(cache, "misses", 0) - m0
-                        _observe_online_cache( rt, lid, cache, nb, int(getattr(self, "top_k", 8) or 8), dh=dh, dm=dm, )
-                    except Exception:
-                        pass
-                if isinstance(res, tuple):
-                    safe_async_eval(*[a for a in res if a is not None])
-                return res
-            _wrapped_call._lr_0810_safe_call = True  # type: ignore[attr-defined]
-            latent_cls.__call__ = _wrapped_call
-            _wrapped_route._lr_0810_routed = True  # type: ignore[attr-defined]
-            _wrapped_route._lr_0810_safe_call = True  # type: ignore[attr-defined]
-            latent_cls._route = _wrapped_route
-            latent_cls._lr_0810_routed = True  # type: ignore[attr-defined]
-            latent_cls._lr_0810_safe_call = True  # type: ignore[attr-defined]
-            latent_cls._lr_0810_profile = profile  # type: ignore[attr-defined]
-            latent_cls._lr_0810_target_miss = target_miss  # type: ignore[attr-defined]
+    if not routed and callable(orig_call) and not getattr(orig_call, "_lr_0810_safe_call", False):
+        def _wrapped_call(self: Any, *args: Any, **kwargs: Any) -> Any:
+            cache = getattr(getattr(self, "switch_mlp", None), "cache", None)
+            rt, lid = getattr(self, "_luckyroute_runtime", None), getattr(self, "_luckyroute_layer_id", None)
+            h0 = getattr(cache, "hits", 0) if cache is not None else 0
+            m0 = getattr(cache, "misses", 0) if cache is not None else 0
+            res = orig_call(self, *args, **kwargs)
+            if cache is not None and rt is not None and lid is not None:
+                try:
+                    _observe_online_cache(rt, lid, cache, nb if "nb" in locals() else 1, int(getattr(self, "top_k", 8) or 8), dh=getattr(cache, "hits", 0) - h0, dm=getattr(cache, "misses", 0) - m0)
+                except Exception:
+                    pass
+            if isinstance(res, tuple):
+                safe_async_eval(*[a for a in res if a is not None])
+            return res
+        _wrapped_call._lr_0810_safe_call = _wrapped_route._lr_0810_routed = _wrapped_route._lr_0810_safe_call = True  # type: ignore[attr-defined]
+        latent_cls.__call__, latent_cls._route = _wrapped_call, _wrapped_route
+        for k, v in (("_lr_0810_routed", True), ("_lr_0810_safe_call", True), ("_lr_0810_profile", profile), ("_lr_0810_target_miss", target_miss)):
+            setattr(latent_cls, k, v)
     _install_mistral_offload_zero_sync_wrappers()
     return "omlx.patches.mistral_large5.moe"
 def _install_mistral_offload_zero_sync_wrappers() -> None:
