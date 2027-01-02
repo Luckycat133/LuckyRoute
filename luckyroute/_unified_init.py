@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import List, Optional, Sequence
 
 import numpy as np
 
@@ -8,7 +8,6 @@ from luckyroute.burst_spec import (
     AdaptiveBurstController,
     BurstControllerConfig,
     CacheGuidedTreePruner,
-    SAMDraftMatch,
     SuffixAutomatonDrafter,
     MoEHardwareProfile,
     TreeBatchUnionRouter,

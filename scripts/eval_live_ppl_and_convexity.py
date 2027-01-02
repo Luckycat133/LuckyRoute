@@ -20,7 +20,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-DEFAULT_MODEL_DIR = "/Volumes/Models/omlx-models/DeepSeek-V4.1-Flash-1214"
+DEFAULT_MODEL_DIR = os.environ.get("LUCKYROUTE_MODEL_DIR", str(Path.home() / ".omlx" / "models" / "DeepSeek-V4.1-Flash-1214"))
 DEFAULT_PROFILES_JSON = REPO_ROOT / "artifacts" / "deepseek_v41_profiles_v2.json"
 DEFAULT_JOINT_ALLOC_JSON = REPO_ROOT / "artifacts" / "deepseek_v41_joint_alloc.json"
 DEFAULT_HEAD2_WEIGHTS = REPO_ROOT / "artifacts" / "hotroute_head2.safetensors"

@@ -15,15 +15,16 @@ from luckyroute._dynamic_gates import (
     route_margin_gated_batch_union_numpy,
     route_softmax_entropy_gated_batch_union_numpy,
 )
-from luckyroute._dynamic_metal import (
-    HOTROUTE_ENTROPY_GATED_BATCH_UNION_SRC,
-    HOTROUTE_SOFTMAX_ENTROPY_GATED_BATCH_UNION_SRC,
-    _entropy_gated_batch_union_metal_kernel,
-    _softmax_entropy_gated_batch_union_metal_kernel,
-    build_standalone_metal_source,
-    route_entropy_gated_batch_union_metal,
-    route_softmax_entropy_gated_batch_union_metal,
-)
+
+_METAL_EXPORTS = {
+    "HOTROUTE_ENTROPY_GATED_BATCH_UNION_SRC",
+    "HOTROUTE_SOFTMAX_ENTROPY_GATED_BATCH_UNION_SRC",
+    "_entropy_gated_batch_union_metal_kernel",
+    "_softmax_entropy_gated_batch_union_metal_kernel",
+    "build_standalone_metal_source",
+    "route_entropy_gated_batch_union_metal",
+    "route_softmax_entropy_gated_batch_union_metal",
+}
 
 __all__ = [
     "EntropyGateConfig",
@@ -46,3 +47,18 @@ __all__ = [
     "_softmax_entropy_gated_batch_union_metal_kernel",
     "route_softmax_entropy_gated_batch_union_metal",
 ]
+
+
+def __getattr__(name: str):
+    if name in _METAL_EXPORTS:
+        from importlib import import_module
+
+        mod = import_module("luckyroute._dynamic_metal")
+        value = getattr(mod, name)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))

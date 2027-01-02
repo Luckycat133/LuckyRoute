@@ -3,18 +3,9 @@
 from __future__ import annotations
 
 from functools import cache
-from typing import Any, Dict, Optional, Sequence, Tuple
+from typing import Any, Optional, Sequence, Tuple
 
 import numpy as np
-
-from ._burst_router_numpy import (
-    TreeBatchUnionRouter,
-    _select_topk_with_tiebreak,
-    make_branch_confidence_scale,
-    make_tree_depth_scale,
-    route_softmax_tree_batch_union_numpy,
-    route_tree_batch_union_numpy,
-)
 
 from ._tree_path import path_depths, path_visibility
 

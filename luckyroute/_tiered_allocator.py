@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-import math
-from dataclasses import dataclass, field
-from typing import Any, Optional
+from dataclasses import dataclass
+from typing import Optional
 
 import numpy as np
 
@@ -13,7 +12,6 @@ from luckyroute.online_luckyroute import (
 
 from luckyroute._tiered_types import (
     ModelTierSpec,
-    build_default_model_specs,
 )
 
 # 1. Closed-Form KKT & Convex Lagrangian 3-Tier Precision Allocator

@@ -11,10 +11,12 @@ import json
 import os
 import time
 from pathlib import Path
-from typing import Iterable, List, Optional, Sequence
+from typing import Iterable, List, Optional, Sequence, TYPE_CHECKING
 
-import mlx.core as mx
 import numpy as np
+
+if TYPE_CHECKING:
+    import mlx.core as mx
 
 
 def pack_token_blocks(
@@ -79,6 +81,7 @@ def collect_deepseek_v41_trajectories(
     hot_experts_file: Optional[Path] = None,
 ) -> Path:
     """Collect exact 40-layer routing trajectories from a local DeepSeek-V4.1 checkpoint."""
+    import mlx.core as mx
     t0 = time.perf_counter()
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "train").mkdir(exist_ok=True)

@@ -8,14 +8,10 @@ import numpy as np
 from luckyroute._online_calibration import (
     OnlineLuckyRouteConfig,
     OnlineStepTelemetry,
-    ZeroShotSensitivityConfig,
     ZeroShotSensitivityProxy,
     hamilton_round_capacities,
-    paired_bootstrap_ci,
-    pearson_corr,
     project_box_simplex_kl,
     _mirror_capacity,
-    spearman_corr,
 )
 from luckyroute._dynamic_gates import (
     EntropyGateConfig,

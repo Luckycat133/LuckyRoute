@@ -25,15 +25,20 @@ import plistlib
 import re
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, TYPE_CHECKING, Tuple
 
-import mlx.core as mx
 import numpy as np
+
+if TYPE_CHECKING:
+    import mlx.core as mx
 
 from .hot_router import LayerSensitivityCurve, solve_sensitivity_allocation
 from .omlx_plugin import HotRouteConfig, HotRouteRuntime
 
-MODEL_DIR = "/Volumes/Models/omlx-models/DeepSeek-V4.1-Flash-1214"
+MODEL_DIR = os.environ.get(
+    "LUCKYROUTE_MODEL_DIR",
+    str(Path.home() / ".omlx" / "models" / "DeepSeek-V4.1-Flash-1214"),
+)
 HOT_FILE = Path(os.environ.get("OMLX_HOT_FILE", str(Path.home() / ".omlx/v41_hot_experts.json")))
 PLIST_PATH = Path(os.environ.get("OMLX_PLIST_PATH", str(Path.home() / ".omlx/local.omlx.serve.plist")))
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -67,6 +72,7 @@ def load_hw_probe():
 
 def warm_full_hot_residency(lm, hot_file: Path) -> List[List[int]]:
     """Populate all `capacity` (184) resident slots per layer using v41_hot_experts.json."""
+    import mlx.core as mx
     hot_data = json.loads(hot_file.read_text()) if hot_file.exists() else {}
     t0 = time.perf_counter()
     states: List[List[int]] = []
@@ -321,6 +327,7 @@ def compute_full_vocab_metrics_mx(
     target_ids: mx.array,
 ) -> Dict[str, float]:
     """Compute exact full-vocab PPL, KL, Top-1/Top-5 entirely on GPU with zero numpy 300MB copies."""
+    import mlx.core as mx
     s = student_logits.astype(mx.float32)
     s_logp = s - mx.logsumexp(s, axis=-1, keepdims=True)
     n = int(s_logp.shape[0])
@@ -353,6 +360,7 @@ def main() -> None:
     t_start = time.perf_counter()
     load_plist_env()
     # Strict Metal buffer cache cap (matches omlx --memory-guard-gb 170, prevents swap thrashing!)
+    import mlx.core as mx
     mx.set_cache_limit(128 * 1024 * 1024)
     if hasattr(mx, "set_wired_limit"):
         mx.set_wired_limit(170 * 1024 * 1024 * 1024)

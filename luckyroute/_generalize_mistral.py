@@ -4,33 +4,30 @@ from __future__ import annotations
 
 import gc
 import json
-import os
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, TYPE_CHECKING, Tuple
 
 import numpy as np
+
+if TYPE_CHECKING:
+    import mlx.core as mx
+    import mlx.nn as nn
 
 from ._generalize_eval_core import (
     _build_pareto_schedules,
     _compute_layer_hot_and_embs,
     _export_luckyroute_bundle,
     _run_head2_v2_eval,
-    load_frontier_model,
 )
 from .hot_router import compute_dynamic_redundancy
 from ._generalize_store import (
-    mx,
-    nn,
-    EVAL_CORPUS_TEXTS,
     OUT_DIR,
-    REPO_ROOT,
     _Mistral5TensorStore,
     _build_corpus_ids,
-    _infer_m5_quant_spec,
     _kl_and_agree,
     _next_token_ppl,
-    _pread_tensor_nocache,
+    _require_mlx,
 )
 
 def _run_mistral5_streaming_study(
@@ -43,6 +40,7 @@ def _run_mistral5_streaming_study(
     export_bundle: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Exact block-by-block F_NOCACHE streaming evaluation for Mistral-5 / NemoChonk (~3.5 GB peak RAM)."""
+    mx, nn = _require_mlx()
     from mlx_lm.models.base import create_attention_mask, create_ssm_mask
     from omlx.patches.mistral_large5.moe import MistralLatentMoE, _route_scores, _scale_route_weights
     from omlx.patches.mistral_large5.processing import load_tokenizer as m5_load_tokenizer

@@ -2,14 +2,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence
 
 from luckyroute._online_calibration import ZeroShotSensitivityConfig
 
 import numpy as np
 
 from luckyroute._online_calibration import ZeroShotSensitivityProxy, pearson_corr, spearman_corr
-from luckyroute._online_clique import CoActivationCliqueCache, CoActivationCliqueConfig, OnlineCoActivationTracker
+from luckyroute._online_clique import CoActivationCliqueCache, CoActivationCliqueConfig
 
 def evaluate_zero_shot_proxy_cross_model(
     artifacts_dir: Path | str,

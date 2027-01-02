@@ -7,17 +7,14 @@ measured Jacobians or calibrated KL estimates.
 
 from __future__ import annotations
 
-import json
 import math
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Optional, Sequence, Tuple
 
 import numpy as np
 
 from luckyroute.dynamic_router import (
     EntropyGateConfig,
-    EntropyGatedLuckyRoute,
     compute_normalized_entropy,
 )
 

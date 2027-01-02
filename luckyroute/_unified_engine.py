@@ -45,7 +45,6 @@ Key Invariants
 from __future__ import annotations
 
 import json
-import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -58,16 +57,12 @@ from luckyroute.burst_spec import (
     AdaptiveBurstController,
     BurstControllerConfig,
     BurstDecision,
-    CacheGuidedTreePruner,
-    DraftTreeNode,
     MoEHardwareProfile,
     PrunedTreePlan,
     SAMDraftMatch,
     SuffixAutomatonDrafter,
     TreeBatchUnionRouter,
-    make_branch_confidence_scale,
     make_tree_depth_scale,
-    predict_node_cold_experts_from_head2,
 )
 from luckyroute.dynamic_router import (
     EntropyGateConfig,
@@ -79,11 +74,8 @@ from luckyroute.online_luckyroute import (
     CoActivationCliqueCache,
     CoActivationCliqueConfig,
     OnlineLuckyRouteConfig,
-    OnlineSelfCalibratingLuckyRoute,
     ZeroShotSensitivityConfig,
     ZeroShotSensitivityProxy,
-    hamilton_round_capacities,
-    project_box_simplex_kl,
 )
 
 VALID_MODES = ("calibrated", "zero_shot_online", "burst_co_design")

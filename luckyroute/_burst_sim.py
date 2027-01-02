@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Dict, Optional, Tuple
 
 import numpy as np
 
@@ -11,14 +11,11 @@ from ._burst_controller import (
     AdaptiveBurstController,
     BurstControllerConfig,
     MoEHardwareProfile,
-    expected_cold_union_per_layer,
     expected_tokens_accepted,
     expected_total_cold_union,
     predict_cycle_metrics,
 )
-from ._burst_router_numpy import TreeBatchUnionRouter
-from ._burst_sam import SAMDraftMatch, SuffixAutomatonDrafter, fuse_sam_and_mtp_alphas
-from ._burst_tree_pruner import CacheGuidedTreePruner, DraftTreeNode
+from ._burst_sam import SAMDraftMatch, fuse_sam_and_mtp_alphas
 
 MODEL_PROFILES: Dict[str, MoEHardwareProfile] = {
     "DeepSeek-V4.1": MoEHardwareProfile(
