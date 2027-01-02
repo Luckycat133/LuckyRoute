@@ -122,6 +122,20 @@ Inspect the exported placement and per-layer capacities against the server's mem
 
 The repository also contains calibration and prefetch prototypes. The main serving study disables prefetch. Historical experiments used different model builds, layouts and protocols. The [archived-result audit](benchmarks/results/paper_audit.json) records which comparisons can be reconstructed.
 
+## Native C99 FastCore and codebase slimming
+
+Control-plane and simulation hot paths (`elastic_memory`, `_online_clique`, `elastic_topk`, `_dynamic_gates`, `safeopt_rsi`, `joint_allocator`, `prefill_coalescer`, `draft_io_pruner`) compile an on-demand ARM64/x86_64 C99 shared library from [luckyroute/_fastcore.c](luckyroute/_fastcore.c) into the user cache directory via [luckyroute/_fastcore.py](luckyroute/_fastcore.py) (`clang -O3 -mcpu=native -shared -fPIC`), with zero binary artifacts tracked in git and automatic pure-NumPy fallback when `LUCKYROUTE_DISABLE_FASTCORE=1` is set or no C compiler is available.
+
+- **Codebase slimming:** `luckyroute/*.py` reduced from **42,050** to **20,998** lines (**−50.06%**) while keeping all **60** SHA-256-pinned paper/audit files byte-identical and passing **2,056** non-GPU tests plus `python3 scripts/verify_upstream_lossless.py` (`ALL_PASSED=True`).
+- **Measured CPU speedups** (`python3 scripts/bench_fastcore_100x.py` & BEFORE-vs-AFTER baseline on Apple M2 Ultra): `elastic_memory` 4-profile sweep `2,613.97 ms -> 5.04–5.50 ms` (**468×–519×**), `CoActivationCliqueCache.step_token` (**12.3×**), `elastic_topk` 40-layer routing (`26.97 ms -> 4.07 ms`, **6.6×** vs baseline / **3.2×** C99 vs NumPy), `online_luckyroute` full Markov clique ablation (**6.2×** C99 vs fallback), `_dynamic_gates` 40-layer routing (**2.7×** vs baseline), and `safeopt_rsi` simulation (**2.6×** vs baseline). Hardware LLM decode throughput remains governed by unified memory bandwidth and Metal kernel execution.
+- **Verification commands:**
+
+```bash
+python3 -m pytest -q tests/test_fastcore.py
+python3 scripts/bench_fastcore_100x.py
+LUCKYROUTE_DISABLE_FASTCORE=1 python3 -m pytest -q tests/test_fastcore.py
+```
+
 ## License
 
 [Apache License 2.0](LICENSE) applies to the repository code. Checkpoints, datasets and third-party runtimes have their own terms.

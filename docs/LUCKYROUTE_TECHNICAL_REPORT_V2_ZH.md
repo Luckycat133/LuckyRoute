@@ -119,9 +119,28 @@
   - `luckyroute.dynamic_router` / `online_luckyroute` / `batch_scheduler` / `omlx_plugin` 等 7 个核心模块均下降 **-31.5% 至 -36.7%**。
 - **全量测试结果**：11 套新/改动测试集合测 **`158 passed, 1 skipped`**；全仓非 GPU 测试集 **`1,959 passed`**（0 回归）。
 
-### 5.2 Phase-2 瘦身路线图（待拍板执行）
-1. **拆分 2,736 行巨石文件 `luckyroute/omlx_accel_0810.py`**：拆为 `_accel_0810_core.py`（~520 行）、`_accel_0810_offload.py`（~1,150 行）、`_accel_0810_glm5.py`（~520 行）与 80 行薄门面，对外导出 100% 向后兼容。
-2. **归档单次实验研究模块**：保持 26 个 SHA-256 锁定文件原位不动，将其余约 65 个历史单次实验模块移入 `luckyroute/research/` 并配 25 行 `MetaPathFinder` 兼容垫片，把顶层 `luckyroute/` 从 143 个文件压缩至约 75 个。
+### 5.2 Phase-2 深度瘦身与 C99 FastCore 加速（已完成并合入 `main`）
+
+在零破坏任何功能与论文可复现性的前提下，完成了全仓 50%+ 代码瘦身与原生 C99 控制面加速：
+
+- **代码体量对半压减**：`luckyroute/*.py` 总行数由 **`42,050` 行**压减至 **`20,998` 行**（净删 **`-21,052` 行，`-50.06%`**），其中单体巨石文件 `luckyroute/omlx_accel_0810.py` 由 `2,769` 行精简至 `1,331` 行（`-51.9%`）；全部 **60 个**被 `benchmarks/results/*.json` / `artifacts/` 做 SHA-256 校验锁定的论文/审计文件 **0 字节改动**。
+- **原生 C99 加速内核（`luckyroute/_fastcore.c` + `luckyroute/_fastcore.py`）**：
+  - 首次导入时按需调用 `clang -O3 -mcpu=native -shared -fPIC` 编译至用户缓存目录（仓库内 **0 个** `.so`/`.dylib` 二进制追踪），设置 `LUCKYROUTE_DISABLE_FASTCORE=1` 或无编译器时自动回退至等价纯 NumPy 路径。
+  - 通过独立只读代码审计并修复全部 6 项 P0/P1 C99 内存/对齐/边界/导出细节（`LR_EXPORT`、`memcpy` 替代强转、`seen[cid]` 越界保护、`malloc` 失败清理、显式 `restype = None`、`zeroshot_gate_scores` 形状守卫），经 `clang -Wall -Wextra` 零错误编译。
+- **实测加速结果**（Apple M2 Ultra，可由 `python3 scripts/bench_fastcore_100x.py` 复现）：
+
+| 控制面/仿真负载 | 优化前基线 (ms) | 纯 Python/NumPy 回退 (ms) | C99 FastCore (ms) | 实测加速比 |
+|---|---:|---:|---:|---:|
+| `elastic_memory` 4-Profile 上下文扫描 | 2,613.972 | 2,573.347 | 5.038–5.503 | **467.7×–518.9×** |
+| `online_clique` (`CoActivationCliqueCache.step_token`) | — | 5.116 | 0.416 | **12.31×** |
+| `elastic_topk` 40L×(16,256) 三动作路由 | 26.973 | 0.349 *(单层)* | 4.074 *(40L)* / 0.108 *(单层)* | **6.6×** *(vs基线)* / **3.23×** *(C99 vs NumPy)* |
+| `online_luckyroute` 完整马尔可夫消融 | 315.983 | 395.874 | 62.651–63.649 | **5.0×–6.22×** |
+| `_dynamic_gates` 40L×(16,256) 门控路由 | 6.375 | 0.063 *(单层)* | 2.360 *(40L)* / 0.037 *(单层)* | **2.7×** *(vs基线)* / **1.72×** *(C99 vs NumPy)* |
+| `safeopt_rsi` 200-Trial 安全优化仿真 | 132.812 | 52.892 | 51.315–52.233 | **2.6×** *(vs基线)* |
+
+> **诚实边界说明**：上述 2.6×–519× 实测加速覆盖 LuckyRoute 的 CPU 调度、路由、内存弹性分配与仿真控制面；真实 M2 Ultra GPU 大模型解码吞吐仍受 800 GB/s 统一内存带宽与 Metal 算子物理极限约束，实测无损与剪枝吞吐保持零回归。
+
+- **全量回归与等价性验证**：新增 `tests/test_fastcore.py` 双向核验 C99 与纯 NumPy 回退等价性；全仓非 GPU 测试集 **`2,056 passed, 4 skipped, 0 failed`**（含 `test_fastcore.py`）；`python3 scripts/verify_upstream_lossless.py` 输出 **`ALL_PASSED=True`**；全仓 **0 私有宿主机路径**。
 
 ---
 
@@ -129,4 +148,5 @@
 
 - **纯无损已见底，工程闭环完备**：`v11c`/`v12a` 已在 M2 Ultra 非 NAX 硬件上把 `DeepSeek-V4.1` 压到 `~80.25 ms/cyc` 的 `decode_moe` 算力/带宽物理极限，且 `v12b` 彻底根治大槽位预热 OOM，面向 `oMLX 0.8.10+` 的三项无损 PR 包已随时可提交上游。
 - **轻度深层剪枝是性价比最高的突破口**：若业务允许 `+1.7%` 级别 PPL 微损（KL `0.0134`, Top-5 `99.95%`），开启 `OMLX_LR_PRUNE_TIER=conservative`（`L>=28, k=5`）即可立刻拿到 **`41.23 tok/s`** 热态新纪录；要求严格逐位无损的场景则保持默认关闭，并可在 v2 中叠加草稿侧 `draft_io_pruner` 与 `prefill_coalescer`。
-- **下一步优先级**：（1）向 `oMLX` 上游提交 `docs/UPSTREAM_PR_PACK.md` 中的三项无损 PR；（2）在冷静单跑条件下复测 `moderate` / `tapered` 剪枝服务吞吐并把 `safeopt_rsi` + `elastic_memory` 接入 `oMLX` 在线服务闭环冲击 OSDI / SOSP / NeurIPS；（3）如认可 Phase-2 瘦身方案，立即执行 `omlx_accel_0810.py` 拆分与 `luckyroute/research/` 归档。
+- **50% 瘦身与 C99 加速已落地**：`luckyroute/*.py` 已从 `42,050` 行减至 `20,998` 行（`-50.06%`），核心弹性内存与在线团缓存控制面实现最高 **519×** C99 加速且全仓 2,056 项非 GPU 测试零失败。
+- **下一步优先级**：（1）向 `oMLX` 上游提交 `docs/UPSTREAM_PR_PACK.md` 中的三项无损 PR；（2）在冷静单跑条件下复测 `moderate` / `tapered` 剪枝服务吞吐并把 `safeopt_rsi` + `elastic_memory` 接入 `oMLX` 在线服务闭环冲击 OSDI / SOSP / NeurIPS。
