@@ -1,14 +1,8 @@
 from __future__ import annotations
 
-import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, List, Optional, Sequence, Tuple
 
 import numpy as np
-
-try:
-    import mlx.core as mx  # type: ignore
-except ImportError:
-    mx = None  # type: ignore
 
 from luckyroute._unified_engine import (
     CommitSpineResult,
@@ -18,9 +12,8 @@ from luckyroute._unified_engine import (
     route_exact_identity_softmax_numpy,
     route_unified_tree_entropy_batch_union_numpy,
 )
-from luckyroute.burst_spec import CacheGuidedTreePruner, DraftTreeNode, PrunedTreePlan, TreeBatchUnionRouter, make_branch_confidence_scale, make_tree_depth_scale, predict_node_cold_experts_from_head2
-from luckyroute.dynamic_router import compute_entropy_concentration_gate, compute_softmax_entropy_gate
-from luckyroute.online_luckyroute import hamilton_round_capacities, project_box_simplex_kl
+from luckyroute.burst_spec import DraftTreeNode, make_branch_confidence_scale, make_tree_depth_scale
+from luckyroute.online_luckyroute import hamilton_round_capacities
 
 class _UnifiedEngineRoutingMixin:
     def route_single_layer(

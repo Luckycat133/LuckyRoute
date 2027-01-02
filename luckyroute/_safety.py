@@ -3,16 +3,25 @@
 from __future__ import annotations
 
 import os
+import sys
 import tempfile
 from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING, Any, Optional
 
-import numpy as np
+if TYPE_CHECKING:
+    import numpy as np
 
 
 def is_strict_int(value: object) -> bool:
     """Return True only for integer values, rejecting booleans."""
-    return isinstance(value, (int, np.integer)) and not isinstance(value, (bool, np.bool_))
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return True
+    if "numpy" in sys.modules:
+        np_mod = sys.modules["numpy"]
+        return isinstance(value, np_mod.integer) and not isinstance(value, np_mod.bool_)
+    return False
 
 
 def require_positive_int(value: object, name: str) -> int:
@@ -25,16 +34,20 @@ def require_positive_int(value: object, name: str) -> int:
     return ival
 
 
-def ensure_finite(arr: np.ndarray, name: str) -> np.ndarray:
+def ensure_finite(arr: Any, name: str) -> Any:
     """Raise ValueError if an array contains NaN or Inf values."""
+    import numpy as np
+
     out = np.asarray(arr)
     if not np.all(np.isfinite(out)):
         raise ValueError(f"{name} must contain only finite values")
     return out
 
 
-def _ordered_top(keys: np.ndarray, k: int) -> np.ndarray:
+def _ordered_top(keys: Any, k: int) -> Any:
     """Stable top-k for validated floating rows, including masked -inf ties."""
+    import numpy as np
+
     experts = keys.shape[-1]
     if not 1 <= k <= 12 or experts < 64 or keys.size < 8 * experts:
         return np.argsort(-keys, kind="stable", axis=-1)[..., :k]
@@ -59,13 +72,15 @@ def _ordered_top(keys: np.ndarray, k: int) -> np.ndarray:
     return result.reshape(*keys.shape[:-1], k)
 
 
-def safe_topk_indices(values: np.ndarray, topk: int, axis: int = -1) -> np.ndarray:
+def safe_topk_indices(values: Any, topk: int, axis: int = -1) -> Any:
     """Return deterministic top-k indices along ``axis`` with lowest-index tie-breaking.
 
     Handles ``topk == size`` (where ``np.argpartition(..., topk)`` crashes),
     sanitizes ``NaN`` to ``-inf`` so corrupted scores are never selected ahead
     of finite values, and rejects invalid ``topk`` or empty inputs.
     """
+    import numpy as np
+
     if not is_strict_int(topk):
         raise TypeError(f"topk must be an int (not bool), got {type(topk).__name__}")
     k = int(topk)
@@ -85,15 +100,17 @@ def safe_topk_indices(values: np.ndarray, topk: int, axis: int = -1) -> np.ndarr
 
 
 def greedy_rank_weighted_topk_row(
-    base_row: np.ndarray,
-    pen_row: np.ndarray,
-    rank_scale: np.ndarray,
+    base_row: Any,
+    pen_row: Any,
+    rank_scale: Any,
     topk: int,
-) -> np.ndarray:
+) -> Any:
     """Canonical sequential rank-weighted top-k selector with lowest-index tie-breaking.
 
     Sanitizes NaN entries to -inf so corrupted logits cannot hijack selection.
     """
+    import numpy as np
+
     if not is_strict_int(topk):
         raise TypeError(f"topk must be an int (not bool), got {type(topk).__name__}")
     k = int(topk)

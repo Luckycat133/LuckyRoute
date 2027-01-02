@@ -62,19 +62,12 @@ imported lazily only inside optional GPU dispatch wrappers.
 from __future__ import annotations
 
 import json
-import math
 from dataclasses import dataclass
-from functools import cache
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 
-from luckyroute.dynamic_router import (
-    EntropyGateConfig,
-    compute_entropy_concentration_gate,
-    compute_softmax_entropy_gate,
-)
 from luckyroute.online_luckyroute import (
     ZeroShotSensitivityConfig,
     ZeroShotSensitivityProxy,

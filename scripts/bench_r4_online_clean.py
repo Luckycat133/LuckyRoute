@@ -32,7 +32,7 @@ TOPIC_SWITCH_ZH_PROMPT = (
     "投机解码如何放大冷专家未命中，以及如何通过缓存感知路由和跨层预取破局。"
 )
 
-DEFAULT_MODEL_DIR = Path("/Volumes/Models/omlx-models")
+DEFAULT_MODEL_DIR = Path(os.environ.get("OMLX_MODEL_DIR", str(Path.home() / ".omlx" / "models")))
 
 DEFAULT_MODEL_CONFIGS: Dict[str, Dict[str, Any]] = {
     "glm53": {

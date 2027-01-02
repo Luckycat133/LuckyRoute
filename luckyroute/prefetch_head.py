@@ -43,17 +43,6 @@ def _require_mlx() -> None:
         raise RuntimeError("MLX is required for GPU/MLX predictor modules and Head 2 training")
 
 
-def score_activation(raw: Any, score_func: str) -> Any:
-    _require_mlx()
-    if score_func == "sqrtsoftplus":
-        return mx.sqrt(mx.logaddexp(raw, 0.0))
-    if score_func == "sigmoid":
-        return mx.sigmoid(raw)
-    if score_func == "softmax":
-        return mx.softmax(raw, axis=-1)
-    raise ValueError(f"Unsupported score_func: {score_func}")
-
-
 def score_activation_np(raw: np.ndarray, score_func: str) -> np.ndarray:
     raw32 = np.asarray(raw, dtype=np.float32)
     if score_func == "sqrtsoftplus":

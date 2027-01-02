@@ -3,27 +3,20 @@
 from __future__ import annotations
 
 import json
-import os
-import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, TYPE_CHECKING, Tuple
 
 import numpy as np
 
+if TYPE_CHECKING:
+    import mlx.core as mx
+    import mlx.nn as nn
+
 from .joint_allocator import fit_empirical_kl_exponent, solve_model_joint_profiles
-from .prefetch_head import train_single_pair_dlr
 from ._generalize_store import (
-    _infer_m5_quant_spec,
-    mx,
-    nn,
-    EVAL_CORPUS_TEXTS,
-    OUT_DIR,
-    REPO_ROOT,
     _Mistral5TensorStore,
-    _build_corpus_ids,
-    _kl_and_agree,
-    _next_token_ppl,
-    _pread_tensor_nocache,
+    _infer_m5_quant_spec,
+    _require_mlx,
 )
 
 def _compute_layer_hot_and_embs(
@@ -82,6 +75,8 @@ def _run_head2_v2_eval(
     return_weights: bool = False,
 ) -> Any:
     """Evaluate Head 2 v2 DirectLogitRes (m=1) with score-std-calibrated temp_kl and lr."""
+    mx, _ = _require_mlx()
+    from .prefetch_head import train_single_pair_dlr
     head2_rows: List[Dict[str, Any]] = []
     kept_weights: List[Tuple[int, int, Dict[str, np.ndarray]]] = []
     if not sample_srcs or sample_srcs[0] not in x_by_layer:
@@ -202,6 +197,7 @@ def _export_luckyroute_bundle(
     head2_kept_weights: List[Tuple[int, int, Dict[str, np.ndarray]]],
 ) -> Dict[str, Any]:
     """Export self-contained runnable LuckyRoute bundle (`head2.safetensors`, `head2_manifest.json`, `profiles.json`)."""
+    mx, _ = _require_mlx()
     bundle_dir = Path(export_dir)
     bundle_dir.mkdir(parents=True, exist_ok=True)
 
@@ -319,6 +315,7 @@ def load_frontier_model(model_dir: Path) -> Tuple[str, Any, Any, List[Any], Dict
 
         store = _Mistral5TensorStore(model_dir, cfg)
         if store.is_native_nemochonk:
+            mx, nn = _require_mlx()
             model = M5Model(store.config)
             trunk_w = store.load_trunk_weights()
             all_w: Dict[str, mx.array] = {f"language_model.{k}": v for k, v in trunk_w.items()}

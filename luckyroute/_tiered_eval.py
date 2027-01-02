@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import math
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,39 +7,19 @@ from typing import Any, Optional
 
 import numpy as np
 
-from luckyroute.online_luckyroute import (
-    ZeroShotSensitivityConfig,
-    ZeroShotSensitivityProxy,
-)
+from luckyroute.online_luckyroute import ZeroShotSensitivityProxy
 
 from luckyroute._tiered_allocator import (
-    TierAllocationPlan,
     TieredAllocatorConfig,
     TieredPrecisionAllocator,
-    breakeven_condition_holds,
     make_zipf_expert_mass,
 )
-from luckyroute._tiered_cache import (
-    ThreeTierExpertCache,
-    TierTransitionStats,
-)
-from luckyroute._tiered_metal import (
-    TIERED_SCORE_METAL_SRC,
-    TIERED_SOFTMAX_METAL_SRC,
-    build_standalone_tiered_metal_source,
-    route_three_tier_metal,
-)
-from luckyroute._tiered_router import (
-    ThreeTierLuckyRouter,
-    route_three_tier_scores_numpy,
-    route_three_tier_softmax_numpy,
-)
+from luckyroute._tiered_router import ThreeTierLuckyRouter
 from luckyroute._tiered_types import (
     HARDWARE_PLATFORMS,
     TIER_COLD_SSD,
     TIER_HOT_4BIT,
     TIER_WARM_2BIT,
-    HardwarePlatformSpec,
     ModelTierSpec,
     QuantizationCalibration,
     REPO_ROOT,

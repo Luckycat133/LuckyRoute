@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-import gc
 import json
-import os
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, TYPE_CHECKING, Tuple
 
 import numpy as np
+
+if TYPE_CHECKING:
+    import mlx.core as mx
 
 from ._generalize_eval_core import (
     _build_pareto_schedules,
@@ -18,22 +19,17 @@ from ._generalize_eval_core import (
     _run_head2_v2_eval,
     load_frontier_model,
 )
-from ._generalize_glm import _Glm5NextTensorStore, _run_glm5_next_streaming_study
+from ._generalize_glm import _run_glm5_next_streaming_study
 from ._generalize_mistral import _run_mistral5_streaming_study
 import argparse
 
 from .hot_router import compute_dynamic_redundancy
 from ._generalize_store import (
-    mx,
-    EVAL_CORPUS_TEXTS,
     OUT_DIR,
-    REPO_ROOT,
-    _Mistral5TensorStore,
     _build_corpus_ids,
-    _infer_m5_quant_spec,
     _kl_and_agree,
     _next_token_ppl,
-    _pread_tensor_nocache,
+    _require_mlx,
 )
 
 def run_generalization_study(
@@ -69,6 +65,7 @@ def run_generalization_study(
             export_bundle=export_bundle,
         )
 
+    mx, _ = _require_mlx()
     mx.set_cache_limit(128 * 1024 * 1024)
     t0 = time.perf_counter()
     family, model, tok, blocks, meta = load_frontier_model(model_dir)

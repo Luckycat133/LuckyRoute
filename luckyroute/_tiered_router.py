@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Optional, Tuple
 
 from luckyroute.dynamic_router import (
     EntropyGateConfig,
@@ -10,16 +9,10 @@ from luckyroute.dynamic_router import (
 )
 from luckyroute._tiered_types import (
     TIER_COLD_SSD,
-    TIER_HOT_4BIT,
     TIER_WARM_2BIT,
 )
 
 import numpy as np
-
-try:
-    import mlx.core as mx  # type: ignore[import-not-found]
-except Exception:  # pragma: no cover
-    mx = None
 
 # 2. Three-Tier Entropy-Gated & Batch-Union Router (Pure CPU + Metal Kernels)
 # ---------------------------------------------------------------------------

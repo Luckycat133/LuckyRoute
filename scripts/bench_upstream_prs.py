@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 PYTHON_BIN = "/opt/homebrew/opt/omlx/libexec/bin/python3"
-MODEL_DIR = "/Volumes/Models/omlx-models"
+MODEL_DIR = os.environ.get("OMLX_MODEL_DIR", str(Path.home() / ".omlx" / "models"))
 STOCK_REPO = os.environ.get("OMLX_STOCK_REPO", "artifacts/omlx")
 DS_PR_REPO = os.environ.get("OMLX_DS_PR_REPO", "artifacts/omlx-wt-v41-r16")
 GMQ_PR_REPO = os.environ.get("OMLX_GMQ_PR_REPO", "artifacts/omlx-wt-gmq-r6")

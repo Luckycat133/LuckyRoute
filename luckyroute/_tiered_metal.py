@@ -3,13 +3,6 @@ from __future__ import annotations
 from functools import cache
 from typing import Any
 
-import numpy as np
-
-try:
-    import mlx.core as mx  # type: ignore[import-not-found]
-except Exception:  # pragma: no cover
-    mx = None
-
 # ---------------------------------------------------------------------------
 
 TIERED_SCORE_METAL_SRC = r"""

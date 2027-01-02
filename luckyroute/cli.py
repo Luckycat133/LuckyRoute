@@ -15,7 +15,7 @@ from ._safety import atomic_write_text, env_path, read_text_bounded
 REPO_ROOT = env_path("LUCKYROUTE_REPO_ROOT", Path(__file__).resolve().parent.parent)
 DEFAULT_MODEL_DIR = os.environ.get(
     "LUCKYROUTE_MODEL_DIR",
-    "/Volumes/Models/omlx-models/DeepSeek-V4.1-Flash-1214",
+    str(Path.home() / ".omlx" / "models" / "DeepSeek-V4.1-Flash-1214"),
 )
 DEFAULT_HOT_FILE = env_path("LUCKYROUTE_HOT_FILE", Path.home() / ".omlx" / "v41_hot_experts.json")
 DEFAULT_DATA_DIR = env_path(

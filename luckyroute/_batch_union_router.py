@@ -3,15 +3,12 @@
 
 from __future__ import annotations
 
-import json
 import math
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
-from luckyroute.burst_spec import MODEL_PROFILES, MoEHardwareProfile
 from luckyroute.dynamic_router import (
     EntropyGateConfig,
     _greedy_topk_select_row,
@@ -25,9 +22,8 @@ from luckyroute.online_luckyroute import (
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-from luckyroute._batch_affinity import AffinityBatchScheduler
 from luckyroute._batch_helpers import (
-    AffinitySchedulerConfig, MultiTenantRouteOutput, MultiTenantRouterConfig,
+    MultiTenantRouteOutput, MultiTenantRouterConfig,
     PendingRequest, SlotAccessStats, SlotGuardConfig, bool_mask_to_bitset,
 )
 

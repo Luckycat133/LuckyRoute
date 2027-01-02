@@ -18,23 +18,28 @@ while keeping peak RAM under ~4.5 GB and causing zero OS page-cache pollution or
 
 from __future__ import annotations
 
-import argparse
 import fcntl
-import gc
 import json
 import os
 import re
 import struct
-import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, TYPE_CHECKING, Tuple
 
-try:
+if TYPE_CHECKING:
     import mlx.core as mx
     import mlx.nn as nn
-except ImportError:  # pragma: no cover
-    mx = None
-    nn = None
+
+_MLX_CACHE = None
+
+def _require_mlx():
+    global _MLX_CACHE
+    if _MLX_CACHE is None:
+        import mlx.core as mx
+        import mlx.nn as nn
+        _MLX_CACHE = (mx, nn)
+    return _MLX_CACHE
+
 import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -165,6 +170,7 @@ def _infer_m5_quant_spec(
 
 def _pread_tensor_nocache(path: Path, dtype_str: str, shape: Tuple[int, ...], abs_offset: int, nbytes: int) -> mx.array:
     """Read one safetensor payload using F_NOCACHE pread so OS page cache is never polluted."""
+    mx, _ = _require_mlx()
     fd = os.open(str(path), os.O_RDONLY)
     try:
         try:
@@ -275,6 +281,7 @@ class _Mistral5TensorStore:
 
     def load_trunk_weights(self) -> Dict[str, mx.array]:
         """Return dict keyed relative to `LanguageModel` (e.g. `model.embed_tokens.weight`, `lm_head.weight`)."""
+        mx, _ = _require_mlx()
         out: Dict[str, mx.array] = {}
         for k in self._trunk_raw:
             val = self._read_raw(k)
@@ -289,6 +296,7 @@ class _Mistral5TensorStore:
 
     def load_block_weights(self, block_idx: int) -> Dict[str, mx.array]:
         """Return dict keyed relative to `MistralLarge5DecoderLayer` for decoder block `block_idx`."""
+        mx, _ = _require_mlx()
         out: Dict[str, mx.array] = {}
         if not self.is_native_nemochonk:
             prefix = f"language_model.model.layers.{block_idx}."
@@ -349,6 +357,7 @@ class _Mistral5TensorStore:
 
     def build_block(self, block_idx: int) -> nn.Module:
         """Instantiate, quantize, and load one `MistralLarge5DecoderLayer` cleanly."""
+        mx, nn = _require_mlx()
         from omlx.patches.mistral_large5.language import MistralLarge5DecoderLayer
 
         weights = self.load_block_weights(block_idx)
@@ -374,6 +383,7 @@ class _Mistral5TensorStore:
 
     def build_embed_module(self) -> nn.Module:
         """Load only `embed_tokens` (~1.6 GB) and return it evaluated (handles BF16 & quantized embeddings)."""
+        mx, nn = _require_mlx()
         prefix = "tok_embeddings" if self.is_native_nemochonk else "language_model.model.embed_tokens"
         w = self._read_raw(f"{prefix}.weight")
         if f"{prefix}.scales" in self._raw_index:
@@ -394,6 +404,7 @@ class _Mistral5TensorStore:
 
     def build_head_modules(self) -> Tuple[Any, nn.RMSNorm, nn.Module]:
         """Load only `wide_residual_readout`, `norm`, and `lm_head` (~1.6 GB)."""
+        mx, nn = _require_mlx()
         from omlx.patches.mistral_large5.moe import WideResidualReadout
 
         trunk = self.load_trunk_weights()
@@ -473,6 +484,7 @@ def _build_corpus_ids(
 
     calib_ids = tok.encode("\n\n".join(calib_parts))[:n_calib_tokens]
     eval_ids = tok.encode("\n\n".join(eval_parts))[:n_eval_tokens]
+    mx, _ = _require_mlx()
     eval_inp = mx.array([eval_ids[:-1]], dtype=mx.int32)
     eval_tgt = np.array(eval_ids[1:], dtype=np.int64)
     return calib_ids, eval_inp, eval_tgt

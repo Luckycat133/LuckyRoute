@@ -7,16 +7,19 @@ import json
 import os
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, TYPE_CHECKING, Tuple
 
 import numpy as np
+
+if TYPE_CHECKING:
+    import mlx.core as mx
+    import mlx.nn as nn
 
 from ._generalize_eval_core import (
     _build_pareto_schedules,
     _compute_layer_hot_and_embs,
     _export_luckyroute_bundle,
     _run_head2_v2_eval,
-    load_frontier_model,
 )
 import fcntl
 import re
@@ -24,16 +27,12 @@ import struct
 
 from .hot_router import compute_dynamic_redundancy
 from ._generalize_store import (
-    mx,
-    nn,
-    EVAL_CORPUS_TEXTS,
     OUT_DIR,
-    REPO_ROOT,
     _build_corpus_ids,
-    _infer_m5_quant_spec,
     _kl_and_agree,
     _next_token_ppl,
     _pread_tensor_nocache,
+    _require_mlx,
 )
 
 class _Glm5NextTensorStore:
@@ -107,6 +106,7 @@ class _Glm5NextTensorStore:
         return dict(self.default_quant)
 
     def build_block(self, block_idx: int) -> nn.Module:
+        mx, nn = _require_mlx()
         from mlx_vlm.models.glm5_next.language import Glm5NextDecoderLayer, glm5_next_cast_predicate
 
         layer = Glm5NextDecoderLayer(self.text_cfg, block_idx)
@@ -132,6 +132,7 @@ class _Glm5NextTensorStore:
         return layer
 
     def build_embed_module(self) -> nn.Module:
+        mx, nn = _require_mlx()
         w: Dict[str, mx.array] = {}
         for k in self._trunk_raw:
             if ".embed_tokens." in k:
@@ -149,6 +150,7 @@ class _Glm5NextTensorStore:
         return emb
 
     def build_head_modules(self) -> Tuple[nn.RMSNorm, nn.Module]:
+        mx, nn = _require_mlx()
         norm = nn.RMSNorm(self.text_cfg.hidden_size, eps=self.text_cfg.rms_norm_eps)
         norm_w: Dict[str, mx.array] = {}
         head_w: Dict[str, mx.array] = {}
@@ -181,6 +183,7 @@ def _run_glm5_next_streaming_study(
     export_bundle: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Exact block-by-block F_NOCACHE streaming evaluation for GLM-5.3-Flash (`glm5_next`, <6 GB RAM)."""
+    mx, nn = _require_mlx()
     from omlx.patches.mlx_vlm_glm5_next_compat import apply_mlx_vlm_glm5_next_compat_patch
 
     apply_mlx_vlm_glm5_next_compat_patch()
