@@ -1,55 +1,32 @@
-"""Metal kernels and dispatchers for burst_spec tree batch-union routing."""
-
 from __future__ import annotations
-
 from functools import cache
 from typing import Any, Optional, Sequence, Tuple
-
 import numpy as np
-
 from ._tree_path import path_depths, path_visibility
 
-
-def _req_int(value: Any, name: str) -> int:
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
-        raise TypeError(f"{name} must be an integer, got {type(value).__name__}")
-    val = int(value)
-    if val <= 0:
-        raise ValueError(f"{name} must be positive, got {val}")
-    return val
-
+def _req_int(v: Any, name: str) -> int:
+    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)): raise TypeError(f"{name} int")
+    if int(v) <= 0: raise ValueError(f"{name} <= 0")
+    return int(v)
 
 def _req_arr(arr: Any, name: str, min_size: int, dtype: Any = None) -> None:
-    size = getattr(arr, "size", None)
-    if not isinstance(size, (int, np.integer)) or int(size) < min_size:
-        raise ValueError(f"{name} size must be >= {min_size}, got {size}")
-    if dtype is not None and getattr(arr, "dtype", None) != dtype:
-        raise TypeError(f"{name} must have dtype {dtype}, got {getattr(arr, 'dtype', None)}")
+    sz = getattr(arr, "size", None)
+    if not isinstance(sz, (int, np.integer)) or int(sz) < min_size: raise ValueError(f"{name} size")
+    if dtype is not None and getattr(arr, "dtype", None) != dtype: raise TypeError(f"{name} dtype")
 
-
-# Host topology can supply depths directly. Checking explicit device depths synchronizes.
-def _tree_inputs(
-    mx: Any, nb: Any, ne: Any, topk: Any, max_depth: Any, node_depth: Any, parent_indices: Any,
-    feature: Any, cold_pen: Any, slot_table: Any, depth_scale: Any, branch_weight: Any,
-    rank_scale: Any, bias: Any = None, route_scale: Any = None,
-) -> tuple[Any, Any]:
+def _tree_inputs(mx, nb, ne, topk, max_depth, node_depth, parent_indices, feature, cold_pen, slot_table, depth_scale, branch_weight, rank_scale, bias=None, route_scale=None):
     nb_i, ne_i, topk_i, depth_i = _req_int(nb, "nb"), _req_int(ne, "ne"), _req_int(topk, "topk"), _req_int(max_depth, "max_depth")
-    if not (1 <= nb_i <= 16) or not (1 <= topk_i <= ne_i):
-        raise ValueError("invalid nb or topk bounds")
+    if not (1 <= nb_i <= 16) or not (1 <= topk_i <= ne_i): raise ValueError("bounds")
     for a, n, s in ((feature, "feature", nb_i * ne_i), (cold_pen, "cold_pen", ne_i), (depth_scale, "depth_scale", depth_i), (branch_weight, "branch_weight", nb_i), (rank_scale, "rank_scale", topk_i)):
         _req_arr(a, n, s, mx.float32)
     _req_arr(slot_table, "slot_table", ne_i, mx.int32)
-    if bias is not None:
-        _req_arr(bias, "bias", ne_i, mx.float32)
-    if route_scale is not None and (getattr(route_scale, "size", None) != 1 or getattr(route_scale, "dtype", None) != mx.float32):
-        raise ValueError("route_scale must be a float32 scalar")
+    if bias is not None: _req_arr(bias, "bias", ne_i, mx.float32)
+    if route_scale is not None and (getattr(route_scale, "size", None) != 1 or getattr(route_scale, "dtype", None) != mx.float32): raise ValueError("route_scale")
     if parent_indices is None:
         _req_arr(node_depth, "node_depth", nb_i, mx.uint32)
         return node_depth, mx.full((nb_i,), (1 << nb_i) - 1, dtype=mx.uint32)
     depths_in = np.asarray(node_depth) if node_depth is not None else None
-    depths = path_depths(parent_indices, nb_i, depths_in)
-    return mx.array(depths, dtype=mx.uint32), mx.array(path_visibility(parent_indices, nb_i), dtype=mx.uint32)
-
+    return mx.array(path_depths(parent_indices, nb_i, depths_in), dtype=mx.uint32), mx.array(path_visibility(parent_indices, nb_i), dtype=mx.uint32)
 
 HOTROUTE_TREE_BATCH_UNION_SRC = r"""
     constexpr int PER = (NE + 31) / 32;
@@ -188,7 +165,6 @@ HOTROUTE_TREE_BATCH_UNION_SRC = r"""
         }
     }
 """
-
 
 HOTROUTE_SOFTMAX_TREE_BATCH_UNION_SRC = r"""
     constexpr int PER = (NE + 31) / 32;
@@ -346,7 +322,6 @@ HOTROUTE_SOFTMAX_TREE_BATCH_UNION_SRC = r"""
     }
 """
 
-
 def build_tree_metal_source(
     kind: str = "score",
     ne: int = 384,
@@ -415,143 +390,22 @@ kernel void hotroute_softmax_tree_batch_union(
 """
     raise ValueError(f"Unknown Metal kernel kind: {kind!r} (expected 'score' or 'softmax')")
 
-
 @cache
 def _tree_batch_union_metal_kernel() -> Any:
     import mlx.core as mx
+    return mx.fast.metal_kernel(name="hotroute_tree_batch_union", input_names=["scores", "bias", "cold_pen", "slot_table", "node_depth", "depth_scale", "branch_weight", "rank_scale", "route_scale", "visible_mask"], output_names=["out_idx", "out_w"], source=HOTROUTE_TREE_BATCH_UNION_SRC)
 
-    return mx.fast.metal_kernel(
-        name="hotroute_tree_batch_union",
-        input_names=[
-            "scores",
-            "bias",
-            "cold_pen",
-            "slot_table",
-            "node_depth",
-            "depth_scale",
-            "branch_weight",
-            "rank_scale",
-            "route_scale",
-            "visible_mask",
-        ],
-        output_names=["out_idx", "out_w"],
-        source=HOTROUTE_TREE_BATCH_UNION_SRC,
-    )
-
-
-def route_tree_batch_union_metal(
-    scores_flat: Any,
-    bias: Any,
-    cold_pen: Any,
-    slot_table: Any,
-    node_depth: Any,
-    depth_scale: Any,
-    branch_weight: Any,
-    rank_scale: Any,
-    route_scale_arr: Any,
-    nb: int,
-    ne: int,
-    topk: int,
-    max_depth: int = 16,
-    batch_union: bool = True,
-    parent_indices: Optional[Sequence[int]] = None,
-) -> Tuple[Any, Any]:
-    """Launch fused 1-TG Metal kernel `hotroute_tree_batch_union` (NB <= 16).
-    Optional `parent_indices` restricts eligibility; host passes node_depth=None to avoid sync.
-    """
+def route_tree_batch_union_metal(scores_flat, bias, cold_pen, slot_table, node_depth, depth_scale, branch_weight, rank_scale, route_scale_arr, nb: int, ne: int, topk: int, max_depth: int = 16, batch_union: bool = True, parent_indices: Optional[Sequence[int]] = None) -> Tuple[Any, Any]:
     import mlx.core as mx
-
-    node_depth, visible_mask = _tree_inputs(
-        mx, nb, ne, topk, max_depth, node_depth, parent_indices,
-        scores_flat, cold_pen, slot_table, depth_scale,
-        branch_weight, rank_scale, bias, route_scale_arr,
-    )
-    k = _tree_batch_union_metal_kernel()
-    return k(
-        inputs=[
-            scores_flat,
-            bias,
-            cold_pen,
-            slot_table,
-            node_depth,
-            depth_scale,
-            branch_weight,
-            rank_scale,
-            route_scale_arr,
-            visible_mask,
-        ],
-        template=[
-            ("NE", ne),
-            ("TOPK", topk),
-            ("MAX_DEPTH", max_depth),
-            ("BATCH_UNION", 1 if (batch_union and (nb > 1 or parent_indices is not None)) else 0),
-        ],
-        grid=(nb * 32, 1, 1),
-        threadgroup=(nb * 32, 1, 1),
-        output_shapes=[(nb, topk), (nb, topk)],
-        output_dtypes=[mx.uint32, mx.float32],
-    )
-
+    nd, vm = _tree_inputs(mx, nb, ne, topk, max_depth, node_depth, parent_indices, scores_flat, cold_pen, slot_table, depth_scale, branch_weight, rank_scale, bias, route_scale_arr)
+    return _tree_batch_union_metal_kernel()(inputs=[scores_flat, bias, cold_pen, slot_table, nd, depth_scale, branch_weight, rank_scale, route_scale_arr, vm], template=[("NE", ne), ("TOPK", topk), ("MAX_DEPTH", max_depth), ("BATCH_UNION", 1 if (batch_union and (nb > 1 or parent_indices is not None)) else 0)], grid=(nb * 32, 1, 1), threadgroup=(nb * 32, 1, 1), output_shapes=[(nb, topk), (nb, topk)], output_dtypes=[mx.uint32, mx.float32])
 
 @cache
 def _softmax_tree_batch_union_metal_kernel() -> Any:
     import mlx.core as mx
+    return mx.fast.metal_kernel(name="hotroute_softmax_tree_batch_union", input_names=["logits", "cold_pen", "slot_table", "node_depth", "depth_scale", "branch_weight", "rank_scale", "visible_mask"], output_names=["out_idx", "out_w"], source=HOTROUTE_SOFTMAX_TREE_BATCH_UNION_SRC)
 
-    return mx.fast.metal_kernel(
-        name="hotroute_softmax_tree_batch_union",
-        input_names=[
-            "logits",
-            "cold_pen",
-            "slot_table",
-            "node_depth",
-            "depth_scale",
-            "branch_weight",
-            "rank_scale",
-            "visible_mask",
-        ],
-        output_names=["out_idx", "out_w"],
-        source=HOTROUTE_SOFTMAX_TREE_BATCH_UNION_SRC,
-    )
-
-
-def route_softmax_tree_batch_union_metal(
-    logits_flat: Any,
-    cold_pen: Any,
-    slot_table: Any,
-    node_depth: Any,
-    depth_scale: Any,
-    branch_weight: Any,
-    rank_scale: Any,
-    nb: int,
-    ne: int,
-    topk: int,
-    max_depth: int = 16,
-    batch_union: bool = True,
-    norm_topk_prob: bool = True,
-    parent_indices: Optional[Sequence[int]] = None,
-) -> Tuple[Any, Any]:
-    """Launch fused 1-TG Metal kernel `hotroute_softmax_tree_batch_union` (NB <= 16).
-    Optional `parent_indices` restricts eligibility; host passes node_depth=None to avoid sync.
-    """
+def route_softmax_tree_batch_union_metal(logits_flat, cold_pen, slot_table, node_depth, depth_scale, branch_weight, rank_scale, nb: int, ne: int, topk: int, max_depth: int = 16, batch_union: bool = True, norm_topk_prob: bool = True, parent_indices: Optional[Sequence[int]] = None) -> Tuple[Any, Any]:
     import mlx.core as mx
-
-    node_depth, visible_mask = _tree_inputs(
-        mx, nb, ne, topk, max_depth, node_depth, parent_indices,
-        logits_flat, cold_pen, slot_table, depth_scale,
-        branch_weight, rank_scale,
-    )
-    k = _softmax_tree_batch_union_metal_kernel()
-    return k(
-        inputs=[logits_flat, cold_pen, slot_table, node_depth, depth_scale, branch_weight, rank_scale, visible_mask],
-        template=[
-            ("NE", ne),
-            ("TOPK", topk),
-            ("MAX_DEPTH", max_depth),
-            ("BATCH_UNION", 1 if (batch_union and (nb > 1 or parent_indices is not None)) else 0),
-            ("NORM_TOPK", 1 if norm_topk_prob else 0),
-        ],
-        grid=(nb * 32, 1, 1),
-        threadgroup=(nb * 32, 1, 1),
-        output_shapes=[(nb, topk), (nb, topk)],
-        output_dtypes=[mx.uint32, mx.float32],
-    )
+    nd, vm = _tree_inputs(mx, nb, ne, topk, max_depth, node_depth, parent_indices, logits_flat, cold_pen, slot_table, depth_scale, branch_weight, rank_scale)
+    return _softmax_tree_batch_union_metal_kernel()(inputs=[logits_flat, cold_pen, slot_table, nd, depth_scale, branch_weight, rank_scale, vm], template=[("NE", ne), ("TOPK", topk), ("MAX_DEPTH", max_depth), ("BATCH_UNION", 1 if (batch_union and (nb > 1 or parent_indices is not None)) else 0), ("NORM_TOPK", 1 if norm_topk_prob else 0)], grid=(nb * 32, 1, 1), threadgroup=(nb * 32, 1, 1), output_shapes=[(nb, topk), (nb, topk)], output_dtypes=[mx.uint32, mx.float32])
