@@ -73,7 +73,7 @@ class OnlineCoActivationTracker:
         elif horizon == 2 and self.track_h2 and 0 <= src_layer < self.n_layers - 2:
             self._update_edge_table(self.h2_ids, self.h2_w, self.h2_row_w, self.h2_row_ts, src_layer, src_experts, dst_experts, step)
 
-    def _noisy_or_from_table(self, ids, weights, row_w, src_layer: int, src_experts) -> Dict[int, float]:
+    def _noisy_or_from_table(self, ids, weights, row_w, row_ts, src_layer: int, src_experts, step: int) -> Dict[int, float]:
         src_arr = np.asarray(src_experts, dtype=np.intp).ravel()
         if src_arr.size == 0: return {}
         rw = row_w[src_layer, src_arr]; keep = rw > 1e-9
@@ -94,9 +94,9 @@ class OnlineCoActivationTracker:
         return {int(d): float(1.0 - math.exp(log_not[d])) for d in np.flatnonzero(log_not < 0.0)}
 
     def predict_downstream_probs(self, dst_layer: int, prev1_experts, step: int, prev2_experts=None) -> Dict[int, float]:
-        probs = self._noisy_or_from_table(self.h1_ids, self.h1_w, self.h1_row_w, dst_layer - 1, prev1_experts) if (prev1_experts is not None and 1 <= dst_layer < self.n_layers) else {}
+        probs = self._noisy_or_from_table(self.h1_ids, self.h1_w, self.h1_row_w, self.h1_row_ts, dst_layer - 1, prev1_experts, step) if (prev1_experts is not None and 1 <= dst_layer < self.n_layers) else {}
         if self.track_h2 and prev2_experts is not None and 2 <= dst_layer < self.n_layers and self.cfg.horizon2_weight > 0.0:
-            p2 = self._noisy_or_from_table(self.h2_ids, self.h2_w, self.h2_row_w, dst_layer - 2, prev2_experts)
+            p2 = self._noisy_or_from_table(self.h2_ids, self.h2_w, self.h2_row_w, self.h2_row_ts, dst_layer - 2, prev2_experts, step)
             w2 = float(self.cfg.horizon2_weight)
             for d, pv in p2.items(): probs[d] = 1.0 - (1.0 - probs.get(d, 0.0)) * (1.0 - w2 * pv)
         return probs
