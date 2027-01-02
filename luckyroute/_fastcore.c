@@ -1,0 +1,527 @@
+#define _POSIX_C_SOURCE 200809L
+#include <math.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+#if defined(__GNUC__) || defined(__clang__)
+#define LR_EXPORT __attribute__((visibility("default")))
+#else
+#define LR_EXPORT
+#endif
+
+typedef struct {
+    int64_t start;
+    int64_t end;
+    int64_t len;
+    int64_t eid;
+    int32_t orig_idx;
+    int32_t file_group;
+    int32_t tname_id;
+} lr_slice_t;
+
+static int cmp_slice(const void *a, const void *b) {
+    const lr_slice_t *x = (const lr_slice_t *)a;
+    const lr_slice_t *y = (const lr_slice_t *)b;
+    if (x->file_group != y->file_group) return (x->file_group > y->file_group) - (x->file_group < y->file_group);
+    if (x->start != y->start) return (x->start > y->start) - (x->start < y->start);
+    if (x->len != y->len) return (x->len > y->len) - (x->len < y->len);
+    if (x->eid != y->eid) return (x->eid > y->eid) - (x->eid < y->eid);
+    if (x->tname_id != y->tname_id) return (x->tname_id > y->tname_id) - (x->tname_id < y->tname_id);
+    return (x->orig_idx > y->orig_idx) - (x->orig_idx < y->orig_idx);
+}
+
+typedef struct {
+    int64_t s;
+    int64_t e;
+} lr_iv_t;
+
+static int cmp_iv(const void *a, const void *b) {
+    const lr_iv_t *x = (const lr_iv_t *)a;
+    const lr_iv_t *y = (const lr_iv_t *)b;
+    if (x->s != y->s) return (x->s > y->s) - (x->s < y->s);
+    return (x->e > y->e) - (x->e < y->e);
+}
+
+static int64_t compute_useful_bytes_c(const lr_slice_t *items, int32_t count, int64_t run_start) {
+    if (count <= 0) return 0;
+    lr_iv_t *ivs = (lr_iv_t *)malloc((size_t)count * sizeof(lr_iv_t));
+    if (!ivs) return 0;
+    int32_t m = 0;
+    for (int32_t i = 0; i < count; i++) {
+        int64_t s = items[i].start - run_start;
+        int64_t e = s + items[i].len;
+        if (e > s) {
+            ivs[m].s = s;
+            ivs[m].e = e;
+            m++;
+        }
+    }
+    if (m == 0) {
+        free(ivs);
+        return 0;
+    }
+    qsort(ivs, (size_t)m, sizeof(lr_iv_t), cmp_iv);
+    int64_t total = 0;
+    int64_t cur_s = ivs[0].s;
+    int64_t cur_e = ivs[0].e;
+    for (int32_t i = 1; i < m; i++) {
+        if (ivs[i].s <= cur_e) {
+            if (ivs[i].e > cur_e) cur_e = ivs[i].e;
+        } else {
+            total += cur_e - cur_s;
+            cur_s = ivs[i].s;
+            cur_e = ivs[i].e;
+        }
+    }
+    total += cur_e - cur_s;
+    free(ivs);
+    return total;
+}
+
+LR_EXPORT int32_t fast_merge_io_runs(
+    int32_t n,
+    const int32_t *file_groups,
+    const int64_t *offsets,
+    const int64_t *lengths,
+    const int64_t *expert_ids,
+    const int32_t *tname_ids,
+    int64_t max_gap_bytes,
+    int64_t max_run_bytes,
+    int32_t *out_order,
+    int32_t *out_run_fg,
+    int64_t *out_run_start,
+    int64_t *out_run_len,
+    int32_t *out_run_count_items,
+    int64_t *out_run_useful,
+    int64_t *out_run_gap
+) {
+    if (n <= 0) return 0;
+    lr_slice_t *arr = (lr_slice_t *)malloc((size_t)n * sizeof(lr_slice_t));
+    if (!arr) return -1;
+    for (int32_t i = 0; i < n; i++) {
+        arr[i].start = offsets[i];
+        arr[i].len = lengths[i];
+        arr[i].end = offsets[i] + lengths[i];
+        arr[i].eid = expert_ids[i];
+        arr[i].orig_idx = i;
+        arr[i].file_group = file_groups[i];
+        arr[i].tname_id = tname_ids[i];
+    }
+    qsort(arr, (size_t)n, sizeof(lr_slice_t), cmp_slice);
+    for (int32_t i = 0; i < n; i++) out_order[i] = arr[i].orig_idx;
+
+    int32_t n_runs = 0;
+    int32_t cur_fg = arr[0].file_group;
+    int64_t cur_start = arr[0].start;
+    int64_t cur_end = arr[0].end;
+    int32_t run_beg = 0;
+
+    for (int32_t i = 1; i <= n; i++) {
+        int flush = (i == n);
+        if (!flush) {
+            int64_t gap = arr[i].start - cur_end;
+            if (gap < 0) gap = 0;
+            int64_t new_end = arr[i].end > cur_end ? arr[i].end : cur_end;
+            int same_fg = (arr[i].file_group == cur_fg);
+            int fits = (new_end - cur_start <= max_run_bytes) || (new_end <= cur_end);
+            if (!(same_fg && gap <= max_gap_bytes && fits)) flush = 1;
+        }
+        if (flush) {
+            int64_t rlen = cur_end - cur_start;
+            if (rlen < 0) rlen = 0;
+            int32_t cnt = i - run_beg;
+            int64_t useful = compute_useful_bytes_c(arr + run_beg, cnt, cur_start);
+            int64_t gap_b = rlen - useful;
+            if (gap_b < 0) gap_b = 0;
+            out_run_fg[n_runs] = cur_fg;
+            out_run_start[n_runs] = cur_start;
+            out_run_len[n_runs] = rlen;
+            out_run_count_items[n_runs] = cnt;
+            out_run_useful[n_runs] = useful;
+            out_run_gap[n_runs] = gap_b;
+            n_runs++;
+            if (i < n) {
+                cur_fg = arr[i].file_group;
+                cur_start = arr[i].start;
+                cur_end = arr[i].end;
+                run_beg = i;
+            }
+        } else {
+            if (arr[i].end > cur_end) cur_end = arr[i].end;
+        }
+    }
+    free(arr);
+    return n_runs;
+}
+
+LR_EXPORT int32_t fast_elastic_reclaim(
+    int32_t n_layers,
+    int32_t n_slots,
+    int32_t reclaim,
+    const int64_t *base_caps,
+    const int64_t *min_caps,
+    const double *layer_sens,
+    double kl_scale,
+    double kl_convex_power,
+    int64_t *caps
+) {
+    if (n_layers <= 0 || n_slots <= 0) return 0;
+    double *marg = (double *)malloc((size_t)n_layers * sizeof(double));
+    double *inv_base = (double *)malloc((size_t)n_layers * sizeof(double));
+    double *cur_k = (double *)malloc((size_t)n_layers * sizeof(double));
+    if (!marg || !inv_base || !cur_k) {
+        free(marg); free(inv_base); free(cur_k);
+        return 0;
+    }
+    for (int32_t l = 0; l < n_layers; l++) {
+        int64_t base_c = base_caps[l] > 0 ? base_caps[l] : 1;
+        inv_base[l] = 1.0 / (double)base_c;
+        int64_t c = caps[l];
+        double d = (c >= base_c) ? 0.0 : (double)(base_c - c) * inv_base[l];
+        cur_k[l] = (d <= 0.0) ? 0.0 : kl_scale * layer_sens[l] * pow(d, kl_convex_power);
+        if (reclaim) {
+            if (c <= min_caps[l]) { marg[l] = INFINITY; }
+            else {
+                double d0 = (double)(base_c - (c - 1)) * inv_base[l];
+                double k0 = (c - 1 >= base_c) ? 0.0 : kl_scale * layer_sens[l] * pow(d0, kl_convex_power);
+                marg[l] = k0 - cur_k[l];
+            }
+        } else {
+            if (c >= base_caps[l]) { marg[l] = -INFINITY; }
+            else {
+                double d1 = (double)(base_c - (c + 1)) * inv_base[l];
+                double k1 = (c + 1 >= base_c) ? 0.0 : kl_scale * layer_sens[l] * pow(d1, kl_convex_power);
+                marg[l] = cur_k[l] - k1;
+            }
+        }
+    }
+    int32_t moved = 0;
+    for (int32_t s = 0; s < n_slots; s++) {
+        int32_t best_l = -1;
+        double best_v = reclaim ? INFINITY : -INFINITY;
+        for (int32_t l = 0; l < n_layers; l++) {
+            double v = marg[l];
+            if (reclaim) {
+                if (v < best_v - 1e-15 || (fabs(v - best_v) <= 1e-15 && l > best_l)) { best_v = v; best_l = l; }
+            } else {
+                if (v > best_v + 1e-15 || (fabs(v - best_v) <= 1e-15 && (best_l < 0 || l < best_l))) { best_v = v; best_l = l; }
+            }
+        }
+        if (best_l < 0) break;
+        int64_t base_c = base_caps[best_l] > 0 ? base_caps[best_l] : 1;
+        int64_t c = caps[best_l] + (reclaim ? -1 : 1);
+        caps[best_l] = c;
+        moved++;
+        double d = (c >= base_c) ? 0.0 : (double)(base_c - c) * inv_base[best_l];
+        cur_k[best_l] = (d <= 0.0) ? 0.0 : kl_scale * layer_sens[best_l] * pow(d, kl_convex_power);
+        if (reclaim) {
+            if (c <= min_caps[best_l]) { marg[best_l] = INFINITY; }
+            else {
+                double d0 = (double)(base_c - (c - 1)) * inv_base[best_l];
+                double k0 = (c - 1 >= base_c) ? 0.0 : kl_scale * layer_sens[best_l] * pow(d0, kl_convex_power);
+                marg[best_l] = k0 - cur_k[best_l];
+            }
+        } else {
+            if (c >= base_caps[best_l]) { marg[best_l] = -INFINITY; }
+            else {
+                double d1 = (double)(base_c - (c + 1)) * inv_base[best_l];
+                double k1 = (c + 1 >= base_c) ? 0.0 : kl_scale * layer_sens[best_l] * pow(d1, kl_convex_power);
+                marg[best_l] = cur_k[best_l] - k1;
+            }
+        }
+    }
+    free(marg); free(inv_base); free(cur_k);
+    return moved;
+}
+
+typedef struct {
+    int32_t n_nodes;
+    int32_t max_sz;
+    int32_t use_h2;
+    double gpu_base_s;
+    double gpu_per_tok_s;
+    double io_coeff_s;
+    double tie_rel_tol;
+    const uint64_t *child_mask;
+    const double *node_acc;
+    const int32_t *cold_offsets;
+    const int32_t *cold_items;
+    int32_t n_cold_pool;
+    double best_tps;
+    double best_cold;
+    int32_t best_sz;
+    uint64_t best_mask;
+} lr_tree_ctx_t;
+
+static double eval_tree_mask(lr_tree_ctx_t *ctx, uint64_t mask, int32_t cnt, double *out_cold) {
+    double acc = 0.0;
+    uint64_t tmp = mask;
+    while (tmp) {
+        int i = __builtin_ctzll(tmp);
+        acc += ctx->node_acc[i];
+        tmp &= tmp - 1;
+    }
+    double cold;
+    if (ctx->use_h2) {
+        int32_t c_cnt = 0;
+        uint8_t *seen = (ctx->n_cold_pool > 0) ? (uint8_t *)calloc((size_t)ctx->n_cold_pool, 1) : NULL;
+        tmp = mask;
+        while (tmp) {
+            int i = __builtin_ctzll(tmp);
+            int32_t start = ctx->cold_offsets[i];
+            int32_t end = ctx->cold_offsets[i + 1];
+            for (int32_t p = start; p < end; p++) {
+                int32_t cid = ctx->cold_items[p];
+                if (seen && !seen[cid]) {
+                    seen[cid] = 1;
+                    c_cnt++;
+                }
+            }
+            tmp &= tmp - 1;
+        }
+        free(seen);
+        cold = (double)c_cnt;
+    } else {
+        cold = ctx->node_acc[ctx->n_nodes + (cnt > 0 ? cnt - 1 : 0)];
+    }
+    int32_t n_draft = cnt > 0 ? cnt - 1 : 0;
+    double gpu_t = ctx->gpu_base_s + ctx->gpu_per_tok_s * (double)n_draft;
+    double io_t = cold * ctx->io_coeff_s;
+    double cyc_t = gpu_t > io_t ? gpu_t : io_t;
+    if (cyc_t < 1e-12) cyc_t = 1e-12;
+    *out_cold = cold;
+    return acc / cyc_t;
+}
+
+static int tree_better(double tps, double cold, int32_t sz, double btps, double bcold, int32_t bsz, double tol) {
+    if (btps < 0.0) return 1;
+    double denom = btps > 1e-12 ? btps : 1e-12;
+    double rel = (tps - btps) / denom;
+    if (rel > tol) return 1;
+    if (fabs(rel) <= tol) {
+        if (cold < bcold - 1e-12) return 1;
+        if (fabs(cold - bcold) <= 1e-12 && sz < bsz) return 1;
+    }
+    return 0;
+}
+
+static void dfs_subtree(lr_tree_ctx_t *ctx, uint64_t cur_mask, int32_t cur_cnt, uint64_t frontier) {
+    if (cur_cnt >= 2 || ctx->n_nodes == 1 || ctx->max_sz == 1) {
+        double cold = 0.0;
+        double tps = eval_tree_mask(ctx, cur_mask, cur_cnt, &cold);
+        if (tree_better(tps, cold, cur_cnt, ctx->best_tps, ctx->best_cold, ctx->best_sz, ctx->tie_rel_tol)) {
+            ctx->best_tps = tps;
+            ctx->best_cold = cold;
+            ctx->best_sz = cur_cnt;
+            ctx->best_mask = cur_mask;
+        }
+    }
+    if (cur_cnt >= ctx->max_sz || frontier == 0ULL) return;
+    uint64_t rem = frontier;
+    while (rem) {
+        int i = __builtin_ctzll(rem);
+        uint64_t bit = 1ULL << i;
+        rem &= rem - 1;
+        uint64_t next_frontier = (frontier & ~bit & ~(bit - 1)) | ctx->child_mask[i];
+        dfs_subtree(ctx, cur_mask | bit, cur_cnt + 1, next_frontier);
+    }
+}
+
+LR_EXPORT int32_t fast_draft_tree_prune(
+    int32_t n_nodes,
+    int32_t max_sz,
+    int32_t use_h2,
+    double gpu_base_s,
+    double gpu_per_tok_s,
+    double io_coeff_s,
+    double tie_rel_tol,
+    const uint64_t *child_mask,
+    const double *node_acc,
+    const int32_t *cold_offsets,
+    const int32_t *cold_items,
+    int32_t n_cold_pool,
+    uint64_t *out_mask
+) {
+    if (n_nodes <= 0 || n_nodes > 64 || max_sz < 1) return -1;
+    lr_tree_ctx_t ctx;
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.n_nodes = n_nodes;
+    ctx.max_sz = max_sz;
+    ctx.use_h2 = use_h2;
+    ctx.gpu_base_s = gpu_base_s;
+    ctx.gpu_per_tok_s = gpu_per_tok_s;
+    ctx.io_coeff_s = io_coeff_s;
+    ctx.tie_rel_tol = tie_rel_tol;
+    ctx.child_mask = child_mask;
+    ctx.node_acc = node_acc;
+    ctx.cold_offsets = cold_offsets;
+    ctx.cold_items = cold_items;
+    ctx.n_cold_pool = n_cold_pool;
+    ctx.best_tps = -1.0;
+    ctx.best_cold = INFINITY;
+    ctx.best_sz = 1;
+    ctx.best_mask = 1ULL;
+    dfs_subtree(&ctx, 1ULL, 1, child_mask[0]);
+    *out_mask = ctx.best_mask;
+    return __builtin_popcountll(ctx.best_mask);
+}
+
+LR_EXPORT int32_t fast_joint_alloc_dp(
+    int32_t n_layers,
+    int32_t target,
+    const int32_t *n_choices,
+    const int32_t *offsets,
+    const double *costs,
+    int32_t *out_choice_idx
+) {
+    if (n_layers <= 0 || target < 0) return -1;
+    double *dp = (double *)malloc((size_t)(target + 1) * sizeof(double));
+    double *next_dp = (double *)malloc((size_t)(target + 1) * sizeof(double));
+    int32_t *parent = (int32_t *)malloc((size_t)n_layers * (size_t)(target + 1) * sizeof(int32_t));
+    if (!dp || !next_dp || !parent) {
+        free(dp); free(next_dp); free(parent);
+        return -1;
+    }
+    for (int32_t t = 0; t <= target; t++) dp[t] = INFINITY;
+    dp[0] = 0.0;
+    for (int32_t l = 0; l < n_layers; l++) {
+        int32_t m = n_choices[l];
+        int32_t base = l * (target + 1);
+        for (int32_t t = 0; t <= target; t++) {
+            next_dp[t] = INFINITY;
+            parent[base + t] = -1;
+        }
+        for (int32_t c = 0; c < m; c++) {
+            int32_t off = offsets[l * 512 + c];
+            double cost = costs[l * 512 + c];
+            if (off > target) continue;
+            for (int32_t t = 0; t <= target - off; t++) {
+                double prev = dp[t];
+                if (!isfinite(prev)) continue;
+                double v = prev + cost;
+                if (v < next_dp[t + off]) {
+                    next_dp[t + off] = v;
+                    parent[base + t + off] = c;
+                }
+            }
+        }
+        memcpy(dp, next_dp, (size_t)(target + 1) * sizeof(double));
+    }
+    int32_t ok = isfinite(dp[target]) ? 0 : -2;
+    if (ok == 0) {
+        int32_t cur = target;
+        for (int32_t l = n_layers - 1; l >= 0; l--) {
+            int32_t c = parent[l * (target + 1) + cur];
+            out_choice_idx[l] = c;
+            cur -= offsets[l * 512 + c];
+        }
+    }
+    free(dp); free(next_dp); free(parent);
+    return ok;
+}
+
+LR_EXPORT int32_t fast_batch_affinity_select(
+    int32_t n_experts,
+    int32_t budget,
+    int32_t n_seeds,
+    const double *scores,
+    const double *affinity,
+    int32_t *out_selected
+) {
+    if (n_experts <= 0 || budget <= 0) return 0;
+    int32_t k = budget < n_experts ? budget : n_experts;
+    uint8_t *used = (uint8_t *)calloc((size_t)n_experts, 1);
+    if (!used) return -1;
+    double best_obj = -INFINITY;
+    int seeds = n_seeds < n_experts ? n_seeds : n_experts;
+    if (seeds < 1) seeds = 1;
+    int32_t best_cnt = 0;
+    for (int32_t s = 0; s < seeds; s++) {
+        memset(used, 0, (size_t)n_experts);
+        int32_t cur_set[256];
+        int32_t cnt = 0;
+        double obj = 0.0;
+        int32_t first = s;
+        used[first] = 1;
+        cur_set[cnt++] = first;
+        obj += scores[first];
+        while (cnt < k && cnt < 256) {
+            int32_t bi = -1;
+            double bv = -INFINITY;
+            for (int32_t i = 0; i < n_experts; i++) {
+                if (used[i]) continue;
+                double v = scores[i];
+                for (int32_t j = 0; j < cnt; j++) v += affinity[i * n_experts + cur_set[j]];
+                if (v > bv) { bv = v; bi = i; }
+            }
+            if (bi < 0) break;
+            used[bi] = 1;
+            cur_set[cnt++] = bi;
+            obj += bv;
+        }
+        if (obj > best_obj) {
+            best_obj = obj;
+            memcpy(out_selected, cur_set, (size_t)cnt * sizeof(int32_t));
+            best_cnt = cnt;
+        }
+    }
+    free(used);
+    return best_cnt;
+}
+
+LR_EXPORT void fast_route_batch_union_f32(
+    int32_t batch_size,
+    int32_t n_experts,
+    int32_t topk,
+    const float *logits,
+    const float *bias,
+    int32_t *out_indices,
+    float *out_scores
+) {
+    if (batch_size <= 0 || n_experts <= 0 || topk <= 0) return;
+    int32_t k = topk < n_experts ? topk : n_experts;
+    for (int32_t b = 0; b < batch_size; b++) {
+        const float *row = logits + (size_t)b * (size_t)n_experts;
+        int32_t *idx_out = out_indices + (size_t)b * (size_t)k;
+        float *sc_out = out_scores + (size_t)b * (size_t)k;
+        for (int32_t j = 0; j < k; j++) { idx_out[j] = -1; sc_out[j] = -INFINITY; }
+        for (int32_t e = 0; e < n_experts; e++) {
+            float v = row[e] + (bias ? bias[e] : 0.0f);
+            int32_t pos = k;
+            while (pos > 0 && v > sc_out[pos - 1]) pos--;
+            if (pos < k) {
+                for (int32_t j = k - 1; j > pos; j--) {
+                    sc_out[j] = sc_out[j - 1];
+                    idx_out[j] = idx_out[j - 1];
+                }
+                sc_out[pos] = v;
+                idx_out[pos] = e;
+            }
+        }
+    }
+}
+
+LR_EXPORT void fast_online_clique_step(
+    int32_t n_experts,
+    int32_t top_b,
+    double decay,
+    const int32_t *active_ids,
+    int32_t n_active,
+    double *lrfu_scores,
+    double *clique_mat
+) {
+    if (n_experts <= 0) return;
+    for (int32_t i = 0; i < n_experts; i++) lrfu_scores[i] *= decay;
+    for (int32_t a = 0; a < n_active; a++) {
+        int32_t u = active_ids[a];
+        if (u < 0 || u >= n_experts) continue;
+        lrfu_scores[u] += 1.0;
+        for (int32_t b = a + 1; b < n_active && b < a + top_b; b++) {
+            int32_t v = active_ids[b];
+            if (v < 0 || v >= n_experts) continue;
+            clique_mat[(size_t)u * (size_t)n_experts + (size_t)v] += 1.0;
+            clique_mat[(size_t)v * (size_t)n_experts + (size_t)u] += 1.0;
+        }
+    }
+}

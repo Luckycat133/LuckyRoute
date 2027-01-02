@@ -7,20 +7,14 @@ import numpy as np
 from ._burst_controller import MoEHardwareProfile, expected_total_cold_union
 from ._burst_sim import MODEL_PROFILES
 from ._burst_tree_pruner import DraftTreeNode
-
 ENV_DRAFT_IO_PRUNE = "OMLX_LR_DRAFT_IO_PRUNE"
 LOSSLESS_CERTIFICATE = "0.0-ULP-target-invariant"
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
-
-def is_draft_io_prune_enabled() -> bool:
-    return os.environ.get(ENV_DRAFT_IO_PRUNE, "0").strip().lower() in _TRUTHY
-
+def is_draft_io_prune_enabled() -> bool: return os.environ.get(ENV_DRAFT_IO_PRUNE, "0").strip().lower() in _TRUTHY
 def _chk(v: float, name: str, lo: float, hi: float, lo_open: bool = False, hi_open: bool = False) -> float:
     x = float(v)
-    if math.isnan(x) or not ((x > lo if lo_open else x >= lo) and (x < hi if hi_open else x <= hi)):
-        raise ValueError(f"{name} invalid: {v!r}")
+    if math.isnan(x) or not ((x > lo if lo_open else x >= lo) and (x < hi if hi_open else x <= hi)): raise ValueError(f"{name} invalid: {v!r}")
     return x
-
 def expected_accepted_tokens(alphas: Sequence[float]) -> float:
     total = prod = 1.0
     for a in alphas:
@@ -28,12 +22,10 @@ def expected_accepted_tokens(alphas: Sequence[float]) -> float:
         if math.isnan(x): raise ValueError("alpha must not be NaN")
         prod *= min(1.0, max(0.0, x)); total += prod
     return float(total)
-
 def expected_accepted_tokens_constant(n: int, alpha: float) -> float:
     if isinstance(n, bool) or int(n) != n or n < 0: raise ValueError(f"n must be int >= 0, got {n!r}")
     a = _chk(alpha, "alpha", 0.0, 1.0)
     return 1.0 if (n == 0 or a == 0.0) else (1.0 + n if a == 1.0 else float((1.0 - (a ** (n + 1))) / (1.0 - a)))
-
 def confidence_head_to_alphas(confidences: Sequence[float], *, is_logits: bool = False, temperature: float = 1.0) -> Tuple[float, ...]:
     t = _chk(temperature, "temperature", 0.0, math.inf, True, True)
     out = []
@@ -44,32 +36,26 @@ def confidence_head_to_alphas(confidences: Sequence[float], *, is_logits: bool =
         p = (1.0 / (1.0 + math.exp(-s)) if s >= 0.0 else math.exp(s) / (1.0 + math.exp(s))) if is_logits else x
         out.append(min(1.0, max(0.0, float(p))))
     return tuple(out)
-
 class _LosslessMixin:
     target_routing_modified: bool = False
     max_target_ulp_delta: float = 0.0
     lossless_certificate: str = LOSSLESS_CERTIFICATE
-
 @dataclass(frozen=True)
 class _EvalCore:
     expected_accepted: float; cold_union: float; gpu_time_s: float; io_time_s: float
     cycle_time_s: float; throughput_tps: float; bottleneck: str
-
 @dataclass(frozen=True)
 class PrefixEval(_EvalCore):
     prefix_len: int; verify_nodes: int
-
 @dataclass(frozen=True)
 class DraftPrefixDecision(_LosslessMixin, PrefixEval):
     evaluations: Tuple[PrefixEval, ...] = ()
     @property
     def n_star(self) -> int: return self.prefix_len
-
 @dataclass(frozen=True)
 class DraftTreeDecision(_LosslessMixin, _EvalCore):
     selected_node_ids: Tuple[int, ...]; token_ids: np.ndarray; parent_indices: np.ndarray
     depths: np.ndarray; path_probs: np.ndarray; tree_attention_mask: np.ndarray
-
 @dataclass(frozen=True)
 class DraftIOPrunerConfig:
     n_min: int = 1; n_max: int = 7; gpu_base_ms: float = 59.0; gpu_slope_ms_per_tok: float = 1.85
@@ -87,19 +73,14 @@ class DraftIOPrunerConfig:
             ("batch_correlation", 0.0, 1.0, False, True), ("cold_zipf_pool_frac", 0.0, 1.0, True, False),
             ("default_miss_rate", 0.0, 1.0, False, False), ("default_alpha", 0.0, 1.0, False, False),
             ("ema_beta", 0.0, 1.0, False, False), ("tie_rel_tol", 0.0, math.inf, False, True),
-        ):
-            _chk(getattr(self, k), k, lo, hi, lo_o, hi_o)
+        ): _chk(getattr(self, k), k, lo, hi, lo_o, hi_o)
     @classmethod
-    def from_hardware_profile(cls, hw: MoEHardwareProfile, *, n_min: int = 1, n_max: Optional[int] = None, default_miss_rate: float = 0.061, default_alpha: float = 0.80, ema_beta: float = 0.25, tie_rel_tol: float = 1e-12) -> "DraftIOPrunerConfig":
-        return cls(n_min, max(n_min, hw.native_mtp_depth + 3) if n_max is None else n_max, hw.gpu_base_ms, hw.gpu_slope_ms_per_tok, hw.draft_ms_per_tok, hw.mb_per_expert, hw.ssd_bandwidth_gb_s, hw.n_layers, hw.n_experts, hw.topk, hw.resident_fraction, hw.batch_correlation, hw.cold_zipf_pool_frac, default_miss_rate, default_alpha, ema_beta, tie_rel_tol)
-    def to_hardware_profile(self) -> MoEHardwareProfile:
-        return MoEHardwareProfile("draft_io_pruner_profile", "custom", self.n_layers, self.n_experts, self.topk, self.resident_fraction, self.mb_per_expert, self.ssd_bandwidth_gb_s, self.gpu_base_ms, self.gpu_slope_ms_per_tok, self.draft_ms_per_tok, batch_correlation=self.batch_correlation, cold_zipf_pool_frac=self.cold_zipf_pool_frac)
-
+    def from_hardware_profile(cls, hw: MoEHardwareProfile, *, n_min: int = 1, n_max: Optional[int] = None, default_miss_rate: float = 0.061, default_alpha: float = 0.80, ema_beta: float = 0.25, tie_rel_tol: float = 1e-12) -> "DraftIOPrunerConfig": return cls(n_min, max(n_min, hw.native_mtp_depth + 3) if n_max is None else n_max, hw.gpu_base_ms, hw.gpu_slope_ms_per_tok, hw.draft_ms_per_tok, hw.mb_per_expert, hw.ssd_bandwidth_gb_s, hw.n_layers, hw.n_experts, hw.topk, hw.resident_fraction, hw.batch_correlation, hw.cold_zipf_pool_frac, default_miss_rate, default_alpha, ema_beta, tie_rel_tol)
+    def to_hardware_profile(self) -> MoEHardwareProfile: return MoEHardwareProfile("draft_io_pruner_profile", "custom", self.n_layers, self.n_experts, self.topk, self.resident_fraction, self.mb_per_expert, self.ssd_bandwidth_gb_s, self.gpu_base_ms, self.gpu_slope_ms_per_tok, self.draft_ms_per_tok, batch_correlation=self.batch_correlation, cold_zipf_pool_frac=self.cold_zipf_pool_frac)
 def _better(tps: float, cold: float, sz: int, btps: float, bcold: float, bsz: int, tol: float) -> bool:
     if btps < 0.0: return True
     rel = (tps - btps) / max(btps, 1e-12)
     return rel > tol or (abs(rel) <= tol and (cold < bcold - 1e-12 or (abs(cold - bcold) <= 1e-12 and sz < bsz)))
-
 class DraftIOPruner:
     def __init__(self, config: Optional[DraftIOPrunerConfig] = None, *, gpu_time_fn: Optional[Callable[[int], float]] = None) -> None:
         self.config, self.gpu_time_fn = config or DraftIOPrunerConfig(), gpu_time_fn
@@ -108,12 +89,10 @@ class DraftIOPruner:
     def observe(self, observed_miss_rate: float, observed_accept_rate: Optional[float] = None) -> None:
         b = self.config.ema_beta
         self.ema_miss_rate = (1.0 - b) * self.ema_miss_rate + b * min(1.0, max(0.0, float(observed_miss_rate)))
-        if observed_accept_rate is not None:
-            self.ema_alpha = (1.0 - b) * self.ema_alpha + b * min(1.0, max(0.0, float(observed_accept_rate)))
+        if observed_accept_rate is not None: self.ema_alpha = (1.0 - b) * self.ema_alpha + b * min(1.0, max(0.0, float(observed_accept_rate)))
     def expected_cold_union(self, n: int, *, miss_rate: Optional[float] = None, per_pos_cold_experts: Optional[Sequence[Iterable[Tuple[int, int]]]] = None) -> float:
         n_int = max(0, int(n))
-        if per_pos_cold_experts is not None:
-            return float(len({(int(p[0]), int(p[1])) for i in range(min(len(per_pos_cold_experts), 1 + n_int)) for p in per_pos_cold_experts[i]}))
+        if per_pos_cold_experts is not None: return float(len({(int(p[0]), int(p[1])) for i in range(min(len(per_pos_cold_experts), 1 + n_int)) for p in per_pos_cold_experts[i]}))
         mr = self.ema_miss_rate if miss_rate is None else min(1.0, max(0.0, float(miss_rate)))
         return float(expected_total_cold_union(1 + n_int, mr, self._hw))
     def _gpu_s(self, n: int) -> float:
@@ -167,8 +146,7 @@ class DraftIOPruner:
                 nonlocal best_ids, best_tps, best_cold
                 if len(cur) >= 2 or len(by_id) == 1 or max_sz == 1:
                     ev = self._eval_tree(cur, by_id, use_h2, miss_rate)
-                    if _better(ev.throughput_tps, ev.cold_union, len(cur), best_tps, best_cold, len(best_ids), cfg.tie_rel_tol):
-                        best_ids, best_tps, best_cold = list(cur), ev.throughput_tps, ev.cold_union
+                    if _better(ev.throughput_tps, ev.cold_union, len(cur), best_tps, best_cold, len(best_ids), cfg.tie_rel_tol): best_ids, best_tps, best_cold = list(cur), ev.throughput_tps, ev.cold_union
                 if len(cur) < max_sz and frontier:
                     sf = sorted(frontier)
                     for i, nid in enumerate(sf):
@@ -198,14 +176,12 @@ class DraftIOPruner:
         if a.shape != b.shape or a.dtype != b.dtype: raise ValueError("Shape/dtype mismatch")
         if a.size and not np.array_equal(a, b): raise AssertionError(f"Logits diverged: {float(np.max(np.abs(a.astype(np.float64) - b.astype(np.float64))))}")
         return 0.0
-
 class OmlxDraftIOPrunerAdapter:
     def __init__(self, pruner: Optional[DraftIOPruner] = None, *, enabled: Optional[bool] = None) -> None:
         self.pruner, self._explicit = pruner or DraftIOPruner(), enabled
         self.total_drafted_tokens = self.total_accepted_tokens = self.total_cold_misses = self.total_lookups = 0
     @property
-    def enabled(self) -> bool:
-        return is_draft_io_prune_enabled() if self._explicit is None else bool(self._explicit)
+    def enabled(self) -> bool: return is_draft_io_prune_enabled() if self._explicit is None else bool(self._explicit)
     def choose_draft_depth(self, requested_depth: int, *, confidence_scores: Optional[Sequence[float]] = None, is_logits: bool = False, temperature: float = 1.0, head2_cold_experts: Optional[Sequence[Iterable[Tuple[int, int]]]] = None, observed_miss_rate: Optional[float] = None, slots: Any = None) -> Tuple[int, Optional[DraftPrefixDecision]]:
         req = max(0, int(requested_depth))
         if not self.enabled or req < self.pruner.config.n_min: return req, None
@@ -217,8 +193,7 @@ class OmlxDraftIOPrunerAdapter:
         dec = self.pruner.select_prefix_length(alphas=alphas, miss_rate=mr, per_pos_cold_experts=head2_cold_experts, n_max_override=min(req, self.pruner.config.n_max))
         return min(req, int(dec.n_star)), dec
     @staticmethod
-    def truncate_draft_tokens(draft_tokens: Sequence[Any], decision: Optional[DraftPrefixDecision]) -> List[Any]:
-        return list(draft_tokens) if decision is None else list(draft_tokens)[: int(decision.n_star)]
+    def truncate_draft_tokens(draft_tokens: Sequence[Any], decision: Optional[DraftPrefixDecision]) -> List[Any]: return list(draft_tokens) if decision is None else list(draft_tokens)[: int(decision.n_star)]
     def record_verify_outcome(self, accepted_draft_tokens: int, drafted_tokens: int, cold_misses: Optional[int] = None, total_lookups: Optional[int] = None) -> None:
         drafted, accepted = max(0, int(drafted_tokens)), max(0, min(max(0, int(drafted_tokens)), int(accepted_draft_tokens)))
         self.total_drafted_tokens += drafted; self.total_accepted_tokens += accepted
@@ -228,24 +203,20 @@ class OmlxDraftIOPrunerAdapter:
             self.total_cold_misses += cm; self.total_lookups += tl; obs_miss = cm / float(tl)
         obs_alpha = (accepted / float(drafted)) if drafted > 0 else None
         if obs_miss is not None or obs_alpha is not None: self.pruner.observe(obs_miss if obs_miss is not None else self.pruner.ema_miss_rate, obs_alpha)
-
 @dataclass(frozen=True)
 class RegimeSpec:
     name: str; miss_rate: float; alpha: float; description: str = ""
-
 M2_ULTRA_REGIMES: Dict[str, RegimeSpec] = {
     "warm_coding": RegimeSpec("warm_coding", 0.061, 0.84, "Warm coding"),
     "mid_context": RegimeSpec("mid_context", 0.100, 0.76, "Mid context"),
     "cold_switch": RegimeSpec("cold_switch", 0.167, 0.68, "Cold switch"),
 }
-
 @dataclass(frozen=True)
 class RegimeBenchmarkResult(_LosslessMixin):
     regime: str; miss_rate: float; alpha: float; baseline_n: int; n_star: int
     baseline_tps: float; throughput_tps: float; speedup_ratio: float; bottleneck: str
     mc_baseline_tps: float; mc_pruned_tps: float; mc_speedup_ratio: float
     evidence_kind: str = "analytical_and_monte_carlo"
-
 def _simulate_mc_tps(n: int, alpha: float, miss_rate: float, cfg: DraftIOPrunerConfig, n_trials: int, rng: np.random.Generator) -> float:
     if n_trials <= 0: return 0.0
     draws = rng.random((n_trials, n)) < alpha
@@ -255,7 +226,6 @@ def _simulate_mc_tps(n: int, alpha: float, miss_rate: float, cfg: DraftIOPrunerC
     io_t = np.zeros(n_trials, dtype=np.float64) if (union <= 0.0 or math.isinf(cfg.ssd_bandwidth_gb_s)) else (union * np.clip(rng.normal(1.0, 0.05, size=n_trials), 0.5, 1.5) * cfg.mb_per_expert) / (cfg.ssd_bandwidth_gb_s * 1024.0)
     gpu_t = (cfg.gpu_base_ms + (cfg.gpu_slope_ms_per_tok + cfg.draft_ms_per_tok) * float(n)) / 1000.0
     return float(np.sum(acc) / np.sum(np.maximum(np.maximum(gpu_t, io_t), 1e-12)))
-
 def benchmark_m2_ultra_regimes(*, n_max: int = 7, baseline_n: int = 7, n_trials: int = 2000, seed: int = 42, base_config: Optional[DraftIOPrunerConfig] = None) -> Dict[str, RegimeBenchmarkResult]:
     hw = MODEL_PROFILES.get("DeepSeek-V4.1")
     cfg = base_config or (DraftIOPrunerConfig.from_hardware_profile(hw, n_min=1, n_max=n_max) if hw is not None else DraftIOPrunerConfig(n_min=1, n_max=n_max))
