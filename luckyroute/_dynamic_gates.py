@@ -1,10 +1,11 @@
 """Token-adaptive entropy- and margin-gated routing for LuckyRoute."""
 from __future__ import annotations
-import math
+import math, ctypes
 from dataclasses import dataclass
 from typing import Optional, Tuple
 import numpy as np
 from luckyroute._safety import _ordered_top
+from luckyroute._fastcore import LIB as _FC_LIB
 
 @dataclass(frozen=True)
 class EntropyGateConfig:
@@ -81,6 +82,17 @@ def _greedy_topk_select_row(base_v, pen_v, rank_scale, topk):
 def _batch_topk_numpy(base, penalty, resident, rank_scale, topk, batch_union, causal_batch_union):
     nb, ne = base.shape[-2:]
     if not 1 <= topk <= ne: raise ValueError(f"expected 1 <= topk <= {ne}, got {topk}")
+    if base.ndim == 2 and rank_scale.ndim == 1 and _FC_LIB is not None and hasattr(_FC_LIB, "fast_dynamic_gates_union_f32"):
+        base_c = np.ascontiguousarray(base, np.float32)
+        pen_c = np.ascontiguousarray(np.broadcast_to(penalty, (nb, ne)), np.float32)
+        res_c = np.ascontiguousarray(resident, np.uint8)
+        rs_c = np.ascontiguousarray(rank_scale, np.float32)
+        out_idx = np.empty((nb, topk), np.uint32)
+        _FC_LIB.fast_dynamic_gates_union_f32(
+            nb, ne, topk, int(bool(batch_union)), int(bool(causal_batch_union)),
+            base_c.ctypes.data, pen_c.ctypes.data, res_c.ctypes.data, rs_c.ctypes.data, out_idx.ctypes.data,
+        )
+        return out_idx
     taken = np.zeros(base.shape, bool); idx = np.empty((*base.shape[:-1], topk), np.uint32); rows = np.arange(taken.size // ne)
     for rank in range(topk):
         choice = np.argmax(np.where(taken, -np.inf, base - rank_scale[..., rank, None, None] * penalty), axis=-1)
