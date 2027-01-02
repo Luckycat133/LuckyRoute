@@ -1,18 +1,13 @@
-"""Submodule of luckyroute.burst_spec."""
 from __future__ import annotations
 from dataclasses import dataclass
-from typing import Dict, List, Sequence, Tuple
+from typing import Tuple
 import numpy as np
-
 class _SAMState:
     __slots__ = ("next", "link", "length", "last_pos", "positions")
-    def __init__(self, length=0, link=-1, last_pos=-1):
-        self.next, self.link, self.length, self.last_pos, self.positions = {}, link, length, last_pos, []
-
+    def __init__(self, length=0, link=-1, last_pos=-1): self.next, self.link, self.length, self.last_pos, self.positions = {}, link, length, last_pos, []
 @dataclass(frozen=True)
 class SAMDraftMatch:
     match_len: int; tokens: Tuple[int, ...]; step_alphas: Tuple[float, ...]; source_endpos: int; candidate_branches: Tuple[Tuple[int, ...], ...] = ()
-
 class SuffixAutomatonDrafter:
     def __init__(self, min_match_len=3, max_positions_per_state=4, base_sam_alpha=0.94, alpha_decay=0.985):
         if min_match_len < 1: raise ValueError(f"min_match_len must be >= 1, got {min_match_len}")
@@ -27,10 +22,12 @@ class SuffixAutomatonDrafter:
         st = self._states[state_idx]; st.last_pos = pos
         if len(st.positions) >= self.max_positions_per_state: st.positions.pop(0)
         st.positions.append(pos)
+    def _walk(self, st, ml, tok):
+        while st != -1 and tok not in self._states[st].next: st = self._states[st].link; ml = self._states[st].length if st != -1 else 0
+        return (0, 0) if st == -1 else (self._states[st].next[tok], ml + 1)
     def extend_token(self, token):
-        tok, pos = int(token), len(self._tokens); self._tokens.append(tok)
-        cur = len(self._states); cur_st = _SAMState(self._states[self._last_state].length + 1, 0, pos); cur_st.positions.append(pos); self._states.append(cur_st)
-        p = self._last_state
+        tok, pos = int(token), len(self._tokens); self._tokens.append(tok); cur = len(self._states)
+        cur_st = _SAMState(self._states[self._last_state].length + 1, 0, pos); cur_st.positions.append(pos); self._states.append(cur_st); p = self._last_state
         while p != -1 and tok not in self._states[p].next: self._states[p].next[tok] = cur; p = self._states[p].link
         if p == -1: self._states[cur].link = 0
         else:
@@ -45,21 +42,13 @@ class SuffixAutomatonDrafter:
         while lp > 0 and hops < 4: self._record_pos(lp, pos); lp = self._states[lp].link; hops += 1
         self._last_state = cur
     def ingest(self, tokens): [self.extend_token(int(t)) for t in tokens]
-    def step_query(self, token):
-        tok, st, ml = int(token), self._query_state, self._query_len
-        while st != -1 and tok not in self._states[st].next: st = self._states[st].link; ml = self._states[st].length if st != -1 else 0
-        self._query_state, self._query_len = (0, 0) if st == -1 else (self._states[st].next[tok], ml + 1)
-        return self._query_state, self._query_len
+    def step_query(self, token): self._query_state, self._query_len = self._walk(self._query_state, self._query_len, int(token)); return self._query_state, self._query_len
     def match_suffix(self, context_tail, max_draft=12, exclude_tail_len=0):
         empty = SAMDraftMatch(0, (), (), -1)
         if not context_tail or not self._tokens or max_draft <= 0: return empty
         st = ml = 0
-        for tok in context_tail[-128:]:
-            t = int(tok)
-            while st != -1 and t not in self._states[st].next: st = self._states[st].link; ml = self._states[st].length if st != -1 else 0
-            st, ml = (0, 0) if st == -1 else (self._states[st].next[t], ml + 1)
-        max_end = len(self._tokens) - 1 - max(1, exclude_tail_len)
-        best_s, best_l, valid = st, ml, []
+        for tok in context_tail[-128:]: st, ml = self._walk(st, ml, int(tok))
+        max_end = len(self._tokens) - 1 - max(1, exclude_tail_len); best_s, best_l, valid = st, ml, []
         while best_s > 0 and best_l >= self.min_match_len:
             cand = [p for p in self._states[best_s].positions if 0 <= p <= max_end]
             if cand: valid = cand; break
@@ -73,13 +62,10 @@ class SuffixAutomatonDrafter:
         branches, seen = [draft], {draft}
         for pos in reversed(valid[:-1]):
             av = min(max_draft, len(self._tokens) - (pos + 1))
-            if av > 0:
-                seq = tuple(self._tokens[pos + 1:pos + 1 + av])
-                if seq not in seen: seen.add(seq); branches.append(seq)
+            if av > 0 and (seq := tuple(self._tokens[pos + 1:pos + 1 + av])) not in seen: seen.add(seq); branches.append(seq)
         return SAMDraftMatch(best_l, draft, alphas, endpos, tuple(branches))
-
 def fuse_sam_and_mtp_alphas(sam_match, mtp_alphas, d_max):
-    out = np.zeros(d_max, np.float64); n_mtp = len(mtp_alphas)
+    out, n_mtp = np.zeros(d_max, np.float64), len(mtp_alphas)
     for i in range(d_max):
         mtp_a = float(mtp_alphas[i]) if i < n_mtp else (float(mtp_alphas[-1]) * (0.85 ** (i - n_mtp + 1)) if n_mtp > 0 else 0.5)
         out[i] = max(float(sam_match.step_alphas[i]), mtp_a) if i < len(sam_match.step_alphas) else mtp_a
