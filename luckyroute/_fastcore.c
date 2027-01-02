@@ -273,7 +273,7 @@ static double eval_tree_mask(lr_tree_ctx_t *ctx, uint64_t mask, int32_t cnt, dou
             int32_t end = ctx->cold_offsets[i + 1];
             for (int32_t p = start; p < end; p++) {
                 int32_t cid = ctx->cold_items[p];
-                if (seen && !seen[cid]) {
+                if (seen && cid >= 0 && cid < ctx->n_cold_pool && !seen[cid]) {
                     seen[cid] = 1;
                     c_cnt++;
                 }
@@ -707,7 +707,7 @@ LR_EXPORT void fast_elastic_sim_profile(
     free(caps);
 }
 
-void fast_safeopt_predict_select(
+LR_EXPORT void fast_safeopt_predict_select(
     int32_t m_cands,
     int32_t d_feat,
     const double *phi,
@@ -929,7 +929,7 @@ static int32_t _pick_evict_victim(
     return (n_out > 0) ? vic : -1;
 }
 
-void fast_online_clique_step_all_layers(
+LR_EXPORT void fast_online_clique_step_all_layers(
     int32_t n_layers,
     int32_t n_experts,
     int32_t top_b,
@@ -1017,7 +1017,11 @@ void fast_online_clique_step_all_layers(
         uint8_t *heap_snap = NULL;
         if (u_cnt > 256) {
             heap_snap = (uint8_t *)malloc((size_t)u_cnt);
-            if (heap_snap) res_snap = heap_snap;
+            if (!heap_snap) {
+                if (!stack_buf) free(heap_ex);
+                return;
+            }
+            res_snap = heap_snap;
         }
         for (int32_t i = 0; i < u_cnt; ++i) {
             int32_t e = u_ex[i];
@@ -1464,7 +1468,7 @@ LR_EXPORT void fast_elastic_topk_f32(
         }
     }
     out_stats[0] = n_kept; out_stats[1] = n_sub; out_stats[2] = n_drop; out_stats[3] = free_rides;
-    *(double *)(out_stats + 4) = total_dist;
+    memcpy(out_stats + 4, &total_dist, sizeof(double));
     free(committed); free(comm_res_list);
 }
 
