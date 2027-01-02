@@ -48,52 +48,48 @@ def _rank_candidates_for_substitution(eff_row, resident_mask, exclude_set, orig_
 
 def route_three_action_batch_union_numpy(lid, scores, bias, resident_mask, layer_sensitivity, cfg, *, route_scale=1.0, sim_matrix=None, allow_drop=True, allow_substitute=True) -> ThreeActionBatchResult:
     scores_2d = np.asarray(scores, np.float32); scores_2d = scores_2d[None, :] if scores_2d.ndim == 1 else scores_2d
-    nb, ne = scores_2d.shape; topk = int(cfg.topk)
+    nb, ne = scores_2d.shape; topk = int(cfg.topk); res_mask = np.asarray(resident_mask, bool).ravel()
+    if cfg.lam_ssd <= 0.0 and cfg.lam_ram <= 0.0:
+        eff = scores_2d if bias is None else (scores_2d + np.asarray(bias, np.float32)[None, :])
+        exact_idx = np.argsort(-eff, axis=-1, kind="stable")[:, :topk].astype(np.uint32)
+        exact_raw_w = np.take_along_axis(scores_2d, exact_idx.astype(np.int64), axis=-1)
+        exact_norm_w = exact_raw_w / (np.sum(exact_raw_w, axis=-1, keepdims=True) + np.float32(1e-20))
+        exact_set = set(int(e) for e in exact_idx.ravel()); exact_cold = {e for e in exact_set if not res_mask[e]}
+        return ThreeActionBatchResult(exact_idx.copy(), (exact_norm_w * np.float32(route_scale)).astype(np.float32), np.zeros((nb, topk), np.int8), np.ones((nb, topk), bool), len(exact_set), len(exact_set), len(exact_cold), len(exact_cold), nb * topk, 0, 0, 0, 0.0)
+    k_min = compute_layer_k_min(lid, cfg.n_layers, topk, cfg.shallow_protected_layers, cfg.k_min_deep)
+    a_l, p = max(1e-9, float(layer_sensitivity)), float(cfg.kl_power)
+    if _FC_LIB is not None and hasattr(_FC_LIB, "fast_elastic_topk_full_f32"):
+        scores_c = np.ascontiguousarray(scores_2d, np.float32)
+        bias_c = np.ascontiguousarray(bias, np.float32) if bias is not None else np.empty(1, np.float32)
+        res_mask_c = np.ascontiguousarray(res_mask, np.uint8)
+        sim_c = np.ascontiguousarray(sim_matrix, np.float32) if sim_matrix is not None else np.empty((1, 1), np.float32)
+        out_idx = np.empty((nb, topk), np.uint32); out_w = np.empty((nb, topk), np.float32)
+        out_actions = np.empty((nb, topk), np.int8); out_active = np.empty((nb, topk), np.uint8)
+        out_dist = np.empty((nb, topk), np.float64); out_stats = np.zeros(10, np.int32)
+        _FC_LIB.fast_elastic_topk_full_f32(
+            nb, ne, topk, int(k_min), int(bool(cfg.rank0_protected)), int(bool(allow_drop)),
+            int(bool(allow_substitute)), int(bool(cfg.batch_union)), int(sim_matrix is not None),
+            int(bias is not None), int(bool(cfg.use_entropy_gate)),
+            float(cfg.entropy_inv_temp), float(cfg.entropy_g_min), float(cfg.entropy_eta),
+            float(a_l), float(p), float(cfg.lam_ssd), float(cfg.lam_ram),
+            float(cfg.drop_distortion_scale), float(cfg.sub_score_weight),
+            float(cfg.sub_sim_weight), float(cfg.max_drop_weight), float(route_scale),
+            scores_c.ctypes.data, bias_c.ctypes.data, res_mask_c.ctypes.data, sim_c.ctypes.data,
+            out_idx.ctypes.data, out_w.ctypes.data, out_actions.ctypes.data,
+            out_active.ctypes.data, out_dist.ctypes.data, out_stats.ctypes.data,
+        )
+        total_dist = float(np.frombuffer(out_stats.tobytes()[16:24], dtype=np.float64)[0])
+        return ThreeActionBatchResult(
+            out_idx, out_w, out_actions, out_active.astype(bool),
+            int(out_stats[6]), int(out_stats[7]), int(out_stats[8]), int(out_stats[9]),
+            int(out_stats[0]), int(out_stats[1]), int(out_stats[2]), int(out_stats[3]), total_dist,
+        )
     eff = scores_2d if bias is None else (scores_2d + np.asarray(bias, np.float32)[None, :])
-    res_mask = np.asarray(resident_mask, bool).ravel()
     exact_idx = np.argsort(-eff, axis=-1, kind="stable")[:, :topk].astype(np.uint32)
     exact_raw_w = np.take_along_axis(scores_2d, exact_idx.astype(np.int64), axis=-1)
     exact_norm_w = exact_raw_w / (np.sum(exact_raw_w, axis=-1, keepdims=True) + np.float32(1e-20))
     exact_set = set(int(e) for e in exact_idx.ravel()); exact_cold = {e for e in exact_set if not res_mask[e]}
-    if cfg.lam_ssd <= 0.0 and cfg.lam_ram <= 0.0:
-        return ThreeActionBatchResult(exact_idx.copy(), (exact_norm_w * np.float32(route_scale)).astype(np.float32), np.zeros((nb, topk), np.int8), np.ones((nb, topk), bool), len(exact_set), len(exact_set), len(exact_cold), len(exact_cold), nb * topk, 0, 0, 0, 0.0)
-    k_min = compute_layer_k_min(lid, cfg.n_layers, topk, cfg.shallow_protected_layers, cfg.k_min_deep)
-    a_l, p = max(1e-9, float(layer_sensitivity)), float(cfg.kl_power)
     gates = compute_token_entropy_gate(eff, cfg.entropy_inv_temp, cfg.entropy_g_min, cfg.entropy_eta) if cfg.use_entropy_gate else np.ones(nb, np.float32)
-    if _FC_LIB is not None and hasattr(_FC_LIB, "fast_elastic_topk_f32"):
-        scores_c = np.ascontiguousarray(scores_2d, np.float32)
-        eff_c = np.ascontiguousarray(eff, np.float32)
-        exact_norm_w_c = np.ascontiguousarray(exact_norm_w, np.float32)
-        exact_idx_c = np.ascontiguousarray(exact_idx, np.uint32)
-        res_mask_c = np.ascontiguousarray(res_mask, np.uint8)
-        gates_c = np.ascontiguousarray(gates, np.float32)
-        sim_c = np.ascontiguousarray(sim_matrix, np.float32) if sim_matrix is not None else np.empty((1, 1), np.float32)
-        out_idx = np.empty((nb, topk), np.uint32)
-        out_w = np.empty((nb, topk), np.float32)
-        out_actions = np.empty((nb, topk), np.int8)
-        out_active = np.empty((nb, topk), np.uint8)
-        out_dist = np.empty((nb, topk), np.float64)
-        out_stats = np.zeros(6, np.int32)
-        _FC_LIB.fast_elastic_topk_f32(
-            nb, ne, topk, int(k_min), int(bool(cfg.rank0_protected)), int(bool(allow_drop)),
-            int(bool(allow_substitute)), int(bool(cfg.batch_union)), int(sim_matrix is not None),
-            float(a_l), float(p), float(cfg.lam_ssd), float(cfg.lam_ram),
-            float(cfg.drop_distortion_scale), float(cfg.sub_score_weight),
-            float(cfg.sub_sim_weight), float(cfg.max_drop_weight), float(route_scale),
-            scores_c.ctypes.data, eff_c.ctypes.data, exact_norm_w_c.ctypes.data, exact_idx_c.ctypes.data,
-            res_mask_c.ctypes.data, gates_c.ctypes.data, sim_c.ctypes.data,
-            out_idx.ctypes.data, out_w.ctypes.data, out_actions.ctypes.data,
-            out_active.ctypes.data, out_dist.ctypes.data, out_stats.ctypes.data,
-        )
-        active_bool = out_active.astype(bool)
-        routed_cold = {int(e) for e in np.unique(out_idx[active_bool]) if not res_mask[int(e)]}
-        n_kept, n_sub, n_drop, free_rides = (int(out_stats[0]), int(out_stats[1]), int(out_stats[2]), int(out_stats[3]))
-        total_dist = float(np.frombuffer(out_stats.tobytes()[16:24], dtype=np.float64)[0])
-        return ThreeActionBatchResult(
-            out_idx, out_w, out_actions, active_bool,
-            len(exact_set), int(np.unique(out_idx[active_bool]).size), len(exact_cold), len(routed_cold),
-            n_kept, n_sub, n_drop, free_rides, total_dist,
-        )
     committed, routed_idx = set(), exact_idx.copy()
     actions, active, dist = np.zeros((nb, topk), np.int8), np.ones((nb, topk), bool), np.zeros((nb, topk), np.float64)
     res_ids = np.flatnonzero(res_mask)
