@@ -260,90 +260,53 @@ def _get_hot_init_executor(max_workers: int = 4) -> ThreadPoolExecutor:
             if _HOT_INIT_EXECUTOR is None or getattr(_HOT_INIT_EXECUTOR, "_shutdown", False):
                 _HOT_INIT_EXECUTOR = ThreadPoolExecutor( max_workers=max(1, int(max_workers)), thread_name_prefix="lr-hot-seed", )
     return _HOT_INIT_EXECUTOR
-def _seed_slots_coalesced(
-    plan: Any,
-    slots: Any,
-    prefix: str,
-    seed: Optional[HotExpertSeed],
-    *,
-    sync_k: int,
-    async_enabled: bool,
-    nocache_enabled: bool,
-    io_workers: int,
-) -> None:
-    if getattr(slots, "_lr_0810_seeded", False):
+def _seed_slots_coalesced(plan: Any, slots: Any, prefix: str, seed: Optional[HotExpertSeed], *, sync_k: int, async_enabled: bool, nocache_enabled: bool, io_workers: int) -> None:
+    if getattr(slots, "_lr_0810_seeded", False) or not hasattr(plan, "slabs"):
         return
     setattr(slots, "_lr_0810_seeded", True)
-    free = getattr(slots, "free", None)
-    slot_of = getattr(slots, "slot_of", None)
-    views = getattr(slots, "_views", None)
-    projections = getattr(slots, "projections", None)
+    free, slot_of, views, projections = (getattr(slots, k, None) for k in ("free", "slot_of", "_views", "projections"))
     if not free or not isinstance(slot_of, dict) or not views or not projections:
         return
-    if not hasattr(plan, "slabs"):
-        return
-    layer_id = parse_layer_id(prefix)
-    ordered: List[int] = []
+    lid = parse_layer_id(prefix)
     seen: set[int] = set()
-    for eid in BOS_SINK_EXPERTS:
-        if eid not in seen:
-            seen.add(eid)
-            ordered.append(eid)
-    if seed is not None and layer_id is not None:
-        for eid in seed.layers.get(layer_id, ()):
-            if eid not in seen:
-                seen.add(eid)
-                ordered.append(eid)
+    ordered = [e for e in (*BOS_SINK_EXPERTS, *(seed.layers.get(lid, ()) if seed is not None and lid is not None else ())) if not (e in seen or seen.add(e))]
     n_experts = int(getattr(plan, "count", 0) or 0)
-    ordered = [e for e in ordered if 0 <= e < n_experts]
-    if not ordered:
+    cands = [e for e in ordered if 0 <= e < n_experts and e not in slot_of]
+    if not cands:
         return
-    candidates = [e for e in ordered if e not in slot_of]
-    if not candidates:
-        return
-    sync_n = min(len(candidates), len(free), max(0, sync_k)) if async_enabled else min(len(candidates), len(free))
-    sync_ids = candidates[:sync_n]
-    async_ids = candidates[sync_n : min(len(candidates), len(free))]
-    slot_lock = getattr(slots, "_slot_lock", None)
-    lock_ctx = slot_lock if slot_lock is not None else contextlib.nullcontext()
+    limit = min(len(cands), len(free))
+    sync_n = min(limit, max(0, sync_k)) if async_enabled else limit
+    lock_ctx = getattr(slots, "_slot_lock", None) or contextlib.nullcontext()
     def _read_batch(batch: Sequence[Tuple[int, int]], *, from_async: bool) -> None:
         if not batch:
             return
-        items: List[Tuple[int, int, int, memoryview]] = []
-        fds_seen: set[int] = set()
-        installed_bytes = 0
+        items, fds, installed = [], set(), 0
         for eid, slot in batch:
-            exp_items: List[Tuple[int, int, int, memoryview]] = []
+            exp_items = []
             for proj in projections:
                 fields = views.get(proj)
                 if not fields:
                     continue
                 for slab in plan.slabs(prefix, proj, eid):
-                    raw_field = slab.key.rsplit(".", 1)[1]
-                    field_name = raw_field if raw_field in fields else ("scales" if raw_field == "scale" and "scales" in fields else raw_field)
-                    entry = fields.get(field_name)
-                    if entry is None:
-                        continue
-                    view = entry[2][slot]
-                    mv = _as_uint8_mv(view)
-                    fd = getattr(slab, "fd", -1)
-                    off = int(getattr(slab, "offset", 0))
-                    nb = int(getattr(slab, "nbytes", 0))
+                    raw = slab.key.rsplit(".", 1)[1]
+                    entry = fields.get(raw if raw in fields else ("scales" if raw == "scale" and "scales" in fields else raw))
+                    mv = _as_uint8_mv(entry[2][slot]) if entry is not None else None
+                    fd, off, nb = getattr(slab, "fd", -1), int(getattr(slab, "offset", 0)), int(getattr(slab, "nbytes", 0))
                     if mv is None or mv.readonly or mv.nbytes != nb or not isinstance(fd, int) or fd < 0:
                         exp_items = []
                         break
                     exp_items.append((fd, off, nb, mv))
-                    fds_seen.add(fd)
+                    fds.add(fd)
             if not exp_items:
                 with lock_ctx:
                     free.append(slot)
                 continue
             items.extend(exp_items)
-            installed_bytes += sum(x[2] for x in exp_items)
+            installed += sum(x[2] for x in exp_items)
         if not items:
             return
         if nocache_enabled and sys.platform == "darwin":
-            for fd in fds_seen:
+            for fd in fds:
                 apply_darwin_fd_hints(fd, nocache=True, rdahead_off=True)
         items.sort(key=lambda t: (t[0], t[1]))
         try:
@@ -351,82 +314,53 @@ def _seed_slots_coalesced(
                 i = 0
                 while i < len(items):
                     fd0, off0, nb0, mv0 = items[i]
-                    vecs = [mv0]
-                    end_off = off0 + nb0
-                    j = i + 1
+                    vecs, end_off, j = [mv0], off0 + nb0, i + 1
                     while j < len(items) and items[j][0] == fd0 and items[j][1] == end_off:
-                        vecs.append(items[j][3])
-                        end_off += items[j][2]
-                        j += 1
-                    got = 0
-                    want = end_off - off0
+                        vecs.append(items[j][3]); end_off += items[j][2]; j += 1
+                    got, want = 0, end_off - off0
                     while got < want:
-                        rem_vecs = []
-                        skip = got
+                        rem, skip = [], got
                         for v in vecs:
-                            if skip >= v.nbytes:
-                                skip -= v.nbytes
-                            else:
-                                rem_vecs.append(v[skip:] if skip else v)
-                                skip = 0
-                        n = os.preadv(fd0, rem_vecs, off0 + got)
-                        if n <= 0:
-                            raise OSError("short coalesced preadv")
+                            if skip >= v.nbytes: skip -= v.nbytes
+                            else: rem.append(v[skip:] if skip else v); skip = 0
+                        n = os.preadv(fd0, rem, off0 + got)
+                        if n <= 0: raise OSError("short coalesced preadv")
                         got += n
                     i = j
             else:
                 for fd_i, off_i, nb_i, mv_i in items:
-                    data = os.pread(fd_i, nb_i, off_i)
-                    mv_i[:] = data
+                    mv_i[:] = os.pread(fd_i, nb_i, off_i)
         except Exception as exc:
             _LOG.debug("Hot-init coalesced read failed for %s: %s", prefix, exc)
             with lock_ctx:
                 for _, slot in batch:
-                    if slot not in slot_of.values():
-                        free.append(slot)
+                    if slot not in slot_of.values(): free.append(slot)
             return
         with lock_ctx:
-            clock = int(getattr(slots, "_clock", 0))
-            uses = getattr(slots, "_uses", None)
-            score = getattr(slots, "score", None)
-            hot = getattr(slots, "hot", None)
+            clock, uses, score, hot = int(getattr(slots, "_clock", 0)), getattr(slots, "_uses", None), getattr(slots, "score", None), getattr(slots, "hot", None)
             for eid, slot in batch:
                 if eid in slot_of or getattr(plan, "_closed", False):
-                    free.append(slot)
-                    continue
+                    free.append(slot); continue
                 slot_of[eid] = slot
-                if isinstance(uses, dict) and eid not in uses:
-                    uses[eid] = (1.0, clock)
-                if isinstance(score, dict):
-                    score[eid] = 1.0
-                if isinstance(hot, set):
-                    hot.add(eid)
-            if installed_bytes and hasattr(slots, "fetched_bytes") and not from_async:
-                slots.fetched_bytes += installed_bytes
+                if isinstance(uses, dict) and eid not in uses: uses[eid] = (1.0, clock)
+                if isinstance(score, dict): score[eid] = 1.0
+                if isinstance(hot, set): hot.add(eid)
+            if installed and hasattr(slots, "fetched_bytes") and not from_async:
+                slots.fetched_bytes += installed
         _refresh_slot_table(slots)
-    sync_assigned: List[Tuple[int, int]] = []
     with lock_ctx:
-        for eid in sync_ids:
-            if not free:
-                break
-            sync_assigned.append((eid, free.pop()))
+        sync_assigned = [(eid, free.pop()) for eid in cands[:sync_n] if free]
     if sync_assigned:
         _read_batch(sync_assigned, from_async=False)
+    async_ids = cands[sync_n:limit]
     if async_enabled and async_ids and free:
         def _async_worker() -> None:
             pool = _get_hot_init_executor(max_workers=max(1, min(io_workers, 4)))
-            async_assigned: List[Tuple[int, int]] = []
             with lock_ctx:
-                for eid in async_ids:
-                    if not free or getattr(plan, "_closed", False):
-                        break
-                    if eid in slot_of:
-                        continue
-                    async_assigned.append((eid, free.pop()))
-            if async_assigned:
-                fut = pool.submit(_read_batch, async_assigned, from_async=True)
-                fut.result()
-        threading.Thread(target=_async_worker, name=f"lr-hot-seed-{layer_id}", daemon=True).start()
+                assigned = [(eid, free.pop()) for eid in async_ids if free and not getattr(plan, "_closed", False) and eid not in slot_of]
+            if assigned:
+                pool.submit(_read_batch, assigned, from_async=True).result()
+        threading.Thread(target=_async_worker, name=f"lr-hot-seed-{lid}", daemon=True).start()
 def _make_deferred_load_wrapper(orig_fn: Any) -> Any:
     def _wrapped_load(*args: Any, **kwargs: Any) -> Any:
         res = orig_fn(*args, **kwargs)
