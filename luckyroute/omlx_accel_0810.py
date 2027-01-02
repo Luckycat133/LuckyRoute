@@ -1,264 +1,169 @@
 from __future__ import annotations
-import argparse
+import argparse, contextlib, ctypes, dataclasses, fcntl, importlib, inspect, json, logging, os, re, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
-import contextlib
-import ctypes
-import dataclasses
 from dataclasses import dataclass
-import fcntl
 from functools import cache
-import importlib
-import inspect
-import json
-import logging
-import os
 from pathlib import Path
-import re
-import sys
-import threading
-import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 _LOG = logging.getLogger("luckyroute.omlx_accel_0810")
-F_NOCACHE = 48
-F_RDAHEAD = 45
+F_NOCACHE, F_RDAHEAD = 48, 45
 BOS_SINK_EXPERTS: Tuple[int, ...] = (0,)
 OFF_PROFILES = frozenset({"", "off", "none", "exact", "0", "false"})
 _LAYER_RE = re.compile(r"layers\.(\d+)")
 DEFAULT_HOT_EXPERTS_PATH = Path.home() / ".omlx" / "v41_hot_experts.json"
 DEFAULT_HOT_CACHE_DIR = Path.home() / ".cache/luckyroute/hot_experts"
-DEFAULT_OMLX_0810_ROOT = Path( os.environ.get( "OMLX_0810_APP_RESOURCES", "/Applications/oMLX.app/Contents/Resources", ) )
-DEFAULT_V41_FAST_DIR = Path( os.environ.get( "OMLX_V41_FAST_DIR", str(Path.home() / ".omlx" / "omlx-v41-fast"), ) )
+DEFAULT_OMLX_0810_ROOT = Path(os.environ.get("OMLX_0810_APP_RESOURCES", "/Applications/oMLX.app/Contents/Resources"))
+DEFAULT_V41_FAST_DIR = Path(os.environ.get("OMLX_V41_FAST_DIR", str(Path.home() / ".omlx" / "omlx-v41-fast")))
 _APPLIED_STATE: Dict[str, Any] = {
-    "installed": False,
-    "lossless_io": False,
-    "v41_moe_offload": False,
-    "v41_fused_decode_moe": False,
-    "v41_draft_cut": None,
-    "generic_hot_init": False,
-    "routing_profile": "off",
-    "routing_hooks": [],
-    "errors": [],
+    "installed": False, "lossless_io": False, "v41_moe_offload": False, "v41_fused_decode_moe": False,
+    "v41_draft_cut": None, "generic_hot_init": False, "routing_profile": "off", "routing_hooks": [], "errors": [],
 }
 def _env_bool(name: str, default: bool) -> bool:
     raw = os.environ.get(name)
-    if raw is None:
-        return default
-    return raw.strip().lower() not in {"0", "false", "no", "off", ""}
+    return default if raw is None else raw.strip().lower() not in {"0", "false", "no", "off", ""}
 def _env_int(name: str, default: int) -> int:
     raw = os.environ.get(name)
-    if raw is None or not raw.strip():
-        return default
-    return int(raw.strip())
+    return default if (raw is None or not raw.strip()) else int(raw.strip())
 def _env_float(name: str) -> Optional[float]:
     raw = os.environ.get(name)
-    if raw is None or not raw.strip():
-        return None
-    return float(raw.strip())
+    return None if (raw is None or not raw.strip()) else float(raw.strip())
 def is_routing_enabled(profile: Optional[str] = None) -> bool:
     val = (os.environ.get("OMLX_HOTROUTE_PROFILE") if profile is None else profile) or ""
     return val.strip().lower() not in OFF_PROFILES
 def parse_layer_id(prefix: Any) -> Optional[int]:
     if not isinstance(prefix, str):
         return None
-    match = _LAYER_RE.search(prefix)
-    if not match:
+    m = _LAYER_RE.search(prefix)
+    if not m:
         return None
-    try:
-        return int(match.group(1))
-    except ValueError:
-        return None
+    try: return int(m.group(1))
+    except ValueError: return None
 def apply_darwin_fd_hints(fd: int, *, nocache: bool = True, rdahead_off: bool = True) -> None:
-    if sys.platform != "darwin":
-        return
-    try:
-        if rdahead_off:
-            fcntl.fcntl(fd, F_RDAHEAD, 0)
-    except OSError:
-        pass
-    try:
-        if nocache:
-            fcntl.fcntl(fd, F_NOCACHE, 1)
-    except OSError:
-        pass
+    if sys.platform != "darwin": return
+    for flag, val in ((F_RDAHEAD, 0 if rdahead_off else None), (F_NOCACHE, 1 if nocache else None)):
+        if val is None: continue
+        try: fcntl.fcntl(fd, flag, val)
+        except OSError: pass
 def coalesced_preadv(fd: int, slices: Sequence[Tuple[int, int]]) -> bytes:
-    if not slices:
-        return b""
-    buffers = [bytearray(length) for _, length in slices]
-    offsets = [offset for offset, _ in slices]
+    if not slices: return b""
+    buffers, offsets = [bytearray(n) for _, n in slices], [off for off, _ in slices]
     if hasattr(os, "preadv") and len(slices) > 1:
-        remaining_bufs = buffers
-        remaining_offs = offsets
-        while remaining_bufs:
-            views = [memoryview(b) for b in remaining_bufs]
-            n = os.preadv(fd, views, remaining_offs[0])
-            if n <= 0:
-                break
-            consumed = 0
-            next_bufs: List[bytearray] = []
-            next_offs: List[int] = []
-            for idx, buf in enumerate(remaining_bufs):
+        rem_b, rem_o = buffers, offsets
+        while rem_b:
+            n = os.preadv(fd, [memoryview(b) for b in rem_b], rem_o[0])
+            if n <= 0: break
+            consumed, nb, no = 0, [], []
+            for idx, buf in enumerate(rem_b):
                 blen = len(buf)
-                if consumed + blen <= n:
-                    consumed += blen
+                if consumed + blen <= n: consumed += blen
                 elif consumed < n:
                     part = n - consumed
-                    next_bufs.append(bytearray(buf[part:]))
-                    next_offs.append(remaining_offs[idx] + part)
-                    consumed = n
-                else:
-                    next_bufs.append(buf)
-                    next_offs.append(remaining_offs[idx])
-            remaining_bufs = next_bufs
-            remaining_offs = next_offs
+                    nb.append(bytearray(buf[part:])); no.append(rem_o[idx] + part); consumed = n
+                else: nb.append(buf); no.append(rem_o[idx])
+            rem_b, rem_o = nb, no
         return b"".join(buffers)
     out = bytearray()
-    for offset, length in slices:
-        chunk = os.pread(fd, length, offset) if hasattr(os, "pread") else b""
-        if not chunk:
-            os.lseek(fd, offset, os.SEEK_SET)
-            chunk = os.read(fd, length)
+    for off, length in slices:
+        chunk = os.pread(fd, length, off) if hasattr(os, "pread") else b""
+        if not chunk: os.lseek(fd, off, os.SEEK_SET); chunk = os.read(fd, length)
         out.extend(chunk)
     return bytes(out)
 def safe_async_eval(*arrays: Any) -> None:
-    if not arrays:
-        return
+    if not arrays: return
     try:
         import mlx.core as mx  # type: ignore
         mx.async_eval(*arrays)
-    except ValueError:
-        pass
-    except Exception:
-        pass
+    except Exception: pass
 def _load_plugin_helpers() -> Tuple[Optional[Any], Optional[Any]]:
-    repo_str = os.environ.get("OMLX_HOTROUTE_REPO", "").strip() or str(Path(__file__).resolve().parent.parent)
-    repo = Path(repo_str).expanduser()
-    if repo.is_dir() and str(repo) not in sys.path:
-        sys.path.insert(0, str(repo))
+    repo = Path(os.environ.get("OMLX_HOTROUTE_REPO", "").strip() or str(Path(__file__).resolve().parent.parent)).expanduser()
+    if repo.is_dir() and str(repo) not in sys.path: sys.path.insert(0, str(repo))
     try:
         plugin = importlib.import_module("luckyroute.omlx_plugin")
-        return ( getattr(plugin, "get_luckyroute_runtime", None), getattr(plugin, "resolve_layer_capacities", None), )
+        return getattr(plugin, "get_luckyroute_runtime", None), getattr(plugin, "resolve_layer_capacities", None)
     except Exception as exc:
-        _LOG.debug("LuckyRoute plugin unavailable: %s", exc)
-        return None, None
+        _LOG.debug("LuckyRoute plugin unavailable: %s", exc); return None, None
 @dataclass
 class HotExpertSeed:
     layers: Dict[int, List[int]]
     @classmethod
     def from_json(cls, path: Path) -> Optional["HotExpertSeed"]:
-        if not path.exists():
-            return None
+        if not path.exists(): return None
         data = json.loads(path.read_text(encoding="utf-8"))
         raw_layers = data.get("layers", data) if isinstance(data, dict) else {}
         layers: Dict[int, List[int]] = {}
         for k, v in raw_layers.items():
-            layer_idx = parse_layer_id(k)
-            if layer_idx is None:
-                try:
-                    layer_idx = int(k)
-                except (TypeError, ValueError):
-                    continue
-            if isinstance(v, list):
-                layers[layer_idx] = [int(x) for x in v]
+            lid = parse_layer_id(k)
+            if lid is None:
+                try: lid = int(k)
+                except (TypeError, ValueError): continue
+            if isinstance(v, list): layers[lid] = [int(x) for x in v]
         return cls(layers=layers)
 def _patch_checkpoint_expert_store(store_cls: Any) -> None:
     orig_init = getattr(store_cls, "__init__", None)
     if callable(orig_init) and not getattr(orig_init, "_lr_0810_init", False):
         def _wrapped_init(self: Any, model_path: Any, *args: Any, **kwargs: Any) -> None:
             orig_init(self, model_path, *args, **kwargs)
-            fds = getattr(self, "_fds", None)
-            if isinstance(fds, dict):
-                for fd in fds.values():
-                    if isinstance(fd, int) and fd >= 0:
-                        apply_darwin_fd_hints(fd, nocache=False, rdahead_off=True)
+            for fd in (getattr(self, "_fds", None) or {}).values():
+                if isinstance(fd, int) and fd >= 0: apply_darwin_fd_hints(fd, nocache=False, rdahead_off=True)
         _wrapped_init._lr_0810_init = True  # type: ignore[attr-defined]
         store_cls.__init__ = _wrapped_init
     orig_read = getattr(store_cls, "read", None)
     if callable(orig_read) and not getattr(orig_read, "_lr_0810_preadv", False):
         def _read_preadv(plan: Any) -> bytes:
-            nbytes = int(getattr(plan, "nbytes", 0))
-            offset = int(getattr(plan, "offset", 0))
-            fd = getattr(plan, "fd", -1)
-            if nbytes <= 0:
-                return b""
-            buf = bytearray(nbytes)
+            nbytes, offset, fd = int(getattr(plan, "nbytes", 0)), int(getattr(plan, "offset", 0)), getattr(plan, "fd", -1)
+            if nbytes <= 0: return b""
+            buf, got = bytearray(nbytes), 0
             mv = memoryview(buf)
-            got = 0
-            if hasattr(os, "preadv"):
-                while got < nbytes:
-                    count = os.preadv(fd, [mv[got:]], offset + got)
-                    if count <= 0:
-                        raise OSError(f"short read of {nbytes} bytes at {offset}")
-                    got += count
-            else:
-                while got < nbytes:
+            while got < nbytes:
+                if hasattr(os, "preadv"): count = os.preadv(fd, [mv[got:]], offset + got)
+                else:
                     chunk = os.pread(fd, nbytes - got, offset + got)
-                    if not chunk:
-                        raise OSError(f"short read of {nbytes} bytes at {offset}")
-                    buf[got : got + len(chunk)] = chunk
-                    got += len(chunk)
+                    if not chunk: raise OSError(f"short read of {nbytes} bytes at {offset}")
+                    buf[got : got + len(chunk)] = chunk; got += len(chunk); continue
+                if count <= 0: raise OSError(f"short read of {nbytes} bytes at {offset}")
+                got += count
             return bytes(buf)
         _read_preadv._lr_0810_preadv = True  # type: ignore[attr-defined]
         store_cls.read = staticmethod(_read_preadv)
 def _build_slot_table_np(slots: Any) -> Optional[Any]:
-    try:
-        import numpy as np  # type: ignore
-    except ImportError:
-        return None
+    try: import numpy as np  # type: ignore
+    except ImportError: return None
     plan = getattr(slots, "plan", None)
-    count = getattr(plan, "count", None) if plan is not None else None
-    try:
-        n_exp = int(count) if count is not None else 0
-    except (TypeError, ValueError):
-        n_exp = 0
-    if n_exp <= 0:
-        return None
+    try: n_exp = int(getattr(plan, "count", 0) or 0) if plan is not None else 0
+    except (TypeError, ValueError): n_exp = 0
+    if n_exp <= 0: return None
     arr = np.full((n_exp,), -1, dtype=np.int32)
     slot_of = getattr(slots, "slot_of", None)
     if isinstance(slot_of, dict):
         for eid, slot in slot_of.items():
-            if isinstance(eid, int) and 0 <= eid < n_exp:
-                arr[eid] = int(slot)
-    setattr(slots, "_slot_table_np", arr)
-    setattr(slots, "_slot_table_dirty", True)
-    return arr
+            if isinstance(eid, int) and 0 <= eid < n_exp: arr[eid] = int(slot)
+    setattr(slots, "_slot_table_np", arr); setattr(slots, "_slot_table_dirty", True); return arr
 def _refresh_slot_table(slots: Any) -> None:
     slot_of = getattr(slots, "slot_of", None)
-    slot_len = len(slot_of) if isinstance(slot_of, dict) else 0
-    misses = int(getattr(slots, "misses", 0) or 0)
-    cap = int(getattr(slots, "capacity", 0) or 0)
-    key = (misses, slot_len, cap)
-    if getattr(slots, "_slot_table_mx", None) is not None and getattr(slots, "_slot_table_key", None) == key:
-        return
+    key = (int(getattr(slots, "misses", 0) or 0), len(slot_of) if isinstance(slot_of, dict) else 0, int(getattr(slots, "capacity", 0) or 0))
+    if getattr(slots, "_slot_table_mx", None) is not None and getattr(slots, "_slot_table_key", None) == key: return
     arr = _build_slot_table_np(slots)
-    if arr is None:
-        return
+    if arr is None: return
     try:
         import mlx.core as mx  # type: ignore
         setattr(slots, "_slot_table_mx", mx.array(arr, dtype=mx.int32))
-        setattr(slots, "_slot_table_key", key)
-        setattr(slots, "_slot_table_dirty", False)
-    except Exception:
-        pass
+        setattr(slots, "_slot_table_key", key); setattr(slots, "_slot_table_dirty", False)
+    except Exception: pass
 def _as_uint8_mv(view: Any) -> Optional[memoryview]:
-    if isinstance(view, memoryview):
-        return view.cast("B")
-    if isinstance(view, bytearray):
-        return memoryview(view)
+    if isinstance(view, memoryview): return view.cast("B")
+    if isinstance(view, bytearray): return memoryview(view)
     try:
         import numpy as np  # type: ignore
-        if isinstance(view, np.ndarray):
-            return memoryview(view.reshape(-1).view(np.uint8))
-    except Exception:
-        pass
+        if isinstance(view, np.ndarray): return memoryview(view.reshape(-1).view(np.uint8))
+    except Exception: pass
     return None
-_HOT_INIT_EXECUTOR_LOCK = threading.Lock()
-_HOT_INIT_EXECUTOR: Optional[ThreadPoolExecutor] = None
+_HOT_INIT_EXECUTOR_LOCK, _HOT_INIT_EXECUTOR = threading.Lock(), None
 def _get_hot_init_executor(max_workers: int = 4) -> ThreadPoolExecutor:
     global _HOT_INIT_EXECUTOR
     if _HOT_INIT_EXECUTOR is None or getattr(_HOT_INIT_EXECUTOR, "_shutdown", False):
         with _HOT_INIT_EXECUTOR_LOCK:
             if _HOT_INIT_EXECUTOR is None or getattr(_HOT_INIT_EXECUTOR, "_shutdown", False):
-                _HOT_INIT_EXECUTOR = ThreadPoolExecutor( max_workers=max(1, int(max_workers)), thread_name_prefix="lr-hot-seed", )
+                _HOT_INIT_EXECUTOR = ThreadPoolExecutor(max_workers=max(1, int(max_workers)), thread_name_prefix="lr-hot-seed")
     return _HOT_INIT_EXECUTOR
 def _seed_slots_coalesced(plan: Any, slots: Any, prefix: str, seed: Optional[HotExpertSeed], *, sync_k: int, async_enabled: bool, nocache_enabled: bool, io_workers: int) -> None:
     if getattr(slots, "_lr_0810_seeded", False) or not hasattr(plan, "slabs"):
@@ -520,104 +425,66 @@ def _install_v41_moe_offload(moe_offload_mod: Any) -> bool:
             setattr(slots_cls, method_name, _make_slot_wrapper(orig_fn))
     return True
 def _build_slot_up_source(src: str) -> str:
-    lines = src.splitlines()
-    out: List[str] = []
-    skipping = False
-    replaced = False
+    lines, out, skipping, replaced = src.splitlines(), [], False, False
     for line in lines:
         stripped = line.strip()
-        if "threadgroup int chosen[8];" in stripped:
-            continue
+        if "threadgroup int chosen[8];" in stripped: continue
         if not replaced and stripped.startswith("const device float* sc_b = scores + b * NE;"):
             indent = line[: len(line) - len(line.lstrip())]
-            out.append(f"{indent}const uint e = uint(in_slots[b * TOPK + slot]);")
-            out.append(f"{indent}const float rw = in_w[b * TOPK + slot];")
-            skipping = True
-            replaced = True
-            continue
+            out.extend([f"{indent}const uint e = uint(in_slots[b * TOPK + slot]);", f"{indent}const float rw = in_w[b * TOPK + slot];"])
+            skipping = replaced = True; continue
         if skipping:
-            if stripped.startswith("const uint e = uint(chosen[slot]);"):
-                skipping = False
+            if stripped.startswith("const uint e = uint(chosen[slot]);"): skipping = False
             continue
         out.append(line)
-    if not replaced or skipping:
-        raise RuntimeError("Unexpected decode_moe _UP kernel source layout")
+    if not replaced or skipping: raise RuntimeError("Unexpected decode_moe _UP kernel source layout")
     return "\n".join(out) + "\n"
 def _build_zero_sync_up_source(src: str) -> str:
-    lines = src.splitlines()
-    out: List[str] = []
-    inserted_out_idx = False
-    replaced_slot_e = False
-    for line in lines:
-        stripped = line.strip()
+    out, inserted_out_idx, replaced_slot_e = [], False, False
+    for line in src.splitlines():
         if not inserted_out_idx and "out_idx[" in line and "chosen[" in line:
-            out.append(line.replace("chosen[j]", "st_mx[chosen[j]]"))
-            inserted_out_idx = True
-            continue
-        if not replaced_slot_e and "const uint e = uint(chosen[slot]);" in stripped:
-            out.append(line.replace("chosen[slot]", "st_mx[chosen[slot]]"))
-            replaced_slot_e = True
-            continue
+            out.append(line.replace("chosen[j]", "st_mx[chosen[j]]")); inserted_out_idx = True; continue
+        if not replaced_slot_e and "const uint e = uint(chosen[slot]);" in line.strip():
+            out.append(line.replace("chosen[slot]", "st_mx[chosen[slot]]")); replaced_slot_e = True; continue
         out.append(line)
-    if not replaced_slot_e:
-        raise RuntimeError("Unexpected decode_moe _UP kernel source layout for zero-sync")
+    if not replaced_slot_e: raise RuntimeError("Unexpected decode_moe _UP kernel source layout for zero-sync")
     return "\n".join(out) + "\n"
 def _cache_ready_for_zero_sync(cache: Any, top_k: int) -> bool:
-    if cache is None:
-        return False
+    if cache is None: return False
     free = getattr(cache, "free", None)
-    if isinstance(free, (list, set, tuple)):
-        return len(free) == 0
+    if isinstance(free, (list, set, tuple)): return len(free) == 0
     slot_of = getattr(cache, "slot_of", None)
     if isinstance(slot_of, dict):
         cap = int(getattr(cache, "capacity", 1) or 1)
         return len(slot_of) >= cap and len(slot_of) >= int(top_k)
     return False
 _FUSED_SIGMOID_ZS_SOURCE = r"""
-    const uint b = threadgroup_position_in_grid.y;
-    const uint lane = thread_position_in_threadgroup.x;
-    const uint NE_U = uint(NE);
-    const uint TOPK_U = uint(TOPK);
+    const uint b = threadgroup_position_in_grid.y, lane = thread_position_in_threadgroup.x, NE_U = uint(NE), TOPK_U = uint(TOPK);
     constexpr uint PER = (NE + 31) / 32;
-    float vals[PER];
-    float sigs[PER];
+    float vals[PER], sigs[PER];
     for (uint i = 0; i < PER; ++i) {
         const uint e = lane + 32u * i;
         if (e < NE_U && slot_table[e] >= 0) {
-            const float lg = logits[b * NE_U + e];
-            const float s = 1.0f / (1.0f + metal::exp(-lg));
-            sigs[i] = s;
-            vals[i] = (HAS_BIAS != 0) ? (s + bias[e]) : s;
-        } else {
-            sigs[i] = 0.0f;
-            vals[i] = -1e30f;
-        }
+            const float s = 1.0f / (1.0f + metal::exp(-logits[b * NE_U + e]));
+            sigs[i] = s; vals[i] = (HAS_BIAS != 0) ? (s + bias[e]) : s;
+        } else { sigs[i] = 0.0f; vals[i] = -1e30f; }
     }
-    threadgroup uint chosen_e[16];
-    threadgroup float chosen_s[16];
+    threadgroup uint chosen_e[16]; threadgroup float chosen_s[16];
     for (uint j = 0; j < TOPK_U; ++j) {
-        float best_v = -1e30f;
-        uint best_i = 0;
+        float best_v = -1e30f; uint best_i = 0;
         for (uint i = 0; i < PER; ++i) { if (vals[i] > best_v) { best_v = vals[i]; best_i = i; } }
-        const float gmax = simd_max(best_v);
-        const uint my_e = lane + 32u * best_i;
-        const uint tie_e = (best_v == gmax) ? my_e : 0xFFFFFFFFu;
-        const uint win_e = simd_min(tie_e);
-        const float my_s = (win_e == my_e) ? sigs[best_i] : 0.0f;
-        const float win_s = simd_sum(my_s);
-        if (win_e == my_e) { vals[best_i] = -1e30f; }
-        if (lane == 0) { chosen_e[j] = win_e; chosen_s[j] = win_s; }
+        const float gmax = simd_max(best_v), my_s = (simd_min((best_v == gmax) ? (lane + 32u * best_i) : 0xFFFFFFFFu) == (lane + 32u * best_i)) ? sigs[best_i] : 0.0f;
+        const uint win_e = simd_min((best_v == gmax) ? (lane + 32u * best_i) : 0xFFFFFFFFu);
+        if (win_e == (lane + 32u * best_i)) { vals[best_i] = -1e30f; }
+        if (lane == 0) { chosen_e[j] = win_e; chosen_s[j] = simd_sum(my_s); }
         threadgroup_barrier(mem_flags::mem_threadgroup);
     }
     if (lane == 0) {
-        float wsum = 1e-20f;
-        for (uint j = 0; j < TOPK_U; ++j) { wsum += chosen_s[j]; }
-        const float sc = scale[0];
+        float wsum = 1e-20f, sc = scale[0];
+        for (uint j = 0; j < TOPK_U; ++j) wsum += chosen_s[j];
         for (uint j = 0; j < TOPK_U; ++j) {
             const uint e = chosen_e[j];
-            out_idx[b * TOPK_U + j] = int(e);
-            out_slots[b * TOPK_U + j] = (e < NE_U) ? slot_table[e] : -1;
-            out_w[b * TOPK_U + j] = (chosen_s[j] / wsum) * sc;
+            out_idx[b * TOPK_U + j] = int(e); out_slots[b * TOPK_U + j] = (e < NE_U) ? slot_table[e] : -1; out_w[b * TOPK_U + j] = (chosen_s[j] / wsum) * sc;
         }
     }
 """
