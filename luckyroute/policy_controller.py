@@ -6,12 +6,10 @@ from typing import Iterable
 import numpy as np
 
 def _integer(x: int, low: int, high: int | None = None) -> None:
-    if type(x) is not int or x < low or (high is not None and x > high):
-        raise ValueError(f"expected integer in [{low}, {high}], got {x!r}")
+    if type(x) is not int or x < low or (high is not None and x > high): raise ValueError(f"expected integer in [{low}, {high}], got {x!r}")
 
 def _check(x: float, high: float = math.inf) -> None:
-    if type(x) not in (int, float) or not math.isfinite(x) or not 0 <= x <= high:
-        raise ValueError(f"expected finite number in [0, {high}], got {x!r}")
+    if type(x) not in (int, float) or not math.isfinite(x) or not 0 <= x <= high: raise ValueError(f"expected finite number in [0, {high}], got {x!r}")
 
 @dataclass(frozen=True)
 class Policy:
@@ -19,25 +17,18 @@ class Policy:
     spec_anchor_scale: float; draft_len: int; prefetch_cap: int
     logical_residents: tuple[tuple[int, ...], ...] | None = None; max_gate_tv: float | None = None; credit_paid: bool = False
     def __post_init__(self) -> None:
-        if any(type(n) is not str or not n.strip() for n in (self.host, self.model, self.workload)):
-            raise ValueError("host, model and workload must be nonempty strings")
-        if any(type(v) is not tuple or not v or len(v) != len(self.caps) for v in (self.caps, self.deltas, self.rank0_scales)):
-            raise ValueError("expected one immutable value per layer")
-        for c, d, s in zip(self.caps, self.deltas, self.rank0_scales):
-            _integer(c, 1); _check(d); _check(s, 1)
+        if any(type(n) is not str or not n.strip() for n in (self.host, self.model, self.workload)): raise ValueError("host, model and workload must be nonempty strings")
+        if any(type(v) is not tuple or not v or len(v) != len(self.caps) for v in (self.caps, self.deltas, self.rank0_scales)): raise ValueError("expected one immutable value per layer")
+        for c, d, s in zip(self.caps, self.deltas, self.rank0_scales): _integer(c, 1); _check(d); _check(s, 1)
         _check(self.spec_anchor_scale, 1); _integer(self.draft_len, 1, 15); _integer(self.prefetch_cap, 0)
-        if type(self.credit_paid) is not bool or (self.credit_paid and self.max_gate_tv is None):
-            raise ValueError("credit_paid requires a TV ceiling")
+        if type(self.credit_paid) is not bool or (self.credit_paid and self.max_gate_tv is None): raise ValueError("credit_paid requires a TV ceiling")
         if self.max_gate_tv is not None:
             _check(self.max_gate_tv, 1.)
-            if self.max_gate_tv == 1 or any(self.deltas) or self.spec_anchor_scale != 1 or any(x != 1 for x in self.rank0_scales):
-                raise ValueError("TV must be below one and cannot compose with penalties or rank scaling")
+            if self.max_gate_tv == 1 or any(self.deltas) or self.spec_anchor_scale != 1 or any(x != 1 for x in self.rank0_scales): raise ValueError("TV must be below one and cannot compose with penalties or rank scaling")
         if self.logical_residents is not None:
-            if type(self.logical_residents) is not tuple or len(self.logical_residents) != len(self.caps):
-                raise ValueError("expected a fixed logical roster for every layer")
+            if type(self.logical_residents) is not tuple or len(self.logical_residents) != len(self.caps): raise ValueError("expected a fixed logical roster for every layer")
             for cap, row in zip(self.caps, self.logical_residents):
-                if type(row) is not tuple or len(row) != cap or any(type(i) is not int or i < 0 for i in row) or any(a >= b for a, b in zip(row, row[1:])):
-                    raise ValueError("expected one strictly increasing integer ID per slot")
+                if type(row) is not tuple or len(row) != cap or any(type(i) is not int or i < 0 for i in row) or any(a >= b for a, b in zip(row, row[1:])): raise ValueError("expected one strictly increasing integer ID per slot")
 
 @dataclass(frozen=True)
 class Limits:
@@ -47,14 +38,12 @@ class Limits:
     tv_ceiling: float | None = None; allow_credit_paid: bool = False
     def __post_init__(self) -> None:
         _integer(self.n_experts, 1); _integer(self.vocab_size, 2); _integer(self.max_draft, 1, 15); _integer(self.max_prefetch, 0, self.n_experts)
-        if type(self.allow_credit_paid) is not bool or (self.allow_credit_paid and self.tv_ceiling is None):
-            raise ValueError("paid-prefix admission needs a local TV ceiling")
+        if type(self.allow_credit_paid) is not bool or (self.allow_credit_paid and self.tv_ceiling is None): raise ValueError("paid-prefix admission needs a local TV ceiling")
         if self.tv_ceiling is not None:
             _check(self.tv_ceiling, 1.)
             if self.tv_ceiling == 1.: raise ValueError("TV limit must be below one")
         for n in (self.resident_bytes, self.windows, self.max_age_steps, self.cooldown_steps, self.max_silent_steps): _integer(n, 1)
-        if type(self.slot_bytes) is not tuple or type(self.delta_ceiling) is not tuple or not self.slot_bytes or len(self.slot_bytes) != len(self.delta_ceiling):
-            raise ValueError("slot sizes and penalty ceilings must cover all layers")
+        if type(self.slot_bytes) is not tuple or type(self.delta_ceiling) is not tuple or not self.slot_bytes or len(self.slot_bytes) != len(self.delta_ceiling): raise ValueError("slot sizes and penalty ceilings must cover all layers")
         for s, c in zip(self.slot_bytes, self.delta_ceiling): _integer(s, 1); _check(c)
         for x in (self.max_rank0, self.max_anchor, self.max_drop): _check(x, 1)
         for x in (self.max_kl, self.max_ppl_increase, self.min_gain): _check(x)
@@ -95,8 +84,7 @@ LogitChunk = tuple[np.ndarray, np.ndarray, np.ndarray]
 def project_deltas(prior: tuple[float, ...], ceiling: tuple[float, ...]) -> tuple[float, ...]:
     if not prior or len(prior) != len(ceiling): raise ValueError("expected prior and ceiling per layer")
     res = list(prior); suffix = math.inf
-    for i in reversed(range(len(res))):
-        _check(prior[i]); _check(ceiling[i]); suffix = res[i] = min(suffix, prior[i], ceiling[i])
+    for i in reversed(range(len(res))): _check(prior[i]); _check(ceiling[i]); suffix = res[i] = min(suffix, prior[i], ceiling[i])
     return tuple(res)
 
 def _log_softmax(logits: np.ndarray) -> np.ndarray:
@@ -105,11 +93,9 @@ def _log_softmax(logits: np.ndarray) -> np.ndarray:
 def _paired_quality(chunks: Iterable[LogitChunk], limits: Limits) -> tuple[int, float, float]:
     n = 0; kl = nll_delta = 0.0; digest = hashlib.sha256()
     for exact, candidate, y in chunks:
-        if not isinstance(y, np.ndarray) or y.ndim != 1 or not y.size or y.dtype.kind not in "iu" or np.any(y < 0) or np.any(y >= limits.vocab_size):
-            raise ValueError("invalid target token IDs")
+        if not isinstance(y, np.ndarray) or y.ndim != 1 or not y.size or y.dtype.kind not in "iu" or np.any(y < 0) or np.any(y >= limits.vocab_size): raise ValueError("invalid target token IDs")
         for logits in (exact, candidate):
-            if not isinstance(logits, np.ndarray) or logits.shape != (y.size, limits.vocab_size) or logits.dtype.kind != "f" or not np.isfinite(logits).all():
-                raise ValueError("expected finite paired full-vocab logits")
+            if not isinstance(logits, np.ndarray) or logits.shape != (y.size, limits.vocab_size) or logits.dtype.kind != "f" or not np.isfinite(logits).all(): raise ValueError("expected finite paired full-vocab logits")
         digest.update(y.astype("<i8", copy=False).tobytes())
         with np.errstate(over="raise", invalid="raise"):
             lp, diff = _log_softmax(exact), _log_softmax(candidate); np.subtract(lp, diff, out=diff); p = np.exp(lp, out=lp)
@@ -125,8 +111,7 @@ def _paired_quality(chunks: Iterable[LogitChunk], limits: Limits) -> tuple[int, 
 class PolicyController:
     def __init__(self, exact: Policy, limits: Limits):
         if type(exact) is not Policy or type(limits) is not Limits: raise TypeError("require Policy and Limits")
-        if len(exact.caps) != len(limits.slot_bytes) or max(exact.caps) > limits.n_experts or any(exact.deltas) or exact.max_gate_tv is not None or exact.prefetch_cap > limits.max_prefetch or exact.draft_len > limits.max_draft:
-            raise ValueError("expected compatible zero-penalty baseline")
+        if len(exact.caps) != len(limits.slot_bytes) or max(exact.caps) > limits.n_experts or any(exact.deltas) or exact.max_gate_tv is not None or exact.prefetch_cap > limits.max_prefetch or exact.draft_len > limits.max_draft: raise ValueError("expected compatible zero-penalty baseline")
         if exact.logical_residents and any(r[-1] >= limits.n_experts for r in exact.logical_residents): raise ValueError("logical expert ID exceeds geometry")
         if sum(c * s for c, s in zip(exact.caps, limits.slot_bytes)) > limits.resident_bytes: raise ValueError("resident byte budget exceeded")
         self._limits = limits; self._exact = self._active = self._fallback = Snapshot(0, exact, None)
@@ -140,8 +125,7 @@ class PolicyController:
     def nominate(self, prior: Policy, *, logical_residents=None) -> Trial:
         if type(prior) is not Policy: raise TypeError("expected Policy")
         local, lim = self._exact.policy, self._limits
-        if prior.model != local.model or prior.workload != local.workload or len(prior.caps) != len(local.caps) or max(prior.caps) > lim.n_experts:
-            raise ValueError("incompatible prior")
+        if prior.model != local.model or prior.workload != local.workload or len(prior.caps) != len(local.caps) or max(prior.caps) > lim.n_experts: raise ValueError("incompatible prior")
         tv = prior.max_gate_tv
         if tv is not None:
             if lim.tv_ceiling is None or (prior.credit_paid and not lim.allow_credit_paid): raise ValueError("TV disabled")
@@ -157,8 +141,7 @@ class PolicyController:
             if policy == self._active.policy or self._step < self._banned_until.get(policy, 0): raise ValueError("unchanged or quarantined candidate")
             self._trial = Trial(self._active, policy, self._step, lim.n_experts); return self._trial
     def _require_current(self, trial: Trial) -> None:
-        if trial is None or trial is not self._trial or trial.incumbent is not self._active or self._step - trial.issued_step >= self._limits.max_age_steps:
-            raise RuntimeError("expired, invalidated or foreign trial")
+        if trial is None or trial is not self._trial or trial.incumbent is not self._active or self._step - trial.issued_step >= self._limits.max_age_steps: raise RuntimeError("expired, invalidated or foreign trial")
     def stage(self, trial: Trial, *, measured_on: str, chunks: Iterable[LogitChunk], incumbent: Rates, candidate: Rates) -> Assessment:
         with self._lock: self._require_current(trial)
         if type(incumbent) is not Rates or type(candidate) is not Rates: raise TypeError("expected Rates")
@@ -172,8 +155,7 @@ class PolicyController:
         if candidate.acceptance < acc * (1 - lim.max_drop): failed.append("acceptance")
         with self._lock:
             self._require_current(trial); self._trial = None
-            if not failed:
-                self._pending = trial.candidate, Rates(max(candidate.tps, ref.tps if ref else 0.0), max(candidate.acceptance, acc))
+            if not failed: self._pending = trial.candidate, Rates(max(candidate.tps, ref.tps if ref else 0.0), max(candidate.acceptance, acc))
         return Assessment(tokens, kl, inc, tuple(failed))
     def begin_step(self, step: int) -> Snapshot:
         _integer(step, 1)
@@ -185,10 +167,8 @@ class PolicyController:
                 self._banned_until = {p: t for p, t in self._banned_until.items() if t > step}
                 self._banned_until[self._active.policy] = step + self._limits.cooldown_steps
                 self._active = replace(self._fallback, revision=self._active.revision + 1); self._fallback = self._exact
-            elif self._pending:
-                self._fallback = self._active; self._active = Snapshot(self._active.revision + 1, *self._pending)
-            else:
-                return self._active
+            elif self._pending: self._fallback = self._active; self._active = Snapshot(self._active.revision + 1, *self._pending)
+            else: return self._active
             self._pending = self._trial = None; self._window = self._bad = self._healthy = 0; self._last_feedback = step; return self._active
     def observe(self, snapshot: Snapshot, window: int, rates: Rates | None) -> bool:
         _integer(window, 1)
@@ -199,8 +179,6 @@ class PolicyController:
             self._window = window; self._last_feedback = self._step
             if self._bad >= self._limits.windows: return True
             floor = 1 - self._limits.max_drop; ref = snapshot.reference
-            if rates is None or rates.tps < ref.tps * floor or rates.acceptance < ref.acceptance * floor:
-                self._bad += 1; self._healthy = 0; self._pending = self._trial = None
-            else:
-                self._bad = 0; self._healthy += 1
+            if rates is None or rates.tps < ref.tps * floor or rates.acceptance < ref.acceptance * floor: self._bad += 1; self._healthy = 0; self._pending = self._trial = None
+            else: self._bad = 0; self._healthy += 1
             return self._bad >= self._limits.windows
