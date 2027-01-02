@@ -353,7 +353,7 @@ def verify_kda_512_parity(omlx_root: Optional[Path] = None) -> Dict[str, Any]:
 
 
 def verify_v41_non_nax_patches() -> Dict[str, Any]:
-    env_keys = ("OMLX_LR_VERIFY_MMA", "OMLX_LR_DSPARK_SHORT_WINDOW", "OMLX_LR_DSPARK_GPU_SAMPLE", "OMLX_LR_DSPARK_EXPECT_L0", "OMLX_LR_MTP_DEPTH", "OMLX_LR_DSPARK_HEAD_QBITS", "OMLX_HOTROUTE_PROFILE")
+    env_keys = ("OMLX_LR_VERIFY_MMA", "OMLX_LR_DSPARK_SHORT_WINDOW", "OMLX_LR_DSPARK_SHORT_QUEUE", "OMLX_LR_DSPARK_COPIES_FOLLOW", "OMLX_LR_DSPARK_GPU_SAMPLE", "OMLX_LR_DSPARK_EXPECT_L0", "OMLX_LR_MTP_DEPTH", "OMLX_LR_DSPARK_HEAD_QBITS", "OMLX_HOTROUTE_PROFILE")
     mod_keys = ("omlx", "omlx.patches", "omlx.patches.deepseek_v41", "omlx.patches.deepseek_v41.dspark", "omlx.patches.deepseek_v41.mtp", "omlx.patches.deepseek_v41.decode_fused", "omlx.patches.deepseek_v41.draft_sampling", "omlx.patches.deepseek_v41.head")
     saved_env = {k: os.environ.get(k) for k in env_keys}
     saved_mods = {k: sys.modules.get(k) for k in mod_keys}
@@ -361,7 +361,13 @@ def verify_v41_non_nax_patches() -> Dict[str, Any]:
     try:
         for k, v in (("OMLX_LR_VERIFY_MMA", "1"), ("OMLX_LR_DSPARK_SHORT_WINDOW", "1"), ("OMLX_LR_DSPARK_GPU_SAMPLE", "1"), ("OMLX_LR_DSPARK_EXPECT_L0", "1"), ("OMLX_LR_MTP_DEPTH", "7")):
             os.environ[k] = v
-        os.environ.pop("OMLX_LR_DSPARK_HEAD_QBITS", None)
+        for k in ("OMLX_LR_DSPARK_HEAD_QBITS", "OMLX_LR_DSPARK_SHORT_QUEUE", "OMLX_LR_DSPARK_COPIES_FOLLOW"):
+            os.environ.pop(k, None)
+        for k, val in list(v41._V41_PATCH_STATE.items()):
+            if isinstance(val, bool):
+                v41._V41_PATCH_STATE[k] = False
+            elif k in ("warm_depth", "dspark_head_qbits"):
+                v41._V41_PATCH_STATE[k] = None
         captured_mma, pack_calls, draft_nb_calls = [], [], []
         class _Block:
             def __call__(self, h, pre, cache): return "stock"
