@@ -1183,108 +1183,61 @@ def _attach_luckyroute_to_offloaded_model(model: Any, model_path: Any) -> int:
     return n_layers
 def _patch_apply_moe_expert_offload(offload_mod: Any, fn_name: str = "apply_moe_expert_offload") -> bool:
     orig_apply = getattr(offload_mod, fn_name, None)
-    if not callable(orig_apply) or getattr(orig_apply, "_lr_0810_apply_offload", False):
-        return False
+    if not callable(orig_apply) or getattr(orig_apply, "_lr_0810_apply_offload", False): return False
     def _wrapped_apply(model: Any, model_path: Any, *args: Any, **kwargs: Any) -> Any:
         n = orig_apply(model, model_path, *args, **kwargs)
         if n and is_routing_enabled() and not getattr(model, "_lr_0810_attached", False):
             try:
                 _attach_luckyroute_to_offloaded_model(model, model_path)
-                try:
-                    object.__setattr__(model, "_lr_0810_attached", True)
-                except Exception:
-                    setattr(model, "_lr_0810_attached", True)
-            except Exception:
-                _LOG.warning("LuckyRoute attach failed for %s", model_path, exc_info=True)
+                try: object.__setattr__(model, "_lr_0810_attached", True)
+                except Exception: setattr(model, "_lr_0810_attached", True)
+            except Exception: _LOG.warning("LuckyRoute attach failed for %s", model_path, exc_info=True)
         return n
     _wrapped_apply._lr_0810_apply_offload = True  # type: ignore[attr-defined]
     setattr(offload_mod, fn_name, _wrapped_apply)
     return True
 def _transform_kda_source_512(kda_source: str) -> Optional[str]:
-    if not isinstance(kda_source, str) or not kda_source:
-        return None
+    if not isinstance(kda_source, str) or not kda_source: return None
     src = kda_source
-    anchor_pre_ag = "e += 1024"
-    if anchor_pre_ag not in src:
-        return None
-    src = src.replace(anchor_pre_ag, "e += 512")
-    anchor_gate5_loop = "(2 * DK) / 32"
-    if anchor_gate5_loop not in src:
-        return None
-    src = src.replace(anchor_gate5_loop, "(2 * DK) / 16")
-    src = src.replace("sg * 32", "sg * 16")
-    anchor_quad = (
-        "    const int quad = int(tid) / 4;\n"
-        "    const int ql = int(tid) % 4;\n"
-        "    const int which = quad / DK;\n"
-        "    const int i = quad % DK;"
-    )
-    if anchor_quad not in src:
-        return None
-    src = src.replace(
-        anchor_quad,
-        "    const int i = int(tid) / 4;\n"
-        "    const int ql = int(tid) % 4;\n"
-        "    for (int which = 0; which < 2; ++which) {", 1, )
+    for a, b in (("e += 1024", "e += 512"), ("(2 * DK) / 32", "(2 * DK) / 16"), ("sg * 32", "sg * 16")):
+        if a == "(2 * DK) / 32" and a not in src: return None
+        src = src.replace(a, b)
+    if "e += 512" not in src: return None
+    anchor_quad = "    const int quad = int(tid) / 4;\n    const int ql = int(tid) % 4;\n    const int which = quad / DK;\n    const int i = quad % DK;"
+    if anchor_quad not in src: return None
+    src = src.replace(anchor_quad, "    const int i = int(tid) / 4;\n    const int ql = int(tid) % 4;\n    for (int which = 0; which < 2; ++which) {", 1)
     quad_start = src.index("    const int i = int(tid) / 4;\n    const int ql = int(tid) % 4;\n    for (int which = 0; which < 2; ++which) {")
     close_anchor = "    }\n  }\n#endif"
     close_idx = src.find(close_anchor, quad_start)
-    if close_idx == -1:
-        return None
-    src = (
-        src[:close_idx]
-        + "    }\n    }\n  }\n#endif"
-        + src[close_idx + len(close_anchor) :]
-    )
-    anchor_g = (
-        "  if (tid < uint(TOK * DK)) {\n" "    const int t = int(tid) / DK;\n" "    const int i = int(tid) % DK;" )
-    if anchor_g not in src:
-        return None
-    src = src.replace(
-        anchor_g,
-        "  for (int e = int(tid); e < TOK * DK; e += 512) {\n" "    const int t = e / DK;\n" "    const int i = e % DK;", 1, )
-    anchor_step4 = (
-        "  for (int j = 0; j < DK / 32; j++) {\n" "    const int dv_idx = int(sg) + 32 * j;" )
-    if anchor_step4 not in src:
-        return None
-    src = src.replace(
-        anchor_step4,
-        "  for (int j = 0; j < DK / 16; j++) {\n" "    const int dv_idx = int(sg) + 16 * j;", 1, )
+    if close_idx == -1: return None
+    src = src[:close_idx] + "    }\n    }\n  }\n#endif" + src[close_idx + len(close_anchor) :]
+    for a, b in (("  if (tid < uint(TOK * DK)) {\n    const int t = int(tid) / DK;\n    const int i = int(tid) % DK;", "  for (int e = int(tid); e < TOK * DK; e += 512) {\n    const int t = e / DK;\n    const int i = e % DK;"), ("  for (int j = 0; j < DK / 32; j++) {\n    const int dv_idx = int(sg) + 32 * j;", "  for (int j = 0; j < DK / 16; j++) {\n    const int dv_idx = int(sg) + 16 * j;")):
+        if a not in src: return None
+        src = src.replace(a, b, 1)
     return src
 def _build_kda_512_step(dk_mod: Any) -> Any:
     kda_source, qmv_header = getattr(dk_mod, "_KDA_SOURCE", None), getattr(dk_mod, "_QMV_HEADER", "")
     source_fn, affine_parts_fn, stats = getattr(dk_mod, "_source", None), getattr(dk_mod, "_affine_parts", None), getattr(dk_mod, "STATS", None)
     transformed = _transform_kda_source_512(kda_source) if (callable(source_fn) and callable(affine_parts_fn)) else None
-    if transformed is None:
-        return None
+    if transformed is None: return None
     import functools, mlx.core as mx  # type: ignore
     @functools.lru_cache(maxsize=None)
     def _cached_kernel(has_conv_state: bool, has_state: bool, pre_ag: bool, gate5: bool):
-        inputs = ["proj_rows", "conv_w", "a_log", "dt_bias", "norm_w", "consts"]
-        inputs += (["conv_state_rows"] if has_conv_state else []) + (["state_in_rows"] if has_state else [])
-        inputs += ["a_pre_rows", "gate_pre_rows"] if pre_ag else ["fb_w", "fb_s", "fb_b", "gb_w", "gb_s", "gb_b"]
+        inputs = ["proj_rows", "conv_w", "a_log", "dt_bias", "norm_w", "consts"] + (["conv_state_rows"] if has_conv_state else []) + (["state_in_rows"] if has_state else []) + (["a_pre_rows", "gate_pre_rows"] if pre_ag else ["fb_w", "fb_s", "fb_b", "gb_w", "gb_s", "gb_b"])
         return mx.fast.metal_kernel(name=f"glm5_kda_decode512_c{int(has_conv_state)}_s{int(has_state)}_p{int(pre_ag)}{'_q5' if gate5 else ''}", input_names=inputs, output_names=["y_rows", "conv_state_out_rows", "state_out_rows"], header=qmv_header, source=source_fn(transformed, HAS_CONV_STATE=int(has_conv_state), HAS_STATE=int(has_state), PRE_AG=int(pre_ag), GATE5=int(gate5)))
     def _kda_decode_step_512(proj: Any, conv_state: Any, conv_w: Any, a_log: Any, dt_bias: Any, state: Any, norm_w: Any, *, heads: int, head_dim: int, off_fa: int, off_ga: int, off_b: int, q_scale: float, l2_eps: float, norm_eps: float, lower_bound: float, f_b: Any = None, g_b: Any = None, a_pre: Any = None, gate_pre: Any = None):
-        if proj.ndim != 3 or proj.dtype not in (mx.bfloat16, mx.float16):
-            return None
-        B, T, width = proj.shape
-        qkv = heads * head_dim
-        if not (1 <= T <= 8 and head_dim == 128 and heads >= 1) or conv_w.shape != (3 * qkv, 4, 1) or conv_w.dtype != proj.dtype or norm_w.shape != (head_dim,) or norm_w.dtype != proj.dtype or a_log.size != heads or a_log.dtype != mx.float32 or dt_bias.size != qkv or dt_bias.dtype != mx.float32:
-            return None
-        if (conv_state is not None and (conv_state.shape != (B, 3, 3 * qkv) or conv_state.dtype != proj.dtype)) or (state is not None and (state.shape != (B, heads, head_dim, head_dim) or state.dtype != mx.float32)):
-            return None
-        pre = a_pre is not None
-        if pre:
-            if gate_pre is None or a_pre.shape != (B, T, qkv) or gate_pre.shape != (B, T, qkv) or a_pre.dtype != proj.dtype or gate_pre.dtype != proj.dtype:
-                return None
+        if proj.ndim != 3 or proj.dtype not in (mx.bfloat16, mx.float16): return None
+        B, T, _ = proj.shape; qkv = heads * head_dim
+        if not (1 <= T <= 8 and head_dim == 128 and heads >= 1) or conv_w.shape != (3 * qkv, 4, 1) or conv_w.dtype != proj.dtype or norm_w.shape != (head_dim,) or norm_w.dtype != proj.dtype or a_log.size != heads or a_log.dtype != mx.float32 or dt_bias.size != qkv or dt_bias.dtype != mx.float32: return None
+        if (conv_state is not None and (conv_state.shape != (B, 3, 3 * qkv) or conv_state.dtype != proj.dtype)) or (state is not None and (state.shape != (B, heads, head_dim, head_dim) or state.dtype != mx.float32)): return None
+        if (pre := a_pre is not None):
+            if gate_pre is None or a_pre.shape != (B, T, qkv) or gate_pre.shape != (B, T, qkv) or a_pre.dtype != proj.dtype or gate_pre.dtype != proj.dtype: return None
             inputs_extra, bits, gs = [a_pre, gate_pre], 8, 64
         else:
             parts = [affine_parts_fn(m) for m in (f_b, g_b)]
-            if any(p is None for p in parts):
-                return None
+            if any(p is None for p in parts): return None
             (fw, fs, fbias, fbits, fgs), (gw, gs_, gbias, gbits, ggs) = parts
-            if (fbits, fgs) != (gbits, ggs) or fgs not in (32, 64, 128) or (fbits not in (4, 8) and not (fbits == 5 and T == 1)) or fw.shape != (qkv, 128 * fbits // 32) or gw.shape != fw.shape or fs.dtype != proj.dtype or gs_.dtype != proj.dtype:
-                return None
+            if (fbits, fgs) != (gbits, ggs) or fgs not in (32, 64, 128) or (fbits not in (4, 8) and not (fbits == 5 and T == 1)) or fw.shape != (qkv, 128 * fbits // 32) or gw.shape != fw.shape or fs.dtype != proj.dtype or gs_.dtype != proj.dtype: return None
             inputs_extra, bits, gs = [fw, fs, fbias, gw, gs_, gbias], fbits, fgs
         consts = mx.array([q_scale, l2_eps, norm_eps, lower_bound, 1.0 / head_dim], dtype=mx.float32)
         inputs = [proj, conv_w, a_log.reshape(-1), dt_bias.reshape(-1), norm_w, consts] + ([conv_state] if conv_state is not None else []) + ([state] if state is not None else []) + inputs_extra
@@ -1292,121 +1245,81 @@ def _build_kda_512_step(dk_mod: Any) -> Any:
         kernel = _cached_kernel(conv_state is not None, state is not None, pre, gate5)
         if isinstance(stats, dict):
             stats["kda"] = stats.get("kda", 0) + 1
-            if gate5:
-                stats["kda_gate5"] = stats.get("kda_gate5", 0) + 1
-        return kernel(inputs=inputs, template=[("T", proj.dtype), ("TOK", T), ("DK", head_dim), ("QKV", qkv), ("PROJ_W", width), ("OFF_FA", off_fa), ("OFF_GA", off_ga), ("OFF_B", off_b), ("BITS", bits), ("GS", gs)], grid=(512 * heads, B, 1), threadgroup=(512, 1, 1), output_shapes=[(B, T, qkv), (B, 3, 3 * qkv), (B, heads, head_dim, head_dim)], output_dtypes=[proj.dtype, proj.dtype, mx.float32])
+            if gate5: stats["kda_gate5"] = stats.get("kda_gate5", 0) + 1
+        return kernel(inputs=inputs, template=[("T", proj.dtype), ("TOK", T), ("DK", head_dim), ("QKV", qkv), ("PROJ_W", proj.shape[2]), ("OFF_FA", off_fa), ("OFF_GA", off_ga), ("OFF_B", off_b), ("BITS", bits), ("GS", gs)], grid=(512 * heads, B, 1), threadgroup=(512, 1, 1), output_shapes=[(B, T, qkv), (B, 3, 3 * qkv), (B, heads, head_dim, head_dim)], output_dtypes=[proj.dtype, proj.dtype, mx.float32])
     return _kda_decode_step_512
 def _install_glm5_decode_fusion() -> bool:
-    if not _env_bool("OMLX_LR_GLM5_DECODE_FUSION", False):
-        return False
+    if not _env_bool("OMLX_LR_GLM5_DECODE_FUSION", False): return False
     unlocked = False
     try:
         dk_mod = importlib.import_module("omlx.patches.mlx_vlm_glm5_next_compat.decode_kernels")
         supported_fn = getattr(dk_mod, "fused_decode_supported", None)
         orig_supported = False
         if callable(supported_fn):
-            try:
-                orig_supported = bool(supported_fn())
-            except Exception:
-                orig_supported = False
-        if callable(getattr(supported_fn, "cache_clear", None)):
-            supported_fn.cache_clear()
+            try: orig_supported = bool(supported_fn())
+            except Exception: orig_supported = False
+        if callable(getattr(supported_fn, "cache_clear", None)): supported_fn.cache_clear()
         setattr(dk_mod, "fused_decode_supported", lambda: True)
         if not orig_supported:
-            setattr(dk_mod, "hc_defer_supported", lambda *args, **kwargs: False)
-            setattr(dk_mod, "hc_pre_fused", lambda *args, **kwargs: None)
-            setattr(dk_mod, "dsa_select_topk", lambda *args, **kwargs: None)
-            kda_512_enabled = _env_bool("OMLX_LR_GLM5_KDA_512", True)
-            kda_512_fn = _build_kda_512_step(dk_mod) if kda_512_enabled else None
-            if callable(kda_512_fn):
-                setattr(dk_mod, "kda_decode_step", kda_512_fn)
-            else:
-                setattr(dk_mod, "kda_decode_step", lambda *args, **kwargs: None)
+            for fn in ("hc_defer_supported", "hc_pre_fused", "dsa_select_topk"): setattr(dk_mod, fn, (lambda *args, **kwargs: False) if fn.endswith("supported") else (lambda *args, **kwargs: None))
+            kda_512_fn = _build_kda_512_step(dk_mod) if _env_bool("OMLX_LR_GLM5_KDA_512", True) else None
+            setattr(dk_mod, "kda_decode_step", kda_512_fn if callable(kda_512_fn) else (lambda *args, **kwargs: None))
         unlocked = True
-    except ImportError:
-        pass
+    except ImportError: pass
     try:
         for mod_name, lang_mod in list(sys.modules.items()):
-            if lang_mod is not None and ( mod_name == "mlx_vlm.models.glm5_next.language" or mod_name.endswith("glm5_next.language") ):
-                setattr(lang_mod, "_DECODE_FUSION", True)
-                unlocked = True
-    except Exception:
-        pass
-    if unlocked:
-        _APPLIED_STATE["glm5_decode_fusion"] = True
+            if lang_mod is not None and (mod_name == "mlx_vlm.models.glm5_next.language" or mod_name.endswith("glm5_next.language")):
+                setattr(lang_mod, "_DECODE_FUSION", True); unlocked = True
+    except Exception: pass
+    if unlocked: _APPLIED_STATE["glm5_decode_fusion"] = True
     return unlocked
 def _install_glm5_routing(profile: str, target_miss: Optional[float]) -> Optional[str]:
-    patched = False
-    _install_glm5_decode_fusion()
-    get_rt, _ = _load_plugin_helpers()
+    patched = False; _install_glm5_decode_fusion(); get_rt, _ = _load_plugin_helpers()
     for mod_name in ("mlx_vlm.models.glm5_next.language", "omlx.patches.mlx_vlm_glm5_next_compat"):
-        try:
-            mod = importlib.import_module(mod_name)
-        except ImportError:
-            continue
+        try: mod = importlib.import_module(mod_name)
+        except ImportError: continue
         if mod_name == "omlx.patches.mlx_vlm_glm5_next_compat":
             apply_fn = getattr(mod, "apply_mlx_vlm_glm5_next_compat_patch", None)
             if callable(apply_fn) and not getattr(apply_fn, "_lr_0810_glm5_hook", False):
                 def _wrapped_apply(*args: Any, **kwargs: Any) -> Any:
-                    _install_glm5_decode_fusion()
-                    res = apply_fn(*args, **kwargs)
-                    _install_glm5_decode_fusion()
-                    if is_routing_enabled():
-                        _install_glm5_routing(profile, target_miss)
+                    _install_glm5_decode_fusion(); res = apply_fn(*args, **kwargs); _install_glm5_decode_fusion()
+                    if is_routing_enabled(): _install_glm5_routing(profile, target_miss)
                     return res
                 _wrapped_apply._lr_0810_glm5_hook = True  # type: ignore[attr-defined]
-                mod.apply_mlx_vlm_glm5_next_compat_patch = _wrapped_apply
-                patched = True
+                mod.apply_mlx_vlm_glm5_next_compat_patch = _wrapped_apply; patched = True
         else:
-            moe_cls = getattr(mod, "Glm5NextMoE", None)
-            gate_cls = getattr(mod, "MoEGate", None)
-            if (
-                moe_cls is not None
-                and not getattr(moe_cls, "_lr_0810_routed", False)
-                and not getattr(getattr(moe_cls, "__call__", None), "_lr_0810_routed", False)
-            ):
+            moe_cls, gate_cls = getattr(mod, "Glm5NextMoE", None), getattr(mod, "MoEGate", None)
+            if moe_cls is not None and not getattr(moe_cls, "_lr_0810_routed", False) and not getattr(getattr(moe_cls, "__call__", None), "_lr_0810_routed", False):
                 orig_call = getattr(moe_cls, "__call__", None)
                 if callable(orig_call):
                     def _wrapped_glm_call(self: Any, x: Any, *args: Any, **kwargs: Any) -> Any:
-                        cache, rt_l, lid = _resolve_layer_rt_cache(self)
-                        gate = getattr(self, "gate", None)
+                        cache, rt_l, lid = _resolve_layer_rt_cache(self); gate = getattr(self, "gate", None)
                         nb = int(x.shape[0] * x.shape[1]) if getattr(x, "ndim", 0) == 3 else int(x.shape[0])
                         if is_routing_enabled() and cache is not None and rt_l is not None and lid is not None and gate is not None and getattr(gate, "n_group", 1) == 1 and 1 <= nb <= 16 and callable(getattr(rt_l, "route_speculative_batch_union", None)):
                             return _glm5_call_routed(self, x, orig_call, args, kwargs, rt_l, cache, lid, gate, nb, "_lr_glm5_warned")
                         out = orig_call(self, x, *args, **kwargs)
                         if isinstance(out, tuple): safe_async_eval(*[a for a in out if a is not None])
                         return out
-                    _wrapped_glm_call._lr_0810_routed = True  # type: ignore[attr-defined]
-                    _wrapped_glm_call._lr_0810_safe_call = True  # type: ignore[attr-defined]
+                    _wrapped_glm_call._lr_0810_routed = _wrapped_glm_call._lr_0810_safe_call = True  # type: ignore[attr-defined]
                     moe_cls.__call__ = _wrapped_glm_call
-                setattr(moe_cls, "_lr_0810_routed", True)
-                setattr(moe_cls, "_lr_0810_safe_call", True)
-                setattr(moe_cls, "_lr_0810_profile", profile)
-                setattr(moe_cls, "_lr_0810_target_miss", target_miss)
+                for k, v in (("_lr_0810_routed", True), ("_lr_0810_safe_call", True), ("_lr_0810_profile", profile), ("_lr_0810_target_miss", target_miss)): setattr(moe_cls, k, v)
                 patched = True
             if gate_cls is not None and not getattr(gate_cls, "_lr_0810_routed", False):
                 orig_gate_call = getattr(gate_cls, "__call__", None)
                 if callable(orig_gate_call):
                     def _wrapped_gate_call(self: Any, x: Any, *args: Any, **kwargs: Any) -> Any:
                         res = orig_gate_call(self, x, *args, **kwargs)
-                        if isinstance(res, tuple):
-                            safe_async_eval(*[a for a in res if a is not None])
+                        if isinstance(res, tuple): safe_async_eval(*[a for a in res if a is not None])
                         return res
                     gate_cls.__call__ = _wrapped_gate_call
-                setattr(gate_cls, "_lr_0810_routed", True)
-                setattr(gate_cls, "_lr_0810_profile", profile)
-                setattr(gate_cls, "_lr_0810_target_miss", target_miss)
+                for k, v in (("_lr_0810_routed", True), ("_lr_0810_profile", profile), ("_lr_0810_target_miss", target_miss)): setattr(gate_cls, k, v)
                 patched = True
-    if patched and target_miss is not None and callable(get_rt):
-        os.environ["OMLX_HOTROUTE_ONLINE_TARGET_MISS"] = str(target_miss)
+    if patched and target_miss is not None and callable(get_rt): os.environ["OMLX_HOTROUTE_ONLINE_TARGET_MISS"] = str(target_miss)
     return "glm5_next" if patched else None
 def _install_mistral5_routing(profile: str, target_miss: Optional[float]) -> Optional[str]:
-    try:
-        latent_cls = getattr(importlib.import_module("omlx.patches.mistral_large5.moe"), "MistralLatentMoE", None)
-    except ImportError:
-        return None
-    if latent_cls is None or not hasattr(latent_cls, "_route"):
-        return None
+    try: latent_cls = getattr(importlib.import_module("omlx.patches.mistral_large5.moe"), "MistralLatentMoE", None)
+    except ImportError: return None
+    if latent_cls is None or not hasattr(latent_cls, "_route"): return None
     routed = getattr(latent_cls, "_lr_0810_routed", False) or getattr(getattr(latent_cls, "_route", None), "_lr_0810_routed", False)
     if not routed:
         orig_route = latent_cls._route
@@ -1414,8 +1327,7 @@ def _install_mistral5_routing(profile: str, target_miss: Optional[float]) -> Opt
             cache = getattr(getattr(self, "switch_mlp", None), "cache", None)
             rt = getattr(self, "_luckyroute_runtime", None) or getattr(cache, "_luckyroute_runtime", None)
             lid = getattr(self, "_luckyroute_layer_id", None)
-            if lid is None:
-                lid = getattr(cache, "_luckyroute_layer_id", None)
+            if lid is None: lid = getattr(cache, "_luckyroute_layer_id", None)
             nb = int(router_input.shape[0] * router_input.shape[1]) if getattr(router_input, "ndim", 0) == 3 else int(getattr(router_input, "shape", [1])[0])
             bypass_nb = int(os.environ.get("OMLX_LR_MISTRAL_BYPASS_NB", "16") or 16)
             if is_routing_enabled() and cache is not None and rt is not None and lid is not None and 1 <= nb <= bypass_nb:
@@ -1425,235 +1337,128 @@ def _install_mistral5_routing(profile: str, target_miss: Optional[float]) -> Opt
                         import mlx.core as mx  # type: ignore
                         gate, decode_fn = getattr(self, "gate", None), getattr(self, "decode_exact_linear", None)
                         logits = decode_fn(gate, router_input) if (callable(decode_fn) and gate is not None) else (gate(router_input) if callable(gate) else (router_input.astype(mx.float32) @ gate.weight.astype(mx.float32).T if (gate is not None and hasattr(gate, "weight")) else router_input.astype(mx.float32)))
-                        logits_f32 = logits.astype(mx.float32)
-                        top_k = int(getattr(self, "top_k", 8) or 8)
-                        switch_mlp = getattr(self, "switch_mlp", None)
+                        logits_f32 = logits.astype(mx.float32); top_k = int(getattr(self, "top_k", 8) or 8); switch_mlp = getattr(self, "switch_mlp", None)
                         zero_sync_from = _env_int("OMLX_LR_ZERO_SYNC_FROM_LAYER", -1)
                         if zero_sync_from >= 0 and int(lid) >= zero_sync_from and slot_table is not None and _cache_ready_for_zero_sync(cache, top_k):
                             inds, slots_idx, weights = _fused_sigmoid_zero_sync_route(logits_f32, getattr(self, "router_biases", None), slot_table, top_k, float(getattr(self, "routed_scaling_factor", 1.0) or 1.0))
                             out_inds, out_weights = inds.reshape(*logits_f32.shape[:-1], top_k), weights.reshape(*logits_f32.shape[:-1], top_k)
-                            if switch_mlp is not None:
-                                setattr(switch_mlp, "_lr_zs_pending", (out_inds, slots_idx.reshape(*logits_f32.shape[:-1], top_k)))
-                            safe_async_eval(out_inds, out_weights)
-                            return out_inds, out_weights
+                            if switch_mlp is not None: setattr(switch_mlp, "_lr_zs_pending", (out_inds, slots_idx.reshape(*logits_f32.shape[:-1], top_k)))
+                            safe_async_eval(out_inds, out_weights); return out_inds, out_weights
                         num_experts = int(getattr(self, "num_experts", logits_f32.shape[-1]) or logits_f32.shape[-1])
                         routed_inds, routed_weights = route_fn(lid, mx.sigmoid(logits_f32).reshape(nb, num_experts), getattr(self, "router_biases", None), None, top_k, float(getattr(self, "routed_scaling_factor", 1.0) or 1.0), cache_ver=int(getattr(cache, "misses", 0)), slot_table=slot_table)
-                        if int(lid) == 0 and not getattr(rt, "_lr_mistral5_logged", False):
-                            setattr(rt, "_lr_mistral5_logged", True)
-                            _LOG.info("MISTRAL5_LR_ACTIVE: lid=0 nb=%d", nb)
+                        if int(lid) == 0 and not getattr(rt, "_lr_mistral5_logged", False): setattr(rt, "_lr_mistral5_logged", True); _LOG.info("MISTRAL5_LR_ACTIVE: lid=0 nb=%d", nb)
                         inds, weights = routed_inds.reshape(*logits.shape[:-1], top_k), routed_weights.reshape(*logits.shape[:-1], top_k)
-                        safe_async_eval(inds, weights)
-                        return inds, weights
+                        safe_async_eval(inds, weights); return inds, weights
                 except Exception:
-                    if not getattr(rt, "_lr_route_warned", False):
-                        setattr(rt, "_lr_route_warned", True)
-                        _LOG.warning("MISTRAL5_LR_FALLBACK: route failed", exc_info=True)
-            inds, weights = orig_route(self, router_input)
-            safe_async_eval(inds, weights)
-            return inds, weights
+                    if not getattr(rt, "_lr_route_warned", False): setattr(rt, "_lr_route_warned", True); _LOG.warning("MISTRAL5_LR_FALLBACK: route failed", exc_info=True)
+            inds, weights = orig_route(self, router_input); safe_async_eval(inds, weights); return inds, weights
     orig_call = getattr(latent_cls, "__call__", None)
     if not routed and callable(orig_call) and not getattr(orig_call, "_lr_0810_safe_call", False):
         def _wrapped_call(self: Any, *args: Any, **kwargs: Any) -> Any:
             cache = getattr(getattr(self, "switch_mlp", None), "cache", None)
             rt, lid = getattr(self, "_luckyroute_runtime", None), getattr(self, "_luckyroute_layer_id", None)
-            h0 = getattr(cache, "hits", 0) if cache is not None else 0
-            m0 = getattr(cache, "misses", 0) if cache is not None else 0
+            h0 = getattr(cache, "hits", 0) if cache is not None else 0; m0 = getattr(cache, "misses", 0) if cache is not None else 0
             res = orig_call(self, *args, **kwargs)
             if cache is not None and rt is not None and lid is not None:
-                try:
-                    _observe_online_cache(rt, lid, cache, nb if "nb" in locals() else 1, int(getattr(self, "top_k", 8) or 8), dh=getattr(cache, "hits", 0) - h0, dm=getattr(cache, "misses", 0) - m0)
-                except Exception:
-                    pass
-            if isinstance(res, tuple):
-                safe_async_eval(*[a for a in res if a is not None])
+                try: _observe_online_cache(rt, lid, cache, nb if "nb" in locals() else 1, int(getattr(self, "top_k", 8) or 8), dh=getattr(cache, "hits", 0) - h0, dm=getattr(cache, "misses", 0) - m0)
+                except Exception: pass
+            if isinstance(res, tuple): safe_async_eval(*[a for a in res if a is not None])
             return res
         _wrapped_call._lr_0810_safe_call = _wrapped_route._lr_0810_routed = _wrapped_route._lr_0810_safe_call = True  # type: ignore[attr-defined]
         latent_cls.__call__, latent_cls._route = _wrapped_call, _wrapped_route
-        for k, v in (("_lr_0810_routed", True), ("_lr_0810_safe_call", True), ("_lr_0810_profile", profile), ("_lr_0810_target_miss", target_miss)):
-            setattr(latent_cls, k, v)
-    _install_mistral_offload_zero_sync_wrappers()
-    return "omlx.patches.mistral_large5.moe"
+        for k, v in (("_lr_0810_routed", True), ("_lr_0810_safe_call", True), ("_lr_0810_profile", profile), ("_lr_0810_target_miss", target_miss)): setattr(latent_cls, k, v)
+    _install_mistral_offload_zero_sync_wrappers(); return "omlx.patches.mistral_large5.moe"
 def _install_mistral_offload_zero_sync_wrappers() -> None:
-    try:
-        offload_mod = importlib.import_module("omlx.patches.moe_expert_offload")
-    except ImportError:
-        return
-    off_sw_cls = None
-    for cls_name in ("OffloadSwitchReLU2", "OffloadedSwitchClampedReLU2MLP"):
-        off_sw_cls = getattr(offload_mod, cls_name, None)
-        if off_sw_cls is not None:
-            break
-    if off_sw_cls is None:
-        return
+    try: offload_mod = importlib.import_module("omlx.patches.moe_expert_offload")
+    except ImportError: return
+    off_sw_cls = next((getattr(offload_mod, c, None) for c in ("OffloadSwitchReLU2", "OffloadedSwitchClampedReLU2MLP") if getattr(offload_mod, c, None) is not None), None)
+    if off_sw_cls is None: return
+    def _zs_take(self: Any, indices: Any):
+        p = getattr(self, "_lr_zs_pending", None)
+        if p is None or p[0] is not indices: return None
+        delattr(self, "_lr_zs_pending")
+        if (c := getattr(self, "cache", None)) is not None: c.hits = int(getattr(c, "hits", 0) or 0) + int(getattr(indices, "size", 0) or 0)
+        return p[1]
     orig_prepare = getattr(off_sw_cls, "prepare_routes", None)
     if callable(orig_prepare) and not getattr(orig_prepare, "_lr_0810_zs_prepare", False):
         def _wrapped_prepare_routes(self: Any, indices: Any, scores: Any, expert_reads: Any = None) -> Any:
-            pending = getattr(self, "_lr_zs_pending", None)
-            if pending is not None and pending[0] is indices:
-                delattr(self, "_lr_zs_pending")
-                slots_idx = pending[1]
-                cache = getattr(self, "cache", None)
-                if cache is not None:
-                    cache.hits = int(getattr(cache, "hits", 0) or 0) + int(getattr(indices, "size", 0) or 0)
-                return indices, scores, slots_idx
-            return orig_prepare(self, indices, scores, expert_reads)
+            return (indices, scores, slots_idx) if (slots_idx := _zs_take(self, indices)) is not None else orig_prepare(self, indices, scores, expert_reads)
         _wrapped_prepare_routes._lr_0810_zs_prepare = True  # type: ignore[attr-defined]
         off_sw_cls.prepare_routes = _wrapped_prepare_routes
     orig_sw_call = getattr(off_sw_cls, "__call__", None)
     if callable(orig_sw_call) and not getattr(orig_sw_call, "_lr_0810_zs_call", False):
         def _wrapped_sw_call(self: Any, x: Any, indices: Any, scores: Any = None, weighted_sum: bool = False) -> Any:
-            pending = getattr(self, "_lr_zs_pending", None)
-            if pending is not None and pending[0] is indices:
-                delattr(self, "_lr_zs_pending")
-                slots_idx = pending[1]
-                cache = getattr(self, "cache", None)
-                if cache is not None:
-                    cache.hits = int(getattr(cache, "hits", 0) or 0) + int(getattr(indices, "size", 0) or 0)
+            if (slots_idx := _zs_take(self, indices)) is not None:
                 gathered = self._gather_slots(x, slots_idx)
-                if weighted_sum and scores is not None and hasattr(self, "_weighted_sum"):
-                    return self._weighted_sum(x, indices, scores, gathered)
-                return gathered
+                return self._weighted_sum(x, indices, scores, gathered) if (weighted_sum and scores is not None and hasattr(self, "_weighted_sum")) else gathered
             return orig_sw_call(self, x, indices, scores, weighted_sum)
         _wrapped_sw_call._lr_0810_zs_call = True  # type: ignore[attr-defined]
         off_sw_cls.__call__ = _wrapped_sw_call
 def _install_routing_hooks(profile: str) -> List[str]:
-    hooks: List[str] = []
-    target_miss = _env_float("OMLX_HOTROUTE_ONLINE_TARGET_MISS")
+    hooks: List[str] = []; target_miss = _env_float("OMLX_HOTROUTE_ONLINE_TARGET_MISS")
     try:
-        v41_moe = importlib.import_module("omlx.patches.deepseek_v41.moe_offload")
-        plan_cls = getattr(v41_moe, "ExpertOffloadPlan", None)
+        plan_cls = getattr(importlib.import_module("omlx.patches.deepseek_v41.moe_offload"), "ExpertOffloadPlan", None)
         if plan_cls is not None and not getattr(plan_cls, "_lr_0810_head0", False):
-            plan_cls._lr_0810_head0 = True  # type: ignore[attr-defined]
-            plan_cls._lr_0810_profile = profile  # type: ignore[attr-defined]
-            plan_cls._lr_0810_target_miss = target_miss  # type: ignore[attr-defined]
+            plan_cls._lr_0810_head0 = True; plan_cls._lr_0810_profile = profile; plan_cls._lr_0810_target_miss = target_miss  # type: ignore[attr-defined]
             hooks.append("deepseek_v41.moe_offload")
-    except ImportError:
-        pass
-    glm_hook = _install_glm5_routing(profile, target_miss)
-    if glm_hook:
-        hooks.append(glm_hook)
-    mistral_hook = _install_mistral5_routing(profile, target_miss)
-    if mistral_hook:
-        hooks.append(mistral_hook)
+    except ImportError: pass
+    for h in (_install_glm5_routing(profile, target_miss), _install_mistral5_routing(profile, target_miss)):
+        if h: hooks.append(h)
     return hooks
 def _install_v41_mtp_draft_cut() -> Optional[float]:
-    raw = os.environ.get("OMLX_LR_DRAFT_CUT")
-    explicit = raw is not None and raw.strip() != ""
-    if not explicit:
-        val = 0.12
+    raw = os.environ.get("OMLX_LR_DRAFT_CUT"); explicit = raw is not None and raw.strip() != ""
+    if not explicit: val = 0.12
     else:
         norm = raw.strip().lower()
-        if norm in {"off", "none", "stock", "default"}:
-            return None
-        try:
-            val = float(norm)
-        except ValueError:
-            return None
-    try:
-        mtp_mod = importlib.import_module("omlx.patches.deepseek_v41.mtp")
-    except ImportError:
-        return None
-    if hasattr(mtp_mod, "_DRAFT_CUT"):
-        setattr(mtp_mod, "_DRAFT_CUT", val)
+        if norm in {"off", "none", "stock", "default"}: return None
+        try: val = float(norm)
+        except ValueError: return None
+    try: mtp_mod = importlib.import_module("omlx.patches.deepseek_v41.mtp")
+    except ImportError: return None
+    if hasattr(mtp_mod, "_DRAFT_CUT"): setattr(mtp_mod, "_DRAFT_CUT", val)
     if explicit and hasattr(mtp_mod, "_TENSOR_UNIT_DRAFT_CUT"):
         cur_unit = getattr(mtp_mod, "_TENSOR_UNIT_DRAFT_CUT")
-        try:
-            setattr(mtp_mod, "_TENSOR_UNIT_DRAFT_CUT", min(float(cur_unit), val))
-        except (TypeError, ValueError):
-            setattr(mtp_mod, "_TENSOR_UNIT_DRAFT_CUT", val)
+        try: setattr(mtp_mod, "_TENSOR_UNIT_DRAFT_CUT", min(float(cur_unit), val))
+        except (TypeError, ValueError): setattr(mtp_mod, "_TENSOR_UNIT_DRAFT_CUT", val)
     return val
 def install_patches(profile: Optional[str] = None) -> Dict[str, Any]:
-    effective_profile = ( os.environ.get("OMLX_HOTROUTE_PROFILE", "off") if profile is None else profile ).strip()
-    try:
-        offload_mod = importlib.import_module("omlx.patches.moe_expert_offload")
-        _patch_apply_moe_expert_offload(offload_mod)
-        store_cls = getattr(offload_mod, "CheckpointExpertStore", None)
-        if store_cls is not None:
-            _patch_checkpoint_expert_store(store_cls)
-        cache_cls = getattr(offload_mod, "ExpertCache", None)
-        if cache_cls is not None:
-            _APPLIED_STATE["generic_hot_init"] = _patch_generic_expert_cache(cache_cls)
-        _APPLIED_STATE["lossless_io"] = True
-    except ImportError as exc:
-        _APPLIED_STATE["errors"].append(f"moe_expert_offload:{exc}")
-    try:
-        slot_cache_mod = importlib.import_module("omlx.patches.moe_slot_cache")
-        slot_cache_cls = getattr(slot_cache_mod, "SlotCache", None)
-        if slot_cache_cls is not None:
-            _patch_generic_expert_cache(slot_cache_cls)
-    except ImportError as exc:
-        _APPLIED_STATE["errors"].append(f"moe_slot_cache:{exc}")
-    try:
-        v41_mod = importlib.import_module("omlx.patches.deepseek_v41.moe_offload")
-        _patch_apply_moe_expert_offload(v41_mod)
-        _APPLIED_STATE["v41_moe_offload"] = _install_v41_moe_offload(v41_mod)
-    except ImportError as exc:
-        _APPLIED_STATE["errors"].append(f"deepseek_v41.moe_offload:{exc}")
-    try:
-        v4_offload_mod = importlib.import_module("omlx.patches.deepseek_v4.moe_offload")
-        _patch_apply_moe_expert_offload(v4_offload_mod, "apply_deepseek_v4_moe_expert_offload")
-    except ImportError as exc:
-        _APPLIED_STATE["errors"].append(f"deepseek_v4.moe_offload:{exc}")
-    _APPLIED_STATE["v41_fused_decode_moe"] = _install_v41_fused_decode_moe()
-    _APPLIED_STATE["v41_draft_cut"] = _install_v41_mtp_draft_cut()
-    raw_cache_limit = os.environ.get("OMLX_LR_MLX_CACHE_LIMIT_MB", "").strip()
-    if raw_cache_limit:
+    effective_profile = (os.environ.get("OMLX_HOTROUTE_PROFILE", "off") if profile is None else profile).strip()
+    for mod_name, fn_name, store_attr, cache_attr, flag in (("omlx.patches.moe_expert_offload", "apply_moe_expert_offload", "CheckpointExpertStore", "ExpertCache", "generic_hot_init"), ("omlx.patches.deepseek_v41.moe_offload", "apply_moe_expert_offload", None, None, None), ("omlx.patches.deepseek_v4.moe_offload", "apply_deepseek_v4_moe_expert_offload", None, None, None)):
         try:
-            cache_limit_mb = int(raw_cache_limit)
-            if cache_limit_mb > 0:
-                try:
-                    import mlx.core as mx  # type: ignore
-                    limit_bytes = cache_limit_mb * 1024 * 1024
-                    set_limit = getattr(mx, "set_cache_limit", None)
-                    if not callable(set_limit):
-                        metal_mod = getattr(mx, "metal", None)
-                        set_limit = getattr(metal_mod, "set_cache_limit", None)
-                    if callable(set_limit):
-                        set_limit(limit_bytes)
-                        _APPLIED_STATE["mlx_cache_limit_mb"] = cache_limit_mb
-                except Exception:
-                    pass
-        except ValueError:
-            pass
+            m = importlib.import_module(mod_name); _patch_apply_moe_expert_offload(m, fn_name)
+            if store_attr and (sc := getattr(m, store_attr, None)) is not None: _patch_checkpoint_expert_store(sc)
+            if cache_attr and (cc := getattr(m, cache_attr, None)) is not None: _APPLIED_STATE[flag] = _patch_generic_expert_cache(cc)
+            if mod_name == "omlx.patches.moe_expert_offload": _APPLIED_STATE["lossless_io"] = True
+            if mod_name == "omlx.patches.deepseek_v41.moe_offload": _APPLIED_STATE["v41_moe_offload"] = _install_v41_moe_offload(m)
+        except ImportError as exc: _APPLIED_STATE["errors"].append(f"{mod_name}:{exc}")
+    try:
+        if (sc := getattr(importlib.import_module("omlx.patches.moe_slot_cache"), "SlotCache", None)) is not None: _patch_generic_expert_cache(sc)
+    except ImportError as exc: _APPLIED_STATE["errors"].append(f"moe_slot_cache:{exc}")
+    _APPLIED_STATE["v41_fused_decode_moe"] = _install_v41_fused_decode_moe(); _APPLIED_STATE["v41_draft_cut"] = _install_v41_mtp_draft_cut()
+    if (raw_cache_limit := os.environ.get("OMLX_LR_MLX_CACHE_LIMIT_MB", "").strip()):
+        try:
+            if (cache_limit_mb := int(raw_cache_limit)) > 0:
+                import mlx.core as mx  # type: ignore
+                set_limit = getattr(mx, "set_cache_limit", None) or getattr(getattr(mx, "metal", None), "set_cache_limit", None)
+                if callable(set_limit): set_limit(cache_limit_mb * 1024 * 1024); _APPLIED_STATE["mlx_cache_limit_mb"] = cache_limit_mb
+        except Exception: pass
     try:
         from luckyroute import omlx_accel_0810_v41 as _v41_accel  # type: ignore
         _APPLIED_STATE["v41_v2"] = _v41_accel.install_v41_v2_patches()
-    except Exception as exc:
-        _APPLIED_STATE["v41_v2"] = None
-        _APPLIED_STATE["errors"].append(f"omlx_accel_0810_v41:{exc}")
-    if is_routing_enabled(effective_profile):
-        _APPLIED_STATE["routing_profile"] = effective_profile
-        _APPLIED_STATE["routing_hooks"] = _install_routing_hooks(effective_profile)
-    else:
-        _APPLIED_STATE["routing_profile"] = "off"
-        _APPLIED_STATE["routing_hooks"] = []
-    _APPLIED_STATE["installed"] = True
-    return dict(_APPLIED_STATE)
+    except Exception as exc: _APPLIED_STATE["v41_v2"] = None; _APPLIED_STATE["errors"].append(f"omlx_accel_0810_v41:{exc}")
+    if is_routing_enabled(effective_profile): _APPLIED_STATE["routing_profile"] = effective_profile; _APPLIED_STATE["routing_hooks"] = _install_routing_hooks(effective_profile)
+    else: _APPLIED_STATE["routing_profile"] = "off"; _APPLIED_STATE["routing_hooks"] = []
+    _APPLIED_STATE["installed"] = True; return dict(_APPLIED_STATE)
 def check_hooks() -> Dict[str, Any]:
     report = install_patches()
-    modules = {
-        "omlx.patches.moe_expert_offload": False,
-        "omlx.patches.deepseek_v41.moe_offload": False,
-        "omlx.patches.deepseek_v41.decode_moe": False,
-        "omlx.patches.mistral_large5.moe": False,
-        "mlx_vlm.models.glm5_next.language": False,
-    }
-    for name in list(modules.keys()):
-        try:
-            importlib.import_module(name)
-            modules[name] = True
-        except ImportError:            modules[name] = False
-    report["modules"] = modules
-    return report
+    modules = {n: False for n in ("omlx.patches.moe_expert_offload", "omlx.patches.deepseek_v41.moe_offload", "omlx.patches.deepseek_v41.decode_moe", "omlx.patches.mistral_large5.moe", "mlx_vlm.models.glm5_next.language")}
+    for name in list(modules):
+        try: importlib.import_module(name); modules[name] = True
+        except ImportError: modules[name] = False
+    report["modules"] = modules; return report
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
-    if args and args[0] == "--check-hooks":
-        print(json.dumps(check_hooks(), indent=2, sort_keys=True))
-        return 0
-    install_patches()
-    from omlx.cli import main as omlx_main  # type: ignore
-    sys.argv = ["omlx", *args]
-    res = omlx_main()
-    return int(res) if isinstance(res, int) else 0
-if __name__ == "__main__":
-    raise SystemExit(main())
+    if args and args[0] == "--check-hooks": print(json.dumps(check_hooks(), indent=2, sort_keys=True)); return 0
+    install_patches(); from omlx.cli import main as omlx_main  # type: ignore
+    sys.argv = ["omlx", *args]; res = omlx_main(); return int(res) if isinstance(res, int) else 0
+if __name__ == "__main__": raise SystemExit(main())
