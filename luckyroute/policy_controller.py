@@ -5,30 +5,30 @@ from dataclasses import dataclass, replace
 from typing import Iterable
 import numpy as np
 
-def _integer(x: int, low: int, high: int | None = None) -> None:
-    if type(x) is not int or x < low or (high is not None and x > high): raise ValueError(f"expected integer in [{low}, {high}], got {x!r}")
+def _int(x: int, lo: int, hi: int | None = None) -> None:
+    if type(x) is not int or x < lo or (hi is not None and x > hi): raise ValueError(f"int in [{lo},{hi}], got {x!r}")
 
-def _check(x: float, high: float = math.inf) -> None:
-    if type(x) not in (int, float) or not math.isfinite(x) or not 0 <= x <= high: raise ValueError(f"expected finite number in [0, {high}], got {x!r}")
+def _num(x: float, hi: float = math.inf) -> None:
+    if type(x) not in (int, float) or not math.isfinite(x) or not 0 <= x <= hi: raise ValueError(f"finite [0,{hi}], got {x!r}")
 
 @dataclass(frozen=True)
 class Policy:
     host: str; model: str; workload: str; caps: tuple[int, ...]; deltas: tuple[float, ...]; rank0_scales: tuple[float, ...]
-    spec_anchor_scale: float; draft_len: int; prefetch_cap: int
-    logical_residents: tuple[tuple[int, ...], ...] | None = None; max_gate_tv: float | None = None; credit_paid: bool = False
+    spec_anchor_scale: float; draft_len: int; prefetch_cap: int; logical_residents: tuple[tuple[int, ...], ...] | None = None
+    max_gate_tv: float | None = None; credit_paid: bool = False
     def __post_init__(self) -> None:
-        if any(type(n) is not str or not n.strip() for n in (self.host, self.model, self.workload)): raise ValueError("host, model and workload must be nonempty strings")
-        if any(type(v) is not tuple or not v or len(v) != len(self.caps) for v in (self.caps, self.deltas, self.rank0_scales)): raise ValueError("expected one immutable value per layer")
-        for c, d, s in zip(self.caps, self.deltas, self.rank0_scales): _integer(c, 1); _check(d); _check(s, 1)
-        _check(self.spec_anchor_scale, 1); _integer(self.draft_len, 1, 15); _integer(self.prefetch_cap, 0)
-        if type(self.credit_paid) is not bool or (self.credit_paid and self.max_gate_tv is None): raise ValueError("credit_paid requires a TV ceiling")
+        if any(type(n) is not str or not n.strip() for n in (self.host, self.model, self.workload)): raise ValueError("empty label")
+        if any(type(v) is not tuple or not v or len(v) != len(self.caps) for v in (self.caps, self.deltas, self.rank0_scales)): raise ValueError("layer mismatch")
+        for c, d, s in zip(self.caps, self.deltas, self.rank0_scales): _int(c, 1); _num(d); _num(s, 1)
+        _num(self.spec_anchor_scale, 1); _int(self.draft_len, 1, 15); _int(self.prefetch_cap, 0)
+        if type(self.credit_paid) is not bool or (self.credit_paid and self.max_gate_tv is None): raise ValueError("credit_paid needs TV")
         if self.max_gate_tv is not None:
-            _check(self.max_gate_tv, 1.)
-            if self.max_gate_tv == 1 or any(self.deltas) or self.spec_anchor_scale != 1 or any(x != 1 for x in self.rank0_scales): raise ValueError("TV must be below one and cannot compose with penalties or rank scaling")
+            _num(self.max_gate_tv, 1.)
+            if self.max_gate_tv == 1 or any(self.deltas) or self.spec_anchor_scale != 1 or any(x != 1 for x in self.rank0_scales): raise ValueError("invalid TV policy")
         if self.logical_residents is not None:
-            if type(self.logical_residents) is not tuple or len(self.logical_residents) != len(self.caps): raise ValueError("expected a fixed logical roster for every layer")
+            if type(self.logical_residents) is not tuple or len(self.logical_residents) != len(self.caps): raise ValueError("bad residents")
             for cap, row in zip(self.caps, self.logical_residents):
-                if type(row) is not tuple or len(row) != cap or any(type(i) is not int or i < 0 for i in row) or any(a >= b for a, b in zip(row, row[1:])): raise ValueError("expected one strictly increasing integer ID per slot")
+                if type(row) is not tuple or len(row) != cap or any(type(i) is not int or i < 0 for i in row) or any(a >= b for a, b in zip(row, row[1:])): raise ValueError("bad slot IDs")
 
 @dataclass(frozen=True)
 class Limits:
@@ -37,24 +37,22 @@ class Limits:
     min_gain: float = 0.01; max_drop: float = 0.05; windows: int = 3; max_age_steps: int = 256; cooldown_steps: int = 512; max_silent_steps: int = 256
     tv_ceiling: float | None = None; allow_credit_paid: bool = False
     def __post_init__(self) -> None:
-        _integer(self.n_experts, 1); _integer(self.vocab_size, 2); _integer(self.max_draft, 1, 15); _integer(self.max_prefetch, 0, self.n_experts)
-        if type(self.allow_credit_paid) is not bool or (self.allow_credit_paid and self.tv_ceiling is None): raise ValueError("paid-prefix admission needs a local TV ceiling")
-        if self.tv_ceiling is not None:
-            _check(self.tv_ceiling, 1.)
-            if self.tv_ceiling == 1.: raise ValueError("TV limit must be below one")
-        for n in (self.resident_bytes, self.windows, self.max_age_steps, self.cooldown_steps, self.max_silent_steps): _integer(n, 1)
-        if type(self.slot_bytes) is not tuple or type(self.delta_ceiling) is not tuple or not self.slot_bytes or len(self.slot_bytes) != len(self.delta_ceiling): raise ValueError("slot sizes and penalty ceilings must cover all layers")
-        for s, c in zip(self.slot_bytes, self.delta_ceiling): _integer(s, 1); _check(c)
-        for x in (self.max_rank0, self.max_anchor, self.max_drop): _check(x, 1)
-        for x in (self.max_kl, self.max_ppl_increase, self.min_gain): _check(x)
-        if self.max_drop == 1 or self.min_gain == 0: raise ValueError("require positive gain and drop < 1")
+        _int(self.n_experts, 1); _int(self.vocab_size, 2); _int(self.max_draft, 1, 15); _int(self.max_prefetch, 0, self.n_experts)
+        if type(self.allow_credit_paid) is not bool or (self.allow_credit_paid and self.tv_ceiling is None): raise ValueError("bad credit ceiling")
+        if self.tv_ceiling is not None and (_num(self.tv_ceiling, 1.) or self.tv_ceiling == 1.): raise ValueError("TV ceiling < 1")
+        for n in (self.resident_bytes, self.windows, self.max_age_steps, self.cooldown_steps, self.max_silent_steps): _int(n, 1)
+        if type(self.slot_bytes) is not tuple or type(self.delta_ceiling) is not tuple or not self.slot_bytes or len(self.slot_bytes) != len(self.delta_ceiling): raise ValueError("bad layer limits")
+        for s, c in zip(self.slot_bytes, self.delta_ceiling): _int(s, 1); _num(c)
+        for x in (self.max_rank0, self.max_anchor, self.max_drop): _num(x, 1)
+        for x in (self.max_kl, self.max_ppl_increase, self.min_gain): _num(x)
+        if self.max_drop == 1 or self.min_gain == 0: raise ValueError("bad gain/drop")
         d = self.holdout_sha256
-        if type(d) is not str or len(d) != 64 or any(c not in "0123456789abcdef" for c in d): raise ValueError("invalid holdout_sha256")
+        if type(d) is not str or len(d) != 64 or any(c not in "0123456789abcdef" for c in d): raise ValueError("bad sha256")
 
 @dataclass(frozen=True)
 class Rates:
     tps: float; acceptance: float
-    def __post_init__(self) -> None: _check(self.tps); _check(self.acceptance, 1)
+    def __post_init__(self) -> None: _num(self.tps); _num(self.acceptance, 1)
 
 @dataclass(frozen=True)
 class Snapshot:
@@ -64,14 +62,14 @@ class Snapshot:
 class Trial:
     incumbent: Snapshot; candidate: Policy; issued_step: int; n_experts: int
     def mass_profile(self) -> dict:
-        _integer(self.n_experts, 1, 1024); p = self.candidate
-        if p.max_gate_tv is None or max(p.caps) > self.n_experts: raise ValueError("need TV candidate and compatible expert count")
+        _int(self.n_experts, 1, 1024); p = self.candidate
+        if p.max_gate_tv is None or max(p.caps) > self.n_experts: raise ValueError("incompatible TV profile")
         prof = dict(mode="calibrated", deltas=list(p.deltas), rank0_scales=None, redundancy_alpha=0., batch_union=True, causal_batch_union=True,
                     spec_anchor_scale=1., spec_pos_slope=0., layer_aware_spec_slope=False, adaptive_shift_boost=False, use_head2=True,
                     head2_max_src_layer=None, caps_050=list(p.caps), caps_resident_fraction=sum(p.caps)/(self.n_experts*len(p.caps)), max_gate_tv=p.max_gate_tv)
         if p.credit_paid: prof["credit_paid"] = True
         if p.logical_residents is not None:
-            if any(r[-1] >= self.n_experts for r in p.logical_residents): raise ValueError("logical expert ID exceeds geometry")
+            if any(r[-1] >= self.n_experts for r in p.logical_residents): raise ValueError("bad resident ID")
             prof["logical_residents"] = [list(r) for r in p.logical_residents]
         return prof
 
@@ -82,38 +80,34 @@ class Assessment:
 LogitChunk = tuple[np.ndarray, np.ndarray, np.ndarray]
 
 def project_deltas(prior: tuple[float, ...], ceiling: tuple[float, ...]) -> tuple[float, ...]:
-    if not prior or len(prior) != len(ceiling): raise ValueError("expected prior and ceiling per layer")
+    if not prior or len(prior) != len(ceiling): raise ValueError("length mismatch")
     res = list(prior); suffix = math.inf
-    for i in reversed(range(len(res))): _check(prior[i]); _check(ceiling[i]); suffix = res[i] = min(suffix, prior[i], ceiling[i])
+    for i in reversed(range(len(res))): _num(prior[i]); _num(ceiling[i]); suffix = res[i] = min(suffix, prior[i], ceiling[i])
     return tuple(res)
-
-def _log_softmax(logits: np.ndarray) -> np.ndarray:
-    x = logits.astype(np.float64, copy=True); x -= x.max(axis=1, keepdims=True); x -= np.log(np.exp(x).sum(axis=1, keepdims=True)); return x
 
 def _paired_quality(chunks: Iterable[LogitChunk], limits: Limits) -> tuple[int, float, float]:
     n = 0; kl = nll_delta = 0.0; digest = hashlib.sha256()
     for exact, candidate, y in chunks:
-        if not isinstance(y, np.ndarray) or y.ndim != 1 or not y.size or y.dtype.kind not in "iu" or np.any(y < 0) or np.any(y >= limits.vocab_size): raise ValueError("invalid target token IDs")
+        if not isinstance(y, np.ndarray) or y.ndim != 1 or not y.size or y.dtype.kind not in "iu" or np.any(y < 0) or np.any(y >= limits.vocab_size): raise ValueError("bad tokens")
         for logits in (exact, candidate):
-            if not isinstance(logits, np.ndarray) or logits.shape != (y.size, limits.vocab_size) or logits.dtype.kind != "f" or not np.isfinite(logits).all(): raise ValueError("expected finite paired full-vocab logits")
+            if not isinstance(logits, np.ndarray) or logits.shape != (y.size, limits.vocab_size) or logits.dtype.kind != "f" or not np.isfinite(logits).all(): raise ValueError("bad logits")
         digest.update(y.astype("<i8", copy=False).tobytes())
         with np.errstate(over="raise", invalid="raise"):
-            lp, diff = _log_softmax(exact), _log_softmax(candidate); np.subtract(lp, diff, out=diff); p = np.exp(lp, out=lp)
+            lse = lambda z: z.astype(np.float64, copy=True) - np.logaddexp.reduce(z.astype(np.float64, copy=False), axis=1, keepdims=True)
+            lp, diff = lse(exact), lse(candidate); np.subtract(lp, diff, out=diff); p = np.exp(lp, out=lp)
             kl += float(np.einsum("ij,ij->", p, diff)); nll_delta += float(diff[np.arange(y.size), y].sum())
         n += y.size
-    if n < 2048: raise ValueError("require at least 2048 scored held-out tokens")
-    if digest.hexdigest() != limits.holdout_sha256: raise ValueError("held-out token identity or order mismatch")
-    if not math.isfinite(kl) or not math.isfinite(nll_delta): raise ValueError("non-finite replay metrics")
+    if n < 2048: raise ValueError("need >= 2048 tokens")
+    if digest.hexdigest() != limits.holdout_sha256: raise ValueError("holdout order mismatch")
     try: inc = math.expm1(nll_delta / n)
-    except OverflowError as exc: raise ValueError("non-finite PPL increase") from exc
+    except OverflowError as exc: raise ValueError("overflow PPL") from exc
     return n, max(0.0, kl / n), inc
 
 class PolicyController:
     def __init__(self, exact: Policy, limits: Limits):
         if type(exact) is not Policy or type(limits) is not Limits: raise TypeError("require Policy and Limits")
-        if len(exact.caps) != len(limits.slot_bytes) or max(exact.caps) > limits.n_experts or any(exact.deltas) or exact.max_gate_tv is not None or exact.prefetch_cap > limits.max_prefetch or exact.draft_len > limits.max_draft: raise ValueError("expected compatible zero-penalty baseline")
-        if exact.logical_residents and any(r[-1] >= limits.n_experts for r in exact.logical_residents): raise ValueError("logical expert ID exceeds geometry")
-        if sum(c * s for c, s in zip(exact.caps, limits.slot_bytes)) > limits.resident_bytes: raise ValueError("resident byte budget exceeded")
+        if len(exact.caps) != len(limits.slot_bytes) or max(exact.caps) > limits.n_experts or any(exact.deltas) or exact.max_gate_tv is not None or exact.prefetch_cap > limits.max_prefetch or exact.draft_len > limits.max_draft: raise ValueError("bad baseline")
+        if (exact.logical_residents and any(r[-1] >= limits.n_experts for r in exact.logical_residents)) or sum(c * s for c, s in zip(exact.caps, limits.slot_bytes)) > limits.resident_bytes: raise ValueError("bad residents or budget")
         self._limits = limits; self._exact = self._active = self._fallback = Snapshot(0, exact, None)
         self._trial: Trial | None = None; self._pending: tuple[Policy, Rates] | None = None; self._banned_until: dict[Policy, int] = {}
         self._lock = threading.Lock(); self._step = self._window = self._bad = self._healthy = self._last_feedback = 0
@@ -135,17 +129,17 @@ class PolicyController:
                          rank0_scales=prior.rank0_scales if tv is not None else tuple(min(s, lim.max_rank0) for s in prior.rank0_scales),
                          spec_anchor_scale=1. if tv is not None else min(prior.spec_anchor_scale, lim.max_anchor),
                          max_gate_tv=tv, credit_paid=prior.credit_paid, draft_len=min(prior.draft_len, lim.max_draft), prefetch_cap=min(prior.prefetch_cap, lim.max_prefetch))
-        if policy.logical_residents and any(r[-1] >= lim.n_experts for r in policy.logical_residents): raise ValueError("logical expert ID exceeds geometry")
+        if policy.logical_residents and any(r[-1] >= lim.n_experts for r in policy.logical_residents): raise ValueError("bad resident ID")
         with self._lock:
-            if self._pending or (self._active.reference and self._healthy < lim.windows): raise RuntimeError("pending change or incumbent under observation")
-            if policy == self._active.policy or self._step < self._banned_until.get(policy, 0): raise ValueError("unchanged or quarantined candidate")
+            if self._pending or (self._active.reference and self._healthy < lim.windows): raise RuntimeError("busy")
+            if policy == self._active.policy or self._step < self._banned_until.get(policy, 0): raise ValueError("unchanged or banned")
             self._trial = Trial(self._active, policy, self._step, lim.n_experts); return self._trial
     def _require_current(self, trial: Trial) -> None:
-        if trial is None or trial is not self._trial or trial.incumbent is not self._active or self._step - trial.issued_step >= self._limits.max_age_steps: raise RuntimeError("expired, invalidated or foreign trial")
+        if trial is None or trial is not self._trial or trial.incumbent is not self._active or self._step - trial.issued_step >= self._limits.max_age_steps: raise RuntimeError("stale trial")
     def stage(self, trial: Trial, *, measured_on: str, chunks: Iterable[LogitChunk], incumbent: Rates, candidate: Rates) -> Assessment:
         with self._lock: self._require_current(trial)
         if type(incumbent) is not Rates or type(candidate) is not Rates: raise TypeError("expected Rates")
-        if measured_on != trial.candidate.host or incumbent.tps == 0: raise ValueError("invalid replay or incumbent")
+        if measured_on != trial.candidate.host or incumbent.tps == 0: raise ValueError("invalid replay")
         lim = self._limits; tokens, kl, inc = _paired_quality(chunks, lim)
         ref = trial.incumbent.reference; acc = max(incumbent.acceptance, ref.acceptance if ref else 0.0); failed = []
         if kl > lim.max_kl: failed.append("kl")
@@ -158,9 +152,9 @@ class PolicyController:
             if not failed: self._pending = trial.candidate, Rates(max(candidate.tps, ref.tps if ref else 0.0), max(candidate.acceptance, acc))
         return Assessment(tokens, kl, inc, tuple(failed))
     def begin_step(self, step: int) -> Snapshot:
-        _integer(step, 1)
+        _int(step, 1)
         with self._lock:
-            if step != self._step + 1: raise ValueError("expected next consecutive step")
+            if step != self._step + 1: raise ValueError("bad step")
             self._step = step
             silent = self._active.reference is not None and step - self._last_feedback >= self._limits.max_silent_steps
             if silent or self._bad >= self._limits.windows:
@@ -171,11 +165,11 @@ class PolicyController:
             else: return self._active
             self._pending = self._trial = None; self._window = self._bad = self._healthy = 0; self._last_feedback = step; return self._active
     def observe(self, snapshot: Snapshot, window: int, rates: Rates | None) -> bool:
-        _integer(window, 1)
+        _int(window, 1)
         if rates is not None and type(rates) is not Rates: raise TypeError("expected Rates or None")
         with self._lock:
-            if snapshot is not self._active or snapshot.reference is None: raise RuntimeError("inactive or unmonitored snapshot")
-            if window != self._window + 1: raise ValueError("expected next consecutive window")
+            if snapshot is not self._active or snapshot.reference is None: raise RuntimeError("inactive snapshot")
+            if window != self._window + 1: raise ValueError("bad window")
             self._window = window; self._last_feedback = self._step
             if self._bad >= self._limits.windows: return True
             floor = 1 - self._limits.max_drop; ref = snapshot.reference
