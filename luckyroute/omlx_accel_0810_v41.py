@@ -118,8 +118,8 @@ def flush_deferred_hot_init(target: Any, *, chunk_size: Optional[int] = None) ->
     return total_seeded
 
 def _load_v41_modules() -> Optional[tuple[Any, Any, Any]]:
-    for d_name, m_name, f_name in (("omlx.patches.deepseek_v41.dspark", "omlx.patches.deepseek_v41.mtp", "omlx.patches.deepseek_v41.decode_fused"), ("deepseek_v41.dspark", "deepseek_v41.mtp", "deepseek_v41.decode_fused")):
-        try: return importlib.import_module(d_name), importlib.import_module(m_name), importlib.import_module(f_name)
+    for pkg in ("omlx.patches.deepseek_v41", "deepseek_v41"):
+        try: return importlib.import_module(f"{pkg}.dspark"), importlib.import_module(f"{pkg}.mtp"), importlib.import_module(f"{pkg}.decode_fused")
         except Exception: continue
     return None
 
