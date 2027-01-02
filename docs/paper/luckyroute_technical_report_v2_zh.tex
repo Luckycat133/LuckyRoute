@@ -1,0 +1,116 @@
+\documentclass[10.5pt,a4paper]{article}
+
+\usepackage{xeCJK}
+\setCJKmainfont[BoldFont={Songti SC Bold}]{Songti SC}
+\setCJKsansfont{PingFang SC}
+\setCJKmonofont{STHeiti}
+\xeCJKsetup{PunctStyle=quanjiao, CJKmath=true}
+
+\usepackage[a4paper,left=2.1cm,right=2.1cm,top=2.3cm,bottom=2.3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,array}
+\usepackage[dvipsnames]{xcolor}
+\definecolor{LinkBlue}{HTML}{1B4F72}
+\usepackage[font=small,labelfont=bf,skip=6pt]{caption}
+\usepackage[colorlinks=true,linkcolor=LinkBlue,citecolor=LinkBlue,urlcolor=LinkBlue,
+  pdftitle={LuckyRoute 技术报告：v12 纯无损加速、深层剪枝实证与 v2 系统架构},
+  pdfauthor={Jack Ma}]{hyperref}
+
+\linespread{1.22}
+\setlength{\parskip}{3pt plus 1pt minus 1pt}
+\setlength{\emergencystretch}{2em}
+
+\renewcommand{\tablename}{表}
+\renewcommand{\abstractname}{摘要}
+
+\newcommand{\LR}{LuckyRoute}
+\newcommand{\DS}{DeepSeek-V4.1}
+
+\title{\Large\bfseries \LR{} 技术报告（v2.0）：\\v12 纯无损算子加速、深层剪枝边界实证与 v2 核心架构}
+\author{Jack Ma\\Independent Researcher\\\texttt{xingmiao201081@gmail.com}}
+\date{2027 年 1 月 3 日（仓库基线：\texttt{Luckycat133/LuckyRoute @ 2e33e6a}）}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+本技术报告系统总结 \LR{} 在 v1 论文基线之后完成的四项核心研发里程碑与实机评测证据。第一，在 Apple M2 Ultra（192\,GB 统一内存，172\,GiB 锁定上限，非 NAX 架构 \texttt{applegpu\_g14d}）与 \texttt{oMLX 0.8.10rc1} 上推进纯无损加速至 v12：落地 GLM-5.3-Flash 512 线程（16 simdgroup）KDA 融合内核（冷/热 \texttt{35.43 / 34.80 tok/s}，\texttt{v10f} 峰值 \texttt{44.90 tok/s}）、\DS{} 非 NAX 全套融合（\texttt{v11c} 峰值 \textbf{74.00 tok/s}、冷均值 \textbf{42.10 tok/s}、热均值 \textbf{39.68 tok/s}），以及 v12 零主机同步 0.0-ULP 短窗口 \texttt{DSparkBlock.queue\_block} 异步重叠（真实 Metal 内核 224/224 用例 \texttt{mx.array\_equal} 逐位一致，暴露 \texttt{mtp\_head\_ms} 直降 \textbf{-29.7\%}，\texttt{coding\_warm} 达 \textbf{48.2 tok/s}）与延迟分块热初始化（40 层预热 4,898 槽位零 OOM，\texttt{warmup} 提速 \textbf{2.70$\times$}，冷启动 \texttt{coding\_warm} 提速 \textbf{+38.2\%}，SSD 读取减 \textbf{-19.3 GB}）。第二，定量实证深层 MoE \texttt{top\_k} 剪枝的质量与速度边界：实测证明仅置权重归零仅省 1\%--3.6\%，真缩 Metal \texttt{TOPK} 网格在 $N_B=8$ 时 $K=5$ 省 13\%、$K=4$ 省 26\%；M2 Ultra 真机 WikiText-2（2,048 tok）与端到端服务对照确认 \texttt{conservative ($L\ge 28, k=5$)} 为实测甜点——全词表 KL 仅 \textbf{0.0134}、Top-5 一致率 \textbf{99.95\%}（$\Delta$PPL \textbf{+1.73\%}），并将热态吞吐推至 \textbf{41.23 tok/s}（\textbf{+7.1\%} vs \texttt{v12a}，刷新热态纪录，0\,MB Swap）。第三，完成 \LR{} v2 五大核心算法模块（影子探针 SafeOpt、统一内存 KV/槽位弹性划分、草稿侧 0.0-ULP I/O 剪枝、Prefill 原生旁路与顺序合并预读、VIP 保底槽位隔离）及一键预设。第四，引入专职对抗验收门禁（拦截修复 4 项真实缺陷）并完成 Phase-1 代码瘦身（净减 719 行、CLI 启动导入提速 \textbf{-61.9\%}、全部 26 项论文 SHA-256 校验零破坏）。
+\end{abstract}
+
+\section{性能屋顶诊断与研究主线}
+当模型权重体积超过可用锁定内存时（例如 192\,GB 主机运行约 345\,GB 的 \DS{}-Flash-1214），推理吞吐受双重屋顶约束：冷启动与领域切换期受限于随机 NVMe 读盘延迟；而当 \LR{} 将热态命中率推至 100.0\%（0.0\,MB SSD 读取）后，M2 Ultra 上 \DS{}（$N_B=8, K=6, d=5120, d_{\mathrm{ff}}=2304$, MXFP4）的单周期耗时有 75\%--80\% 落在 \texttt{decode\_moe} 算子（59--68\,ms/cyc），其余暴露开销则集中在非 NAX GPU 被 \texttt{nax\_enabled()} 误锁的短窗口 DSpark 草稿与采样阶段。本轮围绕纯无损逼近屋顶、深层剪枝边界实证、v2 系统支柱构建与代码库瘦身四条主线闭环推进。
+
+\section{纯无损算子与调度加速（v9--v12）}
+
+\subsection{多模型 M2 Ultra 真机实测总览}
+所有实测均在 \texttt{quiet\_gpu\_runner.sh} 严格隔离、清空 \texttt{OMLX\_STEER\_PROFILES}、\texttt{all\_sane=true} 条件下完成，并由独立验收代理逐行核验原始 JSON 与 \texttt{server.log}（表~\ref{tab:lossless}）。
+
+\begin{table}[htbp]
+\centering
+\caption{M2 Ultra（192\,GB，\texttt{oMLX 0.8.10rc1}）多模型纯无损加速实测汇总}
+\label{tab:lossless}
+\small
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+模型与版本 & 核心纯无损改动 & 冷均值 & 热均值 & 峰值 & 热命中/SSD & Swap \\
+\midrule
+GLM-5.3 (\texttt{r=0.48, v10g}) & 512 线程 KDA 融合 + \texttt{zs=4} & 35.43 & 34.80 & 38.60* & 100\% / 0\,MB & $-1231.6$\,MB \\
+Mistral-5-Nano (\texttt{r=0.48, v9b}) & 直接槽位零同步 + MTP 解锁 & 76.50 & 74.48 & 85.30 & 100\% / 0\,MB & 0.0\,MB \\
+\DS{} (\texttt{r=0.43, v11c}) & VerifyMMA + 短窗口 + GPU 采样 + L0 & \textbf{42.10} & \textbf{39.68} & \textbf{74.00} & 100\% / 0\,MB & $-8.06$\,MB \\
+\DS{} (\texttt{r=0.43, v12a}) & \texttt{v11c} + 短窗口 \texttt{queue\_block} + copy & 37.43 & 38.55 & 59.30 & 100\% / 0\,MB & 0.0\,MB \\
+\DS{} (\texttt{r=0.43, v12b}) & \texttt{v12a} + 延迟分块热预热 (K=128) & 38.05 & 30.30 & 59.60 & 100\% / 0\,MB & $-8.00$\,MB \\
+\bottomrule
+\end{tabular}
+\par\vspace{3pt}\footnotesize{单位：tok/s。*GLM-5.3 同系列 \texttt{v10f} 实测峰值达 44.90 tok/s（5.77$\times$ 基线）。}
+\end{table}
+
+\subsection{v12 短窗口 0.0-ULP 异步 \texttt{queue\_block} 与热初始化 OOM 根治}
+\begin{itemize}
+\item \textbf{零主机同步短窗口 \texttt{queue\_block}（\texttt{OMLX\_LR\_DSPARK\_SHORT\_QUEUE=1}）}：原版 \texttt{DSparkBlock.queue\_block} 要求物理环已满（$L=2048$），导致全部短上下文回退同步 \texttt{dspark\_forward}。v12 直接在 GPU 端利用动态张量 \texttt{row} 构造 \texttt{meta}（有效键长 $w_{\mathrm{eff}} = L + 1 + \mathrm{row} + \mathrm{depth}$）与跳隙索引 \texttt{wi}，原样驱动 \texttt{attn\_scores\_bq / attn\_pv\_bq / o\_merge\_bq}，并增量维护 \texttt{\_lr\_packed\_ring}。在真实 \texttt{oMLX 0.8.10rc1} M2 Ultra 内核上 \textbf{224/224 用例达到 0.0-ULP 逐位一致}。真机实测（\texttt{v12a}）将短窗口暴露的 \texttt{mtp\_head\_ms} 均值压缩 \textbf{-29.7\%}（177.15 $\to$ 124.55\,ms；\texttt{coding\_warm} 降 \textbf{-46.4\%}，单题提至 \textbf{48.2 tok/s}，+7.1\% vs \texttt{v11c}），\texttt{OMLX\_LR\_DSPARK\_COPIES\_FOLLOW=1} 亦成功触发 101/108 复制词元。同口径端到端热周期耗时达 \textbf{80.25\,ms/cyc}（\texttt{v11c} 为 80.74\,ms/cyc），确认纯无损已贴紧 \texttt{decode\_moe} 物理天花板。
+\item \textbf{分块延迟热初始化（\texttt{OMLX\_LR\_HOT\_INIT\_DEFERRED=1}）}：通过加载后按 \texttt{chunk\_size=16} 刷入并在块间显式 \texttt{mx.eval} 与 \texttt{mx.clear\_cache()}、同时均衡 \texttt{\_uses} 时间戳，在 \texttt{v12b} 中 40 层一次性预热 \textbf{4,898 槽位零 OOM}（Swap $-8.0$\,MB）：\texttt{warmup} 由 2.7 提至 \textbf{7.3 tok/s（2.70$\times$，SSD -51\%）}，冷启动 \texttt{coding\_warm} 由 22.5 提至 \textbf{31.1 tok/s（+38.2\%）}，总冷读盘减少 \textbf{-19.3\,GB（-8.9\%）}。
+\item \textbf{Mistral-5-Nano 死钩子修复与上游 PR 包}：修正 \texttt{omlx\_accel\_0810.py} 将 \texttt{OffloadSwitchReLU2} 误写为不存在类名的缺陷；整理形成 \texttt{docs/UPSTREAM\_PR\_PACK.md}（PR-A/B/C）与自动校验脚本 \texttt{scripts/verify\_upstream\_lossless.py}。
+\end{itemize}
+
+\section{深层 MoE \texttt{top\_k} 剪枝的质量与速度实证}
+
+\subsection{Metal 内核机理与 40 层 KL 敏感度}
+在 M2 Ultra 对 \texttt{decode\_moe}（$N_B=8, d=5120, d_{\mathrm{ff}}=2304$, MXFP4+MXFP8）实测表明：仅把丢弃专家的权重置 0 仅省 1.0\%--3.6\%（Metal 仍启动全部 \texttt{TOPK=6} 线程组并读取权重）；必须将 \texttt{TOPK} 模板真缩为 $k_{\mathrm{eff}}$ 才能兑现真实算力与带宽节省——$K=5$ 单层降 \textbf{-12.6\% 至 -13.3\%}（1.562 $\to$ 1.365\,ms），$K=4$ 单层降 \textbf{-25.6\% 至 -26.5\%}（$\to$ 1.155\,ms）。与此同时，\DS{} 40 层校准敏感度呈 \textbf{237.7$\times$} 衰减：$L_{0..15}$ 占 76.33\% 总 KL 敏感度，而 $L\ge 28$ 仅占 \textbf{3.26\%}，$L\ge 24$ 占 \textbf{6.13\%}。
+
+\subsection{M2 Ultra 真机 WikiText-2 质量与服务吞吐对照}
+基于精简的 \texttt{luckyroute/deep\_pruning.py}（400 行，默认关闭，真缩 \texttt{TOPK} 并精确保持 \texttt{route\_scale}），在 \DS{}（\texttt{r=0.43}, \texttt{v12a} 基座）上完成 WikiText-2（2,048 tok）全词表 PPL/KL 与实时服务速度 A/B（表~\ref{tab:pruning}）。
+
+\begin{table}[htbp]
+\centering
+\caption{\DS{}（M2 Ultra, \texttt{r=0.43}）深层剪枝真机质量与服务速度对照}
+\label{tab:pruning}
+\small
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+档位 & WikiText-2 PPL ($\Delta$\%) & 实测 KL & Top-1 / Top-5 & PPL 耗时 & 热均值 tok/s & 热 \texttt{bb/c} & Token 相似度 \\
+\midrule
+\texttt{unpruned} ($K=6$) & 2.9915 (0.00\%) & 0.0000 & 100 / 100\% & 72.75\,s & 38.48 & 71.90\,ms & 1.000 \\
+\textbf{\texttt{conservative} ($L\ge 28, k=5$)} & \textbf{3.0433 (+1.73\%)} & \textbf{0.0134} & \textbf{97.41 / 99.95\%} & 49.71\,s & \textbf{41.23 (+7.1\%)} & \textbf{70.69\,ms} & 0.765 \\
+\texttt{moderate} ($L\ge 24, k=4$) & 3.1148 (+4.12\%) & 0.0374 & 94.97 / 99.80\% & 45.79\,s & 37.93* & 78.63\,ms* & 0.680 \\
+\bottomrule
+\end{tabular}
+\par\vspace{3pt}\footnotesize{*\texttt{moderate} 处于连续第 3 次 140\,GB 满载，受热节流影响，热吞吐标记为待冷静单测；其 WikiText-2 PPL/KL 为干净实测。}
+\end{table}
+
+结论清晰：\textbf{\texttt{conservative ($L\ge 28, k=5$)} 是实测甜点}——KL 仅 0.0134、Top-5 保持 99.95\%、0\,MB Swap、4 题全 \texttt{all\_sane=true}，刷新热态均值至 \textbf{41.23 tok/s}（同输出 \texttt{coding\_warm} 纯算力 \texttt{bb/c} 降 2.4\%，提速 +2.1\%，且不伤 MTP 接受率）；而 \texttt{moderate ($L\ge 24, k=4$)} 的 $\Delta$PPL 已达 +4.12\% 并压低冷启动 MTP 接受率（4.08 $\to$ 3.29）。
+
+\section{\LR{} v2 五大核心算法支柱}
+围绕多租户、长上下文与严格安全在线自调优，本轮落地 6 个精简模块并全部通过独立数学与边界测试：
+\begin{enumerate}
+\item \textbf{影子探针 SafeOpt 在线控制器（\texttt{safeopt\_rsi.py}, 448 行）}：用悲观置信安全集 $\{\theta:\hat{\mu}_{\mathrm{KL}}+\beta_t\hat{\sigma}_{\mathrm{KL}}\le\tau_{\mathrm{KL}}\}$ 替代无约束 LinUCB，耦合 1--2\% 空闲窗口 Horvitz-Thompson 无偏反事实梯度估计、$\ge 2{,}048$ 词元 Wald SPRT 回放门禁、分域指数衰减 TTL 黑名单及解码步边界原子双缓冲（仿真违约率 \textbf{0.0\%} vs LinUCB 100\%）。
+\item \textbf{统一内存 KV/专家槽位弹性划分（\texttt{elastic\_memory.py}, 275 行）}：动态维护 $M_{\mathrm{KV}}(t)+\sum_L S_E C_L(t)\le C_{\mathrm{wired}}-M_{\mathrm{headroom}}$，按 $\arg\min_L |\partial K_L/\partial C_L|$ 优先回收深层槽位并基于总 KV 词元 \texttt{ctx*bsz} 施加 4k/8k 滞回带（M2 Ultra 与 M5 Pro 仿真零 Swap 上下文扩展 \textbf{2.02$\times$--9.41$\times$}，中点 KL 比均匀回收低 \textbf{79.6\%--85.8\%}）。
+\item \textbf{草稿侧 0.0-ULP 无损 I/O 剪枝（\texttt{draft\_io\_pruner.py}, 271 行）}：保持目标模型路由 100\% 逐位不变，动态求最优草稿长度 $n_b^\star=\arg\max_n \mathbb{E}[\mathrm{acc}(n)]/\max(T_{\mathrm{gpu}}(n), S_E \widehat{M}(n)/B_{\mathrm{ssd}})$，在热编码/中上下文/冷切换仿真下取得 \textbf{1.28$\times$--1.79$\times$} 纯无损提速。
+\item \textbf{Prefill 原生旁路与顺序区间合并（\texttt{prefill\_coalescer.py}, 289 行）}：对 $n_b>16$ 绕过慢路径，并将离散专家分片按文件与偏移合并为极简顺序 \texttt{preadv}（64 切片合并为 1 次读，逐字节校验一致）。
+\item \textbf{多租户 VIP 保底槽位隔离与一键预设（\texttt{\_batch\_affinity.py}, \texttt{presets.py} 159 行）}：新增 Theorem 3 \texttt{VIPSlotQuotaGuard} 消除非 VIP 驱逐干扰，补齐 3 请求超模反例的多起始点最优性回归测试，并提供单环境变量冠军预设加载。
+\end{enumerate}
+
+\section{代码库瘦身、对抗验收与后续计划}
+本轮通过专职对抗验证代理（\texttt{strict-verifier}）拦截并闭环修复了 4 批真实缺陷（含死环境变量、指标混填、\texttt{batch\_size} 漏乘、\texttt{NameError}、SHA-256 摘要破坏、二次包装幂等与钩子覆盖 Bug）。在代码瘦身方面，Phase-1 删除 3 个零引用死基准模块与 25 处冗余导入（净减 \textbf{-719 行}，全部 26 项论文 SHA-256 校验零破坏），并将 \texttt{numpy / mlx} 改为延迟加载，使 \texttt{luckyroute.cli} 冷启动导入耗时由 77.1\,ms 降至 \textbf{29.4\,ms（-61.9\%）}，其余 7 个核心模块降 31.5\%--36.7\%；11 套新/改测试集合测 \textbf{158 passed, 1 skipped}，全仓非 GPU 套件 \textbf{1,959 passed}（零回归）。
+
+后续优先事项包括：（1）向上游 \texttt{oMLX} 提交三项无损 PR；（2）在冷静单跑下补测 \texttt{moderate / tapered} 剪枝服务吞吐并将 v2 的 SafeOpt 与弹性内存接入在线服务闭环；（3）推进 Phase-2 代码瘦身（将 2,736 行 \texttt{omlx\_accel\_0810.py} 拆为三模块 + 薄门面，并将约 65 个未锁定单次实验模块归档至 \texttt{luckyroute/research/}）。
+
+\end{document}
