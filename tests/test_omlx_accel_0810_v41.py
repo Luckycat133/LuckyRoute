@@ -225,6 +225,8 @@ def test_install_v41_verify_mma_patch_and_v2_bundle(monkeypatch: pytest.MonkeyPa
         "warm_depth": 6,
         "verify_mma": True,
         "dspark_short_window": False,
+        "dspark_short_queue": False,
+        "dspark_copies_follow": False,
         "dspark_gpu_sample": False,
         "dspark_expect_l0": False,
         "dspark_head_qbits": None,
@@ -455,5 +457,540 @@ def test_v41_dspark_qhead_patch_draft_only(monkeypatch: pytest.MonkeyPatch) -> N
     assert out_draft.dtype == mx.float32
     assert out_draft.shape == (1, 4)
     assert hasattr(head_obj, "_lr_qhead_cache")
+
+
+def test_v41_dspark_copies_follow_patch(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("OMLX_LR_DSPARK_COPIES_FOLLOW", raising=False)
+    assert accel.install_v41_dspark_copies_follow_patch() is False
+
+    class _FakeMixin:
+        @property
+        def _omlx_mtp_copies_follow_block(self) -> bool:
+            return False
+
+    d_mod = types.ModuleType("omlx.patches.deepseek_v41.dspark")
+    m_mod = types.ModuleType("omlx.patches.deepseek_v41.mtp")
+    m_mod.DSparkMixin = _FakeMixin
+    f_mod = types.ModuleType("omlx.patches.deepseek_v41.decode_fused")
+
+    monkeypatch.setitem(sys.modules, "omlx.patches.deepseek_v41.dspark", d_mod)
+    monkeypatch.setitem(sys.modules, "omlx.patches.deepseek_v41.mtp", m_mod)
+    monkeypatch.setitem(sys.modules, "omlx.patches.deepseek_v41.decode_fused", f_mod)
+
+    monkeypatch.setenv("OMLX_LR_DSPARK_COPIES_FOLLOW", "1")
+    assert accel.install_v41_dspark_copies_follow_patch() is True
+    prop_before = _FakeMixin._omlx_mtp_copies_follow_block
+    assert accel.install_v41_dspark_copies_follow_patch() is True
+    assert _FakeMixin._omlx_mtp_copies_follow_block is prop_before
+
+    monkeypatch.setattr(mx, "default_device", lambda: mx.gpu)
+    assert _FakeMixin()._omlx_mtp_copies_follow_block is True
+    monkeypatch.setattr(mx, "default_device", lambda: mx.cpu)
+    assert _FakeMixin()._omlx_mtp_copies_follow_block is False
+
+
+def test_v41_dspark_short_queue_gpu_bit_exact_parity(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify non-NAX 3-stage Metal kernel parity, zero host sync, and commit ring."""
+    monkeypatch.setenv("OMLX_LR_DSPARK_SHORT_QUEUE", "1")
+
+    captured_meta: list[mx.array] = []
+    captured_wi: list[mx.array] = []
+    captured_cos_sin: list[tuple[mx.array, mx.array]] = []
+    orig_queue_calls: list[tuple[int, int]] = []
+    pack_calls: list[int] = []
+    commit_calls: list[int] = []
+
+    mx.random.seed(123)
+
+    n_heads = 8
+    head_dim = 32
+    rope_head_dim = 8
+    pack_width = head_dim
+
+    class _GuardedRow:
+        def __init__(self, val: int) -> None:
+            self._val = int(val)
+            self.shape = ()
+
+        def reshape(self, _shape):
+            return self
+
+        def astype(self, _dtype):
+            return mx.array(self._val, dtype=mx.int32)
+
+        def item(self):
+            raise AssertionError("host sync!")
+
+        def tolist(self):
+            raise AssertionError("host sync!")
+
+        def __int__(self):
+            raise AssertionError("host sync!")
+
+    class _FakeStage:
+        def __init__(self) -> None:
+            self._config = SimpleNamespace(
+                window_size=512,
+                n_heads=n_heads,
+                head_dim=head_dim,
+                rope_head_dim=rope_head_dim,
+            )
+            self.norm = object()
+            self.attn_norm = object()
+            self.confidence_head = SimpleNamespace(split=lambda h: (h, h))
+            self.attn = SimpleNamespace(
+                attn_sink=mx.random.normal((n_heads,), dtype=mx.float32),
+                context_rows=lambda proj, start: mx.random.normal(
+                    (1, int(proj.shape[1]), pack_width), dtype=mx.float32
+                ),
+            )
+
+    class _FakeDSparkBlock:
+        def __init__(self) -> None:
+            self.main_proj = lambda h: h
+            self.main_norm = lambda h: h
+
+        def queue_block(self, model, main_hidden, row, anchor, cache, depth):
+            orig_queue_calls.append((int(main_hidden.shape[1]), int(depth)))
+            return ("fallback", None, None)
+
+    class _FakeMixin:
+        def dspark_commit_block(self, draft_cache, count):
+            commit_calls.append(int(count))
+            for item in draft_cache:
+                item.offset += int(count)
+                extra = mx.random.normal((1, 1, int(count), pack_width), dtype=mx.float32)
+                item.keys = mx.concatenate([item.keys, extra], axis=2)
+
+    attn_scores_bq = mx.fast.metal_kernel(
+        name="lr_v12_attn_scores_bq",
+        input_names=["q", "win", "pooled", "wi", "ci", "meta", "scalep"],
+        output_names=["scores", "bmax"],
+        source=r"""
+            uint tid = thread_position_in_threadgroup.x;
+            uint b = threadgroup_position_in_grid.y;
+            uint REQ = threadgroup_position_in_grid.z;
+            uint nbmax = uint(meta[REQ * 9 + 7]);
+            uint NB = uint(meta[REQ * 9 + 4]);
+            if (b >= NB) return;
+            uint w_eff = uint(meta[REQ * 9 + 0]);
+            uint span_max = uint(wi_shape[0]);
+            uint win_rows = uint(win_shape[0]);
+            uint head = tid / 64;
+            uint lane = tid % 64;
+            if (head >= H) return;
+            uint pos = b * 64 + lane;
+            float sc = -1e9f;
+            if (pos < w_eff && pos < span_max) {
+                int ridx = wi[pos];
+                if (ridx >= 0 && uint(ridx) < win_rows) {
+                    float acc = 0.0f;
+                    for (uint d = 0; d < D; ++d) {
+                        acc += q[(REQ * H + head) * D + d] * win[uint(ridx) * D + d];
+                    }
+                    sc = acc * scalep[0];
+                }
+            }
+            uint out_idx = (REQ * H + head) * nbmax * 64 + b * 64 + lane;
+            scores[out_idx] = sc;
+            if (lane == 0) {
+                float m = sc;
+                for (uint j = 1; j < 64; ++j) {
+                    uint pos_j = b * 64 + j;
+                    float v = -1e9f;
+                    if (pos_j < w_eff && pos_j < span_max) {
+                        int ridx_j = wi[pos_j];
+                        if (ridx_j >= 0 && uint(ridx_j) < win_rows) {
+                            float acc_j = 0.0f;
+                            for (uint d = 0; d < D; ++d) {
+                                acc_j += q[(REQ * H + head) * D + d] * win[uint(ridx_j) * D + d];
+                            }
+                            v = acc_j * scalep[0];
+                        }
+                    }
+                    if (v > m) m = v;
+                }
+                bmax[REQ * H * nbmax + head * NB + b] = m;
+            }
+        """,
+    )
+
+    attn_pv_bq = mx.fast.metal_kernel(
+        name="lr_v12_attn_pv_bq",
+        input_names=["win", "pooled", "wi", "ci", "meta", "scores", "bmax"],
+        output_names=["pv", "den"],
+        source=r"""
+            uint tid = thread_position_in_threadgroup.x;
+            uint b = threadgroup_position_in_grid.y;
+            uint REQ = threadgroup_position_in_grid.z;
+            uint nbmax = uint(meta[REQ * 9 + 7]);
+            uint NB = uint(meta[REQ * 9 + 4]);
+            if (b >= NB) return;
+            uint w_eff = uint(meta[REQ * 9 + 0]);
+            uint span_max = uint(wi_shape[0]);
+            uint win_rows = uint(win_shape[0]);
+            uint head = tid / D;
+            uint d = tid % D;
+            if (head >= H) return;
+            float m = bmax[REQ * H * nbmax + head * NB + b];
+            float acc = 0.0f;
+            float den_acc = 0.0f;
+            for (uint j = 0; j < 64; ++j) {
+                uint pos = b * 64 + j;
+                if (pos < w_eff && pos < span_max) {
+                    int ridx = wi[pos];
+                    if (ridx >= 0 && uint(ridx) < win_rows) {
+                        float sc = scores[(REQ * H + head) * nbmax * 64 + b * 64 + j];
+                        float w = exp(sc - m);
+                        acc += w * win[uint(ridx) * D + d];
+                        if (d == 0) den_acc += w;
+                    }
+                }
+            }
+            pv[(REQ * H + head) * nbmax * D + b * D + d] = acc;
+            if (d == 0) {
+                den[REQ * H * nbmax + head * NB + b] = den_acc;
+            }
+        """,
+    )
+
+    o_merge_bq = mx.fast.metal_kernel(
+        name="lr_v12_o_merge_bq",
+        input_names=["pv", "den", "bmax", "attn_sink", "meta", "cos", "sin"],
+        output_names=["out"],
+        source=r"""
+            uint tid = thread_position_in_threadgroup.x;
+            uint REQ = threadgroup_position_in_grid.y;
+            if (tid >= NH * HD) return;
+            uint head = tid / HD;
+            uint d = tid % HD;
+            uint nb = uint(meta[REQ * 9 + 4]);
+            uint nbmax = uint(meta[REQ * 9 + 7]);
+            float gmax = attn_sink[head];
+            for (uint b = 0; b < nb && b < nbmax; ++b) {
+                float bm = bmax[REQ * NH * nbmax + head * nb + b];
+                if (bm > gmax) gmax = bm;
+            }
+            float total_den = exp(attn_sink[head] - gmax);
+            float total_num = 0.0f;
+            for (uint b = 0; b < nb && b < nbmax; ++b) {
+                float bm = bmax[REQ * NH * nbmax + head * nb + b];
+                float scale = exp(bm - gmax);
+                total_num += pv[(REQ * NH + head) * nbmax * HD + b * HD + d] * scale;
+                total_den += den[REQ * NH * nbmax + head * nb + b] * scale;
+            }
+            float denom = (total_den > 0.0f) ? total_den : 1.0f;
+            out[REQ * NH * HD + head * HD + d] = total_num / denom;
+        """,
+    )
+
+    def _dl_kernel(name: str):
+        if name == "attn_scores_bq":
+            def _run_scores(inputs, template, grid, threadgroup, output_shapes, output_dtypes):
+                captured_meta.append(inputs[5])
+                captured_wi.append(inputs[3])
+                return attn_scores_bq(
+                    inputs=inputs,
+                    template=template,
+                    grid=grid,
+                    threadgroup=threadgroup,
+                    output_shapes=output_shapes,
+                    output_dtypes=output_dtypes,
+                )
+            return _run_scores
+        if name == "attn_pv_bq":
+            def _run_pv(inputs, template, grid, threadgroup, output_shapes, output_dtypes):
+                return attn_pv_bq(
+                    inputs=inputs,
+                    template=template,
+                    grid=grid,
+                    threadgroup=threadgroup,
+                    output_shapes=output_shapes,
+                    output_dtypes=output_dtypes,
+                )
+            return _run_pv
+        if name == "o_merge_bq":
+            def _run_merge(inputs, template, grid, threadgroup, output_shapes, output_dtypes):
+                captured_cos_sin.clear()
+                captured_cos_sin.append((inputs[5], inputs[6]))
+                return o_merge_bq(
+                    inputs=inputs,
+                    template=template,
+                    grid=grid,
+                    threadgroup=threadgroup,
+                    output_shapes=output_shapes,
+                    output_dtypes=output_dtypes,
+                )
+            return _run_merge
+        raise AssertionError(f"unexpected kernel {name}")
+
+    def _ref_dspark_forward(q, win, wi, meta, attn_sink, cos, sin, nbmax_host):
+        b_n, h_n, d_n = int(q.shape[0]), int(q.shape[1]), int(q.shape[2])
+        scalep = mx.array([d_n**-0.5], dtype=mx.float32)
+        pooled = mx.zeros((1,), dtype=mx.uint8)
+        ci = mx.zeros((1,), dtype=mx.int32)
+        tmpl = [("D", d_n), ("H", h_n), ("WIS", 0)]
+        grid = (h_n // 8 * 1024, nbmax_host, b_n)
+        s, bmax = attn_scores_bq(
+            inputs=[q, win, pooled, wi, ci, meta, scalep],
+            template=tmpl,
+            grid=grid,
+            threadgroup=(1024, 1, 1),
+            output_shapes=[(b_n * h_n * nbmax_host * 64,), (b_n * h_n * nbmax_host,)],
+            output_dtypes=[mx.float32, mx.float32],
+        )
+        pv, den = attn_pv_bq(
+            inputs=[win, pooled, wi, ci, meta, s, bmax],
+            template=tmpl,
+            grid=grid,
+            threadgroup=(1024, 1, 1),
+            output_shapes=[(b_n * h_n * nbmax_host * d_n,), (b_n * h_n * nbmax_host,)],
+            output_dtypes=[mx.float32, mx.float32],
+        )
+        return o_merge_bq(
+            inputs=[pv, den, bmax, attn_sink, meta, cos, sin],
+            template=[("NH", h_n), ("HD", d_n), ("RD", rope_head_dim), ("TPG", 1024)],
+            grid=((h_n * d_n // 32 + 31) // 32 * 1024, b_n, 1),
+            threadgroup=(1024, 1, 1),
+            output_shapes=[(b_n * h_n * d_n,)],
+            output_dtypes=[mx.float32],
+        )[0].reshape(b_n, h_n * d_n)
+
+    current_q_holder: list[mx.array] = []
+    current_packed_holder: list[tuple[mx.array, mx.array]] = []
+    current_block_holder: list[mx.array] = []
+
+    def _pack_activation(x):
+        pack_calls.append(1)
+        rows_n = int(x.shape[0])
+        out = mx.random.normal((rows_n, pack_width), dtype=mx.float32)
+        current_packed_holder.append((x, out))
+        return out
+
+    d_mod = types.ModuleType("omlx.patches.deepseek_v41.dspark")
+    d_mod.DSparkBlock = _FakeDSparkBlock
+    d_mod.pack_activation = _pack_activation
+    d_mod._block_input = lambda model, anchor, depth: (
+        mx.random.normal((1, depth, n_heads * head_dim), dtype=mx.float32),
+        mx.random.normal((1, depth, n_heads * head_dim), dtype=mx.float32),
+    )
+    d_mod.head_logits = lambda head, x, draft=True: x
+
+    m_mod = types.ModuleType("omlx.patches.deepseek_v41.mtp")
+    m_mod.DSparkMixin = _FakeMixin
+
+    def _q_kv_mixes(stage, x, xq, h1, cos, sin, c, mma, exact):
+        depth_n = int(h1.shape[1])
+        q = mx.random.normal((depth_n, n_heads, head_dim), dtype=mx.float32)
+        current_q_holder.clear()
+        current_q_holder.append(q)
+        packed_blk = mx.random.normal((depth_n, pack_width), dtype=mx.float32)
+        current_block_holder.clear()
+        current_block_holder.append(packed_blk)
+        return (
+            q,
+            None,
+            packed_blk,
+            None,
+        )
+
+    f_mod = types.ModuleType("omlx.patches.deepseek_v41.decode_fused")
+    f_mod.MAX_BATCH = 8
+    f_mod.supported = lambda stage, cfg: True
+    f_mod.tensor_unit_rows = lambda proj, h: h
+    f_mod.draft_trig = lambda cfg, offsets, rows: (
+        mx.random.normal((rows + 8, rope_head_dim), dtype=mx.float32),
+        mx.random.normal((rows + 8, rope_head_dim), dtype=mx.float32),
+    )
+    f_mod._arange_i32 = lambda n: mx.arange(n, dtype=mx.int32)
+    f_mod._dummy = lambda dt: mx.zeros((1,), dtype=dt)
+    f_mod._const = lambda vals: mx.array(vals, dtype=mx.float32)
+    f_mod._aq_dtype = lambda: mx.float32
+    f_mod._residual = lambda h, pre, shared: h
+    f_mod._turn = lambda norm, h, c: (h, h, h)
+    f_mod._q_kv_mixes = _q_kv_mixes
+    f_mod._attn_out = lambda stage, oq, h1, coef, c, tiles, mma, exact: (oq, h1)
+    f_mod._ffn_half = lambda stage, oq, h1, c, mma, shape, shared: (oq, None)
+    f_mod.residual_of = lambda h, s: h
+    f_mod._expand = lambda h, c: (h, h, None)
+    f_mod._normed = lambda norm, h, s, c: (h,)
+    f_mod._norm_quant = lambda x: (x,)
+    f_mod.DM = SimpleNamespace(use_mma=lambda t_n: False)
+    f_mod.DN = SimpleNamespace(
+        nax_enabled=lambda: False,
+        sparse_attention_supported=lambda nh, hd: False,
+        ATTN_BLOCK_KEYS=64,
+        sparse_attention_nax=None,
+    )
+    f_mod.DL = SimpleNamespace(kernel=_dl_kernel)
+
+    monkeypatch.setitem(sys.modules, "omlx.patches.deepseek_v41.dspark", d_mod)
+    monkeypatch.setitem(sys.modules, "omlx.patches.deepseek_v41.mtp", m_mod)
+    monkeypatch.setitem(sys.modules, "omlx.patches.deepseek_v41.decode_fused", f_mod)
+
+    assert accel.install_v41_dspark_short_queue_patch() is True
+
+    cfg = SimpleNamespace(
+        window_size=512,
+        dspark_block_size=8,
+        n_heads=n_heads,
+        head_dim=head_dim,
+        rope_head_dim=rope_head_dim,
+    )
+    model = _FakeMixin()
+    model._config = cfg
+    stage = _FakeStage()
+    model.mtp = [stage]
+    model.head = object()
+    anchor = mx.array([7], dtype=mx.int32)
+
+    blk = _FakeDSparkBlock()
+    for win_len in (17, 64, 127, 300):
+        for rows in (1, 4, 8):
+            row_samples = list(range(rows)) if (win_len == 64 and rows == 4) else (0, rows // 2, rows - 1)
+            for depth in (1, 3, 5, 7):
+                for row_idx in row_samples:
+                    cache_item = SimpleNamespace(
+                        keys=mx.random.normal((1, 1, win_len, pack_width), dtype=mx.float32),
+                        offset=win_len,
+                    )
+                    h = mx.random.normal((1, rows, n_heads * head_dim), dtype=mx.float32)
+                    captured_meta.clear()
+                    captured_wi.clear()
+                    current_packed_holder.clear()
+                    q_logits, q_conf, _ = blk.queue_block(
+                        model, h, _GuardedRow(row_idx), anchor, [cache_item], depth
+                    )
+                    assert len(captured_meta) == 1
+                    meta_np = np.array(captured_meta[0])
+                    wi_np = np.array(captured_wi[0])
+                    span_max = win_len + rows + depth
+                    w_eff = win_len + 1 + row_idx + depth
+                    nb_eff = (w_eff + 63) // 64
+                    assert meta_np.shape == (depth, 9)
+                    assert np.all(meta_np[:, 0] == w_eff)
+                    assert np.all(meta_np[:, 4] == nb_eff)
+                    assert wi_np.shape == (span_max,)
+                    expected_wi = np.full((span_max,), -1, dtype=np.int32)
+                    cut = win_len + row_idx
+                    gap = (rows - 1) - row_idx
+                    for j in range(w_eff):
+                        expected_wi[j] = j if j <= cut else j + gap
+                    assert np.array_equal(wi_np, expected_wi)
+
+                    assert len(current_packed_holder) >= 2
+                    p_old = current_packed_holder[0][1]
+                    p_new = current_packed_holder[1][1]
+                    packed_block = current_block_holder[0]
+                    ref_win = mx.concatenate([p_old, p_new[: row_idx + 1], packed_block], axis=0)
+                    ref_meta = mx.repeat(
+                        mx.array([[w_eff, 0, w_eff, 0, nb_eff, 0, 1, nb_eff, 0]], dtype=mx.int32),
+                        depth,
+                        axis=0,
+                    )
+                    ref_wi = mx.arange(w_eff, dtype=mx.int32)
+                    ref_q = current_q_holder[0]
+                    ref_cos, ref_sin = captured_cos_sin[0] if captured_cos_sin else (
+                        mx.zeros((depth, rope_head_dim), dtype=mx.float32),
+                        mx.zeros((depth, rope_head_dim), dtype=mx.float32),
+                    )
+                    ref_oq = _ref_dspark_forward(
+                        ref_q, ref_win, ref_wi, ref_meta, stage.attn.attn_sink, ref_cos, ref_sin, nb_eff
+                    )
+                    ref_logits = ref_oq[None]
+                    ref_conf_0 = ref_oq
+                    mx.eval(q_logits, q_conf[0], ref_logits, ref_conf_0)
+                    if not bool(mx.array_equal(q_logits, ref_logits).item()):
+                        max_diff = float(mx.max(mx.abs(q_logits - ref_logits)).item())
+                        assert False, f"logits mismatch win={win_len} rows={rows} depth={depth} row={row_idx} max_diff={max_diff} q0={q_logits[0,0,:3].tolist()} r0={ref_logits[0,0,:3].tolist()}"
+                    assert bool(mx.array_equal(q_conf[0], ref_conf_0).item())
+
+    # Boundary crossing falls back to orig_queue_block.
+    cache_cross = SimpleNamespace(
+        keys=mx.random.normal((1, 1, 508, pack_width), dtype=mx.float32),
+        offset=508,
+    )
+    fb_out = blk.queue_block(
+        model, mx.random.normal((1, 8, n_heads * head_dim)), _GuardedRow(0), anchor, [cache_cross], 4
+    )
+    assert fb_out[0] == "fallback"
+    assert orig_queue_calls[-1] == (8, 4)
+
+    # Commit block incrementally updates _lr_packed_ring across 2 consecutive cycles.
+    cache_inc = SimpleNamespace(
+        keys=mx.random.normal((1, 1, 64, pack_width), dtype=mx.float32),
+        offset=64,
+    )
+    pack_calls.clear()
+    q_logits_1, q_conf_1, _ = blk.queue_block(
+        model, mx.random.normal((1, 2, n_heads * head_dim)), _GuardedRow(0), anchor, [cache_inc], 2
+    )
+    assert len(pack_calls) == 2
+    model.dspark_commit_block([cache_inc], 2)
+    assert cache_inc.offset == 66
+    assert int(cache_inc.keys.shape[2]) == 66
+    ring_1 = cache_inc._lr_packed_ring
+    assert ring_1[1] == 66
+    assert ring_1[2] == 66
+    assert int(ring_1[3].shape[0]) == 66
+
+    pack_calls.clear()
+    q_logits_2, q_conf_2, _ = blk.queue_block(
+        model, mx.random.normal((1, 2, n_heads * head_dim)), _GuardedRow(0), anchor, [cache_inc], 2
+    )
+    assert len(pack_calls) == 1  # only p_new; p_old reused from _lr_packed_ring
+    model.dspark_commit_block([cache_inc], 2)
+    assert cache_inc.offset == 68
+    assert int(cache_inc.keys.shape[2]) == 68
+    ring_2 = cache_inc._lr_packed_ring
+    assert ring_2[1] == 68
+    assert ring_2[2] == 68
+    assert int(ring_2[3].shape[0]) == 68
+    assert bool(mx.array_equal(ring_2[3][:66], ring_1[3]).item())
+    mx.eval(q_logits_1, q_conf_1[0], q_logits_2, q_conf_2[0])
+
+    # Wrapper ordering check: warm_depth + short_queue via install_v41_v2_patches().
+    monkeypatch.setenv("OMLX_LR_MTP_DEPTH", "7")
+    status = accel.install_v41_v2_patches()
+    assert status["warm_depth"] == 7
+    assert status["dspark_short_queue"] is True
+    assert getattr(_FakeDSparkBlock.queue_block, "_lr_warm_depth_wrapped", False) is True
+
+
+def test_seed_slots_chunked_and_flush_deferred_hot_init(monkeypatch: pytest.MonkeyPatch) -> None:
+    clear_calls: list[int] = []
+    monkeypatch.setattr(accel, "_mx_clear_cache", lambda: clear_calls.append(1))
+
+    plan = _FakePlan()
+    slots = _FakeSlots(capacity=128, misses=0)
+    slots.expert = SimpleNamespace(parameters=lambda: {"w": mx.zeros((2, 2))})
+    slots._clock = 50
+    slots._uses = {i: (1.0, i) for i in range(96)}
+
+    seeded = accel.seed_slots_v41_0810(
+        plan,
+        slots,
+        "model.layers.0",
+        list(range(96)),
+        sync_k=96,
+        chunk_size=16,
+    )
+    assert seeded == 96
+    assert len(slots.ensured_calls) == 6
+    assert all(len(c) == 16 for c in slots.ensured_calls)
+    assert len(clear_calls) == 6
+    assert slots._uses[0] == (1.0, 50)
+
+    slots_def = _FakeSlots(capacity=8, misses=0)
+    setattr(slots_def, "_lr_hot_init_pending", True)
+    plan_def = _FakePlan()
+    plan_def._lr_deferred_hot_init = [(slots_def, "model.layers.1", [1, 2, 3], 3)]
+    clear_calls.clear()
+    total = accel.flush_deferred_hot_init(plan_def, chunk_size=2)
+    assert total == 3
+    assert plan_def._lr_deferred_hot_init == []
+    assert getattr(slots_def, "_lr_0810_seeded", False) is True
+    assert getattr(slots_def, "_lr_hot_init_pending", False) is False
+    assert len(clear_calls) == 4  # 1 before + 2 chunks + 1 after
 
 

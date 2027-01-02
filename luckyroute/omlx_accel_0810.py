@@ -516,6 +516,59 @@ def _seed_slots_coalesced(
         threading.Thread(target=_async_worker, name=f"lr-hot-seed-{layer_id}", daemon=True).start()
 
 
+def _make_deferred_load_wrapper(orig_fn: Any) -> Any:
+    def _wrapped_load(*args: Any, **kwargs: Any) -> Any:
+        res = orig_fn(*args, **kwargs)
+        model = res[0] if isinstance(res, tuple) and res else res
+        try:
+            from luckyroute import omlx_accel_0810_v41 as _v41_mod  # type: ignore
+            flush_fn = getattr(_v41_mod, "flush_deferred_hot_init", None)
+            if callable(flush_fn):
+                chunk_sz = max(1, _env_int("OMLX_LR_HOT_INIT_CHUNK_SIZE", 16))
+                flush_fn(model, chunk_size=chunk_sz)
+        except Exception as exc:
+            _LOG.debug("Deferred hot-init flush on load failed: %s", exc)
+        return res
+
+    _wrapped_load._lr_0810_deferred_load = True  # type: ignore[attr-defined]
+    return _wrapped_load
+
+
+def _install_v41_deferred_hot_init_hooks(moe_offload_mod: Any) -> None:
+    """Install idempotent hooks to flush deferred hot-init slot seeding after load or first forward."""
+    for mod_name in ("omlx.patches.deepseek_v41.loading", "deepseek_v41.loading"):
+        loading_mod = sys.modules.get(mod_name)
+        if loading_mod is None:
+            try:
+                loading_mod = importlib.import_module(mod_name)
+            except ImportError:
+                continue
+        orig_load = getattr(loading_mod, "load", None)
+        if callable(orig_load) and not getattr(orig_load, "_lr_0810_deferred_load", False):
+            loading_mod.load = _make_deferred_load_wrapper(orig_load)
+
+    offloaded_cls = getattr(moe_offload_mod, "OffloadedExpert", None)
+    orig_call = getattr(offloaded_cls, "__call__", None) if offloaded_cls is not None else None
+    if callable(orig_call) and not getattr(orig_call, "_lr_0810_deferred_fwd", False):
+        def _wrapped_expert_call(self: Any, *args: Any, **kwargs: Any) -> Any:
+            slots = getattr(self, "slots", None)
+            if slots is not None and getattr(slots, "_lr_hot_init_pending", False):
+                plan = getattr(slots, "plan", None)
+                if plan is not None:
+                    try:
+                        from luckyroute import omlx_accel_0810_v41 as _v41_mod  # type: ignore
+                        flush_fn = getattr(_v41_mod, "flush_deferred_hot_init", None)
+                        if callable(flush_fn):
+                            chunk_sz = max(1, _env_int("OMLX_LR_HOT_INIT_CHUNK_SIZE", 16))
+                            flush_fn(plan, chunk_size=chunk_sz)
+                    except Exception as exc:
+                        _LOG.debug("Deferred hot-init flush on forward failed: %s", exc)
+            return orig_call(self, *args, **kwargs)
+
+        _wrapped_expert_call._lr_0810_deferred_fwd = True  # type: ignore[attr-defined]
+        offloaded_cls.__call__ = _wrapped_expert_call
+
+
 def _install_v41_moe_offload(moe_offload_mod: Any) -> bool:
     plan_cls = getattr(moe_offload_mod, "ExpertOffloadPlan", None)
     slots_cls = getattr(moe_offload_mod, "_ExpertSlots", None)
@@ -536,6 +589,8 @@ def _install_v41_moe_offload(moe_offload_mod: Any) -> bool:
             moe_offload_mod._EXPERT_IO_POOL = ThreadPoolExecutor(
                 max_workers=io_workers, thread_name_prefix="lr-0810-io"
             )
+
+    _install_v41_deferred_hot_init_hooks(moe_offload_mod)
 
     orig_init = plan_cls.__init__
     if not getattr(orig_init, "_lr_0810_rlock", False):
@@ -619,6 +674,9 @@ def _install_v41_moe_offload(moe_offload_mod: Any) -> bool:
             _refresh_slot_table(slots)
 
             if hot_init_enabled:
+                cur_sync_k = _env_int("OMLX_LR_HOT_INIT_SYNC_K", sync_k)
+                cur_chunk_size = max(1, _env_int("OMLX_LR_HOT_INIT_CHUNK_SIZE", 16))
+                deferred_enabled = _env_bool("OMLX_LR_HOT_INIT_DEFERRED", False)
                 v41_seeded = False
                 try:
                     from luckyroute import omlx_accel_0810_v41 as _v41_mod  # type: ignore
@@ -627,15 +685,25 @@ def _install_v41_moe_offload(moe_offload_mod: Any) -> bool:
                     if callable(seed_fn) and isinstance(layer_map, dict):
                         lid_for_seed = parse_layer_id(prefix)
                         layer_hot_ids = layer_map.get(lid_for_seed)
-                        if layer_hot_ids:
+                        if deferred_enabled:
+                            queued_ids = list(layer_hot_ids) if layer_hot_ids else list(BOS_SINK_EXPERTS)
+                            pending = getattr(self, "_lr_deferred_hot_init", None)
+                            if not isinstance(pending, list):
+                                pending = []
+                                setattr(self, "_lr_deferred_hot_init", pending)
+                            pending.append((slots, prefix, queued_ids, cur_sync_k))
+                            setattr(slots, "_lr_hot_init_pending", True)
+                            v41_seeded = True
+                        elif layer_hot_ids:
                             seed_fn(
                                 self,
                                 slots,
                                 prefix,
                                 layer_hot_ids,
-                                sync_k=sync_k,
+                                sync_k=cur_sync_k,
                                 async_enabled=async_enabled,
                                 executor=_get_hot_init_executor(),
+                                chunk_size=cur_chunk_size,
                             )
                             setattr(slots, "_lr_0810_seeded", True)
                             v41_seeded = True
@@ -648,7 +716,7 @@ def _install_v41_moe_offload(moe_offload_mod: Any) -> bool:
                         slots,
                         prefix,
                         seed,
-                        sync_k=sync_k,
+                        sync_k=cur_sync_k,
                         async_enabled=async_enabled,
                         nocache_enabled=nocache_enabled,
                         io_workers=io_workers,
@@ -2437,45 +2505,6 @@ def _install_mistral5_routing(profile: str, target_miss: Optional[float]) -> Opt
             safe_async_eval(inds, weights)
             return inds, weights
 
-    try:
-        offload_mod = importlib.import_module("omlx.patches.moe_expert_offload")
-        off_sw_cls = getattr(offload_mod, "OffloadedSwitchClampedReLU2MLP", None)
-    except ImportError:
-        off_sw_cls = None
-    if off_sw_cls is not None:
-        orig_prepare = getattr(off_sw_cls, "prepare_routes", None)
-        if callable(orig_prepare) and not getattr(orig_prepare, "_lr_0810_zs_prepare", False):
-            def _wrapped_prepare_routes(self: Any, indices: Any, scores: Any, expert_reads: Any = None) -> Any:
-                pending = getattr(self, "_lr_zs_pending", None)
-                if pending is not None and pending[0] is indices:
-                    delattr(self, "_lr_zs_pending")
-                    slots_idx = pending[1]
-                    cache = getattr(self, "cache", None)
-                    if cache is not None:
-                        cache.hits = int(getattr(cache, "hits", 0) or 0) + int(getattr(indices, "size", 0) or 0)
-                    return indices, scores, slots_idx
-                return orig_prepare(self, indices, scores, expert_reads)
-            _wrapped_prepare_routes._lr_0810_zs_prepare = True  # type: ignore[attr-defined]
-            off_sw_cls.prepare_routes = _wrapped_prepare_routes
-
-        orig_sw_call = getattr(off_sw_cls, "__call__", None)
-        if callable(orig_sw_call) and not getattr(orig_sw_call, "_lr_0810_zs_call", False):
-            def _wrapped_sw_call(self: Any, x: Any, indices: Any, scores: Any = None, weighted_sum: bool = False) -> Any:
-                pending = getattr(self, "_lr_zs_pending", None)
-                if pending is not None and pending[0] is indices:
-                    delattr(self, "_lr_zs_pending")
-                    slots_idx = pending[1]
-                    cache = getattr(self, "cache", None)
-                    if cache is not None:
-                        cache.hits = int(getattr(cache, "hits", 0) or 0) + int(getattr(indices, "size", 0) or 0)
-                    gathered = self._gather_slots(x, slots_idx)
-                    if weighted_sum and scores is not None and hasattr(self, "_weighted_sum"):
-                        return self._weighted_sum(x, indices, scores, gathered)
-                    return gathered
-                return orig_sw_call(self, x, indices, scores, weighted_sum)
-            _wrapped_sw_call._lr_0810_zs_call = True  # type: ignore[attr-defined]
-            off_sw_cls.__call__ = _wrapped_sw_call
-
     orig_call = getattr(latent_cls, "__call__", None)
     if (
         not getattr(latent_cls, "_lr_0810_routed", False)
@@ -2525,9 +2554,13 @@ def _install_mistral5_routing(profile: str, target_miss: Optional[float]) -> Opt
 def _install_mistral_offload_zero_sync_wrappers() -> None:
     try:
         offload_mod = importlib.import_module("omlx.patches.moe_expert_offload")
-        off_sw_cls = getattr(offload_mod, "OffloadedSwitchClampedReLU2MLP", None)
     except ImportError:
-        off_sw_cls = None
+        return
+    off_sw_cls = None
+    for cls_name in ("OffloadSwitchReLU2", "OffloadedSwitchClampedReLU2MLP"):
+        off_sw_cls = getattr(offload_mod, cls_name, None)
+        if off_sw_cls is not None:
+            break
     if off_sw_cls is None:
         return
     orig_prepare = getattr(off_sw_cls, "prepare_routes", None)

@@ -21,6 +21,8 @@ _V41_PATCH_STATE: dict[str, Any] = {
     "warm_depth": None,
     "verify_mma": False,
     "dspark_short_window": False,
+    "dspark_short_queue": False,
+    "dspark_copies_follow": False,
     "dspark_gpu_sample": False,
     "dspark_expect_l0": False,
     "dspark_head_qbits": None,
@@ -79,6 +81,33 @@ def _apply_nocache(plan: Any) -> None:
                 pass
 
 
+def _env_int(name: str, default: int) -> int:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
+def _mx_clear_cache() -> None:
+    clear_fn = getattr(mx, "clear_cache", None)
+    if callable(clear_fn):
+        try:
+            clear_fn()
+            return
+        except Exception:
+            pass
+    metal_mod = getattr(mx, "metal", None)
+    metal_clear = getattr(metal_mod, "clear_cache", None)
+    if callable(metal_clear):
+        try:
+            metal_clear()
+        except Exception:
+            pass
+
+
 def seed_slots_v41_0810(
     plan: Any,
     slots: Any,
@@ -88,8 +117,9 @@ def seed_slots_v41_0810(
     sync_k: int = 64,
     async_enabled: bool = False,
     executor: Any = None,
+    chunk_size: Optional[int] = None,
 ) -> int:
-    """Seed hot MoE expert slots synchronously via ``slots.ensure_ids``."""
+    """Seed hot MoE expert slots synchronously via ``slots.ensure_ids`` in bounded chunks."""
     _ = (async_enabled, executor)
     if slots is None or plan is None:
         return 0
@@ -115,13 +145,52 @@ def seed_slots_v41_0810(
     limit = min(raw_k, cap) if cap > 0 else raw_k
     sync_ids = deduped[:limit]
 
+    if chunk_size is not None:
+        eff_chunk = max(1, int(chunk_size))
+    else:
+        eff_chunk = max(1, _env_int("OMLX_LR_HOT_INIT_CHUNK_SIZE", 16))
+
     sync_seeded = 0
     ensure_ids = getattr(slots, "ensure_ids", None)
     if sync_ids and callable(ensure_ids):
-        ensure_ids(sync_ids)
+        chunked = len(sync_ids) > eff_chunk
+        if not chunked:
+            ensure_ids(sync_ids)
+        else:
+            for start_idx in range(0, len(sync_ids), eff_chunk):
+                chunk = sync_ids[start_idx : start_idx + eff_chunk]
+                ensure_ids(chunk)
+                expert = getattr(slots, "expert", None)
+                params_fn = getattr(expert, "parameters", None)
+                if callable(params_fn):
+                    try:
+                        params = params_fn()
+                        if isinstance(params, dict):
+                            leaves = []
+                            stack = list(params.values())
+                            while stack:
+                                cur = stack.pop()
+                                if isinstance(cur, mx.array):
+                                    leaves.append(cur)
+                                elif isinstance(cur, dict):
+                                    stack.extend(cur.values())
+                                elif isinstance(cur, (list, tuple)):
+                                    stack.extend(cur)
+                            if leaves:
+                                mx.eval(*leaves)
+                    except Exception:
+                        pass
+                _mx_clear_cache()
+            uses = getattr(slots, "_uses", None)
+            clock = getattr(slots, "_clock", None)
+            if isinstance(uses, dict) and isinstance(clock, int):
+                for eid in sync_ids:
+                    if eid in uses:
+                        uses[eid] = (1.0, clock)
         cached_slot_table(slots)
         sync_seeded = len(sync_ids)
 
+    _apply_nocache(plan)
     free = getattr(slots, "free", None)
     free_count = len(free) if free is not None else 0
 
@@ -133,6 +202,45 @@ def seed_slots_v41_0810(
             free_count,
         )
     return sync_seeded
+
+
+def flush_deferred_hot_init(target: Any, *, chunk_size: Optional[int] = None) -> int:
+    """Flush deferred hot-init slot seeding queued during ``ExpertOffloadPlan.bind``."""
+    if target is None:
+        return 0
+    plan = getattr(target, "_moe_offload_plan", None)
+    if plan is None:
+        plan = target
+    pending = getattr(plan, "_lr_deferred_hot_init", None)
+    if not isinstance(pending, list) or not pending:
+        return 0
+    entries = list(pending)
+    pending.clear()
+
+    _mx_clear_cache()
+    total_seeded = 0
+    for entry in entries:
+        if not (isinstance(entry, tuple) and len(entry) >= 4):
+            continue
+        slots, prefix, hot_ids, item_sync_k = entry[:4]
+        if slots is None:
+            continue
+        setattr(slots, "_lr_hot_init_pending", False)
+        if getattr(slots, "_lr_0810_seeded", False):
+            continue
+        seeded = seed_slots_v41_0810(
+            plan,
+            slots,
+            prefix,
+            hot_ids,
+            sync_k=item_sync_k,
+            chunk_size=chunk_size,
+        )
+        setattr(slots, "_lr_0810_seeded", True)
+        total_seeded += seeded
+    _mx_clear_cache()
+    logger.info("HOT_INIT_0810_DEFERRED_FLUSH: layers=%d total_seeded=%d", len(entries), total_seeded)
+    return total_seeded
 
 
 def _load_v41_modules() -> Optional[tuple[Any, Any, Any]]:
@@ -438,6 +546,28 @@ class _WindowConfigProxy:
         return getattr(self._base, name)
 
 
+def _get_or_pack_ring(item: Any, pack_fn: Any) -> Any:
+    """Return cached packed ring activation for ``item``, packing ``item.keys[0, 0]`` on miss."""
+    keys = item.keys
+    offset = getattr(item, "offset", None)
+    win_len = int(keys.shape[2])
+    cached = getattr(item, "_lr_packed_ring", None)
+    if (
+        isinstance(cached, tuple)
+        and len(cached) == 4
+        and cached[0] == id(keys)
+        and cached[1] == offset
+        and cached[2] == win_len
+    ):
+        return cached[3]
+    packed = pack_fn(keys[0, 0])
+    try:
+        setattr(item, "_lr_packed_ring", (id(keys), offset, win_len, packed))
+    except Exception:
+        pass
+    return packed
+
+
 def install_v41_dspark_short_window_patch() -> bool:
     """Optionally enable packed-ring short-window DSpark blocks via ``OMLX_LR_DSPARK_SHORT_WINDOW``."""
     if not _env_truthy("OMLX_LR_DSPARK_SHORT_WINDOW", "0"):
@@ -482,27 +612,7 @@ def install_v41_dspark_short_window_patch() -> bool:
         if not callable(pack_fn):
             return orig_call(self, h, pre, cache)
 
-        rings = []
-        for item in items:
-            keys = item.keys
-            offset = getattr(item, "offset", None)
-            cached = getattr(item, "_lr_packed_ring", None)
-            if (
-                isinstance(cached, tuple)
-                and len(cached) == 4
-                and cached[0] == id(keys)
-                and cached[1] == offset
-                and cached[2] == win_len
-            ):
-                packed = cached[3]
-            else:
-                packed = pack_fn(keys[0, 0])
-                try:
-                    setattr(item, "_lr_packed_ring", (id(keys), offset, win_len, packed))
-                except Exception:
-                    pass
-            rings.append(packed)
-
+        rings = [_get_or_pack_ring(item, pack_fn) for item in items]
         trig = draft_trig(c, [getattr(item, "offset", None) for item in items], h.shape[1])
         c_use = c if win_len == cfg_win else _WindowConfigProxy(c, win_len)
         return draft_block_nb(self, h, pre, rings, *trig, c_use, {})
@@ -510,6 +620,344 @@ def install_v41_dspark_short_window_patch() -> bool:
     setattr(_wrapped_call, "_lr_short_window_wrapped", True)
     dspark_block.__call__ = _wrapped_call
     _V41_PATCH_STATE["dspark_short_window"] = True
+    return True
+
+
+def install_v41_dspark_short_queue_patch() -> bool:
+    """Optionally enable bit-exact short-window DSparkBlock.queue_block via ``OMLX_LR_DSPARK_SHORT_QUEUE``."""
+    if not _env_truthy("OMLX_LR_DSPARK_SHORT_QUEUE", "0"):
+        return False
+
+    loaded = _load_v41_modules()
+    if loaded is None:
+        return False
+    dspark_mod, mtp_mod, decode_fused_mod = loaded
+
+    dspark_block = getattr(dspark_mod, "DSparkBlock", None)
+    orig_queue_block = getattr(dspark_block, "queue_block", None) if dspark_block is not None else None
+    pack_fn = getattr(dspark_mod, "pack_activation", None)
+    if not (callable(orig_queue_block) and callable(pack_fn)):
+        return False
+
+    mixin = getattr(mtp_mod, "DSparkMixin", None)
+    orig_commit_block = getattr(mixin, "dspark_commit_block", None) if mixin is not None else None
+
+    if getattr(orig_queue_block, "_lr_short_queue_wrapped", False):
+        _V41_PATCH_STATE["dspark_short_queue"] = True
+        return True
+
+    def _window_attention_bq_dynamic(
+        att: Any,
+        q: Any,
+        win: Any,
+        wi: Any,
+        meta: Any,
+        nbmax_host: int,
+        cos: Any,
+        sin: Any,
+        c: Any,
+    ) -> Any:
+        b_n = int(q.shape[0])
+        h = int(c.n_heads)
+        d = int(c.head_dim)
+        pooled = decode_fused_mod._dummy(mx.uint8)
+        ci = decode_fused_mod._dummy(mx.int32)
+        scalep = decode_fused_mod._const((d**-0.5,))
+        dn_mod = getattr(decode_fused_mod, "DN", None)
+        dl_mod = getattr(decode_fused_mod, "DL", None)
+        use_nax = bool(
+            dn_mod is not None
+            and callable(getattr(dn_mod, "sparse_attention_supported", None))
+            and dn_mod.sparse_attention_supported(h, d)
+        )
+        if use_nax and callable(getattr(dn_mod, "sparse_attention_nax", None)):
+            return dn_mod.sparse_attention_nax(
+                q, win, pooled, wi, ci, att.attn_sink, cos, sin, meta, d, h,
+                c.rope_head_dim, nbmax_host, scalep,
+            )
+        tmpl = [("D", d), ("H", h), ("WIS", 0)]
+        grid = (h // 8 * 1024, nbmax_host, b_n)
+        s, bmax = dl_mod.kernel("attn_scores_bq")(
+            inputs=[q, win, pooled, wi, ci, meta, scalep],
+            template=tmpl, grid=grid, threadgroup=(1024, 1, 1),
+            output_shapes=[(b_n * h * nbmax_host * 64,), (b_n * h * nbmax_host,)],
+            output_dtypes=[mx.float32, mx.float32],
+        )
+        pv, den = dl_mod.kernel("attn_pv_bq")(
+            inputs=[win, pooled, wi, ci, meta, s, bmax],
+            template=tmpl, grid=grid, threadgroup=(1024, 1, 1),
+            output_shapes=[(b_n * h * nbmax_host * d,), (b_n * h * nbmax_host,)],
+            output_dtypes=[mx.float32, mx.float32],
+        )
+        return dl_mod.kernel("o_merge_bq")(
+            inputs=[pv, den, bmax, att.attn_sink, meta, cos, sin],
+            template=[("NH", h), ("HD", d), ("RD", c.rope_head_dim), ("TPG", 1024)],
+            grid=((h * d // 32 + 31) // 32 * 1024, b_n, 1), threadgroup=(1024, 1, 1),
+            output_shapes=[(b_n * h * d,)],
+            output_dtypes=[decode_fused_mod._aq_dtype()],
+        )[0].reshape(b_n, h * d)
+
+    def _draft_block_short_queue(
+        stage: Any,
+        h: Any,
+        pre: Any,
+        packed_ctx: Any,
+        cos: Any,
+        sin: Any,
+        meta: Any,
+        wi: Any,
+        nbmax_host: int,
+        c: Any,
+        shared: dict[str, Any],
+    ) -> Any:
+        b_n, r_n = int(h.shape[0]), int(h.shape[1])
+        t_n = b_n * r_n
+        att = stage.attn
+        x, xq, h1 = decode_fused_mod._turn(stage.attn_norm, decode_fused_mod._residual(h, pre, shared), c)
+        dm_mod = getattr(decode_fused_mod, "DM", None)
+        dn_mod = getattr(decode_fused_mod, "DN", None)
+        mma = bool(
+            (dm_mod is not None and callable(getattr(dm_mod, "use_mma", None)) and dm_mod.use_mma(t_n))
+            or (dn_mod is not None and callable(getattr(dn_mod, "nax_enabled", None)) and dn_mod.nax_enabled())
+        )
+        q, _, packed, coef = decode_fused_mod._q_kv_mixes(stage, x, xq, h1, cos, sin, c, mma, False)
+        mx.async_eval(q, packed)
+        win = mx.concatenate([packed_ctx, packed], axis=0)
+        oq = _window_attention_bq_dynamic(att, q, win, wi, meta, nbmax_host, cos, sin, c)
+        return decode_fused_mod._ffn_half(
+            stage, *decode_fused_mod._attn_out(stage, oq, h1, coef, c, mma, mma, False), c, mma, (b_n, r_n), shared
+        )
+
+    def _wrapped_queue_block(
+        self: Any,
+        model: Any,
+        main_hidden: Any,
+        row: Any,
+        anchor: Any,
+        cache: Any,
+        depth: int,
+    ) -> Any:
+        c = getattr(model, "_config", None)
+        stages = getattr(model, "mtp", None)
+        supported_fn = getattr(decode_fused_mod, "supported", None)
+        draft_trig_fn = getattr(decode_fused_mod, "draft_trig", None)
+        block_input_fn = getattr(dspark_mod, "_block_input", None)
+        head_logits_fn = getattr(dspark_mod, "head_logits", None)
+        if (
+            c is None
+            or not stages
+            or not isinstance(cache, (list, tuple))
+            or len(cache) != len(stages)
+            or not callable(supported_fn)
+            or not callable(draft_trig_fn)
+            or not callable(block_input_fn)
+            or not callable(head_logits_fn)
+        ):
+            return orig_queue_block(self, model, main_hidden, row, anchor, cache, depth)
+
+        if not all(getattr(item, "keys", None) is not None for item in cache):
+            return orig_queue_block(self, model, main_hidden, row, anchor, cache, depth)
+        if not all(supported_fn(stage, getattr(stage, "_config", c)) for stage in stages):
+            return orig_queue_block(self, model, main_hidden, row, anchor, cache, depth)
+
+        lengths = {int(item.keys.shape[2]) for item in cache}
+        offsets = {getattr(item, "offset", None) for item in cache}
+        if len(lengths) != 1 or len(offsets) != 1:
+            return orig_queue_block(self, model, main_hidden, row, anchor, cache, depth)
+        win_len = next(iter(lengths))
+        start = next(iter(offsets))
+        if not isinstance(start, int):
+            return orig_queue_block(self, model, main_hidden, row, anchor, cache, depth)
+
+        cfg_win = int(getattr(c, "window_size", 0))
+        if not (1 <= win_len < cfg_win):
+            return orig_queue_block(self, model, main_hidden, row, anchor, cache, depth)
+
+        max_batch = int(getattr(decode_fused_mod, "MAX_BATCH", 8))
+        cfg_block = int(getattr(c, "dspark_block_size", depth))
+        depth_i = int(depth)
+        if not (1 <= depth_i <= min(cfg_block, max_batch)):
+            return orig_queue_block(self, model, main_hidden, row, anchor, cache, depth)
+
+        h_shape = getattr(main_hidden, "shape", None) or ()
+        if len(h_shape) < 2:
+            return orig_queue_block(self, model, main_hidden, row, anchor, cache, depth)
+        rows = int(h_shape[1])
+        if rows < 1:
+            return orig_queue_block(self, model, main_hidden, row, anchor, cache, depth)
+
+        # Boundary-crossing guard: avoid physical ring rotation mismatch.
+        if not (win_len + rows < cfg_win or (win_len + rows == cfg_win and start == win_len)):
+            return orig_queue_block(self, model, main_hidden, row, anchor, cache, depth)
+
+        if row is None or anchor is None:
+            return orig_queue_block(self, model, main_hidden, row, anchor, cache, depth)
+
+        dn_mod = getattr(decode_fused_mod, "DN", None)
+        dl_mod = getattr(decode_fused_mod, "DL", None)
+        n_heads = int(getattr(c, "n_heads", 0))
+        head_dim = int(getattr(c, "head_dim", 0))
+        use_nax = bool(
+            dn_mod is not None
+            and callable(getattr(dn_mod, "sparse_attention_supported", None))
+            and dn_mod.sparse_attention_supported(n_heads, head_dim)
+        )
+        if use_nax and not callable(getattr(dn_mod, "sparse_attention_nax", None)):
+            return orig_queue_block(self, model, main_hidden, row, anchor, cache, depth)
+        if not use_nax and (dl_mod is None or not callable(getattr(dl_mod, "kernel", None))):
+            return orig_queue_block(self, model, main_hidden, row, anchor, cache, depth)
+        bk = int(getattr(dn_mod, "ATTN_BLOCK_KEYS", 64)) if use_nax else 64
+        span_max = win_len + rows + depth_i
+        nbmax_host = max(1, (span_max + bk - 1) // bk)
+        if use_nax and nbmax_host > 32:
+            return orig_queue_block(self, model, main_hidden, row, anchor, cache, depth)
+
+        tu_rows = getattr(decode_fused_mod, "tensor_unit_rows", None)
+        projected = tu_rows(self.main_proj, main_hidden) if callable(tu_rows) else None
+        projected = self.main_norm(self.main_proj(main_hidden) if projected is None else projected)
+
+        cos, sin = draft_trig_fn(c, [start + 1], rows + depth_i - 1)
+        row_i32 = row.reshape(()).astype(mx.int32)
+        at = row_i32 + mx.arange(depth_i, dtype=mx.int32)
+        cos_at, sin_at = cos[at], sin[at]
+
+        context = [stage.attn.context_rows(projected, start) for stage in stages]
+        mx.async_eval(context)
+
+        packed_ctxs: list[Any] = []
+        packed_olds: list[Any] = []
+        packed_news: list[Any] = []
+        for item, kv in zip(cache, context):
+            p_old = _get_or_pack_ring(item, pack_fn)
+            p_new = pack_fn(kv[0])
+            packed_olds.append(p_old)
+            packed_news.append(p_new)
+            packed_ctxs.append(mx.concatenate([p_old, p_new], axis=0))
+        mx.async_eval(packed_ctxs)
+
+        zero = mx.array(0, dtype=mx.int32)
+        one = mx.array(1, dtype=mx.int32)
+        span_i32 = mx.array(span_max, dtype=mx.int32)
+        nbmax_i32 = mx.array(nbmax_host, dtype=mx.int32)
+        bk_i32 = mx.array(bk, dtype=mx.int32)
+        w_eff = mx.array(win_len + 1 + depth_i, dtype=mx.int32) + row_i32
+        nb_eff = (w_eff + (bk_i32 - one)) // bk_i32
+        meta_row = mx.stack([w_eff, zero, span_i32, zero, nb_eff, zero, one, nbmax_i32, zero])
+        meta = mx.repeat(meta_row[None, :], depth_i, axis=0)
+
+        arange_fn = getattr(decode_fused_mod, "_arange_i32", None)
+        idx = arange_fn(span_max) if callable(arange_fn) else mx.arange(span_max, dtype=mx.int32)
+        cut = mx.array(win_len, dtype=mx.int32) + row_i32
+        gap = mx.array(rows - 1, dtype=mx.int32) - row_i32
+        wi = mx.where(idx < w_eff, mx.where(idx <= cut, idx, idx + gap), mx.array(-1, dtype=mx.int32))
+
+        h, pre = block_input_fn(model, anchor.reshape(1, 1), depth_i)
+        shared: dict[str, Any] = {}
+        for stage, packed_ctx in zip(stages, packed_ctxs):
+            h, pre = _draft_block_short_queue(
+                stage, h, pre, packed_ctx, cos_at, sin_at, meta, wi, nbmax_host, stage._config, shared
+            )
+        expand_fn = decode_fused_mod._expand
+        residual_fn = decode_fused_mod.residual_of
+        norm_quant_fn = decode_fused_mod._norm_quant
+        normed_fn = decode_fused_mod._normed
+        _, hidden, sums = expand_fn(residual_fn(h, shared), c)
+        normed = norm_quant_fn(*normed_fn(stages[-1].norm, hidden, sums, c))[0]
+        confidence = stages[-1].confidence_head.split(hidden)
+        mx.async_eval(confidence)
+
+        try:
+            setattr(
+                model,
+                "_lr_dspark_pending_packed",
+                (tuple(id(item) for item in cache), start, win_len, packed_olds, packed_news),
+            )
+        except Exception:
+            pass
+
+        logits = head_logits_fn(model.head, normed[None], draft=True)
+        if logits.ndim == 2 and logits.shape[0] == depth_i:
+            logits = logits[None]
+        return logits, confidence, context
+
+    setattr(_wrapped_queue_block, "_lr_short_queue_wrapped", True)
+    dspark_block.queue_block = _wrapped_queue_block
+
+    if mixin is not None and callable(orig_commit_block) and not getattr(orig_commit_block, "_lr_short_queue_wrapped", False):
+        def _wrapped_commit_block(self: Any, draft_cache: Any, count: int) -> Any:
+            pending = getattr(self, "_lr_dspark_pending_packed", None)
+            if hasattr(self, "_lr_dspark_pending_packed"):
+                try:
+                    delattr(self, "_lr_dspark_pending_packed")
+                except Exception:
+                    pass
+            res = orig_commit_block(self, draft_cache, count)
+            if (
+                isinstance(pending, tuple)
+                and len(pending) == 5
+                and isinstance(draft_cache, (list, tuple))
+            ):
+                pend_ids, start, win_len, packed_olds, packed_news = pending
+                cur_ids = tuple(id(item) for item in draft_cache)
+                count_i = int(count)
+                if cur_ids == pend_ids and len(draft_cache) == len(packed_olds) == len(packed_news) and count_i > 0:
+                    cfg = getattr(self, "_config", None)
+                    max_sz = int(getattr(cfg, "window_size", 0) or 0)
+                    all_ok = True
+                    new_entries = []
+                    for item, p_old, p_new in zip(draft_cache, packed_olds, packed_news):
+                        keys = getattr(item, "keys", None)
+                        new_off = getattr(item, "offset", None)
+                        if keys is None or not isinstance(new_off, int):
+                            all_ok = False
+                            break
+                        new_len = int(keys.shape[2])
+                        if not (new_len == win_len + count_i and new_off == start + count_i):
+                            all_ok = False
+                            break
+                        if not (max_sz <= 0 or new_len < max_sz or new_off % max_sz == 0):
+                            all_ok = False
+                            break
+                        new_entries.append((item, id(keys), new_off, new_len, mx.concatenate([p_old, p_new[:count_i]], axis=0)))
+                    if all_ok:
+                        for item, kid, new_off, new_len, merged in new_entries:
+                            try:
+                                setattr(item, "_lr_packed_ring", (kid, new_off, new_len, merged))
+                            except Exception:
+                                pass
+            return res
+
+        setattr(_wrapped_commit_block, "_lr_short_queue_wrapped", True)
+        mixin.dspark_commit_block = _wrapped_commit_block
+
+    _V41_PATCH_STATE["dspark_short_queue"] = True
+    return True
+
+
+def install_v41_dspark_copies_follow_patch() -> bool:
+    """Optionally enable context-copy suffix appending on GPU via ``OMLX_LR_DSPARK_COPIES_FOLLOW``."""
+    if not _env_truthy("OMLX_LR_DSPARK_COPIES_FOLLOW", "0"):
+        return False
+
+    loaded = _load_v41_modules()
+    if loaded is None:
+        return False
+    _, mtp_mod, _ = loaded
+    mixin = getattr(mtp_mod, "DSparkMixin", None)
+    if mixin is None:
+        return False
+
+    prop = getattr(mixin, "_omlx_mtp_copies_follow_block", None)
+    if getattr(getattr(prop, "fget", None), "_lr_copies_follow_wrapped", False):
+        _V41_PATCH_STATE["dspark_copies_follow"] = True
+        return True
+
+    def _copies_follow_gpu(self: Any) -> bool:
+        return mx.default_device() == mx.gpu
+
+    setattr(_copies_follow_gpu, "_lr_copies_follow_wrapped", True)
+    setattr(mixin, "_omlx_mtp_copies_follow_block", property(_copies_follow_gpu))
+    _V41_PATCH_STATE["dspark_copies_follow"] = True
     return True
 
 
@@ -707,9 +1155,11 @@ def install_v41_dspark_qhead_patch() -> Optional[int]:
 
 def install_v41_v2_patches() -> dict:
     """Install DeepSeek-V4.1 v2 acceleration patches and return their status."""
+    dspark_short_queue = install_v41_dspark_short_queue_patch()
     warm_depth = install_v41_warm_depth_patch()
     verify_mma = install_v41_verify_mma_patch()
     dspark_short_window = install_v41_dspark_short_window_patch()
+    dspark_copies_follow = install_v41_dspark_copies_follow_patch()
     dspark_gpu_sample = install_v41_dspark_gpu_sampling_patch()
     dspark_expect_l0 = install_v41_dspark_expect_l0_patch()
     dspark_head_qbits = install_v41_dspark_qhead_patch()
@@ -717,6 +1167,8 @@ def install_v41_v2_patches() -> dict:
         "warm_depth": warm_depth,
         "verify_mma": verify_mma,
         "dspark_short_window": dspark_short_window,
+        "dspark_short_queue": dspark_short_queue,
+        "dspark_copies_follow": dspark_copies_follow,
         "dspark_gpu_sample": dspark_gpu_sample,
         "dspark_expect_l0": dspark_expect_l0,
         "dspark_head_qbits": dspark_head_qbits,

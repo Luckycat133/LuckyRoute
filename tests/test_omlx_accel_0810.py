@@ -1005,5 +1005,145 @@ def test_wrapped_bind_passes_resident_fraction_from_capacity(monkeypatch: pytest
     }
 
 
+def test_v41_hot_init_deferred_load_and_forward_flush(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OMLX_LR_HOT_INIT", "1")
+    monkeypatch.setenv("OMLX_LR_HOT_INIT_DEFERRED", "1")
+    monkeypatch.setenv("OMLX_LR_HOT_INIT_SYNC_K", "64")
+    monkeypatch.setenv("OMLX_LR_HOT_INIT_CHUNK_SIZE", "16")
+
+    from luckyroute import omlx_accel_0810_v41 as v41_mod
+
+    seed_calls: list[tuple[str, int, object]] = []
+    monkeypatch.setattr(
+        v41_mod,
+        "seed_slots_v41_0810",
+        lambda plan, slots, prefix, hot_ids, *, sync_k=64, async_enabled=False, executor=None, chunk_size=None: (
+            seed_calls.append((prefix, sync_k, chunk_size)) or len(hot_ids)
+        ),
+    )
+
+    class _Slots:
+        def __init__(self, plan=None) -> None:
+            self.plan = plan
+            self.capacity = 64
+            self.misses = 0
+            self.slot_of = {}
+            self.free = list(range(64))
+            self._lr_hot_init_pending = False
+            self._lr_0810_seeded = False
+
+    class _Expert:
+        def __init__(self, slots) -> None:
+            self.slots = slots
+
+        def __call__(self, x):
+            return ("fwd", x)
+
+    class _Plan:
+        def __init__(self) -> None:
+            self.layers = {0: object()}
+            self.count = 128
+            self.floor = 8
+            self.capacity = 64
+            self.path = "/tmp/v41"
+            self._lr_0810_resolved = True
+            self._layer_capacities = {}
+
+        def bind(self, expert, prefix, capacity=None):
+            slots = _Slots(self)
+            expert.slots = slots
+            return expert, slots
+
+    loading_mod = types.ModuleType("omlx.patches.deepseek_v41.loading")
+    loading_mod.load = lambda *args, **kwargs: (types.SimpleNamespace(_moe_offload_plan=args[0]), None)
+    monkeypatch.setitem(sys.modules, "omlx.patches.deepseek_v41.loading", loading_mod)
+
+    moe_offload_mod = types.SimpleNamespace(
+        ExpertOffloadPlan=_Plan,
+        _ExpertSlots=_Slots,
+        OffloadedExpert=_Expert,
+    )
+    monkeypatch.setattr(accel, "_load_plugin_helpers", lambda: (None, None))
+    monkeypatch.setattr(accel, "is_routing_enabled", lambda: False)
+    monkeypatch.setattr(accel, "_refresh_slot_table", lambda slots: None)
+    monkeypatch.setattr(
+        accel.HotExpertSeed,
+        "from_json",
+        classmethod(lambda cls, _p: accel.HotExpertSeed(layers={0: list(range(40))})),
+    )
+
+    assert accel._install_v41_moe_offload(moe_offload_mod) is True
+
+    plan = _Plan()
+    expert = _Expert(None)
+    _, slots = plan.bind(expert, "language_model.layers.0.ffn.experts")
+    assert seed_calls == []
+    assert slots._lr_hot_init_pending is True
+    assert len(plan._lr_deferred_hot_init) == 1
+
+    # loading.load wrapper flushes deferred entries.
+    model, _ = loading_mod.load(plan)
+    assert model is not None
+    assert seed_calls == [("language_model.layers.0.ffn.experts", 64, 16)]
+    assert slots._lr_hot_init_pending is False
+    assert slots._lr_0810_seeded is True
+
+    # OffloadedExpert.__call__ fallback flushes if still pending.
+    slots2 = _Slots(plan)
+    slots2._lr_hot_init_pending = True
+    expert2 = _Expert(slots2)
+    plan._lr_deferred_hot_init = [(slots2, "language_model.layers.0.ffn.experts", [1, 2], 2)]
+    out = expert2("tok")
+    assert out == ("fwd", "tok")
+    assert slots2._lr_hot_init_pending is False
+    assert slots2._lr_0810_seeded is True
+
+
+def test_mistral_offload_zero_sync_wrappers_binds_offload_switch_relu2(monkeypatch: pytest.MonkeyPatch) -> None:
+    orig_prepare_calls = []
+    orig_call_calls = []
+
+    class _OffloadSwitchReLU2:
+        def __init__(self, cache) -> None:
+            self.cache = cache
+
+        def prepare_routes(self, indices, scores, expert_reads=None):
+            orig_prepare_calls.append(indices)
+            return indices, scores, None
+
+        def __call__(self, x, indices, scores=None, weighted_sum=False):
+            orig_call_calls.append(indices)
+            return ("orig", x)
+
+        def _gather_slots(self, x, slots_idx):
+            return ("gathered", slots_idx)
+
+        def _weighted_sum(self, x, indices, scores, gathered):
+            return ("weighted", gathered)
+
+    offload_mod = types.ModuleType("omlx.patches.moe_expert_offload")
+    offload_mod.OffloadSwitchReLU2 = _OffloadSwitchReLU2
+    monkeypatch.setitem(sys.modules, "omlx.patches.moe_expert_offload", offload_mod)
+
+    accel._install_mistral_offload_zero_sync_wrappers()
+
+    cache = types.SimpleNamespace(hits=0)
+    sw = _OffloadSwitchReLU2(cache)
+    inds = types.SimpleNamespace(size=4)
+    slots_idx = types.SimpleNamespace(shape=(1, 2))
+    sw._lr_zs_pending = (inds, slots_idx)
+    out_inds, _, out_slots = sw.prepare_routes(inds, "scores", None)
+    assert out_inds is inds
+    assert out_slots is slots_idx
+    assert orig_prepare_calls == []
+    assert cache.hits == 4
+
+    sw._lr_zs_pending = (inds, slots_idx)
+    out_call = sw("x", inds, scores="scores", weighted_sum=True)
+    assert out_call == ("weighted", ("gathered", slots_idx))
+    assert orig_call_calls == []
+    assert cache.hits == 8
+
+
 
 
