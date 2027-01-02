@@ -1468,6 +1468,147 @@ LR_EXPORT void fast_elastic_topk_f32(
     free(committed); free(comm_res_list);
 }
 
+LR_EXPORT void fast_elastic_topk_full_f32(
+    int32_t nb,
+    int32_t ne,
+    int32_t topk,
+    int32_t k_min,
+    int32_t rank0_protected,
+    int32_t allow_drop,
+    int32_t allow_substitute,
+    int32_t batch_union,
+    int32_t has_sim,
+    int32_t has_bias,
+    int32_t use_entropy_gate,
+    double entropy_inv_temp,
+    double entropy_g_min,
+    double entropy_eta,
+    double a_l,
+    double p_exp,
+    double lam_ssd,
+    double lam_ram,
+    double drop_dist_scale,
+    double sub_score_w,
+    double sub_sim_w,
+    double max_drop_w,
+    double route_scale,
+    const float *scores,
+    const float *bias,
+    const uint8_t *res_mask,
+    const float *sim_matrix,
+    uint32_t *out_idx,
+    float *out_w,
+    int8_t *out_actions,
+    uint8_t *out_active,
+    double *out_dist,
+    int32_t *out_stats
+) {
+    if (nb <= 0 || ne <= 0 || topk <= 0) return;
+    if (topk > ne) topk = ne;
+    int64_t nbt = (int64_t)nb * topk;
+    int64_t nbe = (int64_t)nb * ne;
+
+    float *eff = (float *)malloc((size_t)nbe * sizeof(float));
+    uint32_t *exact_idx = (uint32_t *)malloc((size_t)nbt * sizeof(uint32_t));
+    float *exact_norm_w = (float *)malloc((size_t)nbt * sizeof(float));
+    float *gates = (float *)malloc((size_t)nb * sizeof(float));
+    if (!eff || !exact_idx || !exact_norm_w || !gates) {
+        free(eff); free(exact_idx); free(exact_norm_w); free(gates);
+        return;
+    }
+
+    double log_ne = (ne > 1) ? log((double)ne) : 1.0;
+    for (int32_t b = 0; b < nb; ++b) {
+        const float *sc_b = scores + (int64_t)b * ne;
+        float *eff_b = eff + (int64_t)b * ne;
+        float max_eff = -INFINITY;
+        for (int32_t e = 0; e < ne; ++e) {
+            float v = sc_b[e] + (has_bias && bias ? bias[e] : 0.0f);
+            eff_b[e] = v;
+            if (v > max_eff) max_eff = v;
+        }
+
+        int32_t k_lim = topk < 64 ? topk : 64;
+        float top_v[64];
+        uint32_t top_i[64];
+        int32_t cur_k = 0;
+        for (int32_t e = 0; e < ne; ++e) {
+            float v = eff_b[e];
+            if (cur_k < k_lim) {
+                int32_t pos = cur_k;
+                while (pos > 0 && v > top_v[pos - 1]) { top_v[pos] = top_v[pos - 1]; top_i[pos] = top_i[pos - 1]; --pos; }
+                top_v[pos] = v; top_i[pos] = (uint32_t)e; ++cur_k;
+            } else if (v > top_v[k_lim - 1]) {
+                int32_t pos = k_lim - 1;
+                while (pos > 0 && v > top_v[pos - 1]) { top_v[pos] = top_v[pos - 1]; top_i[pos] = top_i[pos - 1]; --pos; }
+                top_v[pos] = v; top_i[pos] = (uint32_t)e;
+            }
+        }
+        uint32_t *ex_row = exact_idx + (int64_t)b * topk;
+        float *ew_row = exact_norm_w + (int64_t)b * topk;
+        double w_sum = 1e-20;
+        for (int32_t r = 0; r < topk; ++r) {
+            uint32_t ei = (r < cur_k) ? top_i[r] : 0u;
+            ex_row[r] = ei;
+            double w = (double)sc_b[ei];
+            ew_row[r] = (float)w;
+            w_sum += w;
+        }
+        double inv_w_sum = 1.0 / w_sum;
+        for (int32_t r = 0; r < topk; ++r) ew_row[r] = (float)((double)ew_row[r] * inv_w_sum);
+
+        if (!use_entropy_gate || ne <= 1) {
+            gates[b] = 1.0f;
+        } else {
+            double sum_w = 1e-20, sum_wa = 0.0;
+            for (int32_t e = 0; e < ne; ++e) {
+                double a = ((double)eff_b[e] - (double)max_eff) * entropy_inv_temp;
+                if (a < -80.0) a = -80.0;
+                double w = exp(a);
+                sum_w += w; sum_wa += w * a;
+            }
+            double ent = log(sum_w) - sum_wa / sum_w;
+            double h_norm = ent / log_ne;
+            if (h_norm < 0.0) h_norm = 0.0; else if (h_norm > 1.0) h_norm = 1.0;
+            double base_g = 1.0 - h_norm;
+            if (base_g < 1e-12) base_g = 1e-12;
+            gates[b] = (float)(entropy_g_min + (1.0 - entropy_g_min) * pow(base_g, entropy_eta));
+        }
+    }
+
+    uint8_t *exact_seen = (uint8_t *)calloc((size_t)ne, sizeof(uint8_t));
+    int32_t exact_unique = 0, exact_cold = 0;
+    if (exact_seen) {
+        for (int64_t i = 0; i < nbt; ++i) {
+            uint32_t e = exact_idx[i];
+            if (!exact_seen[e]) { exact_seen[e] = 1; exact_unique++; if (!res_mask[e]) exact_cold++; }
+        }
+        free(exact_seen);
+    }
+
+    fast_elastic_topk_f32(
+        nb, ne, topk, k_min, rank0_protected, allow_drop, allow_substitute,
+        batch_union, has_sim, a_l, p_exp, lam_ssd, lam_ram, drop_dist_scale,
+        sub_score_w, sub_sim_w, max_drop_w, route_scale,
+        scores, eff, exact_norm_w, exact_idx, res_mask, gates, sim_matrix,
+        out_idx, out_w, out_actions, out_active, out_dist, out_stats
+    );
+
+    uint8_t *routed_seen = (uint8_t *)calloc((size_t)ne, sizeof(uint8_t));
+    int32_t routed_unique = 0, routed_cold = 0;
+    if (routed_seen) {
+        for (int64_t i = 0; i < nbt; ++i) {
+            if (out_active[i]) {
+                uint32_t e = out_idx[i];
+                if (!routed_seen[e]) { routed_seen[e] = 1; routed_unique++; if (!res_mask[e]) routed_cold++; }
+            }
+        }
+        free(routed_seen);
+    }
+    out_stats[6] = exact_unique; out_stats[7] = routed_unique; out_stats[8] = exact_cold; out_stats[9] = routed_cold;
+    free(eff); free(exact_idx); free(exact_norm_w); free(gates);
+}
+
 LR_EXPORT void fast_dynamic_gates_union_f32(
     int32_t nb,
     int32_t ne,
@@ -1482,9 +1623,17 @@ LR_EXPORT void fast_dynamic_gates_union_f32(
 ) {
     if (nb <= 0 || ne <= 0 || topk <= 0) return;
     if (topk > ne) topk = ne;
-    uint8_t *taken = (uint8_t *)calloc((size_t)nb * ne, sizeof(uint8_t));
-    uint8_t *picked = (uint8_t *)calloc((size_t)ne, sizeof(uint8_t));
-    if (!taken || !picked) { free(taken); free(picked); return; }
+    uint8_t taken_stk[4096];
+    uint8_t picked_stk[1024];
+    uint8_t *taken = ((int64_t)nb * ne <= 4096) ? taken_stk : (uint8_t *)calloc((size_t)nb * ne, sizeof(uint8_t));
+    uint8_t *picked = (ne <= 1024) ? picked_stk : (uint8_t *)calloc((size_t)ne, sizeof(uint8_t));
+    if (!taken || !picked) {
+        if (taken != taken_stk) free(taken);
+        if (picked != picked_stk) free(picked);
+        return;
+    }
+    if (taken == taken_stk) memset(taken, 0, (size_t)nb * ne);
+    if (picked == picked_stk) memset(picked, 0, (size_t)ne);
 
     for (int32_t rank = 0; rank < topk; ++rank) {
         float rs = rank_scale[rank];
@@ -1512,53 +1661,56 @@ LR_EXPORT void fast_dynamic_gates_union_f32(
             }
         }
         if (!all_hot) {
+            int32_t k_lim = topk < 32 ? topk : 32;
             if (causal_batch_union) {
                 for (int32_t b = 0; b < nb; ++b) {
                     uint8_t *taken_b = taken + (int64_t)b * ne;
-                    for (int32_t e = 0; e < ne; ++e) {
-                        if (taken_b[e]) picked[e] = 1;
-                    }
+                    for (int32_t e = 0; e < ne; ++e) if (taken_b[e]) picked[e] = 1;
                     const float *base_sb = base + (int64_t)b * ne;
                     uint32_t *row_out = out_idx + (int64_t)b * topk;
-                    for (int32_t r = 0; r < topk; ++r) {
-                        int32_t best_e = -1;
-                        float best_val = -INFINITY;
-                        for (int32_t e = 0; e < ne; ++e) {
-                            if (!(picked[e] || resident[e])) continue;
-                            int32_t already = 0;
-                            for (int32_t prev = 0; prev < r; ++prev) if (row_out[prev] == (uint32_t)e) { already = 1; break; }
-                            if (already) continue;
-                            if (base_sb[e] > best_val) { best_val = base_sb[e]; best_e = e; }
+                    float top_v[32]; uint32_t top_i[32]; int32_t cur_k = 0;
+                    for (int32_t e = 0; e < ne; ++e) {
+                        if (!(picked[e] || resident[e])) continue;
+                        float v = base_sb[e];
+                        if (cur_k < k_lim) {
+                            int32_t pos = cur_k;
+                            while (pos > 0 && v > top_v[pos - 1]) { top_v[pos] = top_v[pos - 1]; top_i[pos] = top_i[pos - 1]; --pos; }
+                            top_v[pos] = v; top_i[pos] = (uint32_t)e; ++cur_k;
+                        } else if (v > top_v[k_lim - 1]) {
+                            int32_t pos = k_lim - 1;
+                            while (pos > 0 && v > top_v[pos - 1]) { top_v[pos] = top_v[pos - 1]; top_i[pos] = top_i[pos - 1]; --pos; }
+                            top_v[pos] = v; top_i[pos] = (uint32_t)e;
                         }
-                        if (best_e >= 0) row_out[r] = (uint32_t)best_e;
                     }
+                    for (int32_t r = 0; r < cur_k; ++r) row_out[r] = top_i[r];
                 }
             } else {
                 for (int32_t b = 0; b < nb; ++b) {
                     uint8_t *taken_b = taken + (int64_t)b * ne;
-                    for (int32_t e = 0; e < ne; ++e) {
-                        if (taken_b[e]) picked[e] = 1;
-                    }
+                    for (int32_t e = 0; e < ne; ++e) if (taken_b[e]) picked[e] = 1;
                 }
                 for (int32_t sb = 0; sb < nb; ++sb) {
                     const float *base_sb = base + (int64_t)sb * ne;
                     uint32_t *row_out = out_idx + (int64_t)sb * topk;
-                    uint8_t *row_taken = taken + (int64_t)sb * ne;
-                    for (int32_t r = 0; r < topk; ++r) {
-                        int32_t best_e = -1;
-                        float best_val = -INFINITY;
-                        for (int32_t e = 0; e < ne; ++e) {
-                            if (!(picked[e] || resident[e])) continue;
-                            int32_t already = 0;
-                            for (int32_t prev = 0; prev < r; ++prev) if (row_out[prev] == (uint32_t)e) { already = 1; break; }
-                            if (already) continue;
-                            if (base_sb[e] > best_val) { best_val = base_sb[e]; best_e = e; }
+                    float top_v[32]; uint32_t top_i[32]; int32_t cur_k = 0;
+                    for (int32_t e = 0; e < ne; ++e) {
+                        if (!(picked[e] || resident[e])) continue;
+                        float v = base_sb[e];
+                        if (cur_k < k_lim) {
+                            int32_t pos = cur_k;
+                            while (pos > 0 && v > top_v[pos - 1]) { top_v[pos] = top_v[pos - 1]; top_i[pos] = top_i[pos - 1]; --pos; }
+                            top_v[pos] = v; top_i[pos] = (uint32_t)e; ++cur_k;
+                        } else if (v > top_v[k_lim - 1]) {
+                            int32_t pos = k_lim - 1;
+                            while (pos > 0 && v > top_v[pos - 1]) { top_v[pos] = top_v[pos - 1]; top_i[pos] = top_i[pos - 1]; --pos; }
+                            top_v[pos] = v; top_i[pos] = (uint32_t)e;
                         }
-                        if (best_e >= 0) row_out[r] = (uint32_t)best_e;
                     }
+                    for (int32_t r = 0; r < cur_k; ++r) row_out[r] = top_i[r];
                 }
             }
         }
     }
-    free(taken); free(picked);
+    if (taken != taken_stk) free(taken);
+    if (picked != picked_stk) free(picked);
 }
