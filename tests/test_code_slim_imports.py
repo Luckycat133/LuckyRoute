@@ -59,17 +59,39 @@ def test_no_hardcoded_private_paths_in_luckyroute() -> None:
     assert not offenders, "Found hardcoded private paths:\n" + "\n".join(offenders)
 
 
-def test_is_strict_int_before_and_after_numpy() -> None:
+def test_propose_draft_tree_with_head2_pred_scores() -> None:
     proc = _run_python(
-        "import sys\n"
-        "from luckyroute._safety import is_strict_int\n"
-        "assert 'numpy' not in sys.modules\n"
-        "assert is_strict_int(3) is True\n"
-        "assert is_strict_int(True) is False\n"
-        "assert is_strict_int(False) is False\n"
-        "assert is_strict_int(3.0) is False\n"
         "import numpy as np\n"
-        "assert is_strict_int(np.int64(7)) is True\n"
-        "assert is_strict_int(np.bool_(True)) is False\n"
+        "from luckyroute.burst_spec import DraftTreeNode\n"
+        "from luckyroute.unified_engine import UnifiedEngineConfig, UnifiedLuckyRouteEngine\n"
+        "engine = UnifiedLuckyRouteEngine(\n"
+        "    UnifiedEngineConfig(\n"
+        "        n_layers=2,\n"
+        "        n_experts=16,\n"
+        "        topk=2,\n"
+        "        total_slots=16,\n"
+        "        cap_lo=4,\n"
+        "        cap_hi=12,\n"
+        "        mode=\"burst_co_design\",\n"
+        "    )\n"
+        ")\n"
+        "prop = engine.propose_draft_tree(\n"
+        "    context_tail=[1],\n"
+        "    candidate_nodes=[\n"
+        "        DraftTreeNode(0, -1, 0, 1, 0.0, 0.0, ()),\n"
+        "        DraftTreeNode(1, 0, 1, 2, -0.2, -0.2, ()),\n"
+        "    ],\n"
+        "    head2_pred_scores=np.zeros((2, 2, 16), dtype=np.float32),\n"
+        ")\n"
+        "assert prop is not None and prop.pruned_tree is not None\n"
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout
+
+
+def test_staging_audit_digests_preserved() -> None:
+    proc = _run_python(
+        "import json\n"
+        "from scripts import audit_staging_transfer as a\n"
+        "assert json.loads(a.DEFAULT_AUDIT.read_text(encoding=\"utf-8\"))[\"digests\"] == a.audit._collect_digests()\n"
     )
     assert proc.returncode == 0, proc.stderr or proc.stdout

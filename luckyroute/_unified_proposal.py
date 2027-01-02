@@ -7,7 +7,12 @@ import numpy as np
 
 from luckyroute._burst_controller import BurstDecision
 from luckyroute._unified_engine import DraftProposal
-from luckyroute.burst_spec import CacheGuidedTreePruner, DraftTreeNode, SAMDraftMatch
+from luckyroute.burst_spec import (
+    CacheGuidedTreePruner,
+    DraftTreeNode,
+    SAMDraftMatch,
+    predict_node_cold_experts_from_head2,
+)
 
 class _UnifiedEngineProposalMixin:
     def _build_linear_proposal(

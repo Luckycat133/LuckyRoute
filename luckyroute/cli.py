@@ -9,20 +9,22 @@ import os
 from pathlib import Path
 from typing import Optional, Sequence
 
-from ._safety import atomic_write_text, env_path, read_text_bounded
+def _env_path(var_name: str, default: Optional[Path] = None) -> Optional[Path]:
+    raw = os.environ.get(var_name)
+    return Path(raw) if raw else default
 
 
-REPO_ROOT = env_path("LUCKYROUTE_REPO_ROOT", Path(__file__).resolve().parent.parent)
+REPO_ROOT = _env_path("LUCKYROUTE_REPO_ROOT", Path(__file__).resolve().parent.parent)
 DEFAULT_MODEL_DIR = os.environ.get(
     "LUCKYROUTE_MODEL_DIR",
     str(Path.home() / ".omlx" / "models" / "DeepSeek-V4.1-Flash-1214"),
 )
-DEFAULT_HOT_FILE = env_path("LUCKYROUTE_HOT_FILE", Path.home() / ".omlx" / "v41_hot_experts.json")
-DEFAULT_DATA_DIR = env_path(
+DEFAULT_HOT_FILE = _env_path("LUCKYROUTE_HOT_FILE", Path.home() / ".omlx" / "v41_hot_experts.json")
+DEFAULT_DATA_DIR = _env_path(
     "LUCKYROUTE_DATA_DIR",
     Path("artifacts/traces/moe_predictor/data"),
 )
-DEFAULT_ARTIFACTS_DIR = env_path("LUCKYROUTE_ARTIFACTS_DIR", REPO_ROOT / "artifacts")
+DEFAULT_ARTIFACTS_DIR = _env_path("LUCKYROUTE_ARTIFACTS_DIR", REPO_ROOT / "artifacts")
 
 
 def _validate_resident_fraction(resident_fraction: float) -> float:
@@ -36,6 +38,8 @@ def _detect_model_type(model_dir: Path) -> str:
     cfg_path = Path(model_dir) / "config.json"
     if not cfg_path.exists() and not cfg_path.is_symlink():
         raise FileNotFoundError(f"config.json not found under {model_dir}")
+    from ._safety import read_text_bounded
+
     cfg = json.loads(read_text_bounded(cfg_path))
     if not isinstance(cfg, dict):
         raise ValueError(f"Expected JSON object in {cfg_path}")
@@ -62,6 +66,8 @@ def _prepare_isolated_omlx_base(
     if is_deepseek_v41:
         model_entry["deepseek_v41_engram_ssd_offload"] = True
     ms = {"version": 4, "models": {model_id: model_entry}}
+    from ._safety import atomic_write_text
+
     atomic_write_text(base_dir / "model_settings.json", json.dumps(ms, indent=2), encoding="utf-8")
     return base_dir
 
