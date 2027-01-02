@@ -14,8 +14,7 @@ def _index(v, stop, label):
     if not _is_strict_int(v) or not 0 <= v < stop: raise ValueError(f"invalid {label} index {v!r}")
     return int(v)
 def _times(now, fetch):
-    if not _is_finite(now) or not _is_finite(fetch) or min(now, fetch) < 0: raise ValueError("expected finite nonnegative times")
-    if not math.isfinite(float(now) + float(fetch)): raise ValueError("completion time overflow")
+    if not _is_finite(now) or not _is_finite(fetch) or min(now, fetch) < 0 or not math.isfinite(float(now) + float(fetch)): raise ValueError("bad times")
     return float(now), float(fetch)
 def _seq(items): return items.ndim > 0 if isinstance(items, np.ndarray) else isinstance(items, Sequence) and not isinstance(items, (str, bytes))
 
@@ -23,17 +22,12 @@ def _seq(items): return items.ndim > 0 if isinstance(items, np.ndarray) else isi
 class DeterministicCacheConfig:
     n_layers: int; n_experts: int; capacities: Tuple[int, ...]; max_logical_prefetch_admit: int = 3; decay: float = 0.96; eviction_policy: str = "lfu"
     def __post_init__(self) -> None:
-        if not _is_strict_int(self.n_layers) or int(self.n_layers) <= 0: raise ValueError("n_layers must be positive")
-        if not _is_strict_int(self.n_experts) or int(self.n_experts) <= 0: raise ValueError("n_experts must be positive")
+        if not _is_strict_int(self.n_layers) or int(self.n_layers) <= 0 or not _is_strict_int(self.n_experts) or int(self.n_experts) <= 0: raise ValueError("bad dims")
         nl, ne = int(self.n_layers), int(self.n_experts)
-        if not _seq(self.capacities) or len(self.capacities) != nl: raise ValueError("capacities length mismatch")
-        if any(not _is_strict_int(c) or not 1 <= int(c) <= ne for c in self.capacities): raise ValueError("invalid capacity")
-        caps = [int(c) for c in self.capacities]
-        if not _is_strict_int(self.max_logical_prefetch_admit) or int(self.max_logical_prefetch_admit) < 0: raise ValueError("invalid prefetch limit")
-        if not _is_finite(self.decay) or not 0.0 < float(self.decay) <= 1.0: raise ValueError("invalid decay")
-        if self.eviction_policy not in ("lfu", "lru"): raise ValueError("invalid eviction_policy")
-        object.__setattr__(self, "n_layers", nl); object.__setattr__(self, "n_experts", ne); object.__setattr__(self, "capacities", tuple(caps))
-        object.__setattr__(self, "max_logical_prefetch_admit", int(self.max_logical_prefetch_admit)); object.__setattr__(self, "decay", float(self.decay))
+        if not _seq(self.capacities) or len(self.capacities) != nl or any(not _is_strict_int(c) or not 1 <= int(c) <= ne for c in self.capacities): raise ValueError("bad caps")
+        if not _is_strict_int(self.max_logical_prefetch_admit) or int(self.max_logical_prefetch_admit) < 0: raise ValueError("bad prefetch")
+        if not _is_finite(self.decay) or not 0.0 < float(self.decay) <= 1.0 or self.eviction_policy not in ("lfu", "lru"): raise ValueError("bad policy")
+        for k, v in (("n_layers", nl), ("n_experts", ne), ("capacities", tuple(int(c) for c in self.capacities)), ("max_logical_prefetch_admit", int(self.max_logical_prefetch_admit)), ("decay", float(self.decay))): object.__setattr__(self, k, v)
 
 @dataclass
 class PhysicalOverlapStats:
@@ -42,25 +36,21 @@ class PhysicalOverlapStats:
 
 class DeterministicLogicalSlotCache:
     def __init__(self, cfg: DeterministicCacheConfig, initial_hot: Optional[Sequence[Sequence[int]]] = None):
-        if not isinstance(cfg, DeterministicCacheConfig): raise TypeError("cfg must be DeterministicCacheConfig")
+        if not isinstance(cfg, DeterministicCacheConfig): raise TypeError("bad cfg")
         self.cfg, self.n_layers, self.n_experts, self.step = cfg, int(cfg.n_layers), int(cfg.n_experts), 0
         self.logical_resident = [np.zeros(self.n_experts, dtype=bool) for _ in range(self.n_layers)]
         self.logical_slot_table = [np.full(self.n_experts, -1, dtype=np.int32) for _ in range(self.n_layers)]
         self.logical_freq = [np.zeros(self.n_experts, dtype=np.float64) for _ in range(self.n_layers)]
         self.logical_last_used = [np.full(self.n_experts, -1, dtype=np.int64) for _ in range(self.n_layers)]
         self._slot_to_expert: List[List[int]] = []; self.physical_ready_at_ms: List[Dict[int, float]] = [{} for _ in range(self.n_layers)]
-        self.stats = PhysicalOverlapStats()
-        ih = () if initial_hot is None else initial_hot
-        if not _seq(ih) or len(ih) > self.n_layers: raise ValueError("invalid initial_hot")
+        self.stats = PhysicalOverlapStats(); ih = () if initial_hot is None else initial_hot
+        if not _seq(ih) or len(ih) > self.n_layers: raise ValueError("bad initial_hot")
         for lid, cap in enumerate(cfg.capacities):
             ids = ih[lid] if lid < len(ih) else ()
-            if not _seq(ids) or len(ids) > cap: raise ValueError("invalid initial list")
+            if not _seq(ids) or len(ids) > cap: raise ValueError("bad initial list")
             init_ids = [_index(i, self.n_experts, "expert") for i in ids]
-            if len(set(init_ids)) != len(init_ids): raise ValueError("duplicate initial expert")
-            seen = set(init_ids)
-            for e in range(self.n_experts):
-                if len(init_ids) >= cap: break
-                if e not in seen: init_ids.append(e); seen.add(e)
+            if len(set(init_ids)) != len(init_ids): raise ValueError("duplicate expert")
+            seen = set(init_ids); init_ids.extend(e for e in range(self.n_experts) if len(init_ids) < cap and e not in seen and not seen.add(e))
             self._slot_to_expert.append(list(init_ids))
             for slot_idx, e in enumerate(init_ids):
                 self.logical_resident[lid][e] = True; self.logical_slot_table[lid][e] = np.int32(slot_idx)
@@ -87,8 +77,9 @@ class DeterministicLogicalSlotCache:
     def commit_deterministic_prefetch(self, dst_lid: int, candidate_scores: Sequence[Tuple[float, int]], *, now_ms: float = 0.0, ssd_fetch_ms: float = 3.0, pinned: Optional[Iterable[int]] = None) -> List[int]:
         dst, (now_v, fetch_v) = _index(dst_lid, self.n_layers, "layer"), _times(now_ms, ssd_fetch_ms)
         pin_set = {_index(p, self.n_experts, "expert") for p in (() if pinned is None else pinned)}
-        parsed = [(float(p[0]), _index(p[1], self.n_experts, "expert")) for p in candidate_scores if _seq(p) and len(p) == 2 and _is_finite(p[0])]
-        if len(parsed) != len(list(candidate_scores)): raise ValueError("expected (finite score, expert ID) pairs")
+        cand_list = list(candidate_scores)
+        parsed = [(float(p[0]), _index(p[1], self.n_experts, "expert")) for p in cand_list if _seq(p) and len(p) == 2 and _is_finite(p[0])]
+        if len(parsed) != len(cand_list): raise ValueError("bad candidates")
         admitted: List[int] = []
         for _, e in sorted(parsed, key=lambda pair: (-round(pair[0], 6), pair[1])):
             if len(admitted) >= self.cfg.max_logical_prefetch_admit: break
@@ -97,11 +88,11 @@ class DeterministicLogicalSlotCache:
     def execute_layer_access(self, lid: int, routed_experts: Sequence[int], *, now_ms: float = 0.0, ssd_fetch_ms: float = 3.0) -> Tuple[int, float]:
         layer_id, (now_v, fetch_v) = _index(lid, self.n_layers, "layer"), _times(now_ms, ssd_fetch_ms)
         pin_set = {_index(i, self.n_experts, "expert") for i in routed_experts}
-        if len(pin_set) > self.cfg.capacities[layer_id]: raise ValueError("block demand exceeds layer capacity")
+        if len(pin_set) > self.cfg.capacities[layer_id]: raise ValueError("demand exceeds capacity")
         uniq, ready = sorted(pin_set), self.physical_ready_at_ms[layer_id]
         misses = sum(not self.logical_resident[layer_id][e] for e in uniq)
         stall_ms = max(misses * fetch_v, max((ready.get(e, now_v) - now_v for e in uniq), default=0.0))
-        if not math.isfinite(max(now_v, self.stats.total_stall_ms) + stall_ms): raise ValueError("stall accounting overflow")
+        if not math.isfinite(max(now_v, self.stats.total_stall_ms) + stall_ms): raise ValueError("stall overflow")
         fetched = 0; self.step += 1; self.logical_freq[layer_id] *= float(self.cfg.decay)
         for e in uniq:
             if self.logical_resident[layer_id][e]:
