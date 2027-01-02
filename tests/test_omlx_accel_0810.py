@@ -503,6 +503,209 @@ def test_lr_slot_table_and_observe_online_cache(monkeypatch: pytest.MonkeyPatch)
     assert recorded == [(2, 3, 8)]
 
 
+def test_build_zero_sync_up_source_indexes_st_mx() -> None:
+    src = (
+        "    out_idx[b * TOPK + j] = chosen[j];\n"
+        "    const uint e = uint(chosen[slot]);\n"
+    )
+    out = accel._build_zero_sync_up_source(src)
+    assert "out_idx[b * TOPK + j] = st_mx[chosen[j]];" in out
+    assert "const uint e = uint(st_mx[chosen[slot]]);" in out
+
+
+def test_fused_sigmoid_zero_sync_route_matches_reference(monkeypatch: pytest.MonkeyPatch) -> None:
+    import numpy as np
+
+    class _Arr:
+        def __init__(self, data):
+            self._np = np.asarray(data, dtype=np.float32)
+
+        @property
+        def shape(self):
+            return self._np.shape
+
+        @property
+        def ndim(self):
+            return self._np.ndim
+
+        @property
+        def size(self):
+            return self._np.size
+
+        def astype(self, _dt):
+            return self
+
+        def reshape(self, *s):
+            if len(s) == 1 and isinstance(s[0], (tuple, list)):
+                s = tuple(s[0])
+            return _Arr(self._np.reshape(s))
+
+        def __add__(self, other):
+            o = other._np if isinstance(other, _Arr) else other
+            return _Arr(self._np + o)
+
+        def __sub__(self, other):
+            o = other._np if isinstance(other, _Arr) else other
+            return _Arr(self._np - o)
+
+        def __mul__(self, other):
+            o = other._np if isinstance(other, _Arr) else other
+            return _Arr(self._np * o)
+
+        def __truediv__(self, other):
+            o = other._np if isinstance(other, _Arr) else other
+            return _Arr(self._np / o)
+
+        def __ge__(self, other):
+            return _Arr(self._np >= other)
+
+        def __neg__(self):
+            return _Arr(-self._np)
+
+        def __getitem__(self, idx):
+            return _Arr(self._np[idx])
+
+    def _sigmoid(x):
+        return _Arr(1.0 / (1.0 + np.exp(-x._np)))
+
+    def _where(cond, a, b):
+        return _Arr(np.where(cond._np, a._np, b._np))
+
+    def _argpartition(x, kth, axis=-1):
+        return _Arr(np.argpartition(x._np, kth, axis=axis))
+
+    def _take_along_axis(x, idx, axis=-1):
+        return _Arr(np.take_along_axis(x._np, idx._np.astype(np.intp), axis=axis))
+
+    def _sum(x, axis=-1, keepdims=False):
+        return _Arr(np.sum(x._np, axis=axis, keepdims=keepdims))
+
+    def _take(tbl, idx):
+        return _Arr(np.take(tbl._np.astype(np.int32), idx._np.astype(np.intp)))
+
+    fake_mx = types.SimpleNamespace(
+        float32="float32",
+        int32="int32",
+        sigmoid=_sigmoid,
+        array=lambda v, dtype=None: _Arr(v),
+        where=_where,
+        argpartition=_argpartition,
+        take_along_axis=_take_along_axis,
+        sum=_sum,
+        take=_take,
+    )
+    monkeypatch.setitem(sys.modules, "mlx", types.SimpleNamespace(core=fake_mx))
+    monkeypatch.setitem(sys.modules, "mlx.core", fake_mx)
+
+    logits = _Arr([[2.0, 1.0, -1.0, 0.5]])
+    bias = _Arr([0.0, 0.0, 0.0, 0.0])
+    slot_table = _Arr([3, -1, 1, 7])
+    inds, slots_idx, weights = accel._fused_sigmoid_zero_sync_route(logits, bias, slot_table, top_k=2, scale=2.0)
+    assert inds.shape == (1, 2)
+    assert slots_idx.shape == (1, 2)
+    assert np.all(slots_idx._np >= 0)
+    assert np.allclose(np.sum(weights._np, axis=-1), 2.0)
+
+
+def test_glm5_mtp_marginal_and_depth_config(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("OMLX_HOTROUTE_PROFILE", "zero_shot_online")
+    monkeypatch.setenv("OMLX_LR_MTP_DEPTH", "9")
+    monkeypatch.setenv("OMLX_LR_MTP_DEPTH_FIXED", "1")
+    monkeypatch.delenv("OMLX_LR_MTP_MARGINAL_MS", raising=False)
+
+    class _FakeRT:
+        pass
+
+    monkeypatch.setattr(accel, "_load_plugin_helpers", lambda: (lambda *a: _FakeRT(), None))
+
+    class Glm5NextMoE:
+        def __init__(self):
+            self.switch_mlp = types.SimpleNamespace(cache=types.SimpleNamespace(count=8))
+            self.gate = types.SimpleNamespace(weight=types.SimpleNamespace(shape=(8, 16)))
+
+    class _Model:
+        def __init__(self):
+            self.language_model = types.SimpleNamespace()
+
+        def named_modules(self):
+            return [("layers.0.mlp", Glm5NextMoE())]
+
+    model = _Model()
+    n = accel._attach_luckyroute_to_offloaded_model(model, tmp_path)
+    assert n == 1
+    assert getattr(model, "_omlx_mtp_marginal_ms") == 8.0
+    assert getattr(model, "_omlx_mtp_depth") == 7
+    assert getattr(model, "_omlx_mtp_depth_fixed") is True
+    assert getattr(model.language_model, "_omlx_mtp_marginal_ms") == 8.0
+    assert getattr(model.language_model, "_omlx_mtp_depth") == 7
+    assert getattr(model.language_model, "_omlx_mtp_depth_fixed") is True
+
+
+def test_mistral5_zero_sync_prepare_routes_skips_schedule_reads(monkeypatch: pytest.MonkeyPatch) -> None:
+    scheduled = []
+
+    class _OffSwitch:
+        def __init__(self, cache):
+            self.cache = cache
+
+        def prepare_routes(self, indices, scores, expert_reads=None):
+            scheduled.append(indices)
+            return indices, scores, None
+
+        def __call__(self, x, indices, scores=None, weighted_sum=False):
+            return x
+
+        def _gather_slots(self, x, slots_idx):
+            return ("gathered", slots_idx)
+
+        def _weighted_sum(self, x, indices, scores, gathered):
+            return ("weighted", gathered)
+
+    cache = types.SimpleNamespace(hits=0, misses=0, capacity=4, num_experts=4, _lr_slot_table=lambda: None)
+    sw = _OffSwitch(cache)
+
+    class MistralLatentMoE:
+        top_k = 2
+        num_experts = 4
+        routed_scaling_factor = 1.0
+        router_biases = None
+        gate = staticmethod(lambda x: types.SimpleNamespace(shape=(1, 4), ndim=2, astype=lambda _d: None))
+
+        def __init__(self):
+            self.switch_mlp = sw
+
+        def _route(self, x):
+            return x, x
+
+    m_mod = types.ModuleType("omlx.patches.mistral_large5.moe")
+    m_mod.MistralLatentMoE = MistralLatentMoE
+    off_mod = types.ModuleType("omlx.patches.moe_expert_offload")
+    off_mod.OffloadedSwitchClampedReLU2MLP = _OffSwitch
+    monkeypatch.setitem(sys.modules, "omlx.patches.mistral_large5.moe", m_mod)
+    monkeypatch.setitem(sys.modules, "omlx.patches.moe_expert_offload", off_mod)
+
+    accel._install_mistral5_routing("zero_shot_online", None)
+
+    inds = types.SimpleNamespace(size=4)
+    slots_idx = types.SimpleNamespace(shape=(1, 2))
+    sw._lr_zs_pending = (inds, slots_idx)
+    out_inds, out_scores, out_slots = sw.prepare_routes(inds, "scores", None)
+    assert out_inds is inds
+    assert out_slots is slots_idx
+    assert scheduled == []
+    assert cache.hits == 4
+
+
+def test_cache_ready_for_zero_sync() -> None:
+    empty_cache = types.SimpleNamespace(slot_of={}, capacity=4)
+    assert accel._cache_ready_for_zero_sync(empty_cache, 2) is False
+    full_cache = types.SimpleNamespace(slot_of={0: 0, 1: 1, 2: 2, 3: 3}, capacity=4)
+    assert accel._cache_ready_for_zero_sync(full_cache, 2) is True
+    free_list_cache = types.SimpleNamespace(free=[0], slot_of={1: 0, 2: 1, 3: 2}, capacity=4)
+    assert accel._cache_ready_for_zero_sync(free_list_cache, 2) is False
+    assert accel._cache_ready_for_zero_sync(None, 2) is False
+
+
 def test_attach_propagates_target_miss_and_lam_init(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("OMLX_HOTROUTE_PROFILE", "zero_shot_online")
     monkeypatch.setenv("OMLX_HOTROUTE_ONLINE_TARGET_MISS", "0.18")
