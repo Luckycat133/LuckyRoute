@@ -20,6 +20,10 @@ _VERIFY_MMA_ACTIVE = threading.local()
 _V41_PATCH_STATE: dict[str, Any] = {
     "warm_depth": None,
     "verify_mma": False,
+    "dspark_short_window": False,
+    "dspark_gpu_sample": False,
+    "dspark_expect_l0": False,
+    "dspark_head_qbits": None,
 }
 
 
@@ -421,11 +425,299 @@ def install_v41_verify_mma_patch() -> bool:
     return True
 
 
+class _WindowConfigProxy:
+    """Lightweight proxy overriding ``window_size`` for short-window DSpark blocks."""
+
+    __slots__ = ("_base", "window_size")
+
+    def __init__(self, base: Any, window_size: int) -> None:
+        self._base = base
+        self.window_size = int(window_size)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._base, name)
+
+
+def install_v41_dspark_short_window_patch() -> bool:
+    """Optionally enable packed-ring short-window DSpark blocks via ``OMLX_LR_DSPARK_SHORT_WINDOW``."""
+    if not _env_truthy("OMLX_LR_DSPARK_SHORT_WINDOW", "0"):
+        return False
+
+    loaded = _load_v41_modules()
+    if loaded is None:
+        return False
+    dspark_mod, _, decode_fused_mod = loaded
+
+    dspark_block = getattr(dspark_mod, "DSparkBlock", None)
+    orig_call = getattr(dspark_block, "__call__", None) if dspark_block is not None else None
+    draft_block_nb = getattr(decode_fused_mod, "draft_block_nb", None)
+    draft_trig = getattr(decode_fused_mod, "draft_trig", None)
+    supported = getattr(decode_fused_mod, "supported", None)
+    max_batch = int(getattr(decode_fused_mod, "MAX_BATCH", 8))
+    if not (callable(orig_call) and callable(draft_block_nb) and callable(draft_trig) and callable(supported)):
+        return False
+
+    if getattr(orig_call, "_lr_short_window_wrapped", False):
+        _V41_PATCH_STATE["dspark_short_window"] = True
+        return True
+
+    def _wrapped_call(self: Any, h: Any, pre: Any, cache: Any) -> Any:
+        c = getattr(self, "_config", None)
+        if c is None:
+            return orig_call(self, h, pre, cache)
+        items = cache if isinstance(cache, list) else [cache]
+        if not items or (h.shape[0] * h.shape[1]) > max_batch:
+            return orig_call(self, h, pre, cache)
+        if not all(getattr(item, "keys", None) is not None for item in items):
+            return orig_call(self, h, pre, cache)
+        lengths = {int(item.keys.shape[2]) for item in items}
+        if len(lengths) != 1:
+            return orig_call(self, h, pre, cache)
+        win_len = next(iter(lengths))
+        cfg_win = int(getattr(c, "window_size", 0))
+        if not (1 <= win_len <= cfg_win) or not supported(self, c):
+            return orig_call(self, h, pre, cache)
+
+        pack_fn = getattr(dspark_mod, "pack_activation", None)
+        if not callable(pack_fn):
+            return orig_call(self, h, pre, cache)
+
+        rings = []
+        for item in items:
+            keys = item.keys
+            offset = getattr(item, "offset", None)
+            cached = getattr(item, "_lr_packed_ring", None)
+            if (
+                isinstance(cached, tuple)
+                and len(cached) == 4
+                and cached[0] == id(keys)
+                and cached[1] == offset
+                and cached[2] == win_len
+            ):
+                packed = cached[3]
+            else:
+                packed = pack_fn(keys[0, 0])
+                try:
+                    setattr(item, "_lr_packed_ring", (id(keys), offset, win_len, packed))
+                except Exception:
+                    pass
+            rings.append(packed)
+
+        trig = draft_trig(c, [getattr(item, "offset", None) for item in items], h.shape[1])
+        c_use = c if win_len == cfg_win else _WindowConfigProxy(c, win_len)
+        return draft_block_nb(self, h, pre, rings, *trig, c_use, {})
+
+    setattr(_wrapped_call, "_lr_short_window_wrapped", True)
+    dspark_block.__call__ = _wrapped_call
+    _V41_PATCH_STATE["dspark_short_window"] = True
+    return True
+
+
+def install_v41_dspark_gpu_sampling_patch() -> bool:
+    """Optionally enable GPU fallback for DSpark block sampling via ``OMLX_LR_DSPARK_GPU_SAMPLE``."""
+    if not _env_truthy("OMLX_LR_DSPARK_GPU_SAMPLE", "0"):
+        return False
+
+    loaded = _load_v41_modules()
+    if loaded is None:
+        return False
+    _, mtp_mod, _ = loaded
+    mixin = getattr(mtp_mod, "DSparkMixin", None)
+    if mixin is None:
+        return False
+
+    draft_sampling = None
+    for mod_name in ("omlx.patches.deepseek_v41.draft_sampling", "deepseek_v41.draft_sampling"):
+        try:
+            draft_sampling = importlib.import_module(mod_name)
+            break
+        except Exception:
+            continue
+    if draft_sampling is None:
+        return False
+
+    orig_sample = getattr(mixin, "dspark_sample_block", None)
+    if callable(orig_sample) and not getattr(orig_sample, "_lr_gpu_sample_wrapped", False):
+        def _wrapped_sample_block(self: Any, logits: Any, anchor: Any, temperature: Any, top_p: Any, cut: Any) -> Any:
+            res = orig_sample(self, logits, anchor, temperature, top_p, cut)
+            if res is not None:
+                return res
+            if mx.default_device() != mx.gpu or not hasattr(self, "_dspark_confidence"):
+                return None
+            mtp_stages = getattr(self, "mtp", None) or ()
+            if not mtp_stages:
+                return None
+            sample_fn = getattr(draft_sampling, "sample_block", None)
+            if not callable(sample_fn):
+                return None
+            try:
+                return sample_fn(
+                    mtp_stages[-1].markov_head,
+                    *self._dspark_confidence,
+                    logits[0],
+                    anchor,
+                    temperature,
+                    top_p,
+                    cut,
+                )
+            except Exception:
+                return None
+
+        setattr(_wrapped_sample_block, "_lr_gpu_sample_wrapped", True)
+        mixin.dspark_sample_block = _wrapped_sample_block
+
+    orig_settle = getattr(mixin, "dspark_settle_block", None)
+    if callable(orig_settle) and not getattr(orig_settle, "_lr_gpu_sample_wrapped", False):
+        def _wrapped_settle_block(self: Any, logits: Any, drafts: Any, densities: Any, temperature: Any, top_p: Any) -> Any:
+            res = orig_settle(self, logits, drafts, densities, temperature, top_p)
+            if res is not None:
+                return res
+            if mx.default_device() != mx.gpu:
+                return None
+            settle_fn = getattr(draft_sampling, "settle_block", None)
+            if not callable(settle_fn):
+                return None
+            try:
+                return settle_fn(logits, drafts, densities, temperature, top_p)
+            except Exception:
+                return None
+
+        setattr(_wrapped_settle_block, "_lr_gpu_sample_wrapped", True)
+        mixin.dspark_settle_block = _wrapped_settle_block
+
+    _V41_PATCH_STATE["dspark_gpu_sample"] = True
+    return True
+
+
+def install_v41_dspark_expect_l0_patch() -> bool:
+    """Optionally unlock first-layer speculation on non-NAX GPUs via ``OMLX_LR_DSPARK_EXPECT_L0``."""
+    if not _env_truthy("OMLX_LR_DSPARK_EXPECT_L0", "0"):
+        return False
+
+    loaded = _load_v41_modules()
+    if loaded is None:
+        return False
+    _, mtp_mod, decode_fused_mod = loaded
+    mixin = getattr(mtp_mod, "DSparkMixin", None)
+    orig_start = getattr(mixin, "_start_first_layer", None) if mixin is not None else None
+    if not callable(orig_start):
+        return False
+
+    if getattr(orig_start, "_lr_expect_l0_wrapped", False):
+        _V41_PATCH_STATE["dspark_expect_l0"] = True
+        return True
+
+    max_batch = int(getattr(decode_fused_mod, "MAX_BATCH", 8))
+
+    def _wrapped_start_first_layer(self: Any, item: Any, token: Any, drafts: Any) -> Any:
+        held = item[1]
+        if (
+            mx.default_device() != mx.gpu
+            or held is None
+            or getattr(drafts, "size", 0) >= max_batch
+            or self._config.compress_ratios[0]
+            or not self._stages_decode_fused()
+        ):
+            return None
+        ids = mx.concatenate([mx.array([token], drafts.dtype), drafts])
+        started = (held, token, drafts, *self._first_layer_rows(ids, item, item.size()))
+        object.__setattr__(self, "_first_layer", started)
+        return None
+
+    setattr(_wrapped_start_first_layer, "_lr_expect_l0_wrapped", True)
+    mixin._start_first_layer = _wrapped_start_first_layer
+    _V41_PATCH_STATE["dspark_expect_l0"] = True
+    return True
+
+
+def install_v41_dspark_qhead_patch() -> Optional[int]:
+    """Optionally quantize draft-only vocabulary head logits via ``OMLX_LR_DSPARK_HEAD_QBITS``."""
+    raw_qbits = os.environ.get("OMLX_LR_DSPARK_HEAD_QBITS", "").strip()
+    if raw_qbits not in {"4", "8"}:
+        return None
+    qbits = int(raw_qbits)
+
+    loaded = _load_v41_modules()
+    if loaded is None:
+        return None
+    dspark_mod, mtp_mod, _ = loaded
+
+    head_mod = None
+    for mod_name in ("omlx.patches.deepseek_v41.head", "deepseek_v41.head"):
+        try:
+            head_mod = importlib.import_module(mod_name)
+            break
+        except Exception:
+            continue
+    if head_mod is None:
+        return None
+
+    orig_head_logits = getattr(head_mod, "head_logits", None)
+    if not callable(orig_head_logits):
+        return None
+
+    packed_head_cls = getattr(head_mod, "PackedHead", None)
+
+    if not getattr(orig_head_logits, "_lr_qhead_wrapped", False):
+        def _wrapped_head_logits(head_obj: Any, x: Any, draft: bool = False) -> Any:
+            if draft is True:
+                is_packed = isinstance(head_obj, packed_head_cls) if packed_head_cls is not None else False
+                weight = getattr(head_obj, "weight", None)
+                if (
+                    not is_packed
+                    and isinstance(weight, mx.array)
+                    and weight.ndim == 2
+                    and weight.dtype == mx.bfloat16
+                    and weight.shape[1] % 64 == 0
+                ):
+                    active_qbits = _V41_PATCH_STATE.get("dspark_head_qbits") or qbits
+                    cache = getattr(head_obj, "_lr_qhead_cache", None)
+                    if (
+                        isinstance(cache, tuple)
+                        and len(cache) == 5
+                        and cache[0] == id(weight)
+                        and cache[1] == active_qbits
+                    ):
+                        _, _, wq, scales, biases = cache
+                    else:
+                        wq, scales, biases = mx.quantize(weight, group_size=64, bits=active_qbits)
+                        mx.eval(wq, scales, biases)
+                        try:
+                            setattr(head_obj, "_lr_qhead_cache", (id(weight), active_qbits, wq, scales, biases))
+                        except Exception:
+                            pass
+                    return mx.quantized_matmul(
+                        x, wq, scales, biases, transpose=True, group_size=64, bits=active_qbits
+                    ).astype(mx.float32)
+            return orig_head_logits(head_obj, x, draft=draft)
+
+        setattr(_wrapped_head_logits, "_lr_qhead_wrapped", True)
+        head_mod.head_logits = _wrapped_head_logits
+        wrapped_head_logits = _wrapped_head_logits
+    else:
+        wrapped_head_logits = orig_head_logits
+
+    for mod in (dspark_mod, mtp_mod):
+        if hasattr(mod, "head_logits"):
+            setattr(mod, "head_logits", wrapped_head_logits)
+
+    _V41_PATCH_STATE["dspark_head_qbits"] = qbits
+    return qbits
+
+
 def install_v41_v2_patches() -> dict:
     """Install DeepSeek-V4.1 v2 acceleration patches and return their status."""
     warm_depth = install_v41_warm_depth_patch()
     verify_mma = install_v41_verify_mma_patch()
+    dspark_short_window = install_v41_dspark_short_window_patch()
+    dspark_gpu_sample = install_v41_dspark_gpu_sampling_patch()
+    dspark_expect_l0 = install_v41_dspark_expect_l0_patch()
+    dspark_head_qbits = install_v41_dspark_qhead_patch()
     return {
         "warm_depth": warm_depth,
         "verify_mma": verify_mma,
+        "dspark_short_window": dspark_short_window,
+        "dspark_gpu_sample": dspark_gpu_sample,
+        "dspark_expect_l0": dspark_expect_l0,
+        "dspark_head_qbits": dspark_head_qbits,
     }

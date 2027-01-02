@@ -581,7 +581,10 @@ def _install_v41_moe_offload(moe_offload_mod: Any) -> bool:
                 model_path = getattr(self, "path", Path("."))
                 if callable(resolve_caps) and n_layers > 0 and n_experts > 0:
                     try:
-                        caps = resolve_caps(Path(model_path), "deepseek_v41", n_layers, n_experts, 0.48, floor)
+                        plan_cap = getattr(self, "capacity", None)
+                        rf = (float(plan_cap) / float(n_experts)) if (isinstance(plan_cap, (int, float)) and plan_cap > 0) else 0.48
+                        rf = max(0.0, min(1.0, rf))
+                        caps = resolve_caps(Path(model_path), "deepseek_v41", n_layers, n_experts, rf, floor)
                         if caps and len(caps) == n_layers:
                             self._layer_capacities = {
                                 f"language_model.layers.{i}.ffn.experts": int(c)

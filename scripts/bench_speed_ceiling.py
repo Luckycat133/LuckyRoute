@@ -357,12 +357,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--warm-repeat", type=int, default=0)
     parser.add_argument("--engram-resident", action="store_true", help="Keep DeepSeek-V4.1 Engram shards resident (disable SSD offload)")
     parser.add_argument("--ane-prefill", action="store_true", help="Enable qwen35_ane_prefill_enabled for Qwen4")
+    parser.add_argument("--resident-fraction", type=float, default=None, help="Override resident fraction for model_settings.json")
     parser.add_argument("--dry-run", action="store_true")
 
     args = parser.parse_args(list(argv) if argv is not None else None)
     extra_env = parse_extra_env(args.extra_env)
     child_env = build_child_env(args.runtime, args.profile, extra_env=extra_env)
     spec = MODEL_SPECS[args.model]
+    effective_rf = float(spec["resident_fraction"]) if args.resident_fraction is None else float(args.resident_fraction)
     prompts = build_round4_prompts()
 
     tmp_dir = Path(tempfile.mkdtemp(prefix=f"luckyroute_speed_{args.model}_"))
@@ -374,6 +376,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "runtime": args.runtime,
             "model": args.model,
             "model_id": spec["model_id"],
+            "resident_fraction": effective_rf,
             "profile": args.profile,
             "port": args.port,
             "warm_repeat": args.warm_repeat,
@@ -393,7 +396,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         write_model_settings_v4(
             tmp_dir,
             spec["model_id"],
-            float(spec["resident_fraction"]),
+            effective_rf,
             engram_ssd_offload=not args.engram_resident,
             ane_prefill=args.ane_prefill,
         )
@@ -417,6 +420,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "runtime": args.runtime,
             "model": args.model,
             "model_id": spec["model_id"],
+            "resident_fraction": effective_rf,
             "profile": args.profile,
             "cold_rows": cold_rows,
             "warm_rows": warm_rows,

@@ -962,4 +962,48 @@ def test_glm5_decode_fusion_gen14_guard_and_mlx_cache_limit(monkeypatch: pytest.
     assert state["mlx_cache_limit_mb"] == 1024
 
 
+def test_wrapped_bind_passes_resident_fraction_from_capacity(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured_calls: list[tuple] = []
+
+    def _fake_resolve_caps(model_path, arch, n_layers, n_experts, rf, floor):
+        captured_calls.append((model_path, arch, n_layers, n_experts, rf, floor))
+        return [172] * n_layers
+
+    monkeypatch.setattr(accel, "_load_plugin_helpers", lambda: (None, _fake_resolve_caps))
+    monkeypatch.setattr(accel, "is_routing_enabled", lambda: True)
+    monkeypatch.setattr(accel, "_refresh_slot_table", lambda slots: None)
+
+    class _Plan:
+        def __init__(self):
+            self.layers = {0: object(), 1: object()}
+            self.count = 384
+            self.floor = 16
+            self.capacity = 172
+            self.path = "/tmp/v41"
+            self._lr_0810_resolved = False
+            self._layer_capacities = {}
+
+        def bind(self, expert, prefix, capacity=None):
+            return expert, types.SimpleNamespace()
+
+    moe_offload_mod = types.SimpleNamespace(
+        ExpertOffloadPlan=_Plan,
+        _ExpertSlots=type("_ExpertSlots", (), {}),
+    )
+    assert accel._install_v41_moe_offload(moe_offload_mod) is True
+
+    plan = _Plan()
+    plan.bind(object(), "language_model.layers.0.ffn.experts")
+
+    assert len(captured_calls) == 1
+    _, _, n_layers, n_experts, rf, floor = captured_calls[0]
+    assert (n_layers, n_experts, floor) == (2, 384, 16)
+    assert rf == pytest.approx(172 / 384)
+    assert plan._layer_capacities == {
+        "language_model.layers.0.ffn.experts": 172,
+        "language_model.layers.1.ffn.experts": 172,
+    }
+
+
+
 

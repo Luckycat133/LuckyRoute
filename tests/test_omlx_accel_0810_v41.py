@@ -221,7 +221,14 @@ def test_install_v41_verify_mma_patch_and_v2_bundle(monkeypatch: pytest.MonkeyPa
     monkeypatch.setenv("OMLX_LR_VERIFY_MMA", "1")
     monkeypatch.setenv("OMLX_LR_MTP_DEPTH", "6")
     status = accel.install_v41_v2_patches()
-    assert status == {"warm_depth": 6, "verify_mma": True}
+    assert status == {
+        "warm_depth": 6,
+        "verify_mma": True,
+        "dspark_short_window": False,
+        "dspark_gpu_sample": False,
+        "dspark_expect_l0": False,
+        "dspark_head_qbits": None,
+    }
 
     blk = SimpleNamespace(_layer=0)
     h_mma = mx.zeros((1, 4, 2, 8))
@@ -285,4 +292,168 @@ def test_install_v41_verify_mma_patch_and_v2_bundle(monkeypatch: pytest.MonkeyPa
         ("attn_out", True, True),
         ("ffn_half", True, None),
     ]
+
+
+def test_v41_dspark_short_window_patch(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("OMLX_LR_DSPARK_SHORT_WINDOW", raising=False)
+    assert accel.install_v41_dspark_short_window_patch() is False
+
+    pack_calls: list[int] = []
+    nb_calls: list[tuple[int, int]] = []
+
+    class _FakeBlock:
+        def __init__(self) -> None:
+            self._config = SimpleNamespace(window_size=8)
+
+        def __call__(self, h, pre, cache):
+            return ("fallback", h, pre, cache)
+
+    d_mod = types.ModuleType("omlx.patches.deepseek_v41.dspark")
+    d_mod.DSparkBlock = _FakeBlock
+    d_mod.pack_activation = lambda x: (pack_calls.append(1) or mx.zeros((2, 2)))
+
+    m_mod = types.ModuleType("omlx.patches.deepseek_v41.mtp")
+    f_mod = types.ModuleType("omlx.patches.deepseek_v41.decode_fused")
+    f_mod.MAX_BATCH = 8
+    f_mod.supported = lambda blk, cfg: True
+    f_mod.draft_trig = lambda cfg, offsets, rows: ("cos", "sin")
+    f_mod.draft_block_nb = lambda blk, h, pre, rings, cos, sin, cfg, shared: (
+        nb_calls.append((cfg.window_size, len(rings))) or ("nb", cfg.window_size, rings)
+    )
+
+    monkeypatch.setitem(sys.modules, "omlx.patches.deepseek_v41.dspark", d_mod)
+    monkeypatch.setitem(sys.modules, "omlx.patches.deepseek_v41.mtp", m_mod)
+    monkeypatch.setitem(sys.modules, "omlx.patches.deepseek_v41.decode_fused", f_mod)
+
+    monkeypatch.setenv("OMLX_LR_DSPARK_SHORT_WINDOW", "1")
+    assert accel.install_v41_dspark_short_window_patch() is True
+    wrapped = _FakeBlock.__call__
+    assert accel.install_v41_dspark_short_window_patch() is True
+    assert _FakeBlock.__call__ is wrapped
+
+    blk = _FakeBlock()
+    h = mx.zeros((1, 2, 4))
+    cache_item = SimpleNamespace(keys=mx.zeros((1, 1, 4, 4)), offset=3)
+    res1 = blk(h, None, cache_item)
+    assert res1[0] == "nb" and res1[1] == 4
+    assert pack_calls == [1]
+
+    # Cache hit on same keys/offset/length.
+    res2 = blk(h, None, [cache_item])
+    assert res2[0] == "nb" and res2[1] == 4
+    assert pack_calls == [1]
+    assert nb_calls == [(4, 1), (4, 1)]
+
+
+def test_v41_dspark_gpu_sampling_and_expect_l0(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("OMLX_LR_DSPARK_GPU_SAMPLE", raising=False)
+    monkeypatch.delenv("OMLX_LR_DSPARK_EXPECT_L0", raising=False)
+    assert accel.install_v41_dspark_gpu_sampling_patch() is False
+    assert accel.install_v41_dspark_expect_l0_patch() is False
+
+    class _FakeMixin:
+        def dspark_sample_block(self, logits, anchor, temperature, top_p, cut):
+            return None
+
+        def dspark_settle_block(self, logits, drafts, densities, temperature, top_p):
+            return None
+
+        def _start_first_layer(self, item, token, drafts):
+            return None
+
+        def _stages_decode_fused(self):
+            return True
+
+        def _first_layer_rows(self, ids, item, start):
+            return ("h", "pre", "win")
+
+    sampling_mod = types.ModuleType("omlx.patches.deepseek_v41.draft_sampling")
+    sampling_mod.sample_block = lambda head, c1, c2, logits, anchor, temp, top_p, cut: ("gpu_sample", anchor)
+    sampling_mod.settle_block = lambda logits, drafts, densities, temp, top_p: ("gpu_settle", drafts)
+
+    d_mod = types.ModuleType("omlx.patches.deepseek_v41.dspark")
+    m_mod = types.ModuleType("omlx.patches.deepseek_v41.mtp")
+    m_mod.DSparkMixin = _FakeMixin
+    f_mod = types.ModuleType("omlx.patches.deepseek_v41.decode_fused")
+    f_mod.MAX_BATCH = 8
+
+    monkeypatch.setitem(sys.modules, "omlx.patches.deepseek_v41.draft_sampling", sampling_mod)
+    monkeypatch.setitem(sys.modules, "omlx.patches.deepseek_v41.dspark", d_mod)
+    monkeypatch.setitem(sys.modules, "omlx.patches.deepseek_v41.mtp", m_mod)
+    monkeypatch.setitem(sys.modules, "omlx.patches.deepseek_v41.decode_fused", f_mod)
+
+    monkeypatch.setenv("OMLX_LR_DSPARK_GPU_SAMPLE", "1")
+    monkeypatch.setenv("OMLX_LR_DSPARK_EXPECT_L0", "1")
+    assert accel.install_v41_dspark_gpu_sampling_patch() is True
+    assert accel.install_v41_dspark_expect_l0_patch() is True
+
+    monkeypatch.setattr(mx, "default_device", lambda: mx.gpu)
+    inst = _FakeMixin()
+    inst._config = SimpleNamespace(compress_ratios=[0])
+    inst._dspark_confidence = (0.1, 0.2)
+    inst.mtp = [SimpleNamespace(markov_head="mh")]
+
+    assert inst.dspark_sample_block([mx.zeros((2,))], 7, 1.0, 0.9, 0.5) == ("gpu_sample", 7)
+    assert inst.dspark_settle_block(None, [1, 2], None, 1.0, 0.9) == ("gpu_settle", [1, 2])
+
+    class _Item:
+        def __getitem__(self, idx):
+            return [None, "held_kv"][idx]
+
+        def size(self):
+            return 4
+
+    inst._start_first_layer(_Item(), 5, mx.array([6, 7]))
+    started = getattr(inst, "_first_layer", None)
+    assert started is not None and started[0] == "held_kv" and started[1] == 5
+
+
+def test_v41_dspark_qhead_patch_draft_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("OMLX_LR_DSPARK_HEAD_QBITS", raising=False)
+    assert accel.install_v41_dspark_qhead_patch() is None
+
+    class _PackedHead:
+        pass
+
+    orig_calls: list[bool] = []
+
+    def _orig_head_logits(head_obj, x, draft=False):
+        orig_calls.append(draft)
+        return mx.ones((x.shape[0], 4), dtype=mx.float32)
+
+    head_mod = types.ModuleType("omlx.patches.deepseek_v41.head")
+    head_mod.PackedHead = _PackedHead
+    head_mod.head_logits = _orig_head_logits
+
+    d_mod = types.ModuleType("omlx.patches.deepseek_v41.dspark")
+    d_mod.head_logits = _orig_head_logits
+    m_mod = types.ModuleType("omlx.patches.deepseek_v41.mtp")
+    m_mod.head_logits = _orig_head_logits
+    f_mod = types.ModuleType("omlx.patches.deepseek_v41.decode_fused")
+
+    monkeypatch.setitem(sys.modules, "omlx.patches.deepseek_v41.head", head_mod)
+    monkeypatch.setitem(sys.modules, "omlx.patches.deepseek_v41.dspark", d_mod)
+    monkeypatch.setitem(sys.modules, "omlx.patches.deepseek_v41.mtp", m_mod)
+    monkeypatch.setitem(sys.modules, "omlx.patches.deepseek_v41.decode_fused", f_mod)
+
+    monkeypatch.setenv("OMLX_LR_DSPARK_HEAD_QBITS", "4")
+    assert accel.install_v41_dspark_qhead_patch() == 4
+    assert d_mod.head_logits is head_mod.head_logits
+    assert m_mod.head_logits is head_mod.head_logits
+
+    head_obj = SimpleNamespace(weight=mx.ones((4, 64), dtype=mx.bfloat16))
+    x = mx.ones((1, 64), dtype=mx.bfloat16)
+
+    # draft=False must bypass quantized path and call orig_head_logits.
+    out_exact = head_mod.head_logits(head_obj, x, draft=False)
+    assert orig_calls == [False]
+    assert out_exact.shape == (1, 4)
+
+    # draft=True uses quantized path and caches on head_obj.
+    out_draft = head_mod.head_logits(head_obj, x, draft=True)
+    assert orig_calls == [False]
+    assert out_draft.dtype == mx.float32
+    assert out_draft.shape == (1, 4)
+    assert hasattr(head_obj, "_lr_qhead_cache")
+
 

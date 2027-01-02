@@ -86,5 +86,19 @@ def test_dry_run_cli(capsys) -> None:
     assert rc == 0
     out = json.loads(capsys.readouterr().out)
     assert out["model_id"] == "Jundot-GLM-5.3-Flash-oQ4e-mtp"
+    assert out["resident_fraction"] == 0.48
     assert out["omlx_steer_profiles_stripped"] is True
     assert len(out["prompts"]) == 6
+
+
+def test_dry_run_cli_resident_fraction_override(capsys) -> None:
+    rc = bench.main([
+        "--runtime", "omlx0810_accel",
+        "--model", "glm53_r48",
+        "--resident-fraction", "0.45",
+        "--dry-run",
+    ])
+    assert rc == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["resident_fraction"] == 0.45
+
