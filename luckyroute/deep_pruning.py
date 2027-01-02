@@ -111,7 +111,8 @@ def _stamp_layer_id(moe: Any, lid: Optional[int]) -> None:
             try: object.__setattr__(obj, "_lr_layer_id", lid)
             except Exception: pass
 def _norm_weights_np(raw: np.ndarray, scale: float, norm: bool, k: int) -> np.ndarray:
-    return ((raw / (np.sum(raw, axis=-1, keepdims=True) + np.float32(1e-20))) if (norm and k > 1) else raw * np.float32(scale)).astype(np.float32) if not (norm and k > 1) else ((raw / (np.sum(raw, axis=-1, keepdims=True) + np.float32(1e-20))) * np.float32(scale)).astype(np.float32)
+    n = (raw / (np.sum(raw, axis=-1, keepdims=True) + np.float32(1e-20))) * np.float32(scale) if (norm and k > 1) else raw * np.float32(scale)
+    return n.astype(np.float32)
 def prune_topk_weights_numpy(scores: np.ndarray, bias: Optional[np.ndarray], *, topk: int = 6, k_target: int = 6, route_scale: float = 2.5, min_weight_ratio: Optional[float] = None, k_min: int = 4, norm_topk_prob: bool = True) -> Tuple[np.ndarray, np.ndarray, int]:
     sc = np.asarray(scores, dtype=np.float32); prefix, ne = sc.shape[:-1], int(sc.shape[-1]); sc_2d = sc.reshape(-1, ne)
     eff = sc_2d if bias is None else (sc_2d + np.asarray(bias, dtype=np.float32))
