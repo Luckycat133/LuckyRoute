@@ -74,18 +74,22 @@ def _load_lib() -> Optional[ctypes.CDLL]:
         ctypes.c_int32, ctypes.c_int32, ctypes.c_float, ctypes.c_int32,
         P_I32, ctypes.c_int32, P_I32, ctypes.c_int32, P_I16, P_F32, P_F32, P_I32,
     ]
+    lib.fast_clique_edge_update.restype = None
     lib.fast_clique_noisy_or.argtypes = [
         ctypes.c_int32, ctypes.c_int32, ctypes.c_float, P_I32, ctypes.c_int32,
         P_I16, P_F32, P_F32, P_F32,
     ]
+    lib.fast_clique_noisy_or.restype = None
     lib.fast_sprt_observe_kls.argtypes = [
         ctypes.c_int64, P_F64, ctypes.c_double, ctypes.c_double, P_F64, P_F64, P_F64, P_F64,
     ]
+    lib.fast_sprt_observe_kls.restype = None
     lib.fast_elastic_sim_profile.argtypes = [
         ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
         ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
         P_I32, P_I64, P_I64, P_F64, P_I64, P_I32, P_I32,
     ]
+    lib.fast_elastic_sim_profile.restype = None
     lib.fast_safeopt_predict_select.argtypes = [
         ctypes.c_int32, ctypes.c_int32,
         P_F64, P_F64, P_F64, P_F64, P_F64,
@@ -94,6 +98,7 @@ def _load_lib() -> Optional[ctypes.CDLL]:
         P_F64, P_F64, P_F64, P_F64, P_F64, P_F64,
         P_I32,
     ]
+    lib.fast_safeopt_predict_select.restype = None
     lib.fast_online_clique_step_all_layers.argtypes = [
         ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
         ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float,
@@ -104,6 +109,7 @@ def _load_lib() -> Optional[ctypes.CDLL]:
         ctypes.c_void_p, P_I64, P_I32, P_F32, P_F32, P_I32, P_I32,
         P_F64, P_F64, P_I64, P_I32, P_I32,
     ]
+    lib.fast_online_clique_step_all_layers.restype = None
     lib.fast_elastic_topk_f32.argtypes = [
         ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
         ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
@@ -113,6 +119,7 @@ def _load_lib() -> Optional[ctypes.CDLL]:
         ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
         ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
     ]
+    lib.fast_elastic_topk_f32.restype = None
     lib.fast_elastic_topk_full_f32.argtypes = [
         ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
         ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
@@ -123,6 +130,7 @@ def _load_lib() -> Optional[ctypes.CDLL]:
         ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
         ctypes.c_void_p,
     ]
+    lib.fast_elastic_topk_full_f32.restype = None
     lib.fast_dynamic_gates_union_f32.argtypes = [
         ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
         ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,

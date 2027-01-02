@@ -229,8 +229,13 @@ class CoActivationCliqueCache:
             le_arr = np.full((self.n_layers, max_c), -1, dtype=np.int32)
             for l in range(self.n_layers):  # noqa: E741
                 if arrs[l].size: le_arr[l, :arrs[l].size] = arrs[l]
-            has_zs = 1 if zeroshot_gate_scores is not None else 0
-            zs_arr = np.ascontiguousarray(zeroshot_gate_scores, dtype=np.float32) if has_zs else None
+            zs_arr = None
+            has_zs = 0
+            if zeroshot_gate_scores is not None:
+                candidate = np.ascontiguousarray(zeroshot_gate_scores, dtype=np.float32)
+                if candidate.shape == (self.n_layers, self.n_experts):
+                    zs_arr = candidate
+                    has_zs = 1
             pf_k = max(int(self.cfg.prefetch_k), 1)
             out_pf_ids, out_pf_cnt, stats_io = np.full((self.n_layers, pf_k), -1, dtype=np.int32), np.zeros(self.n_layers, dtype=np.int32), np.zeros(7, dtype=np.int64)
             ptrs, cfg = self._ptrs, self.cfg
