@@ -29,11 +29,9 @@ def _priors(values, required: frozenset[int]) -> list[int]:
 class RentGuard:
     def __init__(self, initial, caps, limit, *, mode: str = "full") -> None:
         if type(mode) is not str or mode not in MODES: raise ValueError(f"mode must be one of {MODES}")
-        if not isinstance(initial, (list, tuple)) or not isinstance(caps, (list, tuple)) or len(initial) != len(caps):
-            raise ValueError("initial caches and layer capacities must have equal length")
-        self._guard = interval_guard.IntervalGuard([_ids(x) for x in initial], caps, limit)
-        self._caps, self._limit, self._mode = tuple(caps), limit, mode
-        self._visits = [0] * len(self._caps); self._evictions = [0] * len(self._caps); self._excess = self._displaced = 0
+        if not isinstance(initial, (list, tuple)) or not isinstance(caps, (list, tuple)) or len(initial) != len(caps): raise ValueError("initial caches and layer capacities must have equal length")
+        self._guard, self._caps, self._limit, self._mode = interval_guard.IntervalGuard([_ids(x) for x in initial], caps, limit), tuple(caps), limit, mode
+        n = len(self._caps); self._visits, self._evictions, self._excess, self._displaced = [0] * n, [0] * n, 0, 0
     @property
     def mode(self) -> str: return self._mode
     @property
@@ -43,19 +41,18 @@ class RentGuard:
         return self._guard.caches(layer)
     def visit(self, layer: int, demand, reference_victims, *, prior_values, reference_survivors) -> RentVisit:
         actual, ref = self.caches(layer); cap = self._caps[layer]; demand_set, victims_set = _ids(demand), _ids(reference_victims)
-        if not demand_set or len(demand_set) > cap or not victims_set <= ref - demand_set or len(victims_set) != max(0, len(ref) + len(demand_set - ref) - cap):
-            raise ValueError("infeasible reference eviction or demand")
+        if not demand_set or len(demand_set) > cap or not victims_set <= ref - demand_set or len(victims_set) != max(0, len(ref) + len(demand_set - ref) - cap): raise ValueError("infeasible reference eviction or demand")
         true_survivors = ref - demand_set - victims_set; shortlist = _shortlist(reference_survivors, true_survivors)
         values = _priors(prior_values, (actual - demand_set) | true_survivors); ref_post = true_survivors | demand_set
         excess_post = max(0, self._excess + len(demand_set - actual) - len(demand_set - ref))
         post_pressure = max(0, excess_post + self._displaced - len(ref - actual) + len(ref_post - (actual | demand_set)))
-        live_inside = actual & true_survivors; eff_ranks, gaps = {}, 0
+        live_inside, eff_ranks, gaps = actual & true_survivors, {}, 0
         for item in shortlist:
             if item in live_inside: eff_ranks[item] = len(eff_ranks) + 1
             else: gaps += 1
         applied_surcharge = 0
         if self._mode != "fixed" and self._limit > 0:
-            clamped = min(post_pressure, self._limit); visits, evictions = self._visits[layer], self._evictions[layer]; denom = WIDTH * WIDTH * self._limit
+            clamped, visits, evictions = min(post_pressure, self._limit), self._visits[layer], self._evictions[layer]; denom = WIDTH * WIDTH * self._limit
             for e in live_inside:
                 life = OCCUPANCY_LIFETIME if self._mode == "occupancy_only" else min(MAX_LIFETIME, (eff_ranks.get(e, WIDTH + 1) + gaps) if evictions == 0 else ((eff_ranks.get(e, WIDTH + 1) + gaps) * visits + evictions - 1) // evictions)
                 surcharge = (BASELINE_PREMIUM * clamped * life) // denom; values[e] += surcharge; applied_surcharge = max(applied_surcharge, surcharge)

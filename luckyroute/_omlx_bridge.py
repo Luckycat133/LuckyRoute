@@ -14,54 +14,44 @@ _LOG = logging.getLogger(__name__)
 _model_key = lambda v: (v or "").strip().lower().replace("-", "_").removesuffix("_text")
 
 def _profile_path(model_dir: Path) -> Optional[Path]:
-    if (ov := os.environ.get("OMLX_HOTROUTE_PROFILES_JSON", "").strip()):
-        return Path(ov).expanduser()
+    if ov := os.environ.get("OMLX_HOTROUTE_PROFILES_JSON", "").strip(): return Path(ov).expanduser()
     repo = Path(os.environ.get("OMLX_HOTROUTE_REPO") or Path(__file__).resolve().parents[1])
-    bundles = repo / "artifacts" / "bundles"
-    cands = [model_dir / "luckyroute" / "profiles.json", bundles / f"{model_dir.name}_profiles.json", bundles / model_dir.name / "profiles.json", bundles / f"{model_dir.name}_r48" / "profiles.json"]
-    if bundles.is_dir():
-        cands.extend(m for m in sorted(bundles.glob(f"{model_dir.name}_r*/profiles.json")) if m not in cands)
-    if model_dir.name.startswith("DeepSeek-V4.1"):
-        cands.append(repo / "artifacts" / "deepseek_v41_profiles_v2.json")
+    bundles, m = repo / "artifacts" / "bundles", model_dir.name
+    cands = [model_dir / "luckyroute" / "profiles.json", bundles / f"{m}_profiles.json", bundles / m / "profiles.json", bundles / f"{m}_r48" / "profiles.json"]
+    if bundles.is_dir(): cands.extend(p for p in sorted(bundles.glob(f"{m}_r*/profiles.json")) if p not in cands)
+    if m.startswith("DeepSeek-V4.1"): cands.append(repo / "artifacts" / "deepseek_v41_profiles_v2.json")
     return next((p for p in cands if p.is_file()), None)
 
 def _verified_profile(model_dir: Path, model_type: Optional[str], n_layers: int, n_experts: int, name: str) -> Optional[Tuple[Path, dict[str, Any]]]:
-    path = _profile_path(model_dir)
-    if path is None:
-        _LOG.warning("No LuckyRoute profile file for %s", model_dir.name)
-        return None
+    if (path := _profile_path(model_dir)) is None:
+        _LOG.warning("No LuckyRoute profile file for %s", model_dir.name); return None
     try:
         data = json.loads(read_text_bounded(path))
         key, experts = _model_key(data.get("model_type")), data.get("n_experts")
-        if not key and str(data.get("model", "")).startswith("DeepSeek-V4.1"):
-            key, experts = "deepseek_v41", (384 if experts is None else experts)
-        if data.get("n_layers") != n_layers or experts != n_experts or (key and model_type and key != _model_key(model_type)):
-            raise ValueError("profile metadata mismatch")
+        if not key and str(data.get("model", "")).startswith("DeepSeek-V4.1"): key, experts = "deepseek_v41", (384 if experts is None else experts)
+        if data.get("n_layers") != n_layers or experts != n_experts or (key and model_type and key != _model_key(model_type)): raise ValueError("profile metadata mismatch")
         profile = data["profiles"][name]
         if not isinstance(profile, dict): raise ValueError("invalid profile")
         if (deltas := profile.get("deltas")) is not None:
             vals = np.asarray(deltas)
-            if vals.shape != (n_layers,) or vals.dtype.kind not in "iuf" or not np.isfinite(vals).all() or np.any(vals < 0):
-                raise ValueError("invalid layer penalties")
+            if vals.shape != (n_layers,) or vals.dtype.kind not in "iuf" or not np.isfinite(vals).all() or np.any(vals < 0): raise ValueError("invalid layer penalties")
     except (AttributeError, KeyError, OSError, TypeError, ValueError, OverflowError) as exc:
-        _LOG.warning("Skipping LuckyRoute profile %r for %s (%s)", name, model_dir.name, exc)
-        return None
+        _LOG.warning("Skipping LuckyRoute profile %r for %s (%s)", name, model_dir.name, exc); return None
     return path, profile
+
+def _is_online_mode(name: str) -> bool:
+    return name.lower() == "zero_shot_online" or _env_flag(ENV_ZERO_SHOT_ONLINE)
 
 def get_luckyroute_runtime(model_dir: str | Path, model_type: Optional[str], n_layers: int, n_experts: int) -> Optional[HotRouteRuntime]:
     name = os.environ.get("OMLX_HOTROUTE_PROFILE", "").strip()
     if name.lower() in _OFF_PROFILES or n_layers <= 0 or n_experts <= 0: return None
-    online = name.lower() == "zero_shot_online" or _env_flag(ENV_ZERO_SHOT_ONLINE)
-    path = None
-    if not online:
-        if (res := _verified_profile(Path(model_dir), model_type, n_layers, n_experts, name)) is None: return None
-        path, _ = res
+    path = None if _is_online_mode(name) or (res := _verified_profile(Path(model_dir), model_type, n_layers, n_experts, name)) is None else res[0]
+    if not _is_online_mode(name) and path is None: return None
     raw_head = os.environ.get("OMLX_HOTROUTE_HEAD2_WEIGHTS", "").strip()
     try:
         return load_profile_runtime(path, name, head2_weights_path=Path(raw_head).expanduser() if raw_head else None, n_layers=n_layers, n_experts=n_experts, model_type=model_type)
     except (KeyError, OSError, TypeError, ValueError, RuntimeError) as exc:
-        _LOG.warning("Could not initialize LuckyRoute profile %r (%s)", name, exc)
-        return None
+        _LOG.warning("Could not initialize LuckyRoute profile %r (%s)", name, exc); return None
 
 def resolve_layer_capacities(model_dir: str | Path, model_type: Optional[str], n_layers: int, n_experts: int, resident_fraction: float, minimum: int) -> list[int]:
     if n_layers <= 0: return []
@@ -69,8 +59,7 @@ def resolve_layer_capacities(model_dir: str | Path, model_type: Optional[str], n
     base = min(n_experts, max(lo, round(n_experts * resident_fraction)))
     uniform = [base] * n_layers
     name = os.environ.get("OMLX_HOTROUTE_PROFILE", "").strip()
-    if name.lower() in _OFF_PROFILES or base in (lo, n_experts) or not _env_flag("OMLX_HOTROUTE_USE_CAPS", True) or name.lower() == "zero_shot_online" or _env_flag(ENV_ZERO_SHOT_ONLINE):
-        return uniform
+    if name.lower() in _OFF_PROFILES or base in (lo, n_experts) or not _env_flag("OMLX_HOTROUTE_USE_CAPS", True) or _is_online_mode(name): return uniform
     if (res := _verified_profile(Path(model_dir), model_type, n_layers, n_experts, name)) is None: return uniform
     caps = res[1].get("caps") if res[1].get("caps") is not None else res[1].get("caps_050")
     if caps is None: return uniform
@@ -80,5 +69,4 @@ def resolve_layer_capacities(model_dir: str | Path, model_type: Optional[str], n
         slots = base * n_layers
         return hamilton_round_capacities(project_box_simplex_kl(ref, slots, lo, n_experts), slots, lo, n_experts).tolist()
     except (TypeError, ValueError, OverflowError) as exc:
-        _LOG.warning("Using uniform capacities for profile %r (%s)", name, exc)
-        return uniform
+        _LOG.warning("Using uniform capacities for profile %r (%s)", name, exc); return uniform
