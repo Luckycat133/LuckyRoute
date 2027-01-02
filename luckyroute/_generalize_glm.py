@@ -1,34 +1,35 @@
 """Streaming generalization study for GLM-5-Next."""
 from __future__ import annotations
-import gc, json, time
+import gc, json, re, time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 from .hot_router import compute_dynamic_redundancy
 from ._generalize_eval_core import _build_pareto_penalties, _build_pareto_schedules, _compute_layer_hot_and_embs, _export_luckyroute_bundle, _run_head2_v2_eval, _summarize_margins_and_sensitivity
 from ._generalize_store import OUT_DIR, _build_corpus_ids, _index_safetensors, _kl_and_agree, _next_token_ppl, _pread_tensor_nocache, _require_mlx
+
 class _Glm5NextTensorStore:
     def __init__(self, model_dir: Path, raw_cfg: Dict[str, Any]) -> None:
-        import re
         from omlx.patches.mlx_vlm_glm5_next_compat import apply_mlx_vlm_glm5_next_compat_patch
         apply_mlx_vlm_glm5_next_compat_patch()
         from mlx_vlm.models.glm5_next.config import ModelConfig, TextConfig
-        self.model_dir, self.raw_cfg = model_dir, raw_cfg; self.config = ModelConfig.from_dict(raw_cfg)
+        self.model_dir, self.raw_cfg = model_dir, raw_cfg
+        self.config = ModelConfig.from_dict(raw_cfg)
         self.text_cfg = TextConfig.from_dict(raw_cfg["text_config"]); self.config.text_config = self.text_cfg; self.config.vision_config = None
         self.n_blocks = int(self.text_cfg.num_hidden_layers); self.raw_quant = dict(raw_cfg.get("quantization") or {})
         self.default_quant = {k: self.raw_quant[k] for k in ("group_size", "bits", "mode") if k in self.raw_quant} or {"group_size": 64, "bits": 4, "mode": "affine"}
         self._raw_index = _index_safetensors(model_dir); self._trunk_raw, self._block_raw = [], [[] for _ in range(self.n_blocks)]
-        layer_re = re.compile(r"(?:model\.)?language_model\.model\.layers\.(\d+)\.(.+)")
+        rx = re.compile(r"(?:model\.)?language_model\.model\.layers\.(\d+)\.(.+)")
         for k in self._raw_index:
             if k.startswith(("vision_model.", "vision_tower.", "visual.", "language_model.mtp.", "mtp.")): continue
-            if (m := layer_re.fullmatch(k)): self._block_raw[int(m[1])].append(k)
+            if (m := rx.fullmatch(k)): self._block_raw[int(m[1])].append(k)
             elif k.startswith(("language_model.", "model.language_model.")): self._trunk_raw.append(k)
     def _quant_spec(self, full_key, weights, rel_path):
         if f"{rel_path}.scales" not in weights: return False
         ov = self.raw_quant.get(full_key)
         return {k: ov[k] for k in ("group_size", "bits", "mode") if k in ov} if isinstance(ov, dict) else dict(self.default_quant)
     def build_block(self, block_idx: int):
-        import re; mx, nn = _require_mlx()
+        mx, nn = _require_mlx()
         from mlx_vlm.models.glm5_next.language import Glm5NextDecoderLayer, glm5_next_cast_predicate
         layer = Glm5NextDecoderLayer(self.text_cfg, block_idx); weights = {}
         rx = re.compile(rf"(?:model\.)?language_model\.model\.layers\.{block_idx}\.(.+)")
@@ -39,22 +40,19 @@ class _Glm5NextTensorStore:
         nn.quantize(layer, class_predicate=lambda p, _m, _w=weights: self._quant_spec(f"language_model.model.layers.{block_idx}.{p}", _w, p))
         layer.load_weights(list(weights.items()), strict=True); mx.eval(layer.parameters()); layer.eval(); return layer
     def build_embed_module(self):
-        mx, nn = _require_mlx(); w = {}
-        for k in self._trunk_raw:
-            if ".embed_tokens." in k:
-                s, d, sh, o, n = self._raw_index[k]; w[k.rsplit(".embed_tokens.", 1)[1]] = _pread_tensor_nocache(s, d, sh, o, n)
+        mx, nn = _require_mlx(); w = {k.rsplit(".embed_tokens.", 1)[1]: _pread_tensor_nocache(*self._raw_index[k]) for k in self._trunk_raw if ".embed_tokens." in k}
         spec = self._quant_spec("language_model.model.embed_tokens", w, "")
         emb = nn.QuantizedEmbedding(self.text_cfg.vocab_size, self.text_cfg.hidden_size, **spec) if spec else nn.Embedding(self.text_cfg.vocab_size, self.text_cfg.hidden_size)
         emb.load_weights(list(w.items()), strict=True); mx.eval(emb.parameters()); emb.eval(); return emb
     def build_head_modules(self):
         mx, nn = _require_mlx(); norm = nn.RMSNorm(self.text_cfg.hidden_size, eps=self.text_cfg.rms_norm_eps); nw, hw = {}, {}
         for k in self._trunk_raw:
-            s, d, sh, o, n = self._raw_index[k]
-            if k.endswith(".model.norm.weight"): nw["weight"] = _pread_tensor_nocache(s, d, sh, o, n)
-            elif ".lm_head." in k: hw[k.rsplit(".lm_head.", 1)[1]] = _pread_tensor_nocache(s, d, sh, o, n)
+            if k.endswith(".model.norm.weight"): nw["weight"] = _pread_tensor_nocache(*self._raw_index[k])
+            elif ".lm_head." in k: hw[k.rsplit(".lm_head.", 1)[1]] = _pread_tensor_nocache(*self._raw_index[k])
         norm.load_weights(list(nw.items()), strict=True); spec = self._quant_spec("language_model.lm_head", hw, "")
         lm_head = nn.QuantizedLinear(self.text_cfg.hidden_size, self.text_cfg.vocab_size, bias=False, **spec) if spec else nn.Linear(self.text_cfg.hidden_size, self.text_cfg.vocab_size, bias=False)
         lm_head.load_weights(list(hw.items()), strict=True); mx.eval(norm.parameters(), lm_head.parameters()); norm.eval(); lm_head.eval(); return norm, lm_head
+
 def _run_glm5_next_streaming_study(model_dir: Path, resident_fraction: float, n_calib_tokens: int, n_eval_tokens: int, sens_delta: Optional[float], out_suffix: str, export_bundle: Optional[Path] = None) -> Dict[str, Any]:
     mx, _ = _require_mlx()
     from omlx.patches.mlx_vlm_glm5_next_compat import apply_mlx_vlm_glm5_next_compat_patch
@@ -95,8 +93,7 @@ def _run_glm5_next_streaming_study(model_dir: Path, resident_fraction: float, n_
         x_by, sc_by, w_by, b_by = {}, {}, {}, {}; base_m = base_r = 0
         for bidx in range(store.n_blocks):
             layer = store.build_block(bidx); lid = b2m.get(bidx, -1); hook["penalty"] = None; hook["x_list"] = hook["sc_list"] = hook["idx_list"] = []; hook["mode"] = "calib" if lid >= 0 else "none"
-            calib_st = [(layer(st, mask=ssm if layer.is_linear else fa, cache=None), fa, ssm) for st, fa, ssm in calib_st]
-            mx.eval(*[s for s, _, _ in calib_st])
+            calib_st = [(layer(st, mask=ssm if layer.is_linear else fa, cache=None), fa, ssm) for st, fa, ssm in calib_st]; mx.eval(*[s for s, _, _ in calib_st])
             if lid >= 0:
                 idxs = np.concatenate([np.asarray(a) for a in hook["idx_list"]], axis=0); scs = np.concatenate([np.asarray(a, dtype=np.float32) for a in hook["sc_list"]], axis=0)
                 gw = np.asarray(layer.mlp.gate.weight.astype(mx.float32)); rb = np.asarray(layer.mlp.gate.e_score_correction_bias.astype(mx.float32))
@@ -149,4 +146,5 @@ def _run_glm5_next_streaming_study(model_dir: Path, resident_fraction: float, n_
         OUT_DIR.mkdir(parents=True, exist_ok=True); (OUT_DIR / f"gen_{model_dir.name}{out_suffix}.json").write_text(json.dumps(report, indent=2))
         return report
     finally: Glm5NextMoEGate.__call__ = orig_gate; mx.clear_cache()
+
 def moe_block_indices_last(moe_idx): return moe_idx[-1] if moe_idx else -1
