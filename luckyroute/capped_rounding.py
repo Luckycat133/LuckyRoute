@@ -1,62 +1,43 @@
 from __future__ import annotations
-from dataclasses import dataclass
 from fractions import Fraction
 from functools import lru_cache
 from typing import NamedTuple
-(ZERO, ONE) = (Fraction(0), Fraction(1))
+ZERO, ONE = Fraction(0), Fraction(1)
 def _cost(value):
     if type(value) not in (int, Fraction) or value < 0: raise ValueError('use a nonnegative integer or Fraction')
     return Fraction(value)
 class State(NamedTuple):
-    left: int
-    offered: Fraction = ZERO
-    survival: Fraction = ONE
-    rent: Fraction = ZERO
+    left: int; offered: Fraction = ZERO; survival: Fraction = ONE; rent: Fraction = ZERO
     @property
     def expected(self): return self.rent + 1 - self.survival
 class Decision(NamedTuple):
-    lower: Fraction
-    upper: Fraction
-    buy_if_unpaid: Fraction
-    after: State
-@dataclass(frozen=True)
+    lower: Fraction; upper: Fraction; buy_if_unpaid: Fraction; after: State
 class Game:
-    width: int
-    cap: Fraction
-    limits: tuple[Fraction, ...]
-    factor: Fraction
-    witness: tuple[int, int, int]
+    def __init__(self, width: int, cap: Fraction, limits: tuple[Fraction, ...], factor: Fraction, witness: tuple[int, int, int]): self.width, self.cap, self.limits, self.factor, self.witness = width, cap, limits, factor, witness
     def start(self): return State(self.width)
     def step(self, state, offer, *, buy=True):
-        if not isinstance(state, State) or type(state.left) is not int or (not 1 <= state.left <= self.width): raise ValueError('expected a nonterminal state of this game')
+        if not isinstance(state, State) or type(state.left) is not int or not 1 <= state.left <= self.width: raise ValueError('expected a nonterminal state of this game')
         if type(buy) is not bool: raise ValueError('expected Boolean advice')
-        n = state.left
-        (s, q, a, c) = map(_cost, (*state[1:], offer))
+        n = state.left; s, q, a, c = map(_cost, (*state[1:], offer))
         bound = self.cap - 1 if self.cap >= 2 else self.limits[n]
-        if q > 1 or (q and s > bound) or a < q * s or (a + 1 - q > self.factor * min(ONE, s)) or (q and a + 1 > self.factor * self.limits[n - 1]): raise ValueError('invalid starting prefix')
-        y = s + c
-        limit = self.cap if n == 1 else self.cap - 1 if self.cap >= 2 else self.limits[n - 1]
+        if q > 1 or (q and s > bound) or a < q * s or a + 1 - q > self.factor * min(ONE, s) or (q and a + 1 > self.factor * self.limits[n - 1]): raise ValueError('invalid starting prefix')
+        y = s + c; limit = self.cap if n == 1 else self.cap - 1 if self.cap >= 2 else self.limits[n - 1]
         if not c or not q: low = high = q
         elif c >= 1 or y > limit: low = high = ZERO
-        elif y >= 1:
-            low = ZERO
-            high = min(q, (self.factor - 1 - a) / c) if n > 1 else q
+        elif y >= 1: low, high = ZERO, min(q, (self.factor - 1 - a) / c) if n > 1 else q
         elif self.cap * y < 1 + s: low = high = q
         else:
-            low = max(ZERO, (a + 1 - self.factor * y) / (1 - c))
-            high = q
-            for (_, x, f) in _tests(self.cap, self.limits, y, n - 1): high = min(high, (self.factor * (1 + x - f) - a - 1) / (x - s))
+            low, high = max(ZERO, (a + 1 - self.factor * y) / (1 - c)), q
+            for _, x, f in _tests(self.cap, self.limits, y, n - 1): high = min(high, (self.factor * (1 + x - f) - a - 1) / (x - s))
         if not ZERO <= low <= high <= q: raise ArithmeticError('no compatible survival interval')
-        remaining = low if buy else high
-        after = State(n - 1, y, remaining, a + c * remaining)
-        if after.expected > self.factor * min(ONE, y) or (remaining < q and 1 + s > self.cap * min(ONE, y)) or (remaining and y > limit): raise ArithmeticError('violated a competitive bound')
-        return Decision(low, high, 1 - remaining / q if q else ZERO, after)
+        rem = low if buy else high; after = State(n - 1, y, rem, a + c * rem)
+        if after.expected > self.factor * min(ONE, y) or (rem < q and 1 + s > self.cap * min(ONE, y)) or (rem and y > limit): raise ArithmeticError('violated a competitive bound')
+        return Decision(low, high, 1 - rem / q if q else ZERO, after)
 def _tests(cap, limits, s, n):
     x = s
     for j in range(n):
         for h in range(n if j == 0 and cap < 2 else 1):
-            m = n - j - h
-            yield ((j, m, h), x, (1 - (limits[h] - x) / m) ** m)
+            m = n - j - h; yield (j, m, h), x, (1 - (limits[h] - x) / m) ** m
         x = max(x, (1 + x) / cap)
 def solve(width, cap):
     if type(width) is not int or not 1 <= width <= 64: raise ValueError('width must be an integer from 1 through 64')
@@ -69,17 +50,12 @@ def _solve(width, cap):
     for _ in range(width):
         limits.append(min(ONE, cap * limits[-1] - 1))
         if limits[-1] < 0: raise ValueError('pathwise limit is impossible for this horizon')
-    if cap <= 2:
-        factor = (cap - cap ** (1 - width)) / (cap - 1) if cap != 1 else ONE
-        return Game(width, cap, tuple(limits), factor, (width - 1, 1, 0))
-    def value(j):
-        x = (1 - cap ** (-j)) / (cap - 1)
-        m = width - j
-        return ((1 - (1 - x) / m) ** m / (1 + x), (j, m, 0))
-    (left, right) = (min(1, width - 1), width - 1)
-    while left < right:
-        mid = (left + right) // 2
-        if value(mid) <= value(mid + 1): left = mid + 1
-        else: right = mid
-    (deficit, witness) = max(value(0), value(left))
+    if cap <= 2: return Game(width, cap, tuple(limits), (cap - cap ** (1 - width)) / (cap - 1) if cap != 1 else ONE, (width - 1, 1, 0))
+    def value(j): x = (1 - cap ** (-j)) / (cap - 1); m = width - j; return (1 - (1 - x) / m) ** m / (1 + x), (j, m, 0)
+    lo, hi = min(1, width - 1), width - 1
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if value(mid) <= value(mid + 1): lo = mid + 1
+        else: hi = mid
+    deficit, witness = max(value(0), value(lo))
     return Game(width, cap, tuple(limits), 1 / (1 - deficit), witness)
