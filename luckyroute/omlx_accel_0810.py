@@ -260,90 +260,53 @@ def _get_hot_init_executor(max_workers: int = 4) -> ThreadPoolExecutor:
             if _HOT_INIT_EXECUTOR is None or getattr(_HOT_INIT_EXECUTOR, "_shutdown", False):
                 _HOT_INIT_EXECUTOR = ThreadPoolExecutor( max_workers=max(1, int(max_workers)), thread_name_prefix="lr-hot-seed", )
     return _HOT_INIT_EXECUTOR
-def _seed_slots_coalesced(
-    plan: Any,
-    slots: Any,
-    prefix: str,
-    seed: Optional[HotExpertSeed],
-    *,
-    sync_k: int,
-    async_enabled: bool,
-    nocache_enabled: bool,
-    io_workers: int,
-) -> None:
-    if getattr(slots, "_lr_0810_seeded", False):
+def _seed_slots_coalesced(plan: Any, slots: Any, prefix: str, seed: Optional[HotExpertSeed], *, sync_k: int, async_enabled: bool, nocache_enabled: bool, io_workers: int) -> None:
+    if getattr(slots, "_lr_0810_seeded", False) or not hasattr(plan, "slabs"):
         return
     setattr(slots, "_lr_0810_seeded", True)
-    free = getattr(slots, "free", None)
-    slot_of = getattr(slots, "slot_of", None)
-    views = getattr(slots, "_views", None)
-    projections = getattr(slots, "projections", None)
+    free, slot_of, views, projections = (getattr(slots, k, None) for k in ("free", "slot_of", "_views", "projections"))
     if not free or not isinstance(slot_of, dict) or not views or not projections:
         return
-    if not hasattr(plan, "slabs"):
-        return
-    layer_id = parse_layer_id(prefix)
-    ordered: List[int] = []
+    lid = parse_layer_id(prefix)
     seen: set[int] = set()
-    for eid in BOS_SINK_EXPERTS:
-        if eid not in seen:
-            seen.add(eid)
-            ordered.append(eid)
-    if seed is not None and layer_id is not None:
-        for eid in seed.layers.get(layer_id, ()):
-            if eid not in seen:
-                seen.add(eid)
-                ordered.append(eid)
+    ordered = [e for e in (*BOS_SINK_EXPERTS, *(seed.layers.get(lid, ()) if seed is not None and lid is not None else ())) if not (e in seen or seen.add(e))]
     n_experts = int(getattr(plan, "count", 0) or 0)
-    ordered = [e for e in ordered if 0 <= e < n_experts]
-    if not ordered:
+    cands = [e for e in ordered if 0 <= e < n_experts and e not in slot_of]
+    if not cands:
         return
-    candidates = [e for e in ordered if e not in slot_of]
-    if not candidates:
-        return
-    sync_n = min(len(candidates), len(free), max(0, sync_k)) if async_enabled else min(len(candidates), len(free))
-    sync_ids = candidates[:sync_n]
-    async_ids = candidates[sync_n : min(len(candidates), len(free))]
-    slot_lock = getattr(slots, "_slot_lock", None)
-    lock_ctx = slot_lock if slot_lock is not None else contextlib.nullcontext()
+    limit = min(len(cands), len(free))
+    sync_n = min(limit, max(0, sync_k)) if async_enabled else limit
+    lock_ctx = getattr(slots, "_slot_lock", None) or contextlib.nullcontext()
     def _read_batch(batch: Sequence[Tuple[int, int]], *, from_async: bool) -> None:
         if not batch:
             return
-        items: List[Tuple[int, int, int, memoryview]] = []
-        fds_seen: set[int] = set()
-        installed_bytes = 0
+        items, fds, installed = [], set(), 0
         for eid, slot in batch:
-            exp_items: List[Tuple[int, int, int, memoryview]] = []
+            exp_items = []
             for proj in projections:
                 fields = views.get(proj)
                 if not fields:
                     continue
                 for slab in plan.slabs(prefix, proj, eid):
-                    raw_field = slab.key.rsplit(".", 1)[1]
-                    field_name = raw_field if raw_field in fields else ("scales" if raw_field == "scale" and "scales" in fields else raw_field)
-                    entry = fields.get(field_name)
-                    if entry is None:
-                        continue
-                    view = entry[2][slot]
-                    mv = _as_uint8_mv(view)
-                    fd = getattr(slab, "fd", -1)
-                    off = int(getattr(slab, "offset", 0))
-                    nb = int(getattr(slab, "nbytes", 0))
+                    raw = slab.key.rsplit(".", 1)[1]
+                    entry = fields.get(raw if raw in fields else ("scales" if raw == "scale" and "scales" in fields else raw))
+                    mv = _as_uint8_mv(entry[2][slot]) if entry is not None else None
+                    fd, off, nb = getattr(slab, "fd", -1), int(getattr(slab, "offset", 0)), int(getattr(slab, "nbytes", 0))
                     if mv is None or mv.readonly or mv.nbytes != nb or not isinstance(fd, int) or fd < 0:
                         exp_items = []
                         break
                     exp_items.append((fd, off, nb, mv))
-                    fds_seen.add(fd)
+                    fds.add(fd)
             if not exp_items:
                 with lock_ctx:
                     free.append(slot)
                 continue
             items.extend(exp_items)
-            installed_bytes += sum(x[2] for x in exp_items)
+            installed += sum(x[2] for x in exp_items)
         if not items:
             return
         if nocache_enabled and sys.platform == "darwin":
-            for fd in fds_seen:
+            for fd in fds:
                 apply_darwin_fd_hints(fd, nocache=True, rdahead_off=True)
         items.sort(key=lambda t: (t[0], t[1]))
         try:
@@ -351,82 +314,53 @@ def _seed_slots_coalesced(
                 i = 0
                 while i < len(items):
                     fd0, off0, nb0, mv0 = items[i]
-                    vecs = [mv0]
-                    end_off = off0 + nb0
-                    j = i + 1
+                    vecs, end_off, j = [mv0], off0 + nb0, i + 1
                     while j < len(items) and items[j][0] == fd0 and items[j][1] == end_off:
-                        vecs.append(items[j][3])
-                        end_off += items[j][2]
-                        j += 1
-                    got = 0
-                    want = end_off - off0
+                        vecs.append(items[j][3]); end_off += items[j][2]; j += 1
+                    got, want = 0, end_off - off0
                     while got < want:
-                        rem_vecs = []
-                        skip = got
+                        rem, skip = [], got
                         for v in vecs:
-                            if skip >= v.nbytes:
-                                skip -= v.nbytes
-                            else:
-                                rem_vecs.append(v[skip:] if skip else v)
-                                skip = 0
-                        n = os.preadv(fd0, rem_vecs, off0 + got)
-                        if n <= 0:
-                            raise OSError("short coalesced preadv")
+                            if skip >= v.nbytes: skip -= v.nbytes
+                            else: rem.append(v[skip:] if skip else v); skip = 0
+                        n = os.preadv(fd0, rem, off0 + got)
+                        if n <= 0: raise OSError("short coalesced preadv")
                         got += n
                     i = j
             else:
                 for fd_i, off_i, nb_i, mv_i in items:
-                    data = os.pread(fd_i, nb_i, off_i)
-                    mv_i[:] = data
+                    mv_i[:] = os.pread(fd_i, nb_i, off_i)
         except Exception as exc:
             _LOG.debug("Hot-init coalesced read failed for %s: %s", prefix, exc)
             with lock_ctx:
                 for _, slot in batch:
-                    if slot not in slot_of.values():
-                        free.append(slot)
+                    if slot not in slot_of.values(): free.append(slot)
             return
         with lock_ctx:
-            clock = int(getattr(slots, "_clock", 0))
-            uses = getattr(slots, "_uses", None)
-            score = getattr(slots, "score", None)
-            hot = getattr(slots, "hot", None)
+            clock, uses, score, hot = int(getattr(slots, "_clock", 0)), getattr(slots, "_uses", None), getattr(slots, "score", None), getattr(slots, "hot", None)
             for eid, slot in batch:
                 if eid in slot_of or getattr(plan, "_closed", False):
-                    free.append(slot)
-                    continue
+                    free.append(slot); continue
                 slot_of[eid] = slot
-                if isinstance(uses, dict) and eid not in uses:
-                    uses[eid] = (1.0, clock)
-                if isinstance(score, dict):
-                    score[eid] = 1.0
-                if isinstance(hot, set):
-                    hot.add(eid)
-            if installed_bytes and hasattr(slots, "fetched_bytes") and not from_async:
-                slots.fetched_bytes += installed_bytes
+                if isinstance(uses, dict) and eid not in uses: uses[eid] = (1.0, clock)
+                if isinstance(score, dict): score[eid] = 1.0
+                if isinstance(hot, set): hot.add(eid)
+            if installed and hasattr(slots, "fetched_bytes") and not from_async:
+                slots.fetched_bytes += installed
         _refresh_slot_table(slots)
-    sync_assigned: List[Tuple[int, int]] = []
     with lock_ctx:
-        for eid in sync_ids:
-            if not free:
-                break
-            sync_assigned.append((eid, free.pop()))
+        sync_assigned = [(eid, free.pop()) for eid in cands[:sync_n] if free]
     if sync_assigned:
         _read_batch(sync_assigned, from_async=False)
+    async_ids = cands[sync_n:limit]
     if async_enabled and async_ids and free:
         def _async_worker() -> None:
             pool = _get_hot_init_executor(max_workers=max(1, min(io_workers, 4)))
-            async_assigned: List[Tuple[int, int]] = []
             with lock_ctx:
-                for eid in async_ids:
-                    if not free or getattr(plan, "_closed", False):
-                        break
-                    if eid in slot_of:
-                        continue
-                    async_assigned.append((eid, free.pop()))
-            if async_assigned:
-                fut = pool.submit(_read_batch, async_assigned, from_async=True)
-                fut.result()
-        threading.Thread(target=_async_worker, name=f"lr-hot-seed-{layer_id}", daemon=True).start()
+                assigned = [(eid, free.pop()) for eid in async_ids if free and not getattr(plan, "_closed", False) and eid not in slot_of]
+            if assigned:
+                pool.submit(_read_batch, assigned, from_async=True).result()
+        threading.Thread(target=_async_worker, name=f"lr-hot-seed-{lid}", daemon=True).start()
 def _make_deferred_load_wrapper(orig_fn: Any) -> Any:
     def _wrapped_load(*args: Any, **kwargs: Any) -> Any:
         res = orig_fn(*args, **kwargs)
@@ -473,42 +407,33 @@ def _install_v41_deferred_hot_init_hooks(moe_offload_mod: Any) -> None:
         _wrapped_expert_call._lr_0810_deferred_fwd = True  # type: ignore[attr-defined]
         offloaded_cls.__call__ = _wrapped_expert_call
 def _install_v41_moe_offload(moe_offload_mod: Any) -> bool:
-    plan_cls = getattr(moe_offload_mod, "ExpertOffloadPlan", None)
-    slots_cls = getattr(moe_offload_mod, "_ExpertSlots", None)
+    plan_cls, slots_cls = getattr(moe_offload_mod, "ExpertOffloadPlan", None), getattr(moe_offload_mod, "_ExpertSlots", None)
     if plan_cls is None or slots_cls is None:
         return False
-    nocache_enabled = _env_bool("OMLX_LR_NOCACHE", True)
-    hot_init_enabled = _env_bool("OMLX_LR_HOT_INIT", True)
-    sync_k = _env_int("OMLX_LR_HOT_INIT_SYNC_K", 32)
-    async_enabled = _env_bool("OMLX_LR_HOT_INIT_ASYNC", True)
+    nocache_enabled, hot_init_enabled = _env_bool("OMLX_LR_NOCACHE", True), _env_bool("OMLX_LR_HOT_INIT", True)
+    sync_k, async_enabled = _env_int("OMLX_LR_HOT_INIT_SYNC_K", 32), _env_bool("OMLX_LR_HOT_INIT_ASYNC", True)
     io_workers = _env_int("OMLX_LR_IO_WORKERS", 32)
-    hot_path = Path(os.environ.get("OMLX_LR_HOT_EXPERTS", str(DEFAULT_HOT_EXPERTS_PATH)))
-    seed = HotExpertSeed.from_json(hot_path) if hot_init_enabled else None
-    if hasattr(moe_offload_mod, "_EXPERT_IO_POOL") and io_workers > 0:
-        pool = moe_offload_mod._EXPERT_IO_POOL
-        if getattr(pool, "_max_workers", 0) < io_workers:
-            moe_offload_mod._EXPERT_IO_POOL = ThreadPoolExecutor( max_workers=io_workers, thread_name_prefix="lr-0810-io" )
+    seed = HotExpertSeed.from_json(Path(os.environ.get("OMLX_LR_HOT_EXPERTS", str(DEFAULT_HOT_EXPERTS_PATH)))) if hot_init_enabled else None
+    if hasattr(moe_offload_mod, "_EXPERT_IO_POOL") and io_workers > 0 and getattr(moe_offload_mod._EXPERT_IO_POOL, "_max_workers", 0) < io_workers:
+        moe_offload_mod._EXPERT_IO_POOL = ThreadPoolExecutor(max_workers=io_workers, thread_name_prefix="lr-0810-io")
     _install_v41_deferred_hot_init_hooks(moe_offload_mod)
+    def _apply_nocache(fd: Any) -> None:
+        if nocache_enabled and isinstance(fd, int) and fd >= 0:
+            apply_darwin_fd_hints(fd, nocache=True, rdahead_off=True)
     orig_init = plan_cls.__init__
     if not getattr(orig_init, "_lr_0810_rlock", False):
         def _wrapped_init(self: Any, *args: Any, **kwargs: Any) -> None:
             orig_init(self, *args, **kwargs)
-            self._lock = threading.RLock()
-            self._luckyroute_rt = None
-            self._layer_capacities = {}
-            self._lr_0810_resolved = False
-            if nocache_enabled and isinstance(getattr(self, "_fds", None), dict):
-                for fd in self._fds.values():
-                    if isinstance(fd, int) and fd >= 0:
-                        apply_darwin_fd_hints(fd, nocache=True, rdahead_off=True)
+            self._lock, self._luckyroute_rt, self._layer_capacities, self._lr_0810_resolved = threading.RLock(), None, {}, False
+            for fd in (getattr(self, "_fds", None) or {}).values():
+                _apply_nocache(fd)
         _wrapped_init._lr_0810_rlock = True  # type: ignore[attr-defined]
         plan_cls.__init__ = _wrapped_init
     orig_fd = getattr(plan_cls, "_fd", None)
     if callable(orig_fd) and not getattr(orig_fd, "_lr_0810_fd", False):
         def _wrapped_fd(self: Any, filename: Any, *args: Any, **kwargs: Any) -> Any:
             fd = orig_fd(self, filename, *args, **kwargs)
-            if nocache_enabled and isinstance(fd, int) and fd >= 0:
-                apply_darwin_fd_hints(fd, nocache=True, rdahead_off=True)
+            _apply_nocache(fd)
             return fd
         _wrapped_fd._lr_0810_fd = True  # type: ignore[attr-defined]
         plan_cls._fd = _wrapped_fd
@@ -522,27 +447,24 @@ def _install_v41_moe_offload(moe_offload_mod: Any) -> bool:
             if is_routing_enabled() and capacity is None and not getattr(self, "_lr_0810_resolved", True):
                 self._lr_0810_resolved = True
                 get_rt, resolve_caps = _load_plugin_helpers()
-                n_layers = len(getattr(self, "layers", {}) or {})
-                n_experts = int(getattr(self, "count", 0) or 0)
-                floor = int(getattr(self, "floor", 0) or 0)
-                model_path = getattr(self, "path", Path("."))
-                if callable(resolve_caps) and n_layers > 0 and n_experts > 0:
-                    try:
-                        plan_cap = getattr(self, "capacity", None)
-                        rf = (float(plan_cap) / float(n_experts)) if (isinstance(plan_cap, (int, float)) and plan_cap > 0) else 0.48
-                        rf = max(0.0, min(1.0, rf))
-                        caps = resolve_caps(Path(model_path), "deepseek_v41", n_layers, n_experts, rf, floor)
-                        if caps and len(caps) == n_layers:
-                            self._layer_capacities = { f"language_model.layers.{i}.ffn.experts": int(c) for i, c in enumerate(caps) }
-                    except Exception as exc:
-                        _LOG.debug("resolve_layer_capacities skipped: %s", exc)
-                if callable(get_rt) and n_layers > 0 and n_experts > 0:
-                    try:
-                        self._luckyroute_rt = get_rt(Path(model_path), "deepseek_v41", n_layers, n_experts)
-                    except Exception as exc:
-                        _LOG.debug("get_luckyroute_runtime skipped: %s", exc)
-            layer_caps = getattr(self, "_layer_capacities", None) or {}
-            target_cap = capacity if capacity is not None else layer_caps.get(prefix)
+                n_layers, n_experts, floor = len(getattr(self, "layers", {}) or {}), int(getattr(self, "count", 0) or 0), int(getattr(self, "floor", 0) or 0)
+                model_path = Path(getattr(self, "path", Path(".")))
+                if n_layers > 0 and n_experts > 0:
+                    if callable(resolve_caps):
+                        try:
+                            plan_cap = getattr(self, "capacity", None)
+                            rf = max(0.0, min(1.0, (float(plan_cap) / float(n_experts)) if (isinstance(plan_cap, (int, float)) and plan_cap > 0) else 0.48))
+                            caps = resolve_caps(model_path, "deepseek_v41", n_layers, n_experts, rf, floor)
+                            if caps and len(caps) == n_layers:
+                                self._layer_capacities = {f"language_model.layers.{i}.ffn.experts": int(c) for i, c in enumerate(caps)}
+                        except Exception as exc:
+                            _LOG.debug("resolve_layer_capacities skipped: %s", exc)
+                    if callable(get_rt):
+                        try:
+                            self._luckyroute_rt = get_rt(model_path, "deepseek_v41", n_layers, n_experts)
+                        except Exception as exc:
+                            _LOG.debug("get_luckyroute_runtime skipped: %s", exc)
+            target_cap = capacity if capacity is not None else (getattr(self, "_layer_capacities", None) or {}).get(prefix)
             saved_cap = getattr(self, "capacity", None)
             if bind_accepts_cap:
                 wrapped, slots = orig_bind(self, expert, prefix, capacity=target_cap)
@@ -555,58 +477,33 @@ def _install_v41_moe_offload(moe_offload_mod: Any) -> bool:
             else:
                 wrapped, slots = orig_bind(self, expert, prefix)
             setattr(slots, "_layer_id", parse_layer_id(prefix))
-            rt = getattr(self, "_luckyroute_rt", None)
-            if rt is not None:
-                setattr(slots, "_luckyroute_rt", rt)
+            if getattr(self, "_luckyroute_rt", None) is not None:
+                setattr(slots, "_luckyroute_rt", self._luckyroute_rt)
             _refresh_slot_table(slots)
             if hot_init_enabled:
-                cur_sync_k = _env_int("OMLX_LR_HOT_INIT_SYNC_K", sync_k)
-                cur_chunk_size = max(1, _env_int("OMLX_LR_HOT_INIT_CHUNK_SIZE", 16))
-                deferred_enabled = _env_bool("OMLX_LR_HOT_INIT_DEFERRED", False)
+                cur_sync_k, cur_chunk_size = _env_int("OMLX_LR_HOT_INIT_SYNC_K", sync_k), max(1, _env_int("OMLX_LR_HOT_INIT_CHUNK_SIZE", 16))
                 v41_seeded = False
                 try:
                     from luckyroute import omlx_accel_0810_v41 as _v41_mod  # type: ignore
-                    seed_fn = getattr(_v41_mod, "seed_slots_v41_0810", None)
-                    layer_map = getattr(seed, "layers", None) if seed is not None else None
+                    seed_fn, layer_map = getattr(_v41_mod, "seed_slots_v41_0810", None), getattr(seed, "layers", None) if seed is not None else None
                     if callable(seed_fn) and isinstance(layer_map, dict):
-                        lid_for_seed = parse_layer_id(prefix)
-                        layer_hot_ids = layer_map.get(lid_for_seed)
-                        if deferred_enabled:
-                            queued_ids = list(layer_hot_ids) if layer_hot_ids else list(BOS_SINK_EXPERTS)
+                        layer_hot_ids = layer_map.get(parse_layer_id(prefix))
+                        if _env_bool("OMLX_LR_HOT_INIT_DEFERRED", False):
                             pending = getattr(self, "_lr_deferred_hot_init", None)
                             if not isinstance(pending, list):
                                 pending = []
                                 setattr(self, "_lr_deferred_hot_init", pending)
-                            pending.append((slots, prefix, queued_ids, cur_sync_k))
+                            pending.append((slots, prefix, list(layer_hot_ids) if layer_hot_ids else list(BOS_SINK_EXPERTS), cur_sync_k))
                             setattr(slots, "_lr_hot_init_pending", True)
                             v41_seeded = True
                         elif layer_hot_ids:
-                            seed_fn(
-                                self,
-                                slots,
-                                prefix,
-                                layer_hot_ids,
-                                sync_k=cur_sync_k,
-                                async_enabled=async_enabled,
-                                executor=_get_hot_init_executor(),
-                                chunk_size=cur_chunk_size,
-                            )
+                            seed_fn(self, slots, prefix, layer_hot_ids, sync_k=cur_sync_k, async_enabled=async_enabled, executor=_get_hot_init_executor(), chunk_size=cur_chunk_size)
                             setattr(slots, "_lr_0810_seeded", True)
                             v41_seeded = True
                 except Exception as exc:
                     _LOG.warning("HOT_INIT_0810 v41 seed fallback for %s: %s", prefix, exc)
-                    v41_seeded = False
                 if not v41_seeded:
-                    _seed_slots_coalesced(
-                        self,
-                        slots,
-                        prefix,
-                        seed,
-                        sync_k=cur_sync_k,
-                        async_enabled=async_enabled,
-                        nocache_enabled=nocache_enabled,
-                        io_workers=io_workers,
-                    )
+                    _seed_slots_coalesced(self, slots, prefix, seed, sync_k=cur_sync_k, async_enabled=async_enabled, nocache_enabled=nocache_enabled, io_workers=io_workers)
             return wrapped, slots
         _wrapped_bind._lr_0810_bind = True  # type: ignore[attr-defined]
         plan_cls.bind = _wrapped_bind
@@ -889,36 +786,26 @@ def _install_v41_fused_decode_moe() -> bool:
     if not _env_bool("OMLX_LR_FUSED_OFFLOAD_MOE", True):
         return False
     try:
-        decode_moe = importlib.import_module("omlx.patches.deepseek_v41.decode_moe")
-        moe_offload = importlib.import_module("omlx.patches.deepseek_v41.moe_offload")
+        decode_moe, moe_offload = importlib.import_module("omlx.patches.deepseek_v41.decode_moe"), importlib.import_module("omlx.patches.deepseek_v41.moe_offload")
     except ImportError:
         return False
-    offloaded_cls = getattr(moe_offload, "OffloadedExpert", None)
-    mx = getattr(decode_moe, "mx", None)
+    offloaded_cls, mx = getattr(moe_offload, "OffloadedExpert", None), getattr(decode_moe, "mx", None)
     if offloaded_cls is None or mx is None:
         return False
     try:
-        lang_mod = importlib.import_module("omlx.patches.deepseek_v41.language")
-        moe_cls = getattr(lang_mod, "MoE", None)
+        moe_cls = getattr(importlib.import_module("omlx.patches.deepseek_v41.language"), "MoE", None)
         if moe_cls is not None and not getattr(moe_cls.__call__, "_lr_0810_moe_call", False):
             orig_moe_call = moe_cls.__call__
             def _wrapped_moe_call(self: Any, x: Any, image_mask: Any, sequence_start: bool = False, *, routing: Any = None) -> Any:
-                if (
-                    routing is None
-                    and not sequence_start
-                    and image_mask is None
-                    and isinstance(getattr(self, "experts", None), offloaded_cls)
-                ):
-                    slots = self.experts.slots
+                if routing is None and not sequence_start and image_mask is None and isinstance(getattr(self, "experts", None), offloaded_cls):
                     c = getattr(self.gate, "_config", None)
                     if c is not None and getattr(c, "score_func", "sqrtsoftplus") == "sqrtsoftplus":
                         nb = int(x.size // c.dim) if getattr(x, "size", 0) and c.dim else 0
                         scores, _ = decode_moe._gate(self, x.reshape(nb, c.dim), c)
-                        routed = _route_union_or_none( self, slots, scores, nb, c.n_routed_experts, c.n_activated_experts, c.route_scale )
+                        routed = _route_union_or_none(self, self.experts.slots, scores, nb, c.n_routed_experts, c.n_activated_experts, c.route_scale)
                         if routed is not None:
-                            idx_2d, w_2d = routed
-                            target_shape = (*x.shape[:-1], c.n_activated_experts)
-                            routing = (idx_2d.reshape(target_shape), w_2d.reshape(target_shape))
+                            shape = (*x.shape[:-1], c.n_activated_experts)
+                            routing = (routed[0].reshape(shape), routed[1].reshape(shape))
                 return orig_moe_call(self, x, image_mask, sequence_start, routing=routing)
             _wrapped_moe_call._lr_0810_moe_call = True  # type: ignore[attr-defined]
             moe_cls.__call__ = _wrapped_moe_call
@@ -929,297 +816,107 @@ def _install_v41_fused_decode_moe() -> bool:
         return False
     if getattr(decode_moe.decode_moe_parts, "_lr_0810_fused_parts", False):
         return True
-    orig_formats = decode_moe._formats
     def _patched_formats(moe: Any) -> Any:
-        e = moe.experts
-        if isinstance(e, offloaded_cls):
-            e = e.slots.expert
-        s = moe.shared_experts
-        return tuple(decode_moe.weight_format(getattr(m, n, None)) for m in (e, s) for n in ("w1", "w3", "w2"))
+        e = moe.experts.slots.expert if isinstance(moe.experts, offloaded_cls) else moe.experts
+        return tuple(decode_moe.weight_format(getattr(m, n, None)) for m in (e, moe.shared_experts) for n in ("w1", "w3", "w2"))
     try:
-        up_slots_src = _build_slot_up_source(decode_moe._UP_NB)
-        up_slots_mma_src = _build_slot_up_source(decode_moe._UP_NB_MMA)
-        up_slots_routed_src = _build_slot_up_source(decode_moe._UP_NB_ROUTED)
+        slot_srcs = {k: _build_slot_up_source(getattr(decode_moe, k)) for k in ("_UP_NB", "_UP_NB_MMA", "_UP_NB_ROUTED")}
     except Exception as exc:
         _LOG.warning("Skipping slot-indexed decode_moe kernels (fallback to MoE.__call__): %s", exc)
         return False
     try:
-        zs_up_src = _build_zero_sync_up_source(decode_moe._UP_NB)
-        zs_up_mma_src = _build_zero_sync_up_source(decode_moe._UP_NB_MMA)
-        zs_up_routed_src = _build_zero_sync_up_source(decode_moe._UP_NB_ROUTED)
+        zs_srcs = {k: _build_zero_sync_up_source(getattr(decode_moe, k)) for k in ("_UP_NB", "_UP_NB_MMA", "_UP_NB_ROUTED")}
     except Exception:
-        zs_up_src = zs_up_mma_src = zs_up_routed_src = None
-    @cache
-    def _zero_sync_routed_up_kernel(formats: Any) -> Any:
-        if zs_up_routed_src is None:
-            raise RuntimeError("zero-sync routed up source unavailable")
+        zs_srcs = None
+    def _mk_kernel(name: str, src: str, formats: Any, inputs: list, outputs: list) -> Any:
         header = decode_moe.format_macros(zip(decode_moe._ROLES, formats)) + decode_moe._HEADER
-        tag = decode_moe.format_tag(formats)
         rot_x, rot_h = decode_moe._oqh_io(formats)
-        up_inputs = ["scores", "bias", "route_scale", "limit", "st_mx", "xq", "w1", "s1p", "b1p", "w3", "s3p", "b3p"] + ["xr"] * rot_x
-        up_outputs = ["hq", "out_idx", "out_w"] + ["hb"] * rot_h
-        return mx.fast.metal_kernel(
-            name=f"lr0810_decode_moe_zs_up_routed_nb_{tag}",
-            input_names=up_inputs,
-            output_names=up_outputs,
-            source=zs_up_routed_src,
-            header=header,
-        )
+        return mx.fast.metal_kernel(name=f"{name}_{decode_moe.format_tag(formats)}", input_names=inputs + ["xr"] * rot_x, output_names=outputs + ["hb"] * rot_h, source=src, header=header)
     @cache
-    def _zero_sync_up_kernel(mma: bool, formats: Any) -> Any:
-        src = zs_up_mma_src if mma else zs_up_src
-        if src is None:
-            raise RuntimeError("zero-sync up source unavailable")
-        header = decode_moe.format_macros(zip(decode_moe._ROLES, formats)) + decode_moe._HEADER
-        tag = decode_moe.format_tag(formats)
-        rot_x, rot_h = decode_moe._oqh_io(formats)
-        up_inputs = [
-            "scores", "bias", "route_scale", "limit", "st_mx", "xq",
-            "w1", "s1p", "b1p", "w3", "s3p", "b3p",
-            "sw1", "ss1", "sb1", "sw3", "ss3", "sb3",
-        ] + ["xr"] * rot_x
-        up_outputs = ["hq", "hqs", "out_idx", "out_w"] + ["hb"] * rot_h
-        return mx.fast.metal_kernel(
-            name=f"lr0810_decode_moe_zs_up_nb_{'mma_' if mma else ''}{tag}",
-            input_names=up_inputs,
-            output_names=up_outputs,
-            source=src,
-            header=header,
-        )
+    def _zs_routed_up(formats: Any) -> Any:
+        if not zs_srcs: raise RuntimeError("zero-sync routed up source unavailable")
+        return _mk_kernel("lr0810_decode_moe_zs_up_routed_nb", zs_srcs["_UP_NB_ROUTED"], formats, ["scores", "bias", "route_scale", "limit", "st_mx", "xq", "w1", "s1p", "b1p", "w3", "s3p", "b3p"], ["hq", "out_idx", "out_w"])
     @cache
-    def _slot_routed_up_kernel(formats: Any) -> Any:
-        header = decode_moe.format_macros(zip(decode_moe._ROLES, formats)) + decode_moe._HEADER
-        tag = decode_moe.format_tag(formats)
-        rot_x, rot_h = decode_moe._oqh_io(formats)
-        up_inputs = ["in_slots", "in_w", "limit", "xq", "w1", "s1p", "b1p", "w3", "s3p", "b3p"] + ["xr"] * rot_x
-        up_outputs = ["hq"] + ["hb"] * rot_h
-        return mx.fast.metal_kernel(
-            name=f"lr0810_decode_moe_up_slots_routed_nb_{tag}",
-            input_names=up_inputs,
-            output_names=up_outputs,
-            source=up_slots_routed_src,
-            header=header,
-        )
+    def _zs_up(mma: bool, formats: Any) -> Any:
+        if not zs_srcs: raise RuntimeError("zero-sync up source unavailable")
+        k = "_UP_NB_MMA" if mma else "_UP_NB"
+        return _mk_kernel(("lr0810_decode_moe_zs_up_nb_mma_" if mma else "lr0810_decode_moe_zs_up_nb_"), zs_srcs[k], formats, ["scores", "bias", "route_scale", "limit", "st_mx", "xq", "w1", "s1p", "b1p", "w3", "s3p", "b3p", "sw1", "ss1", "sb1", "sw3", "ss3", "sb3"], ["hq", "hqs", "out_idx", "out_w"])
     @cache
-    def _slot_up_kernel(mma: bool, formats: Any) -> Any:
-        header = decode_moe.format_macros(zip(decode_moe._ROLES, formats)) + decode_moe._HEADER
-        tag = decode_moe.format_tag(formats)
-        rot_x, rot_h = decode_moe._oqh_io(formats)
-        up_inputs = [
-            "in_slots", "in_w", "limit", "xq",
-            "w1", "s1p", "b1p", "w3", "s3p", "b3p",
-            "sw1", "ss1", "sb1", "sw3", "ss3", "sb3",
-        ] + ["xr"] * rot_x
-        up_outputs = ["hq", "hqs"] + ["hb"] * rot_h
-        return mx.fast.metal_kernel(
-            name=f"lr0810_decode_moe_up_slots_nb_{'mma_' if mma else ''}{tag}",
-            input_names=up_inputs,
-            output_names=up_outputs,
-            source=up_slots_mma_src if mma else up_slots_src,
-            header=header,
-        )
-    orig_parts = decode_moe.decode_moe_parts
-    orig_fused_1 = decode_moe.fused_decode_moe
-    def _patched_decode_moe_parts(
-        moe: Any, x: Any, config: Any, mma: Any = None, xq: Any = None, normed: Any = None, own_xq: Any = None, beside: Any = ()
-    ) -> Any:
+    def _slot_routed_up(formats: Any) -> Any:
+        return _mk_kernel("lr0810_decode_moe_up_slots_routed_nb", slot_srcs["_UP_NB_ROUTED"], formats, ["in_slots", "in_w", "limit", "xq", "w1", "s1p", "b1p", "w3", "s3p", "b3p"], ["hq"])
+    @cache
+    def _slot_up(mma: bool, formats: Any) -> Any:
+        k = "_UP_NB_MMA" if mma else "_UP_NB"
+        return _mk_kernel(("lr0810_decode_moe_up_slots_nb_mma_" if mma else "lr0810_decode_moe_up_slots_nb_"), slot_srcs[k], formats, ["in_slots", "in_w", "limit", "xq", "w1", "s1p", "b1p", "w3", "s3p", "b3p", "sw1", "ss1", "sb1", "sw3", "ss3", "sb3"], ["hq", "hqs"])
+    def _run_down(down_r: Any, down_s: Any, hq: Any, hqs: Any, slot_idx: Any, hb: list, e: Any, s: Any, nb: int, topk: int, dim: int, inter: int, use_nax: bool, xq: Any, xq_all: Any, lim: Any, config: Any) -> Any:
+        partial = down_r(inputs=[hq, slot_idx.reshape(-1), *decode_moe._parts(e.w2)] + [e.w2.rotate(h.reshape(nb * topk, inter)) for h in hb], template=[("TOPK", topk), ("DIM", dim), ("INTER", inter)], grid=(nb * topk * 32, dim // 4, 1), threadgroup=(topk * 32, 1, 1), output_shapes=[(nb * dim,)], output_dtypes=[mx.float32])[0]
+        if use_nax:
+            return dn_mod.shared_down_nax(dn_mod.shared_up_nax(xq_all.reshape(nb, dim) if xq is None else xq, s, lim, config), partial, s, config)
+        return down_s(inputs=[hqs, partial, *decode_moe._parts(s.w2)], template=[("DIM", dim), ("INTER", inter), ("NB", nb)], grid=(dim // 8 * 64, 1, 1), threadgroup=(64, 1, 1), output_shapes=[(nb, dim)], output_dtypes=[mx.bfloat16])[0]
+    orig_parts, orig_fused_1 = decode_moe.decode_moe_parts, decode_moe.fused_decode_moe
+    def _patched_decode_moe_parts(moe: Any, x: Any, config: Any, mma: Any = None, xq: Any = None, normed: Any = None, own_xq: Any = None, beside: Any = ()) -> Any:
         if not isinstance(moe.experts, offloaded_cls):
             return orig_parts(moe, x, config, mma=mma, xq=xq, normed=normed, own_xq=own_xq, beside=beside)
-        slots = moe.experts.slots
-        e = slots.expert
-        s = moe.shared_experts
-        nb = int(x.shape[0])
-        formats = _patched_formats(moe)
-        use_mma_flag = (decode_moe.use_mma(nb) if mma is None else bool(mma)) and all( f[0] in ("mxfp8", "affine") for f in formats[3:] )
+        slots, s, nb = moe.experts.slots, moe.shared_experts, int(x.shape[0])
+        e, formats = slots.expert, _patched_formats(moe)
         dim, inter, ne, topk = config.dim, config.moe_inter_dim, config.n_routed_experts, config.n_activated_experts
         dn_mod = decode_moe.DN
-        use_nax = (
-            use_mma_flag
-            and nb <= dn_mod.MAX_ROWS
-            and dn_mod.nax_enabled()
-            and dn_mod.format_supported(formats[3], inter, dim)
-            and dn_mod.format_supported(formats[4], inter, dim)
-            and dn_mod.format_supported(formats[5], dim, inter)
-        )
+        use_mma_flag = (decode_moe.use_mma(nb) if mma is None else bool(mma)) and all(f[0] in ("mxfp8", "affine") for f in formats[3:])
+        use_nax = use_mma_flag and nb <= dn_mod.MAX_ROWS and dn_mod.nax_enabled() and all(dn_mod.format_supported(formats[i], *dims) for i, dims in ((3, (inter, dim)), (4, (inter, dim)), (5, (dim, inter))))
         rot_x, rot_h = decode_moe._oqh_io(formats)
         scores, xq_all = decode_moe._gate(moe, x, config, xq_dtype=mx.bfloat16 if use_nax else mx.float32)
-        zero_sync_from = _env_int("OMLX_LR_ZERO_SYNC_FROM_LAYER", -1)
-        lid = getattr(slots, "_layer_id", None)
-        st_mx = getattr(slots, "_slot_table_mx", None)
+        lim, rscale, rot_in = decode_moe._const((config.swiglu_limit,)), decode_moe._const((config.route_scale,)), ([e.w1.rotate(x)] if rot_x else [])
+        zero_sync_from, lid, st_mx = _env_int("OMLX_LR_ZERO_SYNC_FROM_LAYER", -1), getattr(slots, "_layer_id", None), getattr(slots, "_slot_table_mx", None)
         bypass_nb = _env_int("OMLX_HOTROUTE_PREFILL_BYPASS_NB", 16)
-        zero_sync_active = (
-            zero_sync_from >= 0
-            and lid is not None
-            and int(lid) >= zero_sync_from
-            and not getattr(slots, "free", True)
-            and st_mx is not None
-            and 1 <= nb <= bypass_nb
-        )
-        if zero_sync_active:
+        if zero_sync_from >= 0 and lid is not None and int(lid) >= zero_sync_from and not getattr(slots, "free", True) and st_mx is not None and 1 <= nb <= bypass_nb:
             base_bias = moe.gate.routing_bias()
             bias_key = (getattr(slots, "_slot_table_key", None), id(base_bias))
             if getattr(slots, "_lr_masked_bias_key", None) != bias_key:
-                masked_bias = mx.where(st_mx >= 0, base_bias, mx.array(-1e9, dtype=base_bias.dtype))
                 setattr(slots, "_lr_masked_bias_key", bias_key)
-                setattr(slots, "_lr_masked_bias", masked_bias)
-            else:
-                masked_bias = getattr(slots, "_lr_masked_bias")
-            lim = decode_moe._const((config.swiglu_limit,))
+                setattr(slots, "_lr_masked_bias", mx.where(st_mx >= 0, base_bias, mx.array(-1e9, dtype=base_bias.dtype)))
+            masked_bias = getattr(slots, "_lr_masked_bias")
             slots.hits = int(getattr(slots, "hits", 0)) + int(nb * topk)
             if not getattr(decode_moe, "_lr_v41_zero_sync_logged", False):
                 decode_moe._lr_v41_zero_sync_logged = True  # type: ignore[attr-defined]
                 _LOG.info("V41_ZERO_SYNC_ACTIVE: from_layer=%d lid=%d nb=%d", zero_sync_from, int(lid), nb)
-            fused_zs_ok = False
-            if zs_up_src is not None and hasattr(mx, "fast") and hasattr(mx.fast, "metal_kernel"):
+            if zs_srcs and hasattr(mx, "fast") and hasattr(mx.fast, "metal_kernel"):
                 try:
                     if use_nax:
                         _, down_r, _ = decode_moe._kernels_nb(False, formats)
-                        zs_up_r = _zero_sync_routed_up_kernel(formats)
-                        hq, slot_idx, w, *hb = zs_up_r(
-                            inputs=[
-                                scores, masked_bias, decode_moe._const((config.route_scale,)), lim, st_mx, xq_all,
-                                *decode_moe._parts(e.w1), *decode_moe._parts(e.w3),
-                            ] + ([e.w1.rotate(x)] if rot_x else []),
-                            template=[("NE", ne), ("TOPK", topk), ("DIM", dim), ("INTER", inter), ("NB", nb)],
-                            grid=(nb * topk * 256, inter // 32, 1),
-                            threadgroup=(256, 1, 1),
-                            output_shapes=[(nb * topk * inter,), (nb * topk,), (nb * topk,)] + [(nb * topk * inter,)] * rot_h,
-                            output_dtypes=[mx.float32, mx.int32, mx.float32] + [mx.bfloat16] * rot_h,
-                        )
-                        hqs = dn_mod.shared_up_nax(xq_all.reshape(nb, dim) if xq is None else xq, s, lim, config)
-                        partial = down_r(
-                            inputs=[hq, slot_idx.reshape(-1), *decode_moe._parts(e.w2)] + [e.w2.rotate(h.reshape(nb * topk, inter)) for h in hb],
-                            template=[("TOPK", topk), ("DIM", dim), ("INTER", inter)],
-                            grid=(nb * topk * 32, dim // 4, 1),
-                            threadgroup=(topk * 32, 1, 1),
-                            output_shapes=[(nb * dim,)],
-                            output_dtypes=[mx.float32],
-                        )[0]
-                        out = dn_mod.shared_down_nax(hqs, partial, s, config)
-                        return out.reshape(nb, dim), None, slot_idx.reshape(nb, topk), w.reshape(nb, topk)
-                    _, down_r, down_s = decode_moe._kernels_nb(use_mma_flag, formats)
-                    zs_up_k = _zero_sync_up_kernel(use_mma_flag, formats)
-                    hq, hqs, slot_idx, w, *hb = zs_up_k(
-                        inputs=[
-                            scores, masked_bias, decode_moe._const((config.route_scale,)), lim, st_mx, xq_all,
-                            *decode_moe._parts(e.w1), *decode_moe._parts(e.w3),
-                            *decode_moe._parts(s.w1), *decode_moe._parts(s.w3),
-                        ] + ([e.w1.rotate(x)] if rot_x else []),
-                        template=[("NE", ne), ("TOPK", topk), ("DIM", dim), ("INTER", inter), ("NB", nb)],
-                        grid=((nb * topk + 1) * 256, inter // 32, 1),
-                        threadgroup=(256, 1, 1),
-                        output_shapes=[(nb * topk * inter,), (nb * inter,), (nb * topk,), (nb * topk,)] + [(nb * topk * inter,)] * rot_h,
-                        output_dtypes=[mx.float32, mx.float32, mx.int32, mx.float32] + [mx.bfloat16] * rot_h,
-                    )
-                    partial = down_r(
-                        inputs=[hq, slot_idx.reshape(-1), *decode_moe._parts(e.w2)] + [e.w2.rotate(h.reshape(nb * topk, inter)) for h in hb],
-                        template=[("TOPK", topk), ("DIM", dim), ("INTER", inter)],
-                        grid=(nb * topk * 32, dim // 4, 1),
-                        threadgroup=(topk * 32, 1, 1),
-                        output_shapes=[(nb * dim,)],
-                        output_dtypes=[mx.float32],
-                    )[0]
-                    out = down_s(
-                        inputs=[hqs, partial, *decode_moe._parts(s.w2)],
-                        template=[("DIM", dim), ("INTER", inter), ("NB", nb)],
-                        grid=(dim // 8 * 64, 1, 1),
-                        threadgroup=(64, 1, 1),
-                        output_shapes=[(nb, dim)],
-                        output_dtypes=[mx.bfloat16],
-                    )[0]
+                        hq, slot_idx, w, *hb = _zs_routed_up(formats)(inputs=[scores, masked_bias, rscale, lim, st_mx, xq_all, *decode_moe._parts(e.w1), *decode_moe._parts(e.w3)] + rot_in, template=[("NE", ne), ("TOPK", topk), ("DIM", dim), ("INTER", inter), ("NB", nb)], grid=(nb * topk * 256, inter // 32, 1), threadgroup=(256, 1, 1), output_shapes=[(nb * topk * inter,), (nb * topk,), (nb * topk,)] + [(nb * topk * inter,)] * rot_h, output_dtypes=[mx.float32, mx.int32, mx.float32] + [mx.bfloat16] * rot_h)
+                        out = _run_down(down_r, None, hq, None, slot_idx, hb, e, s, nb, topk, dim, inter, True, xq, xq_all, lim, config)
+                    else:
+                        _, down_r, down_s = decode_moe._kernels_nb(use_mma_flag, formats)
+                        hq, hqs, slot_idx, w, *hb = _zs_up(use_mma_flag, formats)(inputs=[scores, masked_bias, rscale, lim, st_mx, xq_all, *decode_moe._parts(e.w1), *decode_moe._parts(e.w3), *decode_moe._parts(s.w1), *decode_moe._parts(s.w3)] + rot_in, template=[("NE", ne), ("TOPK", topk), ("DIM", dim), ("INTER", inter), ("NB", nb)], grid=((nb * topk + 1) * 256, inter // 32, 1), threadgroup=(256, 1, 1), output_shapes=[(nb * topk * inter,), (nb * inter,), (nb * topk,), (nb * topk,)] + [(nb * topk * inter,)] * rot_h, output_dtypes=[mx.float32, mx.float32, mx.int32, mx.float32] + [mx.bfloat16] * rot_h)
+                        out = _run_down(down_r, down_s, hq, hqs, slot_idx, hb, e, s, nb, topk, dim, inter, False, xq, xq_all, lim, config)
                     return out.reshape(nb, dim), None, slot_idx.reshape(nb, topk), w.reshape(nb, topk)
                 except Exception:
-                    fused_zs_ok = False
-            if not fused_zs_ok:
-                expert_idx, w = decode_moe._route_kernel()(
-                    inputs=[scores, masked_bias, decode_moe._const((config.route_scale,))],
-                    template=[("NE", ne), ("TOPK", topk)],
-                    grid=(32, nb, 1),
-                    threadgroup=(32, 1, 1),
-                    output_shapes=[(nb, topk), (nb, topk)],
-                    output_dtypes=[mx.uint32, mx.float32],
-                )
-                slot_idx = mx.take(st_mx, expert_idx.reshape(-1)).astype(mx.int32)
+                    pass
+            expert_idx, w = decode_moe._route_kernel()(inputs=[scores, masked_bias, rscale], template=[("NE", ne), ("TOPK", topk)], grid=(32, nb, 1), threadgroup=(32, 1, 1), output_shapes=[(nb, topk), (nb, topk)], output_dtypes=[mx.uint32, mx.float32])
+            slot_idx = mx.take(st_mx, expert_idx.reshape(-1)).astype(mx.int32)
+            out_idx = slot_idx.reshape(nb, topk)
         else:
             routed = _route_union_or_none(moe, slots, scores, nb, ne, topk, config.route_scale)
-            if routed is not None:
-                expert_idx, w = routed
-            else:
-                expert_idx, w = decode_moe._route_kernel()(
-                    inputs=[scores, moe.gate.routing_bias(), decode_moe._const((config.route_scale,))],
-                    template=[("NE", ne), ("TOPK", topk)],
-                    grid=(32, nb, 1),
-                    threadgroup=(32, 1, 1),
-                    output_shapes=[(nb, topk), (nb, topk)],
-                    output_dtypes=[mx.uint32, mx.float32],
-                )
+            expert_idx, w = routed if routed is not None else decode_moe._route_kernel()(inputs=[scores, moe.gate.routing_bias(), rscale], template=[("NE", ne), ("TOPK", topk)], grid=(32, nb, 1), threadgroup=(32, 1, 1), output_shapes=[(nb, topk), (nb, topk)], output_dtypes=[mx.uint32, mx.float32])
             slot_idx = slots.route(expert_idx).reshape(-1).astype(mx.int32)
+            out_idx = expert_idx.reshape(nb, topk)
         w_flat = w.reshape(-1).astype(mx.float32)
-        lim = decode_moe._const((config.swiglu_limit,))
         if use_nax:
             _, down_r, _ = decode_moe._kernels_nb(False, formats)
-            up_r = _slot_routed_up_kernel(formats)
-            hq, *hb = up_r(
-                inputs=[slot_idx, w_flat, lim, xq_all, *decode_moe._parts(e.w1), *decode_moe._parts(e.w3)]
-                + ([e.w1.rotate(x)] if rot_x else []),
-                template=[("TOPK", topk), ("DIM", dim), ("INTER", inter), ("NB", nb)],
-                grid=(nb * topk * 256, inter // 32, 1),
-                threadgroup=(256, 1, 1),
-                output_shapes=[(nb * topk * inter,)] + [(nb * topk * inter,)] * rot_h,
-                output_dtypes=[mx.float32] + [mx.bfloat16] * rot_h,
-            )
-            hqs = dn_mod.shared_up_nax(xq_all.reshape(nb, dim) if xq is None else xq, s, lim, config)
-            partial = down_r(
-                inputs=[hq, slot_idx, *decode_moe._parts(e.w2)] + [e.w2.rotate(h.reshape(nb * topk, inter)) for h in hb],
-                template=[("TOPK", topk), ("DIM", dim), ("INTER", inter)],
-                grid=(nb * topk * 32, dim // 4, 1),
-                threadgroup=(topk * 32, 1, 1),
-                output_shapes=[(nb * dim,)],
-                output_dtypes=[mx.float32],
-            )[0]
-            out = dn_mod.shared_down_nax(hqs, partial, s, config)
-            return out.reshape(nb, dim), None, expert_idx.reshape(nb, topk), w.reshape(nb, topk)
-        _, down_r, down_s = decode_moe._kernels_nb(use_mma_flag, formats)
-        up_k = _slot_up_kernel(use_mma_flag, formats)
-        hq, hqs, *hb = up_k(
-            inputs=[
-                slot_idx, w_flat, lim, xq_all,
-                *decode_moe._parts(e.w1), *decode_moe._parts(e.w3),
-                *decode_moe._parts(s.w1), *decode_moe._parts(s.w3),
-            ] + ([e.w1.rotate(x)] if rot_x else []),
-            template=[("TOPK", topk), ("DIM", dim), ("INTER", inter), ("NB", nb)],
-            grid=((nb * topk + 1) * 256, inter // 32, 1),
-            threadgroup=(256, 1, 1),
-            output_shapes=[(nb * topk * inter,), (nb * inter,)] + [(nb * topk * inter,)] * rot_h,
-            output_dtypes=[mx.float32, mx.float32] + [mx.bfloat16] * rot_h,
-        )
-        partial = down_r(
-            inputs=[hq, slot_idx, *decode_moe._parts(e.w2)] + [e.w2.rotate(h.reshape(nb * topk, inter)) for h in hb],
-            template=[("TOPK", topk), ("DIM", dim), ("INTER", inter)],
-            grid=(nb * topk * 32, dim // 4, 1),
-            threadgroup=(topk * 32, 1, 1),
-            output_shapes=[(nb * dim,)],
-            output_dtypes=[mx.float32],
-        )[0]
-        out = down_s(
-            inputs=[hqs, partial, *decode_moe._parts(s.w2)],
-            template=[("DIM", dim), ("INTER", inter), ("NB", nb)],
-            grid=(dim // 8 * 64, 1, 1),
-            threadgroup=(64, 1, 1),
-            output_shapes=[(nb, dim)],
-            output_dtypes=[mx.bfloat16],
-        )[0]
-        return out.reshape(nb, dim), None, expert_idx.reshape(nb, topk), w.reshape(nb, topk)
+            hq, *hb = _slot_routed_up(formats)(inputs=[slot_idx, w_flat, lim, xq_all, *decode_moe._parts(e.w1), *decode_moe._parts(e.w3)] + rot_in, template=[("TOPK", topk), ("DIM", dim), ("INTER", inter), ("NB", nb)], grid=(nb * topk * 256, inter // 32, 1), threadgroup=(256, 1, 1), output_shapes=[(nb * topk * inter,)] + [(nb * topk * inter,)] * rot_h, output_dtypes=[mx.float32] + [mx.bfloat16] * rot_h)
+            out = _run_down(down_r, None, hq, None, slot_idx, hb, e, s, nb, topk, dim, inter, True, xq, xq_all, lim, config)
+        else:
+            _, down_r, down_s = decode_moe._kernels_nb(use_mma_flag, formats)
+            hq, hqs, *hb = _slot_up(use_mma_flag, formats)(inputs=[slot_idx, w_flat, lim, xq_all, *decode_moe._parts(e.w1), *decode_moe._parts(e.w3), *decode_moe._parts(s.w1), *decode_moe._parts(s.w3)] + rot_in, template=[("TOPK", topk), ("DIM", dim), ("INTER", inter), ("NB", nb)], grid=((nb * topk + 1) * 256, inter // 32, 1), threadgroup=(256, 1, 1), output_shapes=[(nb * topk * inter,), (nb * inter,)] + [(nb * topk * inter,)] * rot_h, output_dtypes=[mx.float32, mx.float32] + [mx.bfloat16] * rot_h)
+            out = _run_down(down_r, down_s, hq, hqs, slot_idx, hb, e, s, nb, topk, dim, inter, False, xq, xq_all, lim, config)
+        return out.reshape(nb, dim), None, out_idx, w.reshape(nb, topk)
     def _patched_fused_decode_moe(moe: Any, x: Any, config: Any) -> Any:
         if not isinstance(moe.experts, offloaded_cls):
             return orig_fused_1(moe, x, config)
         out, routed, idx, w = _patched_decode_moe_parts(moe, x.reshape(1, -1), config, mma=False)
-        combined = decode_moe.whole_output(out, routed)
-        return combined.reshape(x.shape), idx.reshape(-1), w.reshape(-1)
+        return decode_moe.whole_output(out, routed).reshape(x.shape), idx.reshape(-1), w.reshape(-1)
     _patched_decode_moe_parts._lr_0810_fused_parts = True  # type: ignore[attr-defined]
-    decode_moe._formats = _patched_formats
-    decode_moe.decode_moe_parts = _patched_decode_moe_parts
-    decode_moe.fused_decode_moe = _patched_fused_decode_moe
+    decode_moe._formats, decode_moe.decode_moe_parts, decode_moe.fused_decode_moe = _patched_formats, _patched_decode_moe_parts, _patched_fused_decode_moe
     return True
 def _patch_generic_expert_cache(cache_cls: Any) -> bool:
     if not _env_bool("OMLX_LR_GENERIC_HOT_INIT", True):
@@ -1231,29 +928,21 @@ def _patch_generic_expert_cache(cache_cls: Any) -> bool:
         return False
     def _lr_slot_table(self: Any) -> Any:
         slot_map = getattr(self, "map", None)
-        if slot_map is not None:
-            shape = getattr(slot_map, "shape", None)
-            if isinstance(shape, (tuple, list)) and len(shape) == 1 and int(shape[0]) > 0:
-                return slot_map
+        shape = getattr(slot_map, "shape", None)
+        if slot_map is not None and isinstance(shape, (tuple, list)) and len(shape) == 1 and int(shape[0]) > 0:
+            return slot_map
         slot_of = getattr(self, "slot_of", None)
         if not isinstance(slot_of, dict):
             return None
-        key = ( int(getattr(self, "misses", 0) or 0), len(slot_of), int(getattr(self, "capacity", 0) or 0), )
+        key = (int(getattr(self, "misses", 0) or 0), len(slot_of), int(getattr(self, "capacity", 0) or 0))
         cached = getattr(self, "_slot_table_mx", None)
         if cached is not None and getattr(self, "_slot_table_key", None) == key:
             return cached
         try:
-            import numpy as np  # type: ignore
-            import mlx.core as mx  # type: ignore
+            import numpy as np, mlx.core as mx  # type: ignore
         except Exception:
             return None
-        n_exp = int(
-            getattr(self, "_lr_num_experts", 0)
-            or getattr(self, "count", 0)
-            or getattr(self, "num_experts", 0)
-            or getattr(getattr(self, "plan", None), "count", 0)
-            or 0
-        )
+        n_exp = int(getattr(self, "_lr_num_experts", 0) or getattr(self, "count", 0) or getattr(self, "num_experts", 0) or getattr(getattr(self, "plan", None), "count", 0) or 0)
         if n_exp <= 0:
             n_exp = max(slot_of.keys(), default=-1) + 1
         if n_exp <= 0:
@@ -1266,16 +955,13 @@ def _patch_generic_expert_cache(cache_cls: Any) -> bool:
         setattr(self, "_slot_table_mx", mx_arr)
         setattr(self, "_slot_table_key", key)
         return mx_arr
-    if not hasattr(cache_cls, "_lr_slot_table"):
-        setattr(cache_cls, "_lr_slot_table", _lr_slot_table)
+    cache_cls._lr_slot_table = getattr(cache_cls, "_lr_slot_table", _lr_slot_table)
     def _wrapped_init(self: Any, *args: Any, **kwargs: Any) -> None:
         orig_init(self, *args, **kwargs)
         _lr_slot_table(self)
         layer_id = getattr(self, "layer_idx", None)
-        if layer_id is None:
-            return
-        seed_file = cache_dir / f"layer_{layer_id}.json"
-        if seed_file.exists():
+        seed_file = cache_dir / f"layer_{layer_id}.json" if layer_id is not None else None
+        if seed_file and seed_file.exists():
             try:
                 ids = json.loads(seed_file.read_text(encoding="utf-8"))
                 if isinstance(ids, list) and hasattr(self, "prefetch"):
@@ -1287,22 +973,19 @@ def _patch_generic_expert_cache(cache_cls: Any) -> bool:
         if callable(orig_m) and not getattr(orig_m, "_lr_0810_slot_sync", False):
             def _make_sync(fn: Any) -> Any:
                 def _wrapped_m(self: Any, *args: Any, **kwargs: Any) -> Any:
-                    res = fn(self, *args, **kwargs)
-                    _lr_slot_table(self)
-                    return res
+                    res = fn(self, *args, **kwargs); _lr_slot_table(self); return res
                 _wrapped_m._lr_0810_slot_sync = True  # type: ignore[attr-defined]
                 return _wrapped_m
             setattr(cache_cls, method_name, _make_sync(orig_m))
     _wrapped_init._lr_0810_hot_cache = True  # type: ignore[attr-defined]
     cache_cls.__init__ = _wrapped_init
     return True
-def _observe_online_cache( rt: Any, lid: Any, cache: Any, nb: int, top_k: int, dh: int = 0, dm: int = 0, ) -> None:
+def _observe_online_cache(rt: Any, lid: Any, cache: Any, nb: int, top_k: int, dh: int = 0, dm: int = 0) -> None:
     if rt is None or lid is None:
         return
     obs_fn = getattr(rt, "_observe_cache_counters_cpu", None)
     if callable(obs_fn):
-        obs_fn(lid, cache, nb, top_k)
-        return
+        obs_fn(lid, cache, nb, top_k); return
     if (dh + dm) > 0 and callable(getattr(rt, "record_layer_miss", None)):
         rt.record_layer_miss(lid, dm, dh + dm)
 def _get_cache_slot_table(cache: Any) -> Any:
@@ -1312,22 +995,18 @@ def _get_cache_slot_table(cache: Any) -> Any:
     shape = getattr(slot_map, "shape", None)
     if slot_map is not None and isinstance(shape, (tuple, list)) and len(shape) == 1 and shape[0] > 0:
         return slot_map
-    if callable(getattr(cache, "_lr_slot_table", None)):
-        return cache._lr_slot_table()
-    return getattr(cache, "_slot_table_mx", None)
-def _glm5_exec_routed(
-    self: Any,
-    x: Any,
-    indices: Any,
-    scores: Any,
-    cache: Any,
-    *,
-    zero_sync: bool,
-    nb: int,
-    top_k: int,
-    precomputed_slots: Any = None,
-) -> Any:
+    return cache._lr_slot_table() if callable(getattr(cache, "_lr_slot_table", None)) else getattr(cache, "_slot_table_mx", None)
+def _glm5_exec_routed(self: Any, x: Any, indices: Any, scores: Any, cache: Any, *, zero_sync: bool, nb: int, top_k: int, precomputed_slots: Any = None) -> Any:
     import mlx.core as mx  # type: ignore
+    def _fallback() -> Any:
+        try:
+            y = self.switch_mlp(x, indices, scores=scores, weighted_sum=True)
+        except TypeError:
+            y = self.switch_mlp(x, indices)
+        if getattr(y, "ndim", 0) == getattr(x, "ndim", 0) + 1:
+            y = (y * scores[..., None]).sum(axis=-2).astype(x.dtype)
+        shared = getattr(self, "shared_experts", None)
+        return y + shared(x) if shared is not None else y
     slot_table = _get_cache_slot_table(cache)
     glu = getattr(cache, "glu", None)
     use_fused = _env_bool("OMLX_LR_GLM5_FUSED_DECODE", False)
@@ -1335,79 +1014,49 @@ def _glm5_exec_routed(
     if zero_sync and glu is not None and (precomputed_slots is not None or slot_table is not None):
         slots_idx = precomputed_slots if precomputed_slots is not None else mx.take(slot_table, indices)
         cache.hits = int(getattr(cache, "hits", 0) or 0) + int(nb * top_k)
-    elif ( use_fused and glu is not None and slot_table is not None and callable(getattr(cache, "ensure", None)) ):
+    elif use_fused and glu is not None and slot_table is not None and callable(getattr(cache, "ensure", None)):
         cache.ensure(indices)
         slot_table = _get_cache_slot_table(cache)
         if slot_table is not None:
             slots_idx = mx.take(slot_table, indices)
     else:
+        return _fallback()
+    if slots_idx is None or glu is None:
+        return _fallback()
+    decode_fn = getattr(self, "_decode_experts", None)
+    if use_fused and callable(decode_fn) and getattr(x, "ndim", 0) == 3 and x.shape[0] == 1 and 1 <= x.shape[1] <= 16:
+        orig_sw = self.switch_mlp
         try:
-            y = self.switch_mlp(x, indices, scores=scores, weighted_sum=True)
-        except TypeError:
-            y = self.switch_mlp(x, indices)
-        if getattr(y, "ndim", 0) == getattr(x, "ndim", 0) + 1:
-            y = (y * scores[..., None]).sum(axis=-2).astype(x.dtype)
-        shared_experts = getattr(self, "shared_experts", None)
-        if shared_experts is not None:
-            y = y + shared_experts(x)
-        return y
-    if slots_idx is not None and glu is not None:
-        decode_fn = getattr(self, "_decode_experts", None)
-        if ( use_fused and callable(decode_fn) and getattr(x, "ndim", 0) == 3 and x.shape[0] == 1 and 1 <= x.shape[1] <= 16 ):
-            orig_sw = self.switch_mlp
-            try:
-                self.switch_mlp = glu
-                y = decode_fn(x, slots_idx, scores)
-            finally:
-                self.switch_mlp = orig_sw
-            if y is not None:
-                lid = getattr(self, "_luckyroute_layer_id", None)
-                if lid is None:
-                    lid = getattr(cache, "_luckyroute_layer_id", None)
-                if not getattr(self, "_lr_glm5_fused_logged", False):
-                    setattr(self, "_lr_glm5_fused_logged", True)
-                    _LOG.info( "GLM5_FUSED_DECODE_ACTIVE: lid=%d nb=%d zero_sync=%s", int(lid) if lid is not None else -1, nb, zero_sync, )
-                return y
-        try:
-            y = glu(x, slots_idx, scores=scores, weighted_sum=True)
-        except TypeError:
-            y = glu(x, slots_idx)
-        if getattr(y, "ndim", 0) == getattr(x, "ndim", 0) + 1:
-            y = (y * scores[..., None]).sum(axis=-2).astype(x.dtype)
-        shared_experts = getattr(self, "shared_experts", None)
-        if shared_experts is not None:
-            y = y + shared_experts(x)
-        return y
+            self.switch_mlp = glu; y = decode_fn(x, slots_idx, scores)
+        finally:
+            self.switch_mlp = orig_sw
+        if y is not None:
+            if not getattr(self, "_lr_glm5_fused_logged", False):
+                setattr(self, "_lr_glm5_fused_logged", True)
+                lid = getattr(self, "_luckyroute_layer_id", None) or getattr(cache, "_luckyroute_layer_id", None)
+                _LOG.info("GLM5_FUSED_DECODE_ACTIVE: lid=%d nb=%d zero_sync=%s", int(lid) if lid is not None else -1, nb, zero_sync)
+            return y
     try:
-        y = self.switch_mlp(x, indices, scores=scores, weighted_sum=True)
+        y = glu(x, slots_idx, scores=scores, weighted_sum=True)
     except TypeError:
-        y = self.switch_mlp(x, indices)
+        y = glu(x, slots_idx)
     if getattr(y, "ndim", 0) == getattr(x, "ndim", 0) + 1:
         y = (y * scores[..., None]).sum(axis=-2).astype(x.dtype)
-    shared_experts = getattr(self, "shared_experts", None)
-    if shared_experts is not None:
-        y = y + shared_experts(x)
-    return y
+    shared = getattr(self, "shared_experts", None)
+    return y + shared(x) if shared is not None else y
 def _attach_luckyroute_to_offloaded_model(model: Any, model_path: Any) -> int:
     if model is None or not is_routing_enabled():
         return 0
     get_rt, _ = _load_plugin_helpers()
-    if not callable(get_rt):
-        return 0
     named_modules = getattr(model, "named_modules", None)
-    if not callable(named_modules):
+    if not callable(get_rt) or not callable(named_modules):
         return 0
-    mlps = []
-    first_cache = None
-    model_type = "generic_moe"
+    mlps, first_cache, model_type = [], None, "generic_moe"
     for _, mod in named_modules():
-        switch_mlp = getattr(mod, "switch_mlp", None)
-        cache = getattr(switch_mlp, "cache", None)
+        cache = getattr(getattr(mod, "switch_mlp", None), "cache", None)
         if cache is None:
             continue
-        mlps.append(mod)
-        if first_cache is None:
-            first_cache = cache
+        mlps.append(mod); first_cache = first_cache or cache
         cls_name = type(mod).__name__
         if cls_name == "MistralLatentMoE":
             model_type = "mistral_large5"
@@ -1415,151 +1064,67 @@ def _attach_luckyroute_to_offloaded_model(model: Any, model_path: Any) -> int:
             model_type = "glm5_next"
     if not mlps or first_cache is None:
         return 0
-    n_layers = len(mlps)
-    first_mlp = mlps[0]
+    n_layers, first_mlp = len(mlps), mlps[0]
     gate = getattr(first_mlp, "gate", None)
-    gate_weight = getattr(gate, "weight", None)
-    gate_shape = getattr(gate_weight, "shape", None)
-    gate_experts = int(gate_shape[0]) if gate_shape is not None and len(gate_shape) >= 1 else 0
-    n_experts = int(
-        getattr(first_cache, "count", None)
-        or getattr(first_cache, "num_experts", None)
-        or getattr(getattr(first_cache, "disk", None), "count", None)
-        or getattr(first_mlp, "num_experts", None)
-        or getattr(first_mlp, "n_routed_experts", None)
-        or getattr(gate, "n_routed_experts", None)
-        or getattr(gate, "num_experts", None)
-        or gate_experts
-        or 0
-    )
+    gshape = getattr(getattr(gate, "weight", None), "shape", None)
+    n_experts = int(getattr(first_cache, "count", None) or getattr(first_cache, "num_experts", None) or getattr(getattr(first_cache, "disk", None), "count", None) or getattr(first_mlp, "num_experts", None) or getattr(first_mlp, "n_routed_experts", None) or getattr(gate, "n_routed_experts", None) or getattr(gate, "num_experts", None) or (gshape[0] if gshape and len(gshape) >= 1 else 0) or 0)
     rt = get_rt(Path(model_path), model_type, n_layers, n_experts)
     if rt is None:
-        _LOG.warning("LuckyRoute runtime unavailable for %s", model_path)
-        return 0
+        _LOG.warning("LuckyRoute runtime unavailable for %s", model_path); return 0
+    def _set_cfg(obj: Any, attr: str, val: Any, parent: Any = None, pattr: str = "cfg") -> None:
+        if obj is None:
+            return
+        try:
+            setattr(obj, attr, val)
+        except Exception:
+            if dataclasses.is_dataclass(obj) and parent is not None:
+                try: setattr(parent, pattr, dataclasses.replace(obj, **{attr: val}))
+                except Exception: pass
     target_miss = _env_float("OMLX_HOTROUTE_ONLINE_TARGET_MISS")
     if target_miss is not None:
         ctrl = getattr(rt, "online_controller", None)
-        cfg = getattr(ctrl, "cfg", None)
-        if cfg is not None and hasattr(cfg, "target_miss_rate"):
-            try:
-                cfg.target_miss_rate = target_miss
-            except Exception:
-                if dataclasses.is_dataclass(cfg) and ctrl is not None:
-                    try:
-                        ctrl.cfg = dataclasses.replace(cfg, target_miss_rate=target_miss)
-                    except Exception:
-                        pass
-        rt_cfg = getattr(rt, "cfg", None)
-        if rt_cfg is not None:
-            try:
-                rt_cfg.online_target_miss_rate = target_miss
-            except Exception:
-                if dataclasses.is_dataclass(rt_cfg):
-                    try:
-                        rt.cfg = dataclasses.replace(rt_cfg, online_target_miss_rate=target_miss)
-                    except Exception:
-                        pass
+        _set_cfg(getattr(ctrl, "cfg", None), "target_miss_rate", target_miss, ctrl)
+        _set_cfg(getattr(rt, "cfg", None), "online_target_miss_rate", target_miss, rt)
     lam_init = _env_float("OMLX_HOTROUTE_ONLINE_LAM_INIT")
     if lam_init is not None:
         rt._online_lam_miss = lam_init
-        rt_cfg = getattr(rt, "cfg", None)
-        if rt_cfg is not None:
-            try:
-                rt_cfg.online_lam_miss_init = lam_init
-            except Exception:
-                if dataclasses.is_dataclass(rt_cfg):
-                    try:
-                        rt.cfg = dataclasses.replace(rt_cfg, online_lam_miss_init=lam_init)
-                    except Exception:
-                        pass
+        _set_cfg(getattr(rt, "cfg", None), "online_lam_miss_init", lam_init, rt)
         ctrl = getattr(rt, "online_controller", None)
         if ctrl is not None:
-            try:
-                ctrl.lam_miss = lam_init
-            except Exception:
-                pass
+            try: ctrl.lam_miss = lam_init
+            except Exception: pass
     for idx, mlp in enumerate(mlps):
         cache = getattr(getattr(mlp, "switch_mlp", None), "cache", None)
         next_mlp = mlps[idx + 1] if idx + 1 < n_layers else None
-        next_cache = getattr(getattr(next_mlp, "switch_mlp", None), "cache", None) if next_mlp is not None else None
-        for attr, val in ( ("_luckyroute_runtime", rt), ("_luckyroute_layer_id", idx), ("_luckyroute_next_cache", next_cache), ):
+        next_cache = getattr(getattr(next_mlp, "switch_mlp", None), "cache", None) if next_mlp else None
+        for obj, pairs in ((mlp, (("_luckyroute_runtime", rt), ("_luckyroute_layer_id", idx), ("_luckyroute_next_cache", next_cache))), (cache, (("_luckyroute_runtime", rt), ("_luckyroute_layer_id", idx), ("_lr_num_experts", int(n_experts)), ("_slot_table_key", None)))):
+            if obj is None: continue
+            for attr, val in pairs:
+                try: object.__setattr__(obj, attr, val)
+                except Exception: setattr(obj, attr, val)
+    mode = str(getattr(getattr(rt, "online_controller", None), "mode", None) or os.environ.get("OMLX_HOTROUTE_PROFILE", "off"))
+    mtp_targets = [model] + ([model.language_model] if getattr(model, "language_model", None) not in (None, model) else [])
+    if model_type in {"glm5_next", "mistral_large5"}:
+        raw_m = os.environ.get("OMLX_LR_MTP_MARGINAL_MS")
+        m_val = 8.0 if (model_type == "glm5_next" and (raw_m is None or not raw_m.strip())) else None
+        if raw_m and raw_m.strip().lower() not in {"stock", "off", "none", "default"}:
+            try: m_val = float(raw_m.strip())
+            except ValueError: pass
+        if m_val is not None:
+            for t in mtp_targets: setattr(t, "_omlx_mtp_marginal_ms", m_val)
+        raw_d = os.environ.get("OMLX_LR_MTP_DEPTH")
+        if raw_d and raw_d.strip():
             try:
-                object.__setattr__(mlp, attr, val)
-            except Exception:
-                setattr(mlp, attr, val)
-        if cache is not None:
-            for attr, val in (
-                ("_luckyroute_runtime", rt),
-                ("_luckyroute_layer_id", idx),
-                ("_lr_num_experts", int(n_experts)),
-                ("_slot_table_key", None),
-            ):
-                try:
-                    object.__setattr__(cache, attr, val)
-                except Exception:
-                    setattr(cache, attr, val)
-    mode = str( getattr(getattr(rt, "online_controller", None), "mode", None) or os.environ.get("OMLX_HOTROUTE_PROFILE", "off") )
-    mtp_targets = [model]
-    lang_model = getattr(model, "language_model", None)
-    if lang_model is not None and lang_model is not model:
-        mtp_targets.append(lang_model)
-    if model_type == "glm5_next":
-        raw_marginal = os.environ.get("OMLX_LR_MTP_MARGINAL_MS")
-        marginal_val: Optional[float] = None
-        if raw_marginal is None or not raw_marginal.strip():
-            marginal_val = 8.0
-        elif raw_marginal.strip().lower() not in {"stock", "off", "none", "default"}:
-            try:
-                marginal_val = float(raw_marginal.strip())
-            except ValueError:
-                marginal_val = None
-        if marginal_val is not None:
-            for target in mtp_targets:
-                setattr(target, "_omlx_mtp_marginal_ms", marginal_val)
-        raw_depth = os.environ.get("OMLX_LR_MTP_DEPTH")
-        if raw_depth and raw_depth.strip():
-            try:
-                d = int(raw_depth.strip())
+                d = int(raw_d.strip())
                 if d > 0:
-                    depth_val = min(7, d)
-                    for target in mtp_targets:
-                        setattr(target, "_omlx_mtp_depth", depth_val)
-            except ValueError:
-                pass
+                    for t in mtp_targets: setattr(t, "_omlx_mtp_depth", min(7, d))
+            except ValueError: pass
         if _env_bool("OMLX_LR_MTP_DEPTH_FIXED", False):
-            for target in mtp_targets:
-                setattr(target, "_omlx_mtp_depth_fixed", True)
-    elif model_type == "mistral_large5":
-        raw_marginal = os.environ.get("OMLX_LR_MTP_MARGINAL_MS")
-        if raw_marginal and raw_marginal.strip().lower() not in {"stock", "off", "none", "default"}:
-            try:
-                marginal_val = float(raw_marginal.strip())
-                for target in mtp_targets:
-                    setattr(target, "_omlx_mtp_marginal_ms", marginal_val)
-            except ValueError:
-                pass
-        raw_depth = os.environ.get("OMLX_LR_MTP_DEPTH")
-        if raw_depth and raw_depth.strip():
-            try:
-                d = int(raw_depth.strip())
-                if d > 0:
-                    depth_val = min(7, d)
-                    for target in mtp_targets:
-                        setattr(target, "_omlx_mtp_depth", depth_val)
-            except ValueError:
-                pass
-        if _env_bool("OMLX_LR_MTP_DEPTH_FIXED", False):
-            for target in mtp_targets:
-                setattr(target, "_omlx_mtp_depth_fixed", True)
-        _install_mistral_offload_zero_sync_wrappers()
-    live_cls = type(first_mlp)
-    cls_name = getattr(live_cls, "__name__", "")
-    if (
-        cls_name == "Glm5NextMoE"
-        and not getattr(live_cls, "_lr_0810_live_glm", False)
-        and not getattr(live_cls, "_lr_0810_routed", False)
-        and not getattr(getattr(live_cls, "__call__", None), "_lr_0810_routed", False)
-    ):
+            for t in mtp_targets: setattr(t, "_omlx_mtp_depth_fixed", True)
+        if model_type == "mistral_large5":
+            _install_mistral_offload_zero_sync_wrappers()
+    live_cls, cls_name = type(first_mlp), type(first_mlp).__name__
+    if cls_name == "Glm5NextMoE" and not getattr(live_cls, "_lr_0810_live_glm", False) and not getattr(live_cls, "_lr_0810_routed", False) and not getattr(getattr(live_cls, "__call__", None), "_lr_0810_routed", False):
         orig_glm_call = getattr(live_cls, "__call__", None)
         if callable(orig_glm_call):
             def _wrapped_live_glm_call(self: Any, x: Any, *args: Any, **kwargs: Any) -> Any:
@@ -1571,726 +1136,329 @@ def _attach_luckyroute_to_offloaded_model(model: Any, model_path: Any) -> int:
                 out = orig_glm_call(self, x, *args, **kwargs)
                 if isinstance(out, tuple): safe_async_eval(*[a for a in out if a is not None])
                 return out
-            _wrapped_live_glm_call._lr_0810_routed = True  # type: ignore[attr-defined]
-            _wrapped_live_glm_call._lr_0810_safe_call = True  # type: ignore[attr-defined]
+            _wrapped_live_glm_call._lr_0810_routed = _wrapped_live_glm_call._lr_0810_safe_call = True  # type: ignore[attr-defined]
             live_cls.__call__ = _wrapped_live_glm_call
             for _a in ("_lr_0810_live_glm", "_lr_0810_routed", "_lr_0810_safe_call"): setattr(live_cls, _a, True)
-    elif (
-        cls_name == "MistralLatentMoE"
-        and not getattr(live_cls, "_lr_0810_live_mistral", False)
-        and not getattr(live_cls, "_lr_0810_routed", False)
-        and not getattr(getattr(live_cls, "_route", None), "_lr_0810_routed", False)
-    ):
+    elif cls_name == "MistralLatentMoE" and not getattr(live_cls, "_lr_0810_live_mistral", False) and not getattr(live_cls, "_lr_0810_routed", False) and not getattr(getattr(live_cls, "_route", None), "_lr_0810_routed", False):
         orig_route = getattr(live_cls, "_route", None)
         if callable(orig_route):
             def _wrapped_live_route(self: Any, router_input: Any) -> Any:
-                cache = getattr(getattr(self, "switch_mlp", None), "cache", None)
-                rt_local = getattr(self, "_luckyroute_runtime", None) or getattr(cache, "_luckyroute_runtime", None)
-                lid = getattr(self, "_luckyroute_layer_id", None)
-                if lid is None:
-                    lid = getattr(cache, "_luckyroute_layer_id", None)
-                nb = (
-                    int(router_input.shape[0] * router_input.shape[1])
-                    if getattr(router_input, "ndim", 0) == 3
-                    else int(getattr(router_input, "shape", [1])[0])
-                )
+                cache, rt_local, lid = _resolve_layer_rt_cache(self)
+                nb = int(router_input.shape[0] * router_input.shape[1]) if getattr(router_input, "ndim", 0) == 3 else int(getattr(router_input, "shape", [1])[0])
                 bypass_nb = int(os.environ.get("OMLX_LR_MISTRAL_BYPASS_NB", "16") or 16)
-                if (
-                    is_routing_enabled()
-                    and cache is not None
-                    and rt_local is not None
-                    and lid is not None
-                    and 1 <= nb <= bypass_nb
-                    and callable(getattr(rt_local, "route_speculative_batch_union", None))
-                ):
+                if is_routing_enabled() and cache is not None and rt_local is not None and lid is not None and 1 <= nb <= bypass_nb and callable(getattr(rt_local, "route_speculative_batch_union", None)):
                     try:
                         import mlx.core as mx  # type: ignore
-                        gate = getattr(self, "gate", None)
-                        decode_fn = getattr(self, "decode_exact_linear", None)
-                        if callable(decode_fn) and gate is not None:
-                            logits = decode_fn(gate, router_input)
-                        elif callable(gate):
-                            logits = gate(router_input)
-                        elif gate is not None and hasattr(gate, "weight"):
-                            logits = router_input.astype(mx.float32) @ gate.weight.astype(mx.float32).T
-                        else:
-                            logits = router_input.astype(mx.float32)
+                        gate = getattr(self, "gate", None); decode_fn = getattr(self, "decode_exact_linear", None)
+                        logits = decode_fn(gate, router_input) if (callable(decode_fn) and gate is not None) else (gate(router_input) if callable(gate) else (router_input.astype(mx.float32) @ gate.weight.astype(mx.float32).T if gate is not None and hasattr(gate, "weight") else router_input.astype(mx.float32)))
                         scores = mx.sigmoid(logits.astype(mx.float32))
-                        slot_table = _get_cache_slot_table(cache)
                         top_k = int(getattr(self, "top_k", 8) or 8)
                         num_experts = int(getattr(self, "num_experts", scores.shape[-1]) or scores.shape[-1])
-                        inds, weights = rt_local.route_speculative_batch_union(
-                            lid,
-                            scores.reshape(nb, num_experts),
-                            getattr(self, "router_biases", None),
-                            None,
-                            top_k,
-                            float(getattr(self, "routed_scaling_factor", 1.0) or 1.0),
-                            cache_ver=int(getattr(cache, "misses", 0)),
-                            slot_table=slot_table,
-                        )
+                        inds, weights = rt_local.route_speculative_batch_union(lid, scores.reshape(nb, num_experts), getattr(self, "router_biases", None), None, top_k, float(getattr(self, "routed_scaling_factor", 1.0) or 1.0), cache_ver=int(getattr(cache, "misses", 0)), slot_table=_get_cache_slot_table(cache))
                         if int(lid) == 0 and not getattr(rt_local, "_lr_mistral5_logged", False):
-                            setattr(rt_local, "_lr_mistral5_logged", True)
-                            _LOG.info("MISTRAL5_LR_ACTIVE: lid=0 nb=%d", nb)
-                        out_inds = inds.reshape(*logits.shape[:-1], top_k)
-                        out_weights = weights.reshape(*logits.shape[:-1], top_k)
-                        safe_async_eval(out_inds, out_weights)
-                        return out_inds, out_weights
+                            setattr(rt_local, "_lr_mistral5_logged", True); _LOG.info("MISTRAL5_LR_ACTIVE: lid=0 nb=%d", nb)
+                        out_inds, out_weights = inds.reshape(*logits.shape[:-1], top_k), weights.reshape(*logits.shape[:-1], top_k)
+                        safe_async_eval(out_inds, out_weights); return out_inds, out_weights
                     except Exception:
                         if not getattr(rt_local, "_lr_live_route_warned", False):
-                            setattr(rt_local, "_lr_live_route_warned", True)
-                            _LOG.warning("MISTRAL5_LR_FALLBACK: live route failed", exc_info=True)
+                            setattr(rt_local, "_lr_live_route_warned", True); _LOG.warning("MISTRAL5_LR_FALLBACK: live route failed", exc_info=True)
                 return orig_route(self, router_input)
-            _wrapped_live_route._lr_0810_routed = True  # type: ignore[attr-defined]
-            _wrapped_live_route._lr_0810_safe_call = True  # type: ignore[attr-defined]
+            _wrapped_live_route._lr_0810_routed = _wrapped_live_route._lr_0810_safe_call = True  # type: ignore[attr-defined]
             live_cls._route = _wrapped_live_route
-            setattr(live_cls, "_lr_0810_live_mistral", True)
-            setattr(live_cls, "_lr_0810_routed", True)
-            setattr(live_cls, "_lr_0810_safe_call", True)
+            for _a in ("_lr_0810_live_mistral", "_lr_0810_routed", "_lr_0810_safe_call"): setattr(live_cls, _a, True)
         orig_call = getattr(live_cls, "__call__", None)
         if callable(orig_call) and not getattr(orig_call, "_lr_0810_safe_call", False):
             def _wrapped_live_call(self: Any, *args: Any, **kwargs: Any) -> Any:
-                cache = getattr(getattr(self, "switch_mlp", None), "cache", None)
-                rt_local = getattr(self, "_luckyroute_runtime", None) or getattr(cache, "_luckyroute_runtime", None)
-                lid = getattr(self, "_luckyroute_layer_id", None)
-                if lid is None:
-                    lid = getattr(cache, "_luckyroute_layer_id", None)
-                h0 = getattr(cache, "hits", 0) if cache is not None else 0
-                m0 = getattr(cache, "misses", 0) if cache is not None else 0
+                cache, rt_local, lid = _resolve_layer_rt_cache(self)
+                h0, m0 = (getattr(cache, "hits", 0), getattr(cache, "misses", 0)) if cache is not None else (0, 0)
                 res = orig_call(self, *args, **kwargs)
                 if cache is not None and rt_local is not None and lid is not None:
-                    try:
-                        dh = getattr(cache, "hits", 0) - h0
-                        dm = getattr(cache, "misses", 0) - m0
-                        _observe_online_cache( rt_local, lid, cache, 1, int(getattr(self, "top_k", 8) or 8), dh=dh, dm=dm, )
-                    except Exception:
-                        pass
-                if isinstance(res, tuple):
-                    safe_async_eval(*[a for a in res if a is not None])
+                    try: _observe_online_cache(rt_local, lid, cache, 1, int(getattr(self, "top_k", 8) or 8), dh=getattr(cache, "hits", 0) - h0, dm=getattr(cache, "misses", 0) - m0)
+                    except Exception: pass
+                if isinstance(res, tuple): safe_async_eval(*[a for a in res if a is not None])
                 return res
             _wrapped_live_call._lr_0810_safe_call = True  # type: ignore[attr-defined]
-            live_cls.__call__ = _wrapped_live_call
-            setattr(live_cls, "_lr_0810_safe_call", True)
-    _LOG.info(
-        "LuckyRoute attached to %s (%d layers, %d experts, mode=%s, rt_ok=%s)",
-        model_path,
-        n_layers,
-        n_experts,
-        mode,
-        rt is not None,
-    )
+            live_cls.__call__ = _wrapped_live_call; setattr(live_cls, "_lr_0810_safe_call", True)
+    _LOG.info("LuckyRoute attached to %s (%d layers, %d experts, mode=%s, rt_ok=%s)", model_path, n_layers, n_experts, mode, rt is not None)
     return n_layers
 def _patch_apply_moe_expert_offload(offload_mod: Any, fn_name: str = "apply_moe_expert_offload") -> bool:
     orig_apply = getattr(offload_mod, fn_name, None)
-    if not callable(orig_apply) or getattr(orig_apply, "_lr_0810_apply_offload", False):
-        return False
+    if not callable(orig_apply) or getattr(orig_apply, "_lr_0810_apply_offload", False): return False
     def _wrapped_apply(model: Any, model_path: Any, *args: Any, **kwargs: Any) -> Any:
         n = orig_apply(model, model_path, *args, **kwargs)
         if n and is_routing_enabled() and not getattr(model, "_lr_0810_attached", False):
             try:
                 _attach_luckyroute_to_offloaded_model(model, model_path)
-                try:
-                    object.__setattr__(model, "_lr_0810_attached", True)
-                except Exception:
-                    setattr(model, "_lr_0810_attached", True)
-            except Exception:
-                _LOG.warning("LuckyRoute attach failed for %s", model_path, exc_info=True)
+                try: object.__setattr__(model, "_lr_0810_attached", True)
+                except Exception: setattr(model, "_lr_0810_attached", True)
+            except Exception: _LOG.warning("LuckyRoute attach failed for %s", model_path, exc_info=True)
         return n
     _wrapped_apply._lr_0810_apply_offload = True  # type: ignore[attr-defined]
     setattr(offload_mod, fn_name, _wrapped_apply)
     return True
 def _transform_kda_source_512(kda_source: str) -> Optional[str]:
-    if not isinstance(kda_source, str) or not kda_source:
-        return None
+    if not isinstance(kda_source, str) or not kda_source: return None
     src = kda_source
-    anchor_pre_ag = "e += 1024"
-    if anchor_pre_ag not in src:
-        return None
-    src = src.replace(anchor_pre_ag, "e += 512")
-    anchor_gate5_loop = "(2 * DK) / 32"
-    if anchor_gate5_loop not in src:
-        return None
-    src = src.replace(anchor_gate5_loop, "(2 * DK) / 16")
-    src = src.replace("sg * 32", "sg * 16")
-    anchor_quad = (
-        "    const int quad = int(tid) / 4;\n"
-        "    const int ql = int(tid) % 4;\n"
-        "    const int which = quad / DK;\n"
-        "    const int i = quad % DK;"
-    )
-    if anchor_quad not in src:
-        return None
-    src = src.replace(
-        anchor_quad,
-        "    const int i = int(tid) / 4;\n"
-        "    const int ql = int(tid) % 4;\n"
-        "    for (int which = 0; which < 2; ++which) {", 1, )
+    for a, b in (("e += 1024", "e += 512"), ("(2 * DK) / 32", "(2 * DK) / 16"), ("sg * 32", "sg * 16")):
+        if a == "(2 * DK) / 32" and a not in src: return None
+        src = src.replace(a, b)
+    if "e += 512" not in src: return None
+    anchor_quad = "    const int quad = int(tid) / 4;\n    const int ql = int(tid) % 4;\n    const int which = quad / DK;\n    const int i = quad % DK;"
+    if anchor_quad not in src: return None
+    src = src.replace(anchor_quad, "    const int i = int(tid) / 4;\n    const int ql = int(tid) % 4;\n    for (int which = 0; which < 2; ++which) {", 1)
     quad_start = src.index("    const int i = int(tid) / 4;\n    const int ql = int(tid) % 4;\n    for (int which = 0; which < 2; ++which) {")
     close_anchor = "    }\n  }\n#endif"
     close_idx = src.find(close_anchor, quad_start)
-    if close_idx == -1:
-        return None
-    src = (
-        src[:close_idx]
-        + "    }\n    }\n  }\n#endif"
-        + src[close_idx + len(close_anchor) :]
-    )
-    anchor_g = (
-        "  if (tid < uint(TOK * DK)) {\n" "    const int t = int(tid) / DK;\n" "    const int i = int(tid) % DK;" )
-    if anchor_g not in src:
-        return None
-    src = src.replace(
-        anchor_g,
-        "  for (int e = int(tid); e < TOK * DK; e += 512) {\n" "    const int t = e / DK;\n" "    const int i = e % DK;", 1, )
-    anchor_step4 = (
-        "  for (int j = 0; j < DK / 32; j++) {\n" "    const int dv_idx = int(sg) + 32 * j;" )
-    if anchor_step4 not in src:
-        return None
-    src = src.replace(
-        anchor_step4,
-        "  for (int j = 0; j < DK / 16; j++) {\n" "    const int dv_idx = int(sg) + 16 * j;", 1, )
+    if close_idx == -1: return None
+    src = src[:close_idx] + "    }\n    }\n  }\n#endif" + src[close_idx + len(close_anchor) :]
+    for a, b in (("  if (tid < uint(TOK * DK)) {\n    const int t = int(tid) / DK;\n    const int i = int(tid) % DK;", "  for (int e = int(tid); e < TOK * DK; e += 512) {\n    const int t = e / DK;\n    const int i = e % DK;"), ("  for (int j = 0; j < DK / 32; j++) {\n    const int dv_idx = int(sg) + 32 * j;", "  for (int j = 0; j < DK / 16; j++) {\n    const int dv_idx = int(sg) + 16 * j;")):
+        if a not in src: return None
+        src = src.replace(a, b, 1)
     return src
 def _build_kda_512_step(dk_mod: Any) -> Any:
-    kda_source = getattr(dk_mod, "_KDA_SOURCE", None)
-    qmv_header = getattr(dk_mod, "_QMV_HEADER", "")
-    source_fn = getattr(dk_mod, "_source", None)
-    affine_parts_fn = getattr(dk_mod, "_affine_parts", None)
-    stats = getattr(dk_mod, "STATS", None)
-    if not callable(source_fn) or not callable(affine_parts_fn):
-        return None
-    transformed = _transform_kda_source_512(kda_source)
-    if transformed is None:
-        return None
-    import functools
-    import mlx.core as mx  # type: ignore
+    kda_source, qmv_header = getattr(dk_mod, "_KDA_SOURCE", None), getattr(dk_mod, "_QMV_HEADER", "")
+    source_fn, affine_parts_fn, stats = getattr(dk_mod, "_source", None), getattr(dk_mod, "_affine_parts", None), getattr(dk_mod, "STATS", None)
+    transformed = _transform_kda_source_512(kda_source) if (callable(source_fn) and callable(affine_parts_fn)) else None
+    if transformed is None: return None
+    import functools, mlx.core as mx  # type: ignore
     @functools.lru_cache(maxsize=None)
     def _cached_kernel(has_conv_state: bool, has_state: bool, pre_ag: bool, gate5: bool):
-        inputs = ["proj_rows", "conv_w", "a_log", "dt_bias", "norm_w", "consts"]
-        if has_conv_state:
-            inputs.append("conv_state_rows")
-        if has_state:
-            inputs.append("state_in_rows")
-        if pre_ag:
-            inputs += ["a_pre_rows", "gate_pre_rows"]
-        else:
-            inputs += ["fb_w", "fb_s", "fb_b", "gb_w", "gb_s", "gb_b"]
-        return mx.fast.metal_kernel(
-            name=( f"glm5_kda_decode512_c{int(has_conv_state)}_s{int(has_state)}_p{int(pre_ag)}" f"{'_q5' if gate5 else ''}" ),
-            input_names=inputs,
-            output_names=["y_rows", "conv_state_out_rows", "state_out_rows"],
-            header=qmv_header,
-            source=source_fn(
-                transformed,
-                HAS_CONV_STATE=int(has_conv_state),
-                HAS_STATE=int(has_state),
-                PRE_AG=int(pre_ag),
-                GATE5=int(gate5),
-            ),
-        )
-    def _kda_decode_step_512(
-        proj: Any,
-        conv_state: Any,
-        conv_w: Any,
-        a_log: Any,
-        dt_bias: Any,
-        state: Any,
-        norm_w: Any,
-        *,
-        heads: int,
-        head_dim: int,
-        off_fa: int,
-        off_ga: int,
-        off_b: int,
-        q_scale: float,
-        l2_eps: float,
-        norm_eps: float,
-        lower_bound: float,
-        f_b: Any = None,
-        g_b: Any = None,
-        a_pre: Any = None,
-        gate_pre: Any = None,
-    ):
-        if proj.ndim != 3 or proj.dtype not in (mx.bfloat16, mx.float16):
-            return None
-        B, T, width = proj.shape
-        qkv = heads * head_dim
-        if not 1 <= T <= 8 or head_dim != 128 or heads < 1:
-            return None
-        if conv_w.shape != (3 * qkv, 4, 1) or conv_w.dtype != proj.dtype:
-            return None
-        if norm_w.shape != (head_dim,) or norm_w.dtype != proj.dtype:
-            return None
-        if a_log.size != heads or a_log.dtype != mx.float32:
-            return None
-        if dt_bias.size != qkv or dt_bias.dtype != mx.float32:
-            return None
-        if conv_state is not None and ( conv_state.shape != (B, 3, 3 * qkv) or conv_state.dtype != proj.dtype ):
-            return None
-        if state is not None and ( state.shape != (B, heads, head_dim, head_dim) or state.dtype != mx.float32 ):
-            return None
-        pre = a_pre is not None
-        inputs_extra = []
-        template = [
-            ("T", proj.dtype),
-            ("TOK", T),
-            ("DK", head_dim),
-            ("QKV", qkv),
-            ("PROJ_W", width),
-            ("OFF_FA", off_fa),
-            ("OFF_GA", off_ga),
-            ("OFF_B", off_b),
-        ]
-        if pre:
-            if gate_pre is None or a_pre.shape != (B, T, qkv) or gate_pre.shape != (B, T, qkv):
-                return None
-            if a_pre.dtype != proj.dtype or gate_pre.dtype != proj.dtype:
-                return None
-            inputs_extra = [a_pre, gate_pre]
-            template += [("BITS", 8), ("GS", 64)]
+        inputs = ["proj_rows", "conv_w", "a_log", "dt_bias", "norm_w", "consts"] + (["conv_state_rows"] if has_conv_state else []) + (["state_in_rows"] if has_state else []) + (["a_pre_rows", "gate_pre_rows"] if pre_ag else ["fb_w", "fb_s", "fb_b", "gb_w", "gb_s", "gb_b"])
+        return mx.fast.metal_kernel(name=f"glm5_kda_decode512_c{int(has_conv_state)}_s{int(has_state)}_p{int(pre_ag)}{'_q5' if gate5 else ''}", input_names=inputs, output_names=["y_rows", "conv_state_out_rows", "state_out_rows"], header=qmv_header, source=source_fn(transformed, HAS_CONV_STATE=int(has_conv_state), HAS_STATE=int(has_state), PRE_AG=int(pre_ag), GATE5=int(gate5)))
+    def _kda_decode_step_512(proj: Any, conv_state: Any, conv_w: Any, a_log: Any, dt_bias: Any, state: Any, norm_w: Any, *, heads: int, head_dim: int, off_fa: int, off_ga: int, off_b: int, q_scale: float, l2_eps: float, norm_eps: float, lower_bound: float, f_b: Any = None, g_b: Any = None, a_pre: Any = None, gate_pre: Any = None):
+        if proj.ndim != 3 or proj.dtype not in (mx.bfloat16, mx.float16): return None
+        B, T, _ = proj.shape; qkv = heads * head_dim
+        if not (1 <= T <= 8 and head_dim == 128 and heads >= 1) or conv_w.shape != (3 * qkv, 4, 1) or conv_w.dtype != proj.dtype or norm_w.shape != (head_dim,) or norm_w.dtype != proj.dtype or a_log.size != heads or a_log.dtype != mx.float32 or dt_bias.size != qkv or dt_bias.dtype != mx.float32: return None
+        if (conv_state is not None and (conv_state.shape != (B, 3, 3 * qkv) or conv_state.dtype != proj.dtype)) or (state is not None and (state.shape != (B, heads, head_dim, head_dim) or state.dtype != mx.float32)): return None
+        if (pre := a_pre is not None):
+            if gate_pre is None or a_pre.shape != (B, T, qkv) or gate_pre.shape != (B, T, qkv) or a_pre.dtype != proj.dtype or gate_pre.dtype != proj.dtype: return None
+            inputs_extra, bits, gs = [a_pre, gate_pre], 8, 64
         else:
             parts = [affine_parts_fn(m) for m in (f_b, g_b)]
-            if any(p is None for p in parts):
-                return None
+            if any(p is None for p in parts): return None
             (fw, fs, fbias, fbits, fgs), (gw, gs_, gbias, gbits, ggs) = parts
-            if (fbits, fgs) != (gbits, ggs) or fgs not in (32, 64, 128):
-                return None
-            if fbits not in (4, 8) and not (fbits == 5 and T == 1):
-                return None
-            if fw.shape != (qkv, 128 * fbits // 32) or gw.shape != fw.shape:
-                return None
-            if fs.dtype != proj.dtype or gs_.dtype != proj.dtype:
-                return None
-            inputs_extra = [fw, fs, fbias, gw, gs_, gbias]
-            template += [("BITS", fbits), ("GS", fgs)]
-        consts = mx.array( [q_scale, l2_eps, norm_eps, lower_bound, 1.0 / head_dim], dtype=mx.float32 )
-        inputs = [proj, conv_w, a_log.reshape(-1), dt_bias.reshape(-1), norm_w, consts]
-        if conv_state is not None:
-            inputs.append(conv_state)
-        if state is not None:
-            inputs.append(state)
-        inputs += inputs_extra
-        gate5 = not pre and dict(template)["BITS"] == 5
+            if (fbits, fgs) != (gbits, ggs) or fgs not in (32, 64, 128) or (fbits not in (4, 8) and not (fbits == 5 and T == 1)) or fw.shape != (qkv, 128 * fbits // 32) or gw.shape != fw.shape or fs.dtype != proj.dtype or gs_.dtype != proj.dtype: return None
+            inputs_extra, bits, gs = [fw, fs, fbias, gw, gs_, gbias], fbits, fgs
+        consts = mx.array([q_scale, l2_eps, norm_eps, lower_bound, 1.0 / head_dim], dtype=mx.float32)
+        inputs = [proj, conv_w, a_log.reshape(-1), dt_bias.reshape(-1), norm_w, consts] + ([conv_state] if conv_state is not None else []) + ([state] if state is not None else []) + inputs_extra
+        gate5 = not pre and bits == 5
         kernel = _cached_kernel(conv_state is not None, state is not None, pre, gate5)
         if isinstance(stats, dict):
             stats["kda"] = stats.get("kda", 0) + 1
-            if gate5:
-                stats["kda_gate5"] = stats.get("kda_gate5", 0) + 1
-        y, conv_out, state_out = kernel(
-            inputs=inputs,
-            template=template,
-            grid=(512 * heads, B, 1),
-            threadgroup=(512, 1, 1),
-            output_shapes=[(B, T, qkv), (B, 3, 3 * qkv), (B, heads, head_dim, head_dim)],
-            output_dtypes=[proj.dtype, proj.dtype, mx.float32],
-        )
-        return y, conv_out, state_out
+            if gate5: stats["kda_gate5"] = stats.get("kda_gate5", 0) + 1
+        return kernel(inputs=inputs, template=[("T", proj.dtype), ("TOK", T), ("DK", head_dim), ("QKV", qkv), ("PROJ_W", proj.shape[2]), ("OFF_FA", off_fa), ("OFF_GA", off_ga), ("OFF_B", off_b), ("BITS", bits), ("GS", gs)], grid=(512 * heads, B, 1), threadgroup=(512, 1, 1), output_shapes=[(B, T, qkv), (B, 3, 3 * qkv), (B, heads, head_dim, head_dim)], output_dtypes=[proj.dtype, proj.dtype, mx.float32])
     return _kda_decode_step_512
 def _install_glm5_decode_fusion() -> bool:
-    if not _env_bool("OMLX_LR_GLM5_DECODE_FUSION", False):
-        return False
+    if not _env_bool("OMLX_LR_GLM5_DECODE_FUSION", False): return False
     unlocked = False
     try:
         dk_mod = importlib.import_module("omlx.patches.mlx_vlm_glm5_next_compat.decode_kernels")
         supported_fn = getattr(dk_mod, "fused_decode_supported", None)
         orig_supported = False
         if callable(supported_fn):
-            try:
-                orig_supported = bool(supported_fn())
-            except Exception:
-                orig_supported = False
-        if callable(getattr(supported_fn, "cache_clear", None)):
-            supported_fn.cache_clear()
+            try: orig_supported = bool(supported_fn())
+            except Exception: orig_supported = False
+        if callable(getattr(supported_fn, "cache_clear", None)): supported_fn.cache_clear()
         setattr(dk_mod, "fused_decode_supported", lambda: True)
         if not orig_supported:
-            setattr(dk_mod, "hc_defer_supported", lambda *args, **kwargs: False)
-            setattr(dk_mod, "hc_pre_fused", lambda *args, **kwargs: None)
-            setattr(dk_mod, "dsa_select_topk", lambda *args, **kwargs: None)
-            kda_512_enabled = _env_bool("OMLX_LR_GLM5_KDA_512", True)
-            kda_512_fn = _build_kda_512_step(dk_mod) if kda_512_enabled else None
-            if callable(kda_512_fn):
-                setattr(dk_mod, "kda_decode_step", kda_512_fn)
-            else:
-                setattr(dk_mod, "kda_decode_step", lambda *args, **kwargs: None)
+            for fn in ("hc_defer_supported", "hc_pre_fused", "dsa_select_topk"): setattr(dk_mod, fn, (lambda *args, **kwargs: False) if fn.endswith("supported") else (lambda *args, **kwargs: None))
+            kda_512_fn = _build_kda_512_step(dk_mod) if _env_bool("OMLX_LR_GLM5_KDA_512", True) else None
+            setattr(dk_mod, "kda_decode_step", kda_512_fn if callable(kda_512_fn) else (lambda *args, **kwargs: None))
         unlocked = True
-    except ImportError:
-        pass
+    except ImportError: pass
     try:
         for mod_name, lang_mod in list(sys.modules.items()):
-            if lang_mod is not None and ( mod_name == "mlx_vlm.models.glm5_next.language" or mod_name.endswith("glm5_next.language") ):
-                setattr(lang_mod, "_DECODE_FUSION", True)
-                unlocked = True
-    except Exception:
-        pass
-    if unlocked:
-        _APPLIED_STATE["glm5_decode_fusion"] = True
+            if lang_mod is not None and (mod_name == "mlx_vlm.models.glm5_next.language" or mod_name.endswith("glm5_next.language")):
+                setattr(lang_mod, "_DECODE_FUSION", True); unlocked = True
+    except Exception: pass
+    if unlocked: _APPLIED_STATE["glm5_decode_fusion"] = True
     return unlocked
 def _install_glm5_routing(profile: str, target_miss: Optional[float]) -> Optional[str]:
-    patched = False
-    _install_glm5_decode_fusion()
-    get_rt, _ = _load_plugin_helpers()
+    patched = False; _install_glm5_decode_fusion(); get_rt, _ = _load_plugin_helpers()
     for mod_name in ("mlx_vlm.models.glm5_next.language", "omlx.patches.mlx_vlm_glm5_next_compat"):
-        try:
-            mod = importlib.import_module(mod_name)
-        except ImportError:
-            continue
+        try: mod = importlib.import_module(mod_name)
+        except ImportError: continue
         if mod_name == "omlx.patches.mlx_vlm_glm5_next_compat":
             apply_fn = getattr(mod, "apply_mlx_vlm_glm5_next_compat_patch", None)
             if callable(apply_fn) and not getattr(apply_fn, "_lr_0810_glm5_hook", False):
                 def _wrapped_apply(*args: Any, **kwargs: Any) -> Any:
-                    _install_glm5_decode_fusion()
-                    res = apply_fn(*args, **kwargs)
-                    _install_glm5_decode_fusion()
-                    if is_routing_enabled():
-                        _install_glm5_routing(profile, target_miss)
+                    _install_glm5_decode_fusion(); res = apply_fn(*args, **kwargs); _install_glm5_decode_fusion()
+                    if is_routing_enabled(): _install_glm5_routing(profile, target_miss)
                     return res
                 _wrapped_apply._lr_0810_glm5_hook = True  # type: ignore[attr-defined]
-                mod.apply_mlx_vlm_glm5_next_compat_patch = _wrapped_apply
-                patched = True
+                mod.apply_mlx_vlm_glm5_next_compat_patch = _wrapped_apply; patched = True
         else:
-            moe_cls = getattr(mod, "Glm5NextMoE", None)
-            gate_cls = getattr(mod, "MoEGate", None)
-            if (
-                moe_cls is not None
-                and not getattr(moe_cls, "_lr_0810_routed", False)
-                and not getattr(getattr(moe_cls, "__call__", None), "_lr_0810_routed", False)
-            ):
+            moe_cls, gate_cls = getattr(mod, "Glm5NextMoE", None), getattr(mod, "MoEGate", None)
+            if moe_cls is not None and not getattr(moe_cls, "_lr_0810_routed", False) and not getattr(getattr(moe_cls, "__call__", None), "_lr_0810_routed", False):
                 orig_call = getattr(moe_cls, "__call__", None)
                 if callable(orig_call):
                     def _wrapped_glm_call(self: Any, x: Any, *args: Any, **kwargs: Any) -> Any:
-                        cache, rt_l, lid = _resolve_layer_rt_cache(self)
-                        gate = getattr(self, "gate", None)
+                        cache, rt_l, lid = _resolve_layer_rt_cache(self); gate = getattr(self, "gate", None)
                         nb = int(x.shape[0] * x.shape[1]) if getattr(x, "ndim", 0) == 3 else int(x.shape[0])
                         if is_routing_enabled() and cache is not None and rt_l is not None and lid is not None and gate is not None and getattr(gate, "n_group", 1) == 1 and 1 <= nb <= 16 and callable(getattr(rt_l, "route_speculative_batch_union", None)):
                             return _glm5_call_routed(self, x, orig_call, args, kwargs, rt_l, cache, lid, gate, nb, "_lr_glm5_warned")
                         out = orig_call(self, x, *args, **kwargs)
                         if isinstance(out, tuple): safe_async_eval(*[a for a in out if a is not None])
                         return out
-                    _wrapped_glm_call._lr_0810_routed = True  # type: ignore[attr-defined]
-                    _wrapped_glm_call._lr_0810_safe_call = True  # type: ignore[attr-defined]
+                    _wrapped_glm_call._lr_0810_routed = _wrapped_glm_call._lr_0810_safe_call = True  # type: ignore[attr-defined]
                     moe_cls.__call__ = _wrapped_glm_call
-                setattr(moe_cls, "_lr_0810_routed", True)
-                setattr(moe_cls, "_lr_0810_safe_call", True)
-                setattr(moe_cls, "_lr_0810_profile", profile)
-                setattr(moe_cls, "_lr_0810_target_miss", target_miss)
+                for k, v in (("_lr_0810_routed", True), ("_lr_0810_safe_call", True), ("_lr_0810_profile", profile), ("_lr_0810_target_miss", target_miss)): setattr(moe_cls, k, v)
                 patched = True
             if gate_cls is not None and not getattr(gate_cls, "_lr_0810_routed", False):
                 orig_gate_call = getattr(gate_cls, "__call__", None)
                 if callable(orig_gate_call):
                     def _wrapped_gate_call(self: Any, x: Any, *args: Any, **kwargs: Any) -> Any:
                         res = orig_gate_call(self, x, *args, **kwargs)
-                        if isinstance(res, tuple):
-                            safe_async_eval(*[a for a in res if a is not None])
+                        if isinstance(res, tuple): safe_async_eval(*[a for a in res if a is not None])
                         return res
                     gate_cls.__call__ = _wrapped_gate_call
-                setattr(gate_cls, "_lr_0810_routed", True)
-                setattr(gate_cls, "_lr_0810_profile", profile)
-                setattr(gate_cls, "_lr_0810_target_miss", target_miss)
+                for k, v in (("_lr_0810_routed", True), ("_lr_0810_profile", profile), ("_lr_0810_target_miss", target_miss)): setattr(gate_cls, k, v)
                 patched = True
-    if patched and target_miss is not None and callable(get_rt):
-        os.environ["OMLX_HOTROUTE_ONLINE_TARGET_MISS"] = str(target_miss)
+    if patched and target_miss is not None and callable(get_rt): os.environ["OMLX_HOTROUTE_ONLINE_TARGET_MISS"] = str(target_miss)
     return "glm5_next" if patched else None
 def _install_mistral5_routing(profile: str, target_miss: Optional[float]) -> Optional[str]:
-    try:
-        m_moe = importlib.import_module("omlx.patches.mistral_large5.moe")
-    except ImportError:
-        return None
-    latent_cls = getattr(m_moe, "MistralLatentMoE", None)
-    if latent_cls is None or not hasattr(latent_cls, "_route"):
-        return None
-    if ( not getattr(latent_cls, "_lr_0810_routed", False) and not getattr(getattr(latent_cls, "_route", None), "_lr_0810_routed", False) ):
+    try: latent_cls = getattr(importlib.import_module("omlx.patches.mistral_large5.moe"), "MistralLatentMoE", None)
+    except ImportError: return None
+    if latent_cls is None or not hasattr(latent_cls, "_route"): return None
+    routed = getattr(latent_cls, "_lr_0810_routed", False) or getattr(getattr(latent_cls, "_route", None), "_lr_0810_routed", False)
+    if not routed:
         orig_route = latent_cls._route
-        get_rt, _ = _load_plugin_helpers()
         def _wrapped_route(self: Any, router_input: Any) -> Any:
             cache = getattr(getattr(self, "switch_mlp", None), "cache", None)
             rt = getattr(self, "_luckyroute_runtime", None) or getattr(cache, "_luckyroute_runtime", None)
             lid = getattr(self, "_luckyroute_layer_id", None)
-            if lid is None:
-                lid = getattr(cache, "_luckyroute_layer_id", None)
-            nb = (
-                int(router_input.shape[0] * router_input.shape[1])
-                if getattr(router_input, "ndim", 0) == 3
-                else int(getattr(router_input, "shape", [1])[0])
-            )
+            if lid is None: lid = getattr(cache, "_luckyroute_layer_id", None)
+            nb = int(router_input.shape[0] * router_input.shape[1]) if getattr(router_input, "ndim", 0) == 3 else int(getattr(router_input, "shape", [1])[0])
             bypass_nb = int(os.environ.get("OMLX_LR_MISTRAL_BYPASS_NB", "16") or 16)
             if is_routing_enabled() and cache is not None and rt is not None and lid is not None and 1 <= nb <= bypass_nb:
                 try:
-                    slot_table = _get_cache_slot_table(cache)
-                    route_fn = getattr(rt, "route_speculative_batch_union", None)
+                    slot_table, route_fn = _get_cache_slot_table(cache), getattr(rt, "route_speculative_batch_union", None)
                     if callable(route_fn):
                         import mlx.core as mx  # type: ignore
-                        gate = getattr(self, "gate", None)
-                        decode_fn = getattr(self, "decode_exact_linear", None)
-                        if callable(decode_fn) and gate is not None:
-                            logits = decode_fn(gate, router_input)
-                        elif callable(gate):
-                            logits = gate(router_input)
-                        elif gate is not None and hasattr(gate, "weight"):
-                            logits = router_input.astype(mx.float32) @ gate.weight.astype(mx.float32).T
-                        else:
-                            logits = router_input.astype(mx.float32)
-                        logits_f32 = logits.astype(mx.float32)
-                        top_k = int(getattr(self, "top_k", 8) or 8)
-                        num_experts = int(getattr(self, "num_experts", logits_f32.shape[-1]) or logits_f32.shape[-1])
+                        gate, decode_fn = getattr(self, "gate", None), getattr(self, "decode_exact_linear", None)
+                        logits = decode_fn(gate, router_input) if (callable(decode_fn) and gate is not None) else (gate(router_input) if callable(gate) else (router_input.astype(mx.float32) @ gate.weight.astype(mx.float32).T if (gate is not None and hasattr(gate, "weight")) else router_input.astype(mx.float32)))
+                        logits_f32 = logits.astype(mx.float32); top_k = int(getattr(self, "top_k", 8) or 8); switch_mlp = getattr(self, "switch_mlp", None)
                         zero_sync_from = _env_int("OMLX_LR_ZERO_SYNC_FROM_LAYER", -1)
-                        do_zero_sync = (
-                            zero_sync_from >= 0
-                            and int(lid) >= zero_sync_from
-                            and slot_table is not None
-                            and _cache_ready_for_zero_sync(cache, top_k)
-                        )
-                        switch_mlp = getattr(self, "switch_mlp", None)
-                        if do_zero_sync:
-                            scale = float(getattr(self, "routed_scaling_factor", 1.0) or 1.0)
-                            inds, slots_idx, weights = _fused_sigmoid_zero_sync_route(
-                                logits_f32, getattr(self, "router_biases", None), slot_table, top_k, scale
-                            )
-                            out_inds = inds.reshape(*logits_f32.shape[:-1], top_k)
-                            out_weights = weights.reshape(*logits_f32.shape[:-1], top_k)
-                            if switch_mlp is not None:
-                                setattr(switch_mlp, "_lr_zs_pending", (out_inds, slots_idx.reshape(*logits_f32.shape[:-1], top_k)))
-                            safe_async_eval(out_inds, out_weights)
-                            return out_inds, out_weights
-                        scores = mx.sigmoid(logits_f32)
-                        routed_inds, routed_weights = route_fn(
-                            lid,
-                            scores.reshape(nb, num_experts),
-                            getattr(self, "router_biases", None),
-                            None,
-                            top_k,
-                            float(getattr(self, "routed_scaling_factor", 1.0) or 1.0),
-                            cache_ver=int(getattr(cache, "misses", 0)),
-                            slot_table=slot_table,
-                        )
-                        if int(lid) == 0 and not getattr(rt, "_lr_mistral5_logged", False):
-                            setattr(rt, "_lr_mistral5_logged", True)
-                            _LOG.info("MISTRAL5_LR_ACTIVE: lid=0 nb=%d", nb)
-                        inds = routed_inds.reshape(*logits.shape[:-1], top_k)
-                        weights = routed_weights.reshape(*logits.shape[:-1], top_k)
-                        safe_async_eval(inds, weights)
-                        return inds, weights
+                        if zero_sync_from >= 0 and int(lid) >= zero_sync_from and slot_table is not None and _cache_ready_for_zero_sync(cache, top_k):
+                            inds, slots_idx, weights = _fused_sigmoid_zero_sync_route(logits_f32, getattr(self, "router_biases", None), slot_table, top_k, float(getattr(self, "routed_scaling_factor", 1.0) or 1.0))
+                            out_inds, out_weights = inds.reshape(*logits_f32.shape[:-1], top_k), weights.reshape(*logits_f32.shape[:-1], top_k)
+                            if switch_mlp is not None: setattr(switch_mlp, "_lr_zs_pending", (out_inds, slots_idx.reshape(*logits_f32.shape[:-1], top_k)))
+                            safe_async_eval(out_inds, out_weights); return out_inds, out_weights
+                        num_experts = int(getattr(self, "num_experts", logits_f32.shape[-1]) or logits_f32.shape[-1])
+                        routed_inds, routed_weights = route_fn(lid, mx.sigmoid(logits_f32).reshape(nb, num_experts), getattr(self, "router_biases", None), None, top_k, float(getattr(self, "routed_scaling_factor", 1.0) or 1.0), cache_ver=int(getattr(cache, "misses", 0)), slot_table=slot_table)
+                        if int(lid) == 0 and not getattr(rt, "_lr_mistral5_logged", False): setattr(rt, "_lr_mistral5_logged", True); _LOG.info("MISTRAL5_LR_ACTIVE: lid=0 nb=%d", nb)
+                        inds, weights = routed_inds.reshape(*logits.shape[:-1], top_k), routed_weights.reshape(*logits.shape[:-1], top_k)
+                        safe_async_eval(inds, weights); return inds, weights
                 except Exception:
-                    if not getattr(rt, "_lr_route_warned", False):
-                        setattr(rt, "_lr_route_warned", True)
-                        _LOG.warning("MISTRAL5_LR_FALLBACK: route failed", exc_info=True)
-            inds, weights = orig_route(self, router_input)
-            safe_async_eval(inds, weights)
-            return inds, weights
+                    if not getattr(rt, "_lr_route_warned", False): setattr(rt, "_lr_route_warned", True); _LOG.warning("MISTRAL5_LR_FALLBACK: route failed", exc_info=True)
+            inds, weights = orig_route(self, router_input); safe_async_eval(inds, weights); return inds, weights
     orig_call = getattr(latent_cls, "__call__", None)
-    if (
-        not getattr(latent_cls, "_lr_0810_routed", False)
-        and not getattr(getattr(latent_cls, "_route", None), "_lr_0810_routed", False)
-        and callable(orig_call)
-        and not getattr(orig_call, "_lr_0810_safe_call", False)
-    ):
-            def _wrapped_call(self: Any, *args: Any, **kwargs: Any) -> Any:
-                cache = getattr(getattr(self, "switch_mlp", None), "cache", None)
-                rt = getattr(self, "_luckyroute_runtime", None)
-                lid = getattr(self, "_luckyroute_layer_id", None)
-                h0 = getattr(cache, "hits", 0) if cache is not None else 0
-                m0 = getattr(cache, "misses", 0) if cache is not None else 0
-                res = orig_call(self, *args, **kwargs)
-                if cache is not None and rt is not None and lid is not None:
-                    try:
-                        dh = getattr(cache, "hits", 0) - h0
-                        dm = getattr(cache, "misses", 0) - m0
-                        _observe_online_cache( rt, lid, cache, nb, int(getattr(self, "top_k", 8) or 8), dh=dh, dm=dm, )
-                    except Exception:
-                        pass
-                if isinstance(res, tuple):
-                    safe_async_eval(*[a for a in res if a is not None])
-                return res
-            _wrapped_call._lr_0810_safe_call = True  # type: ignore[attr-defined]
-            latent_cls.__call__ = _wrapped_call
-            _wrapped_route._lr_0810_routed = True  # type: ignore[attr-defined]
-            _wrapped_route._lr_0810_safe_call = True  # type: ignore[attr-defined]
-            latent_cls._route = _wrapped_route
-            latent_cls._lr_0810_routed = True  # type: ignore[attr-defined]
-            latent_cls._lr_0810_safe_call = True  # type: ignore[attr-defined]
-            latent_cls._lr_0810_profile = profile  # type: ignore[attr-defined]
-            latent_cls._lr_0810_target_miss = target_miss  # type: ignore[attr-defined]
-    _install_mistral_offload_zero_sync_wrappers()
-    return "omlx.patches.mistral_large5.moe"
+    if not routed and callable(orig_call) and not getattr(orig_call, "_lr_0810_safe_call", False):
+        def _wrapped_call(self: Any, *args: Any, **kwargs: Any) -> Any:
+            cache = getattr(getattr(self, "switch_mlp", None), "cache", None)
+            rt, lid = getattr(self, "_luckyroute_runtime", None), getattr(self, "_luckyroute_layer_id", None)
+            h0 = getattr(cache, "hits", 0) if cache is not None else 0; m0 = getattr(cache, "misses", 0) if cache is not None else 0
+            res = orig_call(self, *args, **kwargs)
+            if cache is not None and rt is not None and lid is not None:
+                try: _observe_online_cache(rt, lid, cache, nb if "nb" in locals() else 1, int(getattr(self, "top_k", 8) or 8), dh=getattr(cache, "hits", 0) - h0, dm=getattr(cache, "misses", 0) - m0)
+                except Exception: pass
+            if isinstance(res, tuple): safe_async_eval(*[a for a in res if a is not None])
+            return res
+        _wrapped_call._lr_0810_safe_call = _wrapped_route._lr_0810_routed = _wrapped_route._lr_0810_safe_call = True  # type: ignore[attr-defined]
+        latent_cls.__call__, latent_cls._route = _wrapped_call, _wrapped_route
+        for k, v in (("_lr_0810_routed", True), ("_lr_0810_safe_call", True), ("_lr_0810_profile", profile), ("_lr_0810_target_miss", target_miss)): setattr(latent_cls, k, v)
+    _install_mistral_offload_zero_sync_wrappers(); return "omlx.patches.mistral_large5.moe"
 def _install_mistral_offload_zero_sync_wrappers() -> None:
-    try:
-        offload_mod = importlib.import_module("omlx.patches.moe_expert_offload")
-    except ImportError:
-        return
-    off_sw_cls = None
-    for cls_name in ("OffloadSwitchReLU2", "OffloadedSwitchClampedReLU2MLP"):
-        off_sw_cls = getattr(offload_mod, cls_name, None)
-        if off_sw_cls is not None:
-            break
-    if off_sw_cls is None:
-        return
+    try: offload_mod = importlib.import_module("omlx.patches.moe_expert_offload")
+    except ImportError: return
+    off_sw_cls = next((getattr(offload_mod, c, None) for c in ("OffloadSwitchReLU2", "OffloadedSwitchClampedReLU2MLP") if getattr(offload_mod, c, None) is not None), None)
+    if off_sw_cls is None: return
+    def _zs_take(self: Any, indices: Any):
+        p = getattr(self, "_lr_zs_pending", None)
+        if p is None or p[0] is not indices: return None
+        delattr(self, "_lr_zs_pending")
+        if (c := getattr(self, "cache", None)) is not None: c.hits = int(getattr(c, "hits", 0) or 0) + int(getattr(indices, "size", 0) or 0)
+        return p[1]
     orig_prepare = getattr(off_sw_cls, "prepare_routes", None)
     if callable(orig_prepare) and not getattr(orig_prepare, "_lr_0810_zs_prepare", False):
         def _wrapped_prepare_routes(self: Any, indices: Any, scores: Any, expert_reads: Any = None) -> Any:
-            pending = getattr(self, "_lr_zs_pending", None)
-            if pending is not None and pending[0] is indices:
-                delattr(self, "_lr_zs_pending")
-                slots_idx = pending[1]
-                cache = getattr(self, "cache", None)
-                if cache is not None:
-                    cache.hits = int(getattr(cache, "hits", 0) or 0) + int(getattr(indices, "size", 0) or 0)
-                return indices, scores, slots_idx
-            return orig_prepare(self, indices, scores, expert_reads)
+            return (indices, scores, slots_idx) if (slots_idx := _zs_take(self, indices)) is not None else orig_prepare(self, indices, scores, expert_reads)
         _wrapped_prepare_routes._lr_0810_zs_prepare = True  # type: ignore[attr-defined]
         off_sw_cls.prepare_routes = _wrapped_prepare_routes
     orig_sw_call = getattr(off_sw_cls, "__call__", None)
     if callable(orig_sw_call) and not getattr(orig_sw_call, "_lr_0810_zs_call", False):
         def _wrapped_sw_call(self: Any, x: Any, indices: Any, scores: Any = None, weighted_sum: bool = False) -> Any:
-            pending = getattr(self, "_lr_zs_pending", None)
-            if pending is not None and pending[0] is indices:
-                delattr(self, "_lr_zs_pending")
-                slots_idx = pending[1]
-                cache = getattr(self, "cache", None)
-                if cache is not None:
-                    cache.hits = int(getattr(cache, "hits", 0) or 0) + int(getattr(indices, "size", 0) or 0)
+            if (slots_idx := _zs_take(self, indices)) is not None:
                 gathered = self._gather_slots(x, slots_idx)
-                if weighted_sum and scores is not None and hasattr(self, "_weighted_sum"):
-                    return self._weighted_sum(x, indices, scores, gathered)
-                return gathered
+                return self._weighted_sum(x, indices, scores, gathered) if (weighted_sum and scores is not None and hasattr(self, "_weighted_sum")) else gathered
             return orig_sw_call(self, x, indices, scores, weighted_sum)
         _wrapped_sw_call._lr_0810_zs_call = True  # type: ignore[attr-defined]
         off_sw_cls.__call__ = _wrapped_sw_call
 def _install_routing_hooks(profile: str) -> List[str]:
-    hooks: List[str] = []
-    target_miss = _env_float("OMLX_HOTROUTE_ONLINE_TARGET_MISS")
+    hooks: List[str] = []; target_miss = _env_float("OMLX_HOTROUTE_ONLINE_TARGET_MISS")
     try:
-        v41_moe = importlib.import_module("omlx.patches.deepseek_v41.moe_offload")
-        plan_cls = getattr(v41_moe, "ExpertOffloadPlan", None)
+        plan_cls = getattr(importlib.import_module("omlx.patches.deepseek_v41.moe_offload"), "ExpertOffloadPlan", None)
         if plan_cls is not None and not getattr(plan_cls, "_lr_0810_head0", False):
-            plan_cls._lr_0810_head0 = True  # type: ignore[attr-defined]
-            plan_cls._lr_0810_profile = profile  # type: ignore[attr-defined]
-            plan_cls._lr_0810_target_miss = target_miss  # type: ignore[attr-defined]
+            plan_cls._lr_0810_head0 = True; plan_cls._lr_0810_profile = profile; plan_cls._lr_0810_target_miss = target_miss  # type: ignore[attr-defined]
             hooks.append("deepseek_v41.moe_offload")
-    except ImportError:
-        pass
-    glm_hook = _install_glm5_routing(profile, target_miss)
-    if glm_hook:
-        hooks.append(glm_hook)
-    mistral_hook = _install_mistral5_routing(profile, target_miss)
-    if mistral_hook:
-        hooks.append(mistral_hook)
+    except ImportError: pass
+    for h in (_install_glm5_routing(profile, target_miss), _install_mistral5_routing(profile, target_miss)):
+        if h: hooks.append(h)
     return hooks
 def _install_v41_mtp_draft_cut() -> Optional[float]:
-    raw = os.environ.get("OMLX_LR_DRAFT_CUT")
-    explicit = raw is not None and raw.strip() != ""
-    if not explicit:
-        val = 0.12
+    raw = os.environ.get("OMLX_LR_DRAFT_CUT"); explicit = raw is not None and raw.strip() != ""
+    if not explicit: val = 0.12
     else:
         norm = raw.strip().lower()
-        if norm in {"off", "none", "stock", "default"}:
-            return None
-        try:
-            val = float(norm)
-        except ValueError:
-            return None
-    try:
-        mtp_mod = importlib.import_module("omlx.patches.deepseek_v41.mtp")
-    except ImportError:
-        return None
-    if hasattr(mtp_mod, "_DRAFT_CUT"):
-        setattr(mtp_mod, "_DRAFT_CUT", val)
+        if norm in {"off", "none", "stock", "default"}: return None
+        try: val = float(norm)
+        except ValueError: return None
+    try: mtp_mod = importlib.import_module("omlx.patches.deepseek_v41.mtp")
+    except ImportError: return None
+    if hasattr(mtp_mod, "_DRAFT_CUT"): setattr(mtp_mod, "_DRAFT_CUT", val)
     if explicit and hasattr(mtp_mod, "_TENSOR_UNIT_DRAFT_CUT"):
         cur_unit = getattr(mtp_mod, "_TENSOR_UNIT_DRAFT_CUT")
-        try:
-            setattr(mtp_mod, "_TENSOR_UNIT_DRAFT_CUT", min(float(cur_unit), val))
-        except (TypeError, ValueError):
-            setattr(mtp_mod, "_TENSOR_UNIT_DRAFT_CUT", val)
+        try: setattr(mtp_mod, "_TENSOR_UNIT_DRAFT_CUT", min(float(cur_unit), val))
+        except (TypeError, ValueError): setattr(mtp_mod, "_TENSOR_UNIT_DRAFT_CUT", val)
     return val
 def install_patches(profile: Optional[str] = None) -> Dict[str, Any]:
-    effective_profile = ( os.environ.get("OMLX_HOTROUTE_PROFILE", "off") if profile is None else profile ).strip()
-    try:
-        offload_mod = importlib.import_module("omlx.patches.moe_expert_offload")
-        _patch_apply_moe_expert_offload(offload_mod)
-        store_cls = getattr(offload_mod, "CheckpointExpertStore", None)
-        if store_cls is not None:
-            _patch_checkpoint_expert_store(store_cls)
-        cache_cls = getattr(offload_mod, "ExpertCache", None)
-        if cache_cls is not None:
-            _APPLIED_STATE["generic_hot_init"] = _patch_generic_expert_cache(cache_cls)
-        _APPLIED_STATE["lossless_io"] = True
-    except ImportError as exc:
-        _APPLIED_STATE["errors"].append(f"moe_expert_offload:{exc}")
-    try:
-        slot_cache_mod = importlib.import_module("omlx.patches.moe_slot_cache")
-        slot_cache_cls = getattr(slot_cache_mod, "SlotCache", None)
-        if slot_cache_cls is not None:
-            _patch_generic_expert_cache(slot_cache_cls)
-    except ImportError as exc:
-        _APPLIED_STATE["errors"].append(f"moe_slot_cache:{exc}")
-    try:
-        v41_mod = importlib.import_module("omlx.patches.deepseek_v41.moe_offload")
-        _patch_apply_moe_expert_offload(v41_mod)
-        _APPLIED_STATE["v41_moe_offload"] = _install_v41_moe_offload(v41_mod)
-    except ImportError as exc:
-        _APPLIED_STATE["errors"].append(f"deepseek_v41.moe_offload:{exc}")
-    try:
-        v4_offload_mod = importlib.import_module("omlx.patches.deepseek_v4.moe_offload")
-        _patch_apply_moe_expert_offload(v4_offload_mod, "apply_deepseek_v4_moe_expert_offload")
-    except ImportError as exc:
-        _APPLIED_STATE["errors"].append(f"deepseek_v4.moe_offload:{exc}")
-    _APPLIED_STATE["v41_fused_decode_moe"] = _install_v41_fused_decode_moe()
-    _APPLIED_STATE["v41_draft_cut"] = _install_v41_mtp_draft_cut()
-    raw_cache_limit = os.environ.get("OMLX_LR_MLX_CACHE_LIMIT_MB", "").strip()
-    if raw_cache_limit:
+    effective_profile = (os.environ.get("OMLX_HOTROUTE_PROFILE", "off") if profile is None else profile).strip()
+    for mod_name, fn_name, store_attr, cache_attr, flag in (("omlx.patches.moe_expert_offload", "apply_moe_expert_offload", "CheckpointExpertStore", "ExpertCache", "generic_hot_init"), ("omlx.patches.deepseek_v41.moe_offload", "apply_moe_expert_offload", None, None, None), ("omlx.patches.deepseek_v4.moe_offload", "apply_deepseek_v4_moe_expert_offload", None, None, None)):
         try:
-            cache_limit_mb = int(raw_cache_limit)
-            if cache_limit_mb > 0:
-                try:
-                    import mlx.core as mx  # type: ignore
-                    limit_bytes = cache_limit_mb * 1024 * 1024
-                    set_limit = getattr(mx, "set_cache_limit", None)
-                    if not callable(set_limit):
-                        metal_mod = getattr(mx, "metal", None)
-                        set_limit = getattr(metal_mod, "set_cache_limit", None)
-                    if callable(set_limit):
-                        set_limit(limit_bytes)
-                        _APPLIED_STATE["mlx_cache_limit_mb"] = cache_limit_mb
-                except Exception:
-                    pass
-        except ValueError:
-            pass
+            m = importlib.import_module(mod_name); _patch_apply_moe_expert_offload(m, fn_name)
+            if store_attr and (sc := getattr(m, store_attr, None)) is not None: _patch_checkpoint_expert_store(sc)
+            if cache_attr and (cc := getattr(m, cache_attr, None)) is not None: _APPLIED_STATE[flag] = _patch_generic_expert_cache(cc)
+            if mod_name == "omlx.patches.moe_expert_offload": _APPLIED_STATE["lossless_io"] = True
+            if mod_name == "omlx.patches.deepseek_v41.moe_offload": _APPLIED_STATE["v41_moe_offload"] = _install_v41_moe_offload(m)
+        except ImportError as exc: _APPLIED_STATE["errors"].append(f"{mod_name}:{exc}")
+    try:
+        if (sc := getattr(importlib.import_module("omlx.patches.moe_slot_cache"), "SlotCache", None)) is not None: _patch_generic_expert_cache(sc)
+    except ImportError as exc: _APPLIED_STATE["errors"].append(f"moe_slot_cache:{exc}")
+    _APPLIED_STATE["v41_fused_decode_moe"] = _install_v41_fused_decode_moe(); _APPLIED_STATE["v41_draft_cut"] = _install_v41_mtp_draft_cut()
+    if (raw_cache_limit := os.environ.get("OMLX_LR_MLX_CACHE_LIMIT_MB", "").strip()):
+        try:
+            if (cache_limit_mb := int(raw_cache_limit)) > 0:
+                import mlx.core as mx  # type: ignore
+                set_limit = getattr(mx, "set_cache_limit", None) or getattr(getattr(mx, "metal", None), "set_cache_limit", None)
+                if callable(set_limit): set_limit(cache_limit_mb * 1024 * 1024); _APPLIED_STATE["mlx_cache_limit_mb"] = cache_limit_mb
+        except Exception: pass
     try:
         from luckyroute import omlx_accel_0810_v41 as _v41_accel  # type: ignore
         _APPLIED_STATE["v41_v2"] = _v41_accel.install_v41_v2_patches()
-    except Exception as exc:
-        _APPLIED_STATE["v41_v2"] = None
-        _APPLIED_STATE["errors"].append(f"omlx_accel_0810_v41:{exc}")
-    if is_routing_enabled(effective_profile):
-        _APPLIED_STATE["routing_profile"] = effective_profile
-        _APPLIED_STATE["routing_hooks"] = _install_routing_hooks(effective_profile)
-    else:
-        _APPLIED_STATE["routing_profile"] = "off"
-        _APPLIED_STATE["routing_hooks"] = []
-    _APPLIED_STATE["installed"] = True
-    return dict(_APPLIED_STATE)
+    except Exception as exc: _APPLIED_STATE["v41_v2"] = None; _APPLIED_STATE["errors"].append(f"omlx_accel_0810_v41:{exc}")
+    if is_routing_enabled(effective_profile): _APPLIED_STATE["routing_profile"] = effective_profile; _APPLIED_STATE["routing_hooks"] = _install_routing_hooks(effective_profile)
+    else: _APPLIED_STATE["routing_profile"] = "off"; _APPLIED_STATE["routing_hooks"] = []
+    _APPLIED_STATE["installed"] = True; return dict(_APPLIED_STATE)
 def check_hooks() -> Dict[str, Any]:
     report = install_patches()
-    modules = {
-        "omlx.patches.moe_expert_offload": False,
-        "omlx.patches.deepseek_v41.moe_offload": False,
-        "omlx.patches.deepseek_v41.decode_moe": False,
-        "omlx.patches.mistral_large5.moe": False,
-        "mlx_vlm.models.glm5_next.language": False,
-    }
-    for name in list(modules.keys()):
-        try:
-            importlib.import_module(name)
-            modules[name] = True
-        except ImportError:            modules[name] = False
-    report["modules"] = modules
-    return report
+    modules = {n: False for n in ("omlx.patches.moe_expert_offload", "omlx.patches.deepseek_v41.moe_offload", "omlx.patches.deepseek_v41.decode_moe", "omlx.patches.mistral_large5.moe", "mlx_vlm.models.glm5_next.language")}
+    for name in list(modules):
+        try: importlib.import_module(name); modules[name] = True
+        except ImportError: modules[name] = False
+    report["modules"] = modules; return report
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
-    if args and args[0] == "--check-hooks":
-        print(json.dumps(check_hooks(), indent=2, sort_keys=True))
-        return 0
-    install_patches()
-    from omlx.cli import main as omlx_main  # type: ignore
-    sys.argv = ["omlx", *args]
-    res = omlx_main()
-    return int(res) if isinstance(res, int) else 0
-if __name__ == "__main__":
-    raise SystemExit(main())
+    if args and args[0] == "--check-hooks": print(json.dumps(check_hooks(), indent=2, sort_keys=True)); return 0
+    install_patches(); from omlx.cli import main as omlx_main  # type: ignore
+    sys.argv = ["omlx", *args]; res = omlx_main(); return int(res) if isinstance(res, int) else 0
+if __name__ == "__main__": raise SystemExit(main())
