@@ -50,7 +50,7 @@ MoE-Spec and AcceptMoE also address the cost of verification. The full-visibilit
 
 ## Does the method transfer across checkpoints and hardware?
 
-Separate [model forwards](../../benchmarks/results/family_quality_summary.json) exercise Qwen4-35B-A3B, NemoChonk-Nano-95B and GLM-5.3-Flash. The checkpoints differ in how they form and normalize gate scores. Compare paired changes within each checkpoint. Their absolute perplexities are on different tokenizations. These experiments hold logical residency fixed.
+Separate [model forwards](../../benchmarks/results/family_quality_summary.json) exercise Qwen4-35B-A3B, Mistral-5-Nano and GLM-5.3-Flash. The checkpoints differ in how they form and normalize gate scores. Compare paired changes within each checkpoint. Their absolute perplexities are on different tokenizations. These experiments hold logical residency fixed.
 
 The controlled serving study uses DeepSeek-V4.1 on an Apple M2 Ultra. The appendix separates older runs on another host. Neither demonstrates that a transfer policy improves a new host. The [cross-device proposal](../RSI_ARCHITECTURE_SPEC.md) needs local acceptance and rollback tests.
 

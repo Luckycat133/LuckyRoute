@@ -185,7 +185,7 @@ python3 scripts/summarize_quality.py --primary "$RUN_DIR/verification_quality.js
   --out "$RUN_DIR/quality.json"
 ```
 
-The additional checkpoints are evaluated in separate processes. The short command keys select the Qwen4-35B-A3B, NemoChonk-Nano-95B and GLM-5.3-Flash loaders in that order.
+The additional checkpoints are evaluated in separate processes. The short command keys select the Qwen4-35B-A3B, Mistral-5-Nano and GLM-5.3-Flash loaders in that order.
 
 ```bash
 for family in qwen4 nano95 glm53; do

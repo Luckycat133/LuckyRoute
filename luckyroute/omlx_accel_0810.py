@@ -867,20 +867,48 @@ def _install_v41_fused_decode_moe() -> bool:
         rot_x, rot_h = decode_moe._oqh_io(formats)
         scores, xq_all = decode_moe._gate(moe, x, config, xq_dtype=mx.bfloat16 if use_nax else mx.float32)
 
-        routed = _route_union_or_none(moe, slots, scores, nb, ne, topk, config.route_scale)
-        if routed is not None:
-            expert_idx, w = routed
-        else:
+        zero_sync_from = _env_int("OMLX_LR_ZERO_SYNC_FROM_LAYER", -1)
+        lid = getattr(slots, "_layer_id", None)
+        st_mx = getattr(slots, "_slot_table_mx", None)
+        bypass_nb = _env_int("OMLX_HOTROUTE_PREFILL_BYPASS_NB", 16)
+        zero_sync_active = (
+            zero_sync_from >= 0
+            and lid is not None
+            and int(lid) >= zero_sync_from
+            and not getattr(slots, "free", True)
+            and st_mx is not None
+            and 1 <= nb <= bypass_nb
+        )
+        if zero_sync_active:
+            base_bias = moe.gate.routing_bias()
+            masked_bias = mx.where(st_mx >= 0, base_bias, mx.array(-1e9, dtype=base_bias.dtype))
             expert_idx, w = decode_moe._route_kernel()(
-                inputs=[scores, moe.gate.routing_bias(), decode_moe._const((config.route_scale,))],
+                inputs=[scores, masked_bias, decode_moe._const((config.route_scale,))],
                 template=[("NE", ne), ("TOPK", topk)],
                 grid=(32, nb, 1),
                 threadgroup=(32, 1, 1),
                 output_shapes=[(nb, topk), (nb, topk)],
                 output_dtypes=[mx.uint32, mx.float32],
             )
-
-        slot_idx = slots.route(expert_idx).reshape(-1).astype(mx.int32)
+            slot_idx = mx.take(st_mx, expert_idx.reshape(-1)).astype(mx.int32)
+            slots.hits = int(getattr(slots, "hits", 0)) + int(nb * topk)
+            if not getattr(decode_moe, "_lr_v41_zero_sync_logged", False):
+                decode_moe._lr_v41_zero_sync_logged = True  # type: ignore[attr-defined]
+                _LOG.info("V41_ZERO_SYNC_ACTIVE: from_layer=%d lid=%d nb=%d", zero_sync_from, int(lid), nb)
+        else:
+            routed = _route_union_or_none(moe, slots, scores, nb, ne, topk, config.route_scale)
+            if routed is not None:
+                expert_idx, w = routed
+            else:
+                expert_idx, w = decode_moe._route_kernel()(
+                    inputs=[scores, moe.gate.routing_bias(), decode_moe._const((config.route_scale,))],
+                    template=[("NE", ne), ("TOPK", topk)],
+                    grid=(32, nb, 1),
+                    threadgroup=(32, 1, 1),
+                    output_shapes=[(nb, topk), (nb, topk)],
+                    output_dtypes=[mx.uint32, mx.float32],
+                )
+            slot_idx = slots.route(expert_idx).reshape(-1).astype(mx.int32)
         w_flat = w.reshape(-1).astype(mx.float32)
         lim = decode_moe._const((config.swiglu_limit,))
 
@@ -1071,6 +1099,100 @@ def _get_cache_slot_table(cache: Any) -> Any:
     return getattr(cache, "_slot_table_mx", None)
 
 
+def _glm5_exec_routed(
+    self: Any,
+    x: Any,
+    indices: Any,
+    scores: Any,
+    cache: Any,
+    *,
+    zero_sync: bool,
+    nb: int,
+    top_k: int,
+) -> Any:
+    import mlx.core as mx  # type: ignore
+
+    slot_table = _get_cache_slot_table(cache)
+    glu = getattr(cache, "glu", None)
+    use_fused = _env_bool("OMLX_LR_GLM5_FUSED_DECODE", False)
+    slots_idx = None
+
+    if zero_sync and glu is not None and slot_table is not None:
+        slots_idx = mx.take(slot_table, indices)
+        cache.hits = int(getattr(cache, "hits", 0) or 0) + int(nb * top_k)
+    elif (
+        use_fused
+        and glu is not None
+        and slot_table is not None
+        and callable(getattr(cache, "ensure", None))
+    ):
+        cache.ensure(indices)
+        slot_table = _get_cache_slot_table(cache)
+        if slot_table is not None:
+            slots_idx = mx.take(slot_table, indices)
+    else:
+        try:
+            y = self.switch_mlp(x, indices, scores=scores, weighted_sum=True)
+        except TypeError:
+            y = self.switch_mlp(x, indices)
+        if getattr(y, "ndim", 0) == getattr(x, "ndim", 0) + 1:
+            y = (y * scores[..., None]).sum(axis=-2).astype(x.dtype)
+        shared_experts = getattr(self, "shared_experts", None)
+        if shared_experts is not None:
+            y = y + shared_experts(x)
+        return y
+
+    if slots_idx is not None and glu is not None:
+        decode_fn = getattr(self, "_decode_experts", None)
+        if (
+            use_fused
+            and callable(decode_fn)
+            and getattr(x, "ndim", 0) == 3
+            and x.shape[0] == 1
+            and 1 <= x.shape[1] <= 16
+        ):
+            orig_sw = self.switch_mlp
+            try:
+                self.switch_mlp = glu
+                y = decode_fn(x, slots_idx, scores)
+            finally:
+                self.switch_mlp = orig_sw
+            if y is not None:
+                lid = getattr(self, "_luckyroute_layer_id", None)
+                if lid is None:
+                    lid = getattr(cache, "_luckyroute_layer_id", None)
+                if not getattr(self, "_lr_glm5_fused_logged", False):
+                    setattr(self, "_lr_glm5_fused_logged", True)
+                    _LOG.info(
+                        "GLM5_FUSED_DECODE_ACTIVE: lid=%d nb=%d zero_sync=%s",
+                        int(lid) if lid is not None else -1,
+                        nb,
+                        zero_sync,
+                    )
+                return y
+        try:
+            y = glu(x, slots_idx, scores=scores, weighted_sum=True)
+        except TypeError:
+            y = glu(x, slots_idx)
+        if getattr(y, "ndim", 0) == getattr(x, "ndim", 0) + 1:
+            y = (y * scores[..., None]).sum(axis=-2).astype(x.dtype)
+        shared_experts = getattr(self, "shared_experts", None)
+        if shared_experts is not None:
+            y = y + shared_experts(x)
+        return y
+
+    try:
+        y = self.switch_mlp(x, indices, scores=scores, weighted_sum=True)
+    except TypeError:
+        y = self.switch_mlp(x, indices)
+    if getattr(y, "ndim", 0) == getattr(x, "ndim", 0) + 1:
+        y = (y * scores[..., None]).sum(axis=-2).astype(x.dtype)
+    shared_experts = getattr(self, "shared_experts", None)
+    if shared_experts is not None:
+        y = y + shared_experts(x)
+    return y
+
+
 def _attach_luckyroute_to_offloaded_model(model: Any, model_path: Any) -> int:
     if model is None or not is_routing_enabled():
         return 0
@@ -1227,29 +1349,50 @@ def _attach_luckyroute_to_offloaded_model(model: Any, model_path: Any) -> int:
                         logits = x.astype(mx.float32) @ gate.weight.astype(mx.float32).T
                         raw_scores = mx.sigmoid(logits)
                         slot_table = _get_cache_slot_table(cache)
-                        inds, scores = rt_local.route_speculative_batch_union(
-                            lid,
-                            raw_scores.reshape(nb, -1),
-                            getattr(gate, "e_score_correction_bias", None),
-                            None,
-                            getattr(gate, "top_k", 8),
-                            getattr(gate, "routed_scaling_factor", 1.0),
-                            cache_ver=int(getattr(cache, "misses", 0)),
-                            slot_table=slot_table,
+                        top_k = int(getattr(gate, "top_k", 8) or 8)
+                        zero_sync_from = _env_int("OMLX_LR_ZERO_SYNC_FROM_LAYER", -1)
+                        do_zero_sync = (
+                            zero_sync_from >= 0
+                            and int(lid) >= zero_sync_from
+                            and slot_table is not None
+                            and getattr(cache, "glu", None) is not None
                         )
-                        indices = inds.reshape(*x.shape[:-1], getattr(gate, "top_k", 8))
-                        scores = scores.reshape(*x.shape[:-1], getattr(gate, "top_k", 8))
                         h0 = getattr(cache, "hits", 0)
                         m0 = getattr(cache, "misses", 0)
-                        try:
-                            y = self.switch_mlp(x, indices, scores=scores, weighted_sum=True)
-                        except TypeError:
-                            y = self.switch_mlp(x, indices)
-                        if getattr(y, "ndim", 0) == getattr(x, "ndim", 0) + 1:
-                            y = (y * scores[..., None]).sum(axis=-2).astype(x.dtype)
-                        shared_experts = getattr(self, "shared_experts", None)
-                        if shared_experts is not None:
-                            y = y + shared_experts(x)
+                        if do_zero_sync:
+                            bias = getattr(gate, "e_score_correction_bias", None)
+                            choice = raw_scores.reshape(nb, -1) + bias if bias is not None else raw_scores.reshape(nb, -1)
+                            masked_choice = mx.where(slot_table >= 0, choice, mx.array(-1e9, dtype=choice.dtype))
+                            inds = mx.argpartition(-masked_choice, kth=top_k - 1, axis=-1)[:, :top_k]
+                            raw_flat = raw_scores.reshape(nb, -1)
+                            chosen_raw = mx.take_along_axis(raw_flat, inds, axis=-1)
+                            norm_w = chosen_raw / (mx.sum(chosen_raw, axis=-1, keepdims=True) + 1e-20)
+                            scale = float(getattr(gate, "routed_scaling_factor", 1.0) or 1.0)
+                            scores = (norm_w * scale).reshape(*x.shape[:-1], top_k)
+                            indices = inds.reshape(*x.shape[:-1], top_k)
+                        else:
+                            inds, scores = rt_local.route_speculative_batch_union(
+                                lid,
+                                raw_scores.reshape(nb, -1),
+                                getattr(gate, "e_score_correction_bias", None),
+                                None,
+                                top_k,
+                                getattr(gate, "routed_scaling_factor", 1.0),
+                                cache_ver=int(getattr(cache, "misses", 0)),
+                                slot_table=slot_table,
+                            )
+                            indices = inds.reshape(*x.shape[:-1], top_k)
+                            scores = scores.reshape(*x.shape[:-1], top_k)
+                        y = _glm5_exec_routed(
+                            self,
+                            x,
+                            indices,
+                            scores,
+                            cache,
+                            zero_sync=do_zero_sync,
+                            nb=nb,
+                            top_k=top_k,
+                        )
                         dh = getattr(cache, "hits", 0) - h0
                         dm = getattr(cache, "misses", 0) - m0
                         _observe_online_cache(
@@ -1470,29 +1613,50 @@ def _install_glm5_routing(profile: str, target_miss: Optional[float]) -> Optiona
                                 logits = x.astype(mx.float32) @ gate.weight.astype(mx.float32).T
                                 raw_scores = mx.sigmoid(logits)
                                 slot_table = _get_cache_slot_table(cache)
-                                inds, scores = rt.route_speculative_batch_union(
-                                    lid,
-                                    raw_scores.reshape(nb, -1),
-                                    getattr(gate, "e_score_correction_bias", None),
-                                    None,
-                                    getattr(gate, "top_k", 8),
-                                    getattr(gate, "routed_scaling_factor", 1.0),
-                                    cache_ver=int(getattr(cache, "misses", 0)),
-                                    slot_table=slot_table,
+                                top_k = int(getattr(gate, "top_k", 8) or 8)
+                                zero_sync_from = _env_int("OMLX_LR_ZERO_SYNC_FROM_LAYER", -1)
+                                do_zero_sync = (
+                                    zero_sync_from >= 0
+                                    and int(lid) >= zero_sync_from
+                                    and slot_table is not None
+                                    and getattr(cache, "glu", None) is not None
                                 )
-                                indices = inds.reshape(*x.shape[:-1], getattr(gate, "top_k", 8))
-                                scores = scores.reshape(*x.shape[:-1], getattr(gate, "top_k", 8))
                                 h0 = getattr(cache, "hits", 0)
                                 m0 = getattr(cache, "misses", 0)
-                                try:
-                                    y = self.switch_mlp(x, indices, scores=scores, weighted_sum=True)
-                                except TypeError:
-                                    y = self.switch_mlp(x, indices)
-                                if getattr(y, "ndim", 0) == getattr(x, "ndim", 0) + 1:
-                                    y = (y * scores[..., None]).sum(axis=-2).astype(x.dtype)
-                                shared_experts = getattr(self, "shared_experts", None)
-                                if shared_experts is not None:
-                                    y = y + shared_experts(x)
+                                if do_zero_sync:
+                                    bias = getattr(gate, "e_score_correction_bias", None)
+                                    choice = raw_scores.reshape(nb, -1) + bias if bias is not None else raw_scores.reshape(nb, -1)
+                                    masked_choice = mx.where(slot_table >= 0, choice, mx.array(-1e9, dtype=choice.dtype))
+                                    inds = mx.argpartition(-masked_choice, kth=top_k - 1, axis=-1)[:, :top_k]
+                                    raw_flat = raw_scores.reshape(nb, -1)
+                                    chosen_raw = mx.take_along_axis(raw_flat, inds, axis=-1)
+                                    norm_w = chosen_raw / (mx.sum(chosen_raw, axis=-1, keepdims=True) + 1e-20)
+                                    scale = float(getattr(gate, "routed_scaling_factor", 1.0) or 1.0)
+                                    scores = (norm_w * scale).reshape(*x.shape[:-1], top_k)
+                                    indices = inds.reshape(*x.shape[:-1], top_k)
+                                else:
+                                    inds, scores = rt.route_speculative_batch_union(
+                                        lid,
+                                        raw_scores.reshape(nb, -1),
+                                        getattr(gate, "e_score_correction_bias", None),
+                                        None,
+                                        top_k,
+                                        getattr(gate, "routed_scaling_factor", 1.0),
+                                        cache_ver=int(getattr(cache, "misses", 0)),
+                                        slot_table=slot_table,
+                                    )
+                                    indices = inds.reshape(*x.shape[:-1], top_k)
+                                    scores = scores.reshape(*x.shape[:-1], top_k)
+                                y = _glm5_exec_routed(
+                                    self,
+                                    x,
+                                    indices,
+                                    scores,
+                                    cache,
+                                    zero_sync=do_zero_sync,
+                                    nb=nb,
+                                    top_k=top_k,
+                                )
                                 dh = getattr(cache, "hits", 0) - h0
                                 dm = getattr(cache, "misses", 0) - m0
                                 _observe_online_cache(

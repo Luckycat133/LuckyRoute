@@ -298,62 +298,71 @@ def test_get_cache_slot_table_prefers_slot_cache_map(monkeypatch: pytest.MonkeyP
         def __add__(self, _other):
             return self
 
-    class _FakeMX:
-        float32 = "float32"
 
-        @staticmethod
-        def sigmoid(x):
-            return x
+def test_glm5_exec_routed_zero_sync_fused_decode(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OMLX_LR_GLM5_FUSED_DECODE", "1")
+    ensure_calls = []
+    decode_calls = []
+    swapped_during_decode = []
 
-    class _FakeGlmRT:
-        def route_speculative_batch_union(self, lid, scores, biases, mask, top_k, scale, cache_ver=0, slot_table=None):
-            return _FakeArray((1, top_k), 2), _FakeArray((1, top_k), 2)
+    class _Glu:
+        pass
 
-        def record_layer_miss(self, lid, misses, total):
-            glm_recorded.append((lid, misses, total))
+    class _SwitchMLP:
+        pass
 
-    class Glm5NextMoE:
-        def __init__(self, cache):
-            self.switch_mlp = cache
-            self.gate = types.SimpleNamespace(
-                n_group=1,
-                weight=_FakeArray((4, 4), 2),
-                e_score_correction_bias=None,
-                top_k=2,
-                routed_scaling_factor=1.0,
-            )
-            self.shared_experts = lambda x: x
-            self._luckyroute_runtime = _FakeGlmRT()
-            self._luckyroute_layer_id = 3
+    glu = _Glu()
+    orig_sw = _SwitchMLP()
+    slot_table = types.SimpleNamespace(shape=(8,))
 
-        def __call__(self, x):
-            return x
+    class _Cache:
+        def __init__(self):
+            self.map = slot_table
+            self.glu = glu
+            self.hits = 10
+            self.misses = 0
 
-    glm_cache = types.SimpleNamespace(hits=1, misses=0, _lr_slot_table=lambda: None)
-    glm_cache.cache = glm_cache
-    glm_mod = types.ModuleType("mlx_vlm.models.glm5_next.language")
-    glm_mod.Glm5NextMoE = Glm5NextMoE
-    monkeypatch.setitem(sys.modules, "mlx_vlm.models.glm5_next.language", glm_mod)
-    monkeypatch.setitem(sys.modules, "mlx", types.SimpleNamespace(core=_FakeMX))
-    monkeypatch.setitem(sys.modules, "mlx.core", _FakeMX)
-    monkeypatch.setattr(accel, "safe_async_eval", lambda *a, **kw: None)
+        def ensure(self, indices):
+            ensure_calls.append(indices)
 
-    monkeypatch.setenv("OMLX_HOTROUTE_PROFILE", "zero_shot_online")
-    accel._install_glm5_routing("zero_shot_online", 0.22)
-    glm_moe = Glm5NextMoE(glm_cache)
+    class _Moe:
+        def __init__(self):
+            self.switch_mlp = orig_sw
+            self._luckyroute_layer_id = 12
 
-    class _Switch:
-        def __init__(self, cache):
-            self.cache = cache
+        def _decode_experts(self, x, slots_idx, scores):
+            decode_calls.append((x, slots_idx, scores))
+            swapped_during_decode.append(self.switch_mlp is glu)
+            return "fused_out"
 
-        def __call__(self, x, indices):
-            self.cache.hits += 3
-            self.cache.misses += 1
-            return _FakeArray((1, 2, 4), 3)
+    fake_mx = types.SimpleNamespace(
+        take=lambda tbl, idx: ("taken", tbl, idx),
+    )
+    fake_mlx = types.ModuleType("mlx")
+    fake_mlx.core = fake_mx  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "mlx", fake_mlx)
+    monkeypatch.setitem(sys.modules, "mlx.core", fake_mx)
 
-    glm_moe.switch_mlp = _Switch(glm_cache)
-    glm_moe(_FakeArray((1, 4), 2, "float32"))
-    assert glm_recorded == [(3, 1, 4)]
+    moe = _Moe()
+    cache = _Cache()
+    x = types.SimpleNamespace(shape=(1, 4, 16), ndim=3, dtype="bfloat16")
+    indices = [0, 1]
+    scores = [0.5, 0.5]
+
+    out = accel._glm5_exec_routed(moe, x, indices, scores, cache, zero_sync=True, nb=4, top_k=2)
+    assert out == "fused_out"
+    assert ensure_calls == []
+    assert len(decode_calls) == 1
+    assert swapped_during_decode == [True]
+    assert moe.switch_mlp is orig_sw
+    assert cache.hits == 18
+
+
+def test_zero_sync_from_layer_env_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("OMLX_LR_ZERO_SYNC_FROM_LAYER", raising=False)
+    assert accel._env_int("OMLX_LR_ZERO_SYNC_FROM_LAYER", -1) == -1
+    monkeypatch.delenv("OMLX_LR_GLM5_FUSED_DECODE", raising=False)
+    assert accel._env_bool("OMLX_LR_GLM5_FUSED_DECODE", False) is False
 
 
 def test_slot_table_o1_cache_and_mistral_skip_orig_route(monkeypatch):
