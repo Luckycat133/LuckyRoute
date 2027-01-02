@@ -20,6 +20,7 @@ def test_all_verified_champion_presets_registered() -> None:
         "v12_dsv41_m2u_lossless",
         "v10_glm53_m2u",
         "v9_nano95_m2u",
+        "v9_nano95_m2u_zs12",
         "lossless_safe",
     ):
         assert required in names
@@ -48,6 +49,8 @@ def test_v11_and_v12_dsv41_champion_env_flags() -> None:
     assert env12["OMLX_LR_DSPARK_SHORT_QUEUE"] == "1"
     for k, val in env11.items():
         assert env12[k] == val
+    # Unbenchmarked v12 must not inherit v11c numbers as verified_metrics
+    assert v12.metrics_dict() == {}
 
 
 def test_v10_glm53_v9_nano95_and_lossless_safe_env_flags() -> None:
@@ -57,12 +60,25 @@ def test_v10_glm53_v9_nano95_and_lossless_safe_env_flags() -> None:
     assert eg["OMLX_LR_ZERO_SYNC_FROM_LAYER"] == "4"
     assert eg["OMLX_LR_GLM5_DECODE_FUSION"] == "1"
     assert eg["OMLX_LR_GLM5_KDA_512"] == "1"
-    assert eg["OMLX_LR_ONLINE_TIGHT"] == "1"
+    assert "OMLX_LR_ONLINE_TIGHT" not in eg  # No dead phantom env var
+    assert eg["OMLX_HOTROUTE_ONLINE_TARGET_MISS"] == "0.08"
+    assert eg["OMLX_HOTROUTE_ONLINE_LAM_INIT"] == "0.35"
+    # Single-JSON v10g consistency (cold=35.425, warm=34.8, peak=38.6)
+    gm = glm.metrics_dict()
+    assert gm["cold_mean_tok_s"] == pytest.approx(35.425)
+    assert gm["warm_mean_tok_s"] == pytest.approx(34.8)
+    assert gm["peak_tok_s"] == pytest.approx(38.6)
 
     nano = resolve_preset("v9_nano95_m2u")
     en = nano.env_dict()
     assert nano.resident_fraction == pytest.approx(0.48)
-    assert 6 <= int(en["OMLX_LR_ZERO_SYNC_FROM_LAYER"]) <= 12
+    assert en["OMLX_LR_ZERO_SYNC_FROM_LAYER"] == "6"
+
+    nano12 = resolve_preset("v9_nano95_m2u_zs12")
+    en12 = nano12.env_dict()
+    assert nano12.resident_fraction == pytest.approx(0.48)
+    assert en12["OMLX_LR_ZERO_SYNC_FROM_LAYER"] == "12"
+    assert nano12.metrics_dict()["cold_mean_tok_s"] == pytest.approx(76.5)
 
     safe = resolve_preset("lossless_safe")
     es = safe.env_dict()

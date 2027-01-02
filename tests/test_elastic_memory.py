@@ -110,3 +110,52 @@ def test_simulate_all_elastic_profiles_beats_uniform_reclamation() -> None:
 def test_simulate_unknown_profile_raises() -> None:
     with pytest.raises(KeyError):
         simulate_elastic_context_scaling("nonexistent_profile")
+
+
+def test_batch_size_shrink_restores_slots_using_total_kv_tokens() -> None:
+    """Regression: total_kv_tokens = ctx * batch_size drives high-water mark and restore."""
+    prof = ELASTIC_MEMORY_PROFILES["m2u_192g_dsv41"]
+    part = ElasticMemoryPartitioner(prof, hysteresis=HysteresisConfig(4096, 8192))
+    snap_reclaim = part.update(50_000, batch_size=4)  # 200k total KV tokens
+    assert snap_reclaim.action == "reclaim"
+    assert snap_reclaim.reclaimed_slots > 0
+
+    # Dropping batch_size 4 -> 1 cuts total KV by 150k tokens (>= 8192) and must restore!
+    snap_restore = part.update(50_000, batch_size=1)
+    assert snap_restore.action == "restore"
+    assert snap_restore.reclaimed_slots < snap_reclaim.reclaimed_slots
+    assert snap_restore.conservation_satisfied is True
+
+
+def test_idle_zero_context_always_restores_to_base_caps_even_after_small_reclaim() -> None:
+    """Regression: idle ctx == 0 restores fully even if reclaim happened below restore_band_tokens."""
+    from dataclasses import replace
+
+    # Construct tight profile whose static_max < 4000 so ctx=4000 triggers reclaim
+    base = ELASTIC_MEMORY_PROFILES["m5pro_64g_nano95"]
+    tight = replace(base, dense_spine_gib=15.95)
+    part = ElasticMemoryPartitioner(tight, hysteresis=HysteresisConfig(4096, 8192))
+    snap_r = part.update(4_000)
+    assert snap_r.action == "reclaim"
+    assert snap_r.reclaimed_slots > 0
+
+    # Returning to idle (ctx == 0) must restore all slots back to base_caps
+    snap_idle = part.update(0)
+    assert snap_idle.action == "restore"
+    assert snap_idle.reclaimed_slots == 0
+    assert np.array_equal(part.caps, part.base_caps)
+
+
+def test_high_water_tracks_noop_growth_inside_reclaim_cushion() -> None:
+    """Regression: smax+20k -> smax+24k (noop) -> smax+15k (9k drop > 8192) triggers restore."""
+    prof = ELASTIC_MEMORY_PROFILES["m2u_192g_dsv41"]
+    part = ElasticMemoryPartitioner(prof, hysteresis=HysteresisConfig(4096, 8192))
+    smax = part.static_max_context_tokens()
+
+    s1 = part.update(smax + 20_000)
+    assert s1.action == "reclaim"
+    s2 = part.update(smax + 24_000)  # Inside +4096 cushion -> noop, but updates high-water
+    assert s2.action == "noop"
+    s3 = part.update(smax + 15_000)  # Drop of 9,000 >= 8,192 -> must restore
+    assert s3.action == "restore"
+    assert s3.reclaimed_slots < s1.reclaimed_slots

@@ -315,3 +315,75 @@ def test_simulate_safeopt_rsi_eliminates_violations_and_variance() -> None:
     assert res["shadow_probe_ht_rel_l2_error"] < 0.35
     # 2,048-token SPRT sharply lowers false-reject rate vs 256-token naive gate
     assert res["gate_sprt_2048tok_false_reject_rate"] < res["gate_256tok_false_reject_rate"]
+
+
+@pytest.mark.parametrize(
+    "bad_kwargs",
+    [
+        {"kl_noise_std": 0.0},
+        {"kl_noise_std": -0.01},
+        {"tps_noise_std": 0.0},
+        {"kl_prior_lambda": 0.0},
+        {"tps_prior_lambda": -1.0},
+        {"rbf_lengthscale": 0.0},
+        {"rbf_signal_std": -0.05},
+        {"sprt_token_kl_std": 0.0},
+        {"max_ppl_increase": -0.01},
+    ],
+)
+def test_safeopt_config_rejects_nonpositive_hyperparameters(bad_kwargs: dict) -> None:
+    with pytest.raises(ValueError):
+        SafeOptRSIConfig(**bad_kwargs)
+
+
+def test_sprt_mixed_token_kl_and_logit_chunks_do_not_dilute_ppl() -> None:
+    """Regression: ppl_increase must divide by _n_logit_tokens, not total _n_tokens."""
+    cfg = SafeOptRSIConfig(tau_kl=0.05, sprt_min_tokens=2048, max_ppl_increase=0.02)
+    gate_pure = SPRTReplayGate(cfg)
+    gate_mixed = SPRTReplayGate(cfg)
+
+    # Construct 256 logit tokens with exact constant NLL delta = 0.05 -> PPL increase = expm1(0.05) ~= 0.05127 > 0.02
+    exact_logits = np.zeros((256, 4), dtype=np.float64)
+    cand_logits = np.zeros((256, 4), dtype=np.float64)
+    cand_logits[:, 0] = -0.06  # Lower candidate log-prob on target token 0 -> positive NLL delta
+    labels = np.zeros(256, dtype=np.int64)
+
+    dec_pure = gate_pure.observe_logit_chunk(exact_logits, cand_logits, labels)
+    # In mixed gate, first add 2,048 scalar zero-KL tokens, THEN the same 256 logit tokens
+    gate_mixed.observe_token_kls(np.zeros(2048, dtype=np.float64))
+    dec_mixed = gate_mixed.observe_logit_chunk(exact_logits, cand_logits, labels)
+
+    assert dec_pure.ppl_increase is not None
+    assert dec_mixed.ppl_increase == pytest.approx(dec_pure.ppl_increase, rel=1e-12)
+    assert dec_mixed.ppl_increase > cfg.max_ppl_increase
+    assert dec_mixed.status == "reject"
+    assert dec_mixed.reason == "ppl_ceiling_exceeded"
+
+
+def test_controller_step_shadow_probe_integrates_counterfactual_feedback_into_posterior() -> None:
+    """Regression: SafeOptRSIController.step_shadow_probe updates gradient and KL posterior."""
+    exact, cands = _make_ladder(n_layers=6)
+    cfg = SafeOptRSIConfig(tau_kl=0.015, p_probe=0.02, sprt_min_tokens=2048)
+    ctrl = SafeOptRSIController(exact, cfg, seed=11)
+    # Activate a non-exact candidate via boundary swap
+    ctrl.buffer.stage_config(cands[1], regime_cluster="coding")
+    ctrl.begin_decode_step(1)
+    obs_before = ctrl.posterior.n_observations
+
+    true_grad = np.array([0.05, 0.04, 0.03, 0.02, 0.01, 0.005], dtype=np.float64)
+    probed_count = 0
+    for w in range(1, 501):
+        sample = ctrl.step_shadow_probe(
+            nvme_idle=True,
+            counterfactual_grad_fn=lambda: (true_grad, 0.004),
+            observed_tps=32.0,
+            step=w,
+        )
+        if sample.probed:
+            probed_count += 1
+    ctrl.end_decode_step(1)
+
+    assert probed_count > 0
+    assert ctrl.shadow_posterior_updates == probed_count
+    assert ctrl.posterior.n_observations == obs_before + probed_count
+    assert np.all(ctrl.last_counterfactual_grad > 0.0)
