@@ -785,11 +785,29 @@ def _compute_text_agreement(base_text: str, cand_text: str) -> Dict[str, float]:
     }
 
 
+DEFAULT_MODEL_ID = "DeepSeek-V4.1-Flash-1214"
+
+
+def resolve_model_paths(model_dir_raw: str, model_id: str = DEFAULT_MODEL_ID) -> Tuple[Path, Path, str]:
+    """Resolve ``(parent_models_dir, leaf_model_dir, resolved_model_id)``.
+
+    Matches repo convention where ``OMLX_MODEL_DIR`` is the parent models directory,
+    while also accepting a direct path to a leaf model directory containing ``config.json``.
+    """
+    if not model_dir_raw:
+        parent = Path(".")
+        return parent, parent / model_id, model_id
+    p = Path(model_dir_raw)
+    if (p / "config.json").is_file() or p.name == model_id:
+        return p.parent, p, p.name
+    return p, p / model_id, model_id
+
+
 def _run_live_ppl_suite(
-    model_dir: Path,
+    model_leaf_dir: Path,
     tiers: Sequence[str],
     *,
-    resident_fraction: float = 0.48,
+    resident_fraction: float = 0.43,
     n_chunks: int = 4,
     chunk_len: int = 512,
 ) -> Dict[str, Any]:
@@ -806,7 +824,7 @@ def _run_live_ppl_suite(
         mx.set_wired_limit(min(172 * 1024**3, max_ws))
 
     model, processor = load_v41(
-        str(model_dir),
+        str(model_leaf_dir),
         engram_ssd_offload=True,
         preserve_mtp=False,
         moe_expert_offload_resident_fraction=resident_fraction,
@@ -861,7 +879,8 @@ def _run_live_ppl_suite(
 
 
 def _run_live_speed_suite(
-    model_dir: Path,
+    models_parent_dir: Path,
+    model_id: str,
     tiers: Sequence[str],
     *,
     resident_fraction: float = 0.43,
@@ -877,7 +896,6 @@ def _run_live_speed_suite(
     """
     from scripts import bench_speed_ceiling as bsc
 
-    model_id = model_dir.name
     prompts = bsc.build_round4_prompts()
     champion_env: Dict[str, str] = {
         "OMLX_LR_VERIFY_MMA": "1",
@@ -931,7 +949,7 @@ def _run_live_speed_suite(
                 "luckyroute.deep_pruning",
                 "serve",
                 "--model-dir",
-                str(model_dir.parent),
+                str(models_parent_dir),
                 "--host",
                 "127.0.0.1",
                 "--port",
@@ -1026,7 +1044,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--model-dir",
         default=os.environ.get("OMLX_MODEL_DIR", ""),
-        help="Path to DeepSeek-V4.1 model directory (required for --mode live; or set OMLX_MODEL_DIR)",
+        help="Parent models directory (OMLX_MODEL_DIR) or leaf model directory for --mode live",
+    )
+    parser.add_argument(
+        "--model-id",
+        default=DEFAULT_MODEL_ID,
+        help=f"Model subdirectory/id under --model-dir when passing parent dir (default: {DEFAULT_MODEL_ID})",
     )
     parser.add_argument("--resident-fraction", type=float, default=0.43)
     parser.add_argument("--n-chunks", type=int, default=4)
@@ -1066,31 +1089,41 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     # Live M2 Ultra evaluation mode
     if not args.model_dir and not args.dry_run:
         parser.error("--model-dir (or OMLX_MODEL_DIR env var) is required for --mode live")
-    model_dir = Path(args.model_dir) if args.model_dir else Path("DeepSeek-V4.1-Flash-1214")
-    if not args.dry_run and not model_dir.exists():
-        parser.error(f"Model directory does not exist: {model_dir}")
+    parent_dir, leaf_dir, model_id = resolve_model_paths(args.model_dir, args.model_id)
+    if not args.dry_run and not leaf_dir.exists():
+        parser.error(f"Model directory does not exist: {leaf_dir}")
 
-    live_payload: Dict[str, Any] = {"mode": "live", "suite": args.suite, "tiers": tiers, "dry_run": args.dry_run}
+    live_payload: Dict[str, Any] = {
+        "mode": "live",
+        "suite": args.suite,
+        "tiers": tiers,
+        "dry_run": args.dry_run,
+        "model_id": model_id,
+        "resident_fraction": args.resident_fraction,
+    }
     if args.suite in ("all", "ppl"):
         if args.dry_run:
             live_payload["ppl"] = {
                 "dry_run": True,
-                "model_id": model_dir.name,
+                "model_id": model_id,
+                "model_leaf_dir": str(leaf_dir),
+                "resident_fraction": args.resident_fraction,
                 "n_chunks": args.n_chunks,
                 "chunk_len": args.chunk_len,
                 "tiers": ["unpruned", *tiers],
             }
         else:
             live_payload["ppl"] = _run_live_ppl_suite(
-                model_dir,
+                leaf_dir,
                 tiers,
-                resident_fraction=max(args.resident_fraction, 0.48),
+                resident_fraction=args.resident_fraction,
                 n_chunks=args.n_chunks,
                 chunk_len=args.chunk_len,
             )
     if args.suite in ("all", "speed"):
         live_payload["speed"] = _run_live_speed_suite(
-            model_dir,
+            parent_dir,
+            model_id,
             tiers,
             resident_fraction=args.resident_fraction,
             port=args.port,

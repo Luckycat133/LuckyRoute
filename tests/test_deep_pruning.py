@@ -564,13 +564,164 @@ def test_real_metal_decode_moe_fixed_and_adaptive_k_skip_parity() -> None:
         uninstall_deep_pruning_patch()
 
 
-def test_live_mode_dry_run_and_agreement_helper() -> None:
-    rc = epi.main(["--mode", "live", "--suite", "all", "--tiers", "conservative,moderate", "--dry-run"])
+def test_live_mode_dry_run_and_agreement_helper(tmp_path, monkeypatch, capsys) -> None:
+    # 1. Parent OMLX_MODEL_DIR convention must resolve to DeepSeek-V4.1-Flash-1214 (not parent dir name!)
+    fake_parent = tmp_path / "fake_models_parent"
+    fake_parent.mkdir()
+    monkeypatch.setenv("OMLX_MODEL_DIR", str(fake_parent))
+    rc = epi.main(["--mode", "live", "--suite", "all", "--tiers", "conservative,moderate", "--resident-fraction", "0.43", "--dry-run"])
     assert rc == 0
+    import json
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["model_id"] == "DeepSeek-V4.1-Flash-1214"
+    assert payload["ppl"]["model_id"] == "DeepSeek-V4.1-Flash-1214"
+    assert payload["speed"]["model_id"] == "DeepSeek-V4.1-Flash-1214"
+    # resident_fraction must be preserved verbatim (no silent 0.48 override!)
+    assert payload["ppl"]["resident_fraction"] == pytest.approx(0.43)
+    assert payload["speed"]["resident_fraction"] == pytest.approx(0.43)
+
+    # 2. Leaf model directory containing config.json resolves directly
+    leaf = fake_parent / "Custom-V41-Leaf"
+    leaf.mkdir()
+    (leaf / "config.json").write_text("{}")
+    parent_res, leaf_res, mid_res = epi.resolve_model_paths(str(leaf))
+    assert parent_res == fake_parent and leaf_res == leaf and mid_res == "Custom-V41-Leaf"
+
     ag_same = epi._compute_text_agreement("def foo(): return 42", "def foo(): return 42")
     assert ag_same["char_similarity"] == 1.0 and ag_same["token_similarity"] == 1.0
     ag_diff = epi._compute_text_agreement("def foo(): return 42", "def bar(): return 99")
     assert 0.0 < ag_diff["char_similarity"] < 1.0
+
+
+def test_standalone_offloaded_adaptive_and_zero_sync_no_host_sync(monkeypatch) -> None:
+    """Regression test for #228: standalone OffloadedExpert adaptive format resolution & zero-sync mx.take."""
+    mx = pytest.importorskip("mlx.core")
+    if mx.default_device() != mx.gpu:
+        pytest.skip("GPU required for real Metal kernel test")
+
+    dim, inter, ne, nb = 512, 256, 16, 4
+    mx.random.seed(19)
+    w1 = mx.random.randint(0, 2**31 - 1, shape=(ne, inter, dim // 8), dtype=mx.uint32)
+    s1 = mx.full((ne, inter, dim // 32), 120, dtype=mx.uint8)
+    w3 = mx.random.randint(0, 2**31 - 1, shape=(ne, inter, dim // 8), dtype=mx.uint32)
+    s3 = mx.full((ne, inter, dim // 32), 120, dtype=mx.uint8)
+    w2 = mx.random.randint(0, 2**31 - 1, shape=(ne, dim, inter // 8), dtype=mx.uint32)
+    s2 = mx.full((ne, dim, inter // 32), 120, dtype=mx.uint8)
+    sw1 = mx.random.randint(0, 2**31 - 1, shape=(inter, dim // 4), dtype=mx.uint32)
+    ss1 = mx.full((inter, dim // 32), 120, dtype=mx.uint8)
+    sw3 = mx.random.randint(0, 2**31 - 1, shape=(inter, dim // 4), dtype=mx.uint32)
+    ss3 = mx.full((inter, dim // 32), 120, dtype=mx.uint8)
+    sw2 = mx.random.randint(0, 2**31 - 1, shape=(dim, inter // 4), dtype=mx.uint32)
+    ss2 = mx.full((dim, inter // 32), 120, dtype=mx.uint8)
+    x_bf16 = (mx.random.normal((nb, dim), dtype=mx.float32) * 0.05).astype(mx.bfloat16)
+    xq_f32 = x_bf16.astype(mx.float32).reshape(-1)
+    dummy_b = mx.zeros((8,), dtype=mx.float32)
+    bias_mx = mx.zeros((ne,), dtype=mx.float32)
+
+    # Make expert 0 COLD (slot=-1) even though it has highest raw score; experts 1..4 resident!
+    sc_np = np.full((nb, ne), 0.05, dtype=np.float32)
+    sc_np[:, 0] = 5.0  # cold expert! Must be masked out in zero-sync mode!
+    sc_np[:, 1] = 2.0
+    sc_np[:, 2] = 1.6
+    sc_np[:, 3] = 1.2
+    sc_np[:, 4] = 0.9
+    sc_np[:, 5] = 0.10  # weak tail (< 0.20 * 2.0) -> pruned!
+    scores_mx = mx.array(sc_np.reshape(-1), dtype=mx.float32)
+    st_np = np.arange(ne, dtype=np.int32)
+    st_np[0] = -1  # mark expert 0 as cold
+    st_mx = mx.array(st_np, dtype=mx.int32)
+    mx.eval(w1, s1, w3, s3, w2, s2, sw1, ss1, sw3, ss3, sw2, ss2, x_bf16, xq_f32, scores_mx, bias_mx, st_mx)
+
+    up_k = mx.fast.metal_kernel(
+        name="test_dp_offload_up",
+        input_names=["in_slots", "in_w", "limit", "xq", "w1", "s1p", "w3", "s3p", "sw1", "ss1", "sw3", "ss3"],
+        output_names=["hq", "hqs"], source=epi._BENCH_UP_NB_MMA, header=epi._BENCH_HEADER,
+    )
+    down_r = mx.fast.metal_kernel(
+        name="test_dp_offload_dr",
+        input_names=["hq", "idx", "w2", "s2p"], output_names=["partial"], source=epi._BENCH_DOWN_R_NB, header=epi._BENCH_HEADER,
+    )
+    down_s = mx.fast.metal_kernel(
+        name="test_dp_offload_ds",
+        input_names=["hqs", "partial", "sw2", "ss2"], output_names=["out"], source=epi._BENCH_DOWN_S_NB, header=epi._BENCH_HEADER,
+    )
+
+    def _forbid_host_route(_idx):
+        raise AssertionError("slots.route() must NOT be called when zero-sync is active!")
+
+    proj = lambda wt, sc, fmt: SimpleNamespace(weight=wt, scales=sc, biases=dummy_b, _fmt=fmt)
+    resident_expert = SimpleNamespace(
+        w1=proj(w1, s1, ("mxfp4", 4, 32)), w3=proj(w3, s3, ("mxfp4", 4, 32)), w2=proj(w2, s2, ("mxfp4", 4, 32))
+    )
+    slots_obj = SimpleNamespace(
+        prefix="language_model.layers.28.ffn.experts",
+        expert=resident_expert,
+        free=[],
+        hits=0,
+        _slot_table_mx=st_mx,
+        route=_forbid_host_route,
+    )
+    moe_offload = SimpleNamespace(
+        gate=SimpleNamespace(routing_bias=lambda: bias_mx, bias=bias_mx),
+        experts=SimpleNamespace(slots=slots_obj),
+        shared_experts=SimpleNamespace(
+            w1=proj(sw1, ss1, ("mxfp8", 8, 32)), w3=proj(sw3, ss3, ("mxfp8", 8, 32)), w2=proj(sw2, ss2, ("mxfp8", 8, 32))
+        ),
+    )
+
+    dispatched_k: list[int] = []
+    def _up_factory(use_m, fmts):
+        def _run(*, inputs, template, grid, threadgroup, output_shapes, output_dtypes):
+            cin = [inputs[0], inputs[1], inputs[2], inputs[3], inputs[4], inputs[5], inputs[7], inputs[8], inputs[10], inputs[11], inputs[13], inputs[14]]
+            return up_k(inputs=cin, template=[*template, ("USE_MMA", 1 if use_m else 0)], grid=grid, threadgroup=threadgroup, output_shapes=output_shapes, output_dtypes=output_dtypes)
+        return _run
+
+    def _dr(*, inputs, template, grid, threadgroup, output_shapes, output_dtypes):
+        for tk, tv in template:
+            if tk == "TOPK":
+                dispatched_k.append(int(tv))
+        return down_r(inputs=inputs[:4], template=template, grid=grid, threadgroup=threadgroup, output_shapes=output_shapes, output_dtypes=output_dtypes)
+
+    def _ds(*, inputs, template, grid, threadgroup, output_shapes, output_dtypes):
+        return down_s(inputs=inputs[:4], template=[*template, ("USE_MMA", 1)], grid=grid, threadgroup=threadgroup, output_shapes=output_shapes, output_dtypes=output_dtypes)
+
+    # Stock decode_moe._formats returns (None, None, None, ...) for OffloadedExpert — must NOT crash!
+    standalone_dm = SimpleNamespace(
+        mx=mx,
+        decode_moe_parts=lambda *a, **kw: None,
+        fused_decode_moe=lambda *a, **kw: None,
+        _gate=lambda m, x_in, c: (scores_mx, xq_f32),
+        _formats=lambda m: (None, None, None, ("mxfp8", 8, 32), ("mxfp8", 8, 32), ("mxfp8", 8, 32)),
+        weight_format=lambda p: getattr(p, "_fmt", None),
+        use_mma=lambda n: n >= 4,
+        _oqh_io=lambda f: (False, False),
+        _const=lambda vals: mx.array(list(vals), dtype=mx.float32),
+        _parts=lambda p: (p.weight, p.scales, p.biases),
+        _kernels_nb=lambda mma_f, fmts: (None, _dr, _ds),
+        _UP_NB="",
+        _UP_NB_MMA="",
+        _lr_prune_adaptive_up_factory=_up_factory,
+    )
+    base_cfg = SimpleNamespace(
+        dim=dim, moe_inter_dim=inter, n_routed_experts=ne, n_activated_experts=6,
+        route_scale=2.5, swiglu_limit=7.0, norm_topk_prob=True,
+    )
+    monkeypatch.setenv("OMLX_LR_ZERO_SYNC_FROM_LAYER", "0")
+    adapt_cfg = DeepPruningConfig.from_env(
+        {"OMLX_LR_PRUNE_FROM_LAYER": "24", "OMLX_LR_PRUNE_K_DEEP": "4", "OMLX_LR_PRUNE_MIN_WEIGHT_RATIO": "0.20"}
+    )
+    try:
+        install_deep_pruning_patch(adapt_cfg, decode_moe_mod=standalone_dm, language_mod=None)
+        out, _, idx, w = standalone_dm.decode_moe_parts(moe_offload, x_bf16, base_cfg)
+        mx.eval(out, idx, w)
+        assert dispatched_k == [4]
+        assert idx.shape == (nb, 4)
+        # Expert 0 was cold (-1) and MUST have been masked out; experts 1..4 chosen!
+        assert 0 not in np.asarray(idx).ravel().tolist()
+        assert slots_obj.hits == nb * 4
+        np.testing.assert_allclose(np.asarray(w).sum(axis=-1), np.full((nb,), 2.5, dtype=np.float32), atol=1e-5)
+    finally:
+        uninstall_deep_pruning_patch()
 
 
 # ---------------------------------------------------------------------------
