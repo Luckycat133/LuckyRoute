@@ -84,6 +84,17 @@ def test_cached_slot_table_caches_and_invalidates() -> None:
     assert t3 is not t1
     assert t3.tolist() == [3, -1, 1, -1]
 
+    # Plan count expands table to (384,) and invalidates cache on change.
+    slots.plan = SimpleNamespace(count=384)
+    t4 = accel.cached_slot_table(slots)
+    assert t4 is not None
+    assert t4.shape == (384,)
+    assert t4[0].item() == 3
+    assert t4[2].item() == 1
+    assert t4[1].item() == -1
+    assert t4[3].item() == -1
+    assert t4[383].item() == -1
+
 
 def test_seed_slots_v41_0810(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO, logger=accel.logger.name)
@@ -955,6 +966,11 @@ def test_v41_dspark_short_queue_gpu_bit_exact_parity(monkeypatch: pytest.MonkeyP
     assert status["warm_depth"] == 7
     assert status["dspark_short_queue"] is True
     assert getattr(_FakeDSparkBlock.queue_block, "_lr_warm_depth_wrapped", False) is True
+    f1 = _FakeDSparkBlock.queue_block
+    status2 = accel.install_v41_v2_patches()
+    f2 = _FakeDSparkBlock.queue_block
+    assert f2 is f1
+    assert status2["dspark_short_queue"] is True and status2["warm_depth"] == 7
 
 
 def test_seed_slots_chunked_and_flush_deferred_hot_init(monkeypatch: pytest.MonkeyPatch) -> None:

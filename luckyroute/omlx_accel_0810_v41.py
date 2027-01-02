@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fcntl
+import functools
 import importlib
 import logging
 import os
@@ -39,17 +40,19 @@ def cached_slot_table(slots: Any) -> Optional[mx.array]:
     if slots is None:
         return None
     slot_of = getattr(slots, "slot_of", None) or {}
+    plan_count = int(getattr(getattr(slots, "plan", None), "count", 0) or 0)
     key = (
         int(getattr(slots, "misses", 0)),
         len(slot_of),
         int(getattr(slots, "capacity", 0)),
+        plan_count,
     )
     cached = getattr(slots, "_slot_table_mx", None)
     if cached is not None and getattr(slots, "_slot_table_key", None) == key:
         return cached
 
     capacity = int(getattr(slots, "capacity", 0))
-    n_exp = max([capacity, *(int(k) + 1 for k in slot_of.keys())], default=0)
+    n_exp = max([capacity, plan_count, *(int(k) + 1 for k in slot_of.keys())], default=0)
     if n_exp <= 0:
         return None
 
@@ -347,6 +350,7 @@ def install_v41_warm_depth_patch() -> Optional[int]:
     if dspark_block is not None and hasattr(dspark_block, "queue_block"):
         orig_queue_block = dspark_block.queue_block
         if not getattr(orig_queue_block, "_lr_warm_depth_wrapped", False):
+            @functools.wraps(orig_queue_block)
             def _wrapped_queue_block(
                 self: Any,
                 model: Any,
@@ -728,6 +732,7 @@ def install_v41_dspark_short_queue_patch() -> bool:
             stage, *decode_fused_mod._attn_out(stage, oq, h1, coef, c, mma, mma, False), c, mma, (b_n, r_n), shared
         )
 
+    @functools.wraps(orig_queue_block)
     def _wrapped_queue_block(
         self: Any,
         model: Any,
