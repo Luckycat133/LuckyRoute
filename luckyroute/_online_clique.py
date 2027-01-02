@@ -6,57 +6,40 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+
 @dataclass(frozen=True)
 class CoActivationCliqueConfig:
-    """Configuration for `OnlineCoActivationTracker` and `CoActivationCliqueCache`."""
-
     n_layers: int
     n_experts: int
     topk: int
-    top_b_edges: int = 16  # Sparse heavy-hitter successor slots tracked per expert (O(1) memory/step)
-    track_horizon2: bool = True  # Also track 2-hop cliques L -> L+2
-    edge_decay: float = 0.96  # Per-activation EMA decay on source expert u (retains dormant topic highways!)
-    dirichlet_kappa: float = 3.0  # Empirical-Bayes shrinkage preventing noisy 1/1 prefetches
-    lrfu_gamma: float = 0.96  # LRFU recency decay on log-compressed frequency (~17-token half-life)
-    switch_gamma: float = 0.86  # Accelerated recency decay during detected topic switches
-    clique_fast_gamma: float = 0.90  # Short-horizon active-clique EMA (~6.5-token half-life)
-    clique_evict_weight: float = 0.85  # Protection strength for upstream active-clique support
-    switch_boost_mult: float = 2.0  # Extra clique protection when a topic switch is detected
-    switch_miss_ratio: float = 1.35  # Trigger switch boost when short-window miss > ratio * long-window
-    prefetch_k: int = 2  # Max cold experts prefetched per layer per step (0 disables prefetch)
-    prefetch_threshold: float = 0.50  # Min Empirical-Bayes Noisy-OR probability to trigger prefetch
-    horizon2_weight: float = 0.35  # Blend weight for 2-hop clique support in prefetching
+    top_b_edges: int = 16
+    track_horizon2: bool = True
+    edge_decay: float = 0.96
+    dirichlet_kappa: float = 3.0
+    lrfu_gamma: float = 0.96
+    switch_gamma: float = 0.86
+    clique_fast_gamma: float = 0.90
+    clique_evict_weight: float = 0.85
+    switch_boost_mult: float = 2.0
+    switch_miss_ratio: float = 1.35
+    prefetch_k: int = 2
+    prefetch_threshold: float = 0.50
+    horizon2_weight: float = 0.35
 
 
 class OnlineCoActivationTracker:
-    """O(1)-per-step Sparse Top-B Cross-Layer Markov Co-Activation Graph.
-
-    Stores for each layer pair ``(L -> L+1)`` (and optionally ``L -> L+2``) ONLY
-    the ``B`` heaviest co-activated downstream experts per source expert ``u``:
-      - ``dst_ids[L, u, 0..B-1]`` (`int16`): downstream expert IDs (`-1` if empty)
-      - ``dst_w[L, u, 0..B-1]`` (`float32`): lazily decayed co-activation weights
-      - ``row_w[L, u]`` (`float32`): lazily decayed source expert activation count
-      - ``row_ts[L, u]`` (`int32`): last update step for O(1) lazy exponential decay!
-
-    Memory footprint for 40 layers x 384 experts x B=16:
-        40 * 384 * 16 * (2 + 4) bytes = 1.47 MB total (~37 KB/layer, 20x smaller than Head 2!).
-    Time complexity per token per layer: O(k * B) = O(1) independent of E!
-    """
+    """O(1)-per-step vectorized sparse top-B cross-layer Markov co-activation graph."""
 
     def __init__(self, cfg: CoActivationCliqueConfig) -> None:
         self.cfg = cfg
-        self.n_layers = int(cfg.n_layers)
-        self.n_experts = int(cfg.n_experts)
+        self.n_layers, self.n_experts = int(cfg.n_layers), int(cfg.n_experts)
         self.top_b = max(1, int(cfg.top_b_edges))
-        self.edge_decay = float(cfg.edge_decay)
-        self.kappa = float(cfg.dirichlet_kappa)
-
+        self.edge_decay, self.kappa = float(cfg.edge_decay), float(cfg.dirichlet_kappa)
         n_h1 = max(self.n_layers - 1, 0)
         self.h1_ids = np.full((n_h1, self.n_experts, self.top_b), -1, dtype=np.int16)
         self.h1_w = np.zeros((n_h1, self.n_experts, self.top_b), dtype=np.float32)
         self.h1_row_w = np.zeros((n_h1, self.n_experts), dtype=np.float32)
         self.h1_row_ts = np.zeros((n_h1, self.n_experts), dtype=np.int32)
-
         self.track_h2 = bool(cfg.track_horizon2) and self.n_layers >= 3
         n_h2 = max(self.n_layers - 2, 0) if self.track_h2 else 0
         self.h2_ids = np.full((n_h2, self.n_experts, self.top_b), -1, dtype=np.int16)
@@ -66,184 +49,95 @@ class OnlineCoActivationTracker:
 
     @property
     def memory_bytes(self) -> int:
-        """Exact byte footprint of all sparse co-activation tables."""
-        tot = (
-            self.h1_ids.nbytes
-            + self.h1_w.nbytes
-            + self.h1_row_w.nbytes
-            + self.h1_row_ts.nbytes
-        )
+        tot = self.h1_ids.nbytes + self.h1_w.nbytes + self.h1_row_w.nbytes + self.h1_row_ts.nbytes
         if self.track_h2:
-            tot += (
-                self.h2_ids.nbytes
-                + self.h2_w.nbytes
-                + self.h2_row_w.nbytes
-                + self.h2_row_ts.nbytes
-            )
+            tot += self.h2_ids.nbytes + self.h2_w.nbytes + self.h2_row_w.nbytes + self.h2_row_ts.nbytes
         return int(tot)
 
     def _update_edge_table(
-        self,
-        ids: np.ndarray,
-        weights: np.ndarray,
-        row_w: np.ndarray,
-        row_ts: np.ndarray,
-        src_layer: int,
-        src_experts: Sequence[int] | np.ndarray,
-        dst_experts: Sequence[int] | np.ndarray,
-        step: int,
+        self, ids: np.ndarray, weights: np.ndarray, row_w: np.ndarray, row_ts: np.ndarray,
+        src_layer: int, src_experts: Sequence[int] | np.ndarray, dst_experts: Sequence[int] | np.ndarray, step: int,
     ) -> None:
-        """O(k * B) per-activation EMA Heavy-Hitter update for one layer pair.
-
-        Decays source expert ``u`` ONLY when ``u`` is activated (NOT on wall-clock idle
-        steps), preventing catastrophic forgetting of dormant topic highways across long
-        multi-domain switches while staying O(1) and adaptive to drift.
-        """
-        src_list = [int(u) for u in src_experts]
-        dst_list = [int(d) for d in dst_experts]
-        if not src_list or not dst_list:
+        src_arr = np.asarray(src_experts, dtype=np.intp).ravel()
+        dst_arr = np.asarray(dst_experts, dtype=np.intp).ravel()
+        if src_arr.size == 0 or dst_arr.size == 0:
             return
         decay = np.float32(self.edge_decay)
-        src_arr = np.asarray(src_list, dtype=np.intp)
         row_w[src_layer, src_arr] = row_w[src_layer, src_arr] * decay + np.float32(1.0)
         weights[src_layer, src_arr] *= decay
         row_ts[src_layer, src_arr] = step
-        b_cap = self.top_b
-        for u in src_list:
-            r_ids = ids[src_layer, u].tolist()
-            r_ws = weights[src_layer, u].tolist()
-            for d in dst_list:
-                try:
-                    hit_slot = r_ids.index(d)
-                    r_ws[hit_slot] += 1.0
-                    continue
-                except ValueError:
-                    pass
-                try:
-                    empty_slot = r_ids.index(-1)
-                    r_ids[empty_slot] = d
-                    r_ws[empty_slot] = 1.0
-                    continue
-                except ValueError:
-                    pass
-                min_slot = 0
-                min_w = r_ws[0]
-                for s in range(1, b_cap):
-                    w_s = r_ws[s]
-                    if w_s < min_w:
-                        min_w = w_s
-                        min_slot = s
-                if min_w <= 1.0:
-                    r_ids[min_slot] = d
-                    r_ws[min_slot] = 1.0
-                else:
-                    r_ws[min_slot] = min_w - 0.5
-            ids[src_layer, u] = r_ids
-            weights[src_layer, u] = r_ws
 
-    def update(
-        self,
-        src_layer: int,
-        src_experts: Sequence[int] | np.ndarray,
-        dst_experts: Sequence[int] | np.ndarray,
-        step: int,
-        horizon: int = 1,
-    ) -> None:
-        """Record co-activation from `src_layer` -> `src_layer + horizon` at `step`."""
-        if horizon == 1:
-            if 0 <= src_layer < self.n_layers - 1:
-                self._update_edge_table(
-                    self.h1_ids, self.h1_w, self.h1_row_w, self.h1_row_ts,
-                    src_layer, src_experts, dst_experts, step,
-                )
-        elif horizon == 2 and self.track_h2:
-            if 0 <= src_layer < self.n_layers - 2:
-                self._update_edge_table(
-                    self.h2_ids, self.h2_w, self.h2_row_w, self.h2_row_ts,
-                    src_layer, src_experts, dst_experts, step,
-                )
+        r_ids = ids[src_layer, src_arr]
+        r_ws = weights[src_layer, src_arr]
+        k_n = r_ids.shape[0]
+        dst_i16 = dst_arr.astype(np.int16)
+        match = r_ids[:, :, None] == dst_i16[None, None, :]
+        ki_hit, slot_hit, di_hit = np.nonzero(match)
+        if ki_hit.size:
+            np.add.at(r_ws, (ki_hit, slot_hit), 1.0)
+        hit_dst_mask = np.zeros((k_n, dst_arr.size), dtype=bool)
+        if ki_hit.size:
+            hit_dst_mask[ki_hit, di_hit] = True
 
-    def _noisy_or_from_table(
-        self,
-        ids: np.ndarray,
-        weights: np.ndarray,
-        row_w: np.ndarray,
-        row_ts: np.ndarray,
-        src_layer: int,
-        src_experts: Sequence[int] | np.ndarray,
-        step: int,
-    ) -> Dict[int, float]:
-        """Compute Empirical-Bayes Dirichlet-shrunk Noisy-OR probabilities in O(k * B).
-
-        Returns sparse dict `{dst_expert: P_OR(dst | src_experts)}` for all nonzero candidates.
-        """
-        log_not_p: Dict[int, float] = {}
-        kappa = self.kappa
-        b_cap = self.top_b
-
-        for u_raw in src_experts:
-            u = int(u_raw)
-            rw = float(row_w[src_layer, u])
-            if rw <= 1e-9:
+        for ki in range(k_n):
+            miss_dsts = dst_arr[~hit_dst_mask[ki]]
+            if miss_dsts.size == 0:
                 continue
-            denom = rw + kappa
-            row_ids = ids[src_layer, u]
-            row_ws = weights[src_layer, u]
-            for s in range(b_cap):
-                d = int(row_ids[s])
-                if d < 0:
-                    continue
-                p_u = float(row_ws[s]) / denom
-                if p_u <= 1e-6:
-                    continue
-                p_c = min(p_u, 0.999)
-                log_not_p[d] = log_not_p.get(d, 0.0) + math.log(1.0 - p_c)
+            row_id, row_w_k = r_ids[ki], r_ws[ki]
+            for d in miss_dsts:
+                empty = np.flatnonzero(row_id == -1)
+                if empty.size > 0:
+                    s = int(empty[0])
+                    row_id[s], row_w_k[s] = d, 1.0
+                else:
+                    s = int(np.argmin(row_w_k))
+                    if row_w_k[s] <= 1.0:
+                        row_id[s], row_w_k[s] = d, 1.0
+                    else:
+                        row_w_k[s] -= 0.5
+        ids[src_layer, src_arr] = r_ids
+        weights[src_layer, src_arr] = r_ws
 
-        return {d: 1.0 - math.exp(lp) for d, lp in log_not_p.items()}
+    def update(self, src_layer: int, src_experts, dst_experts, step: int, horizon: int = 1) -> None:
+        if horizon == 1 and 0 <= src_layer < self.n_layers - 1:
+            self._update_edge_table(self.h1_ids, self.h1_w, self.h1_row_w, self.h1_row_ts, src_layer, src_experts, dst_experts, step)
+        elif horizon == 2 and self.track_h2 and 0 <= src_layer < self.n_layers - 2:
+            self._update_edge_table(self.h2_ids, self.h2_w, self.h2_row_w, self.h2_row_ts, src_layer, src_experts, dst_experts, step)
 
-    def predict_downstream_probs(
-        self,
-        dst_layer: int,
-        prev1_experts: Optional[Sequence[int] | np.ndarray],
-        step: int,
-        prev2_experts: Optional[Sequence[int] | np.ndarray] = None,
-    ) -> Dict[int, float]:
-        """Predict downstream expert activation probabilities at `dst_layer` via Noisy-OR.
+    def _noisy_or_from_table(self, ids: np.ndarray, weights: np.ndarray, row_w: np.ndarray, src_layer: int, src_experts) -> Dict[int, float]:
+        src_arr = np.asarray(src_experts, dtype=np.intp).ravel()
+        if src_arr.size == 0:
+            return {}
+        rw = row_w[src_layer, src_arr]
+        keep = rw > 1e-9
+        if not np.any(keep):
+            return {}
+        src_k = src_arr[keep]
+        denom = (rw[keep] + np.float32(self.kappa))[:, None]
+        r_ids = ids[src_layer, src_k].ravel()
+        p_u = (weights[src_layer, src_k] / denom).ravel()
+        valid = (r_ids >= 0) & (p_u > 1e-6)
+        if not np.any(valid):
+            return {}
+        d_val = r_ids[valid].astype(np.int64)
+        p_c = np.minimum(p_u[valid], np.float32(0.999)).astype(np.float64)
+        log_not = np.zeros(self.n_experts, dtype=np.float64)
+        np.add.at(log_not, d_val, np.log(1.0 - p_c))
+        active_d = np.flatnonzero(log_not < 0.0)
+        return {int(d): float(1.0 - math.exp(log_not[d])) for d in active_d}
 
-        Blends 1-hop (`dst_layer - 1 -> dst_layer`) and optional 2-hop
-        (`dst_layer - 2 -> dst_layer`) clique probabilities in O(k * B).
-        """
+    def predict_downstream_probs(self, dst_layer: int, prev1_experts, step: int, prev2_experts=None) -> Dict[int, float]:
         probs: Dict[int, float] = {}
         if prev1_experts is not None and 1 <= dst_layer < self.n_layers:
-            probs = self._noisy_or_from_table(
-                self.h1_ids, self.h1_w, self.h1_row_w, self.h1_row_ts,
-                dst_layer - 1, prev1_experts, step,
-            )
-        if (
-            self.track_h2
-            and prev2_experts is not None
-            and 2 <= dst_layer < self.n_layers
-            and self.cfg.horizon2_weight > 0.0
-        ):
-            p2 = self._noisy_or_from_table(
-                self.h2_ids, self.h2_w, self.h2_row_w, self.h2_row_ts,
-                dst_layer - 2, prev2_experts, step,
-            )
+            probs = self._noisy_or_from_table(self.h1_ids, self.h1_w, self.h1_row_w, dst_layer - 1, prev1_experts)
+        if self.track_h2 and prev2_experts is not None and 2 <= dst_layer < self.n_layers and self.cfg.horizon2_weight > 0.0:
+            p2 = self._noisy_or_from_table(self.h2_ids, self.h2_w, self.h2_row_w, dst_layer - 2, prev2_experts)
             w2 = float(self.cfg.horizon2_weight)
             for d, pv in p2.items():
-                p1 = probs.get(d, 0.0)
-                # Noisy-OR fusion of 1-hop and attenuated 2-hop clique support
-                probs[d] = 1.0 - (1.0 - p1) * (1.0 - w2 * pv)
+                probs[d] = 1.0 - (1.0 - probs.get(d, 0.0)) * (1.0 - w2 * pv)
         return probs
 
-    def upstream_clique_support_vector(
-        self,
-        dst_layer: int,
-        upstream_activity: np.ndarray,
-        step: int,
-        active_thresh: float = 0.05,
-    ) -> np.ndarray:
-        """Compute per-expert clique support at `dst_layer` from active upstream experts in `dst_layer - 1`."""
+    def upstream_clique_support_vector(self, dst_layer: int, upstream_activity: np.ndarray, step: int, active_thresh: float = 0.05) -> np.ndarray:
         sup = np.zeros(self.n_experts, dtype=np.float32)
         if dst_layer <= 0 or dst_layer >= self.n_layers:
             return sup
@@ -259,9 +153,7 @@ class OnlineCoActivationTracker:
         if not np.any(keep):
             return sup
         nz = nz[keep]
-        scales = (upstream_activity[nz].astype(np.float32) / np.float32(w_sum)) / (
-            rw[keep] + np.float32(self.kappa)
-        )
+        scales = (upstream_activity[nz].astype(np.float32) / np.float32(w_sum)) / (rw[keep] + np.float32(self.kappa))
         ids = self.h1_ids[src_l, nz]
         ws = self.h1_w[src_l, nz] * scales[:, None]
         valid = ids >= 0
@@ -269,36 +161,19 @@ class OnlineCoActivationTracker:
             np.add.at(sup, ids[valid], ws[valid])
         return sup
 
-    def hybrid_prefetch_scores(
-        self,
-        dst_layer: int,
-        prev1_experts: Sequence[int] | np.ndarray,
-        step: int,
-        zeroshot_gate_scores: Optional[np.ndarray] = None,
-        markov_weight: float = 0.45,
-        prev2_experts: Optional[Sequence[int] | np.ndarray] = None,
-    ) -> np.ndarray:
-        """Blend zero-shot router lookahead (`x_L @ W_{L+1}^T`) with online Markov Noisy-OR.
-
-        Requires ZERO learned parameters while boosting shallow & mid-layer prefetch F1.
-        """
-        m_probs = self.predict_downstream_probs(
-            dst_layer=dst_layer,
-            prev1_experts=prev1_experts,
-            step=step,
-            prev2_experts=prev2_experts,
-        )
+    def hybrid_prefetch_scores(self, dst_layer: int, prev1_experts, step: int, zeroshot_gate_scores=None, markov_weight: float = 0.45, prev2_experts=None) -> np.ndarray:
+        m_probs = self.predict_downstream_probs(dst_layer, prev1_experts, step, prev2_experts)
         m_vec = np.zeros(self.n_experts, dtype=np.float32)
-        for d, pv in m_probs.items():
-            m_vec[d] = np.float32(pv)
+        if m_probs:
+            ks = np.fromiter(m_probs.keys(), dtype=np.intp, count=len(m_probs))
+            vs = np.fromiter(m_probs.values(), dtype=np.float32, count=len(m_probs))
+            m_vec[ks] = vs
         if zeroshot_gate_scores is None:
             return m_vec
         zs = np.asarray(zeroshot_gate_scores, dtype=np.float32).ravel()
         if zs.size != self.n_experts:
             raise ValueError(f"zeroshot_gate_scores size {zs.size} != n_experts {self.n_experts}")
-        # Min-max normalize zero-shot scores into [0, 1] before convex fusion
-        z_lo = float(np.min(zs))
-        z_hi = float(np.max(zs))
+        z_lo, z_hi = float(np.min(zs)), float(np.max(zs))
         z_norm = (zs - z_lo) / max(z_hi - z_lo, 1e-6)
         mw = float(np.clip(markov_weight, 0.0, 1.0))
         return ((1.0 - mw) * z_norm + mw * m_vec).astype(np.float32)
@@ -306,8 +181,6 @@ class OnlineCoActivationTracker:
 
 @dataclass
 class CliqueCacheStats:
-    """Cumulative telemetry counters for `CoActivationCliqueCache`."""
-
     total_refs: int = 0
     demand_misses: int = 0
     prefetches_issued: int = 0
@@ -330,52 +203,32 @@ class CliqueCacheStats:
 
 
 class CoActivationCliqueCache:
-    """Cross-Layer Co-Activation Clique Eviction & Zero-Param Prefetch Cache.
-
-    Protects experts belonging to active multi-layer cliques from premature eviction
-    and prefetches correlated downstream cold experts at zero learned parameters.
-    Supports dynamic per-layer capacity resizing from `OnlineSelfCalibratingLuckyRoute`.
-    """
-
     name: str = "CoActivationCliqueCache"
 
-    def __init__(
-        self,
-        cfg: CoActivationCliqueConfig,
-        capacities: Sequence[int],
-        prefetch_window_horizon: int = 16,
-    ) -> None:
+    def __init__(self, cfg: CoActivationCliqueConfig, capacities: Sequence[int], prefetch_window_horizon: int = 16) -> None:
         if len(capacities) != cfg.n_layers:
             raise ValueError(f"Expected {cfg.n_layers} capacities, got {len(capacities)}")
         self.cfg = cfg
-        self.n_layers = int(cfg.n_layers)
-        self.n_experts = int(cfg.n_experts)
+        self.n_layers, self.n_experts = int(cfg.n_layers), int(cfg.n_experts)
         self.capacities = np.asarray(capacities, dtype=np.int64).copy()
         self.prefetch_window_horizon = max(1, int(prefetch_window_horizon))
-
         self.tracker = OnlineCoActivationTracker(cfg)
         self.resident = np.zeros((self.n_layers, self.n_experts), dtype=bool)
         self.res_count = np.zeros(self.n_layers, dtype=np.int64)
         self.last_used = np.full((self.n_layers, self.n_experts), -1, dtype=np.int32)
         self.crf = np.zeros((self.n_layers, self.n_experts), dtype=np.float32)
         self.act_fast = np.zeros((self.n_layers, self.n_experts), dtype=np.float32)
-
-        # Prefetch tracking: pin step (protects intra-step) and unused prefetch window stamp
         self.pf_pin_step = np.full((self.n_layers, self.n_experts), -1, dtype=np.int32)
         self.pf_pending_step = np.full((self.n_layers, self.n_experts), -1, dtype=np.int32)
-
-        # Online topic-switch detector per layer (short vs long miss EMA)
         self._miss_ema_short = np.full(self.n_layers, 0.15, dtype=np.float64)
         self._miss_ema_long = np.full(self.n_layers, 0.15, dtype=np.float64)
         self.step = 0
         self.stats = CliqueCacheStats()
 
     def get_resident_mask(self, layer_idx: int) -> np.ndarray:
-        """Return boolean resident mask `[E]` for `layer_idx`."""
         return self.resident[int(layer_idx)]
 
     def get_slot_table(self, layer_idx: int) -> np.ndarray:
-        """Return int32 slot table (`>= 0` resident, `-1` cold) compatible with `dynamic_router`."""
         mask = self.resident[int(layer_idx)]
         table = np.full(self.n_experts, -1, dtype=np.int32)
         idx = np.flatnonzero(mask)
@@ -383,40 +236,36 @@ class CoActivationCliqueCache:
         return table
 
     def _eviction_scores(self, layer_idx: int, step: int) -> Tuple[np.ndarray, np.ndarray]:
-        """Compute retention scores for all resident experts at `layer_idx` (lower -> evict first).
-
-        Uses log-compressed recency-frequency ``log1p(crf) * gamma_eff^dt`` (so stale
-        high-frequency experts from an abandoned topic cannot starve newly active experts),
-        amplified by upstream active-clique support and intra-step prefetch pinning.
-        """
         l = int(layer_idx)  # noqa: E741
         res_idx = np.flatnonzero(self.resident[l])
         if res_idx.size == 0:
             return res_idx, np.empty(0, dtype=np.float32)
-
         in_switch = self._miss_ema_short[l] > self.cfg.switch_miss_ratio * max(self._miss_ema_long[l], 0.02)
         dt = np.maximum(step - self.last_used[l, res_idx], 0).astype(np.float32)
         gamma_eff = np.float32(self.cfg.switch_gamma if in_switch else self.cfg.lrfu_gamma)
-        # Log-compressed LRFU: prevents stale-topic frequency domination while preserving hot experts
         base = np.log1p(np.maximum(self.crf[l, res_idx], np.float32(0.0))) * np.power(gamma_eff, dt)
-
-        # Upstream active-clique support (amplified during detected topic switches!)
         lam_c = float(self.cfg.clique_evict_weight) * (float(self.cfg.switch_boost_mult) if in_switch else 1.0)
-        if l > 0 and lam_c > 0.0:
-            sup_full = self.tracker.upstream_clique_support_vector(l, self.act_fast[l - 1], step)
-            c_sup = sup_full[res_idx]
-        else:
-            c_sup = np.zeros(res_idx.size, dtype=np.float32)
-
+        c_sup = self.tracker.upstream_clique_support_vector(l, self.act_fast[l - 1], step)[res_idx] if (l > 0 and lam_c > 0.0) else np.zeros(res_idx.size, dtype=np.float32)
         b_scale = float(np.median(base)) + 0.5
-        # Protect experts prefetched for the current step from intra-step thrashing
         pin_bonus = np.where(self.pf_pin_step[l, res_idx] == step, np.float32(1e5), np.float32(0.0))
         rec_tie = np.float32(1e-6) * self.last_used[l, res_idx].astype(np.float32)
-        scores = base + np.float32(lam_c * b_scale) * c_sup + pin_bonus + rec_tie
-        return res_idx, scores.astype(np.float32)
+        return res_idx, (base + np.float32(lam_c * b_scale) * c_sup + pin_bonus + rec_tie).astype(np.float32)
+
+    def _evict_n(self, layer_idx: int, step: int, n_evict: int) -> int:
+        l = int(layer_idx)  # noqa: E741
+        res_idx, scores = self._eviction_scores(l, step)
+        if res_idx.size == 0 or n_evict <= 0:
+            return 0
+        k = min(int(n_evict), int(res_idx.size))
+        order = np.argpartition(scores, k - 1)[:k]
+        vics = res_idx[order]
+        self.resident[l, vics] = False
+        self.res_count[l] -= k
+        self.pf_pending_step[l, vics] = -1
+        self.stats.evictions += k
+        return k
 
     def _evict_one(self, layer_idx: int, step: int) -> int:
-        """Evict the lowest-retention resident expert at `layer_idx` and return its ID."""
         l = int(layer_idx)  # noqa: E741
         res_idx, scores = self._eviction_scores(l, step)
         if res_idx.size == 0:
@@ -429,17 +278,14 @@ class CoActivationCliqueCache:
         return vic
 
     def _admit(self, layer_idx: int, expert_id: int, step: int, is_prefetch: bool = False) -> None:
-        l = int(layer_idx)  # noqa: E741
-        e = int(expert_id)
+        l, e = int(layer_idx), int(expert_id)  # noqa: E741
         if self.resident[l, e]:
             return
         cap = int(self.capacities[l])
         if cap <= 0:
             return
-        while self.res_count[l] >= cap:
-            vic = self._evict_one(l, step)
-            if vic < 0:
-                break
+        if self.res_count[l] >= cap:
+            self._evict_n(l, step, int(self.res_count[l]) - cap + 1)
         self.resident[l, e] = True
         self.res_count[l] += 1
         if is_prefetch:
@@ -448,166 +294,91 @@ class CoActivationCliqueCache:
             self.stats.prefetches_issued += 1
 
     def resize_capacities(self, new_capacities: Sequence[int]) -> int:
-        """Dynamically resize per-layer capacities (e.g., from OnlineSelfCalibratingLuckyRoute).
-
-        Evicts lowest-retention clique-scored experts immediately on shrunk layers while
-        enforcing exact `res_count[L] <= new_capacities[L]`. Returns total evictions performed.
-        """
         if len(new_capacities) != self.n_layers:
             raise ValueError(f"Expected {self.n_layers} capacities, got {len(new_capacities)}")
         evicted = 0
         for l in range(self.n_layers):  # noqa: E741
             nc = max(0, min(int(new_capacities[l]), self.n_experts))
             self.capacities[l] = nc
-            while self.res_count[l] > nc:
-                vic = self._evict_one(l, self.step)
-                if vic < 0:
-                    break
-                evicted += 1
+            if self.res_count[l] > nc:
+                evicted += self._evict_n(l, self.step, int(self.res_count[l]) - nc)
         return evicted
 
-    def prefetch_for_layer(
-        self,
-        dst_layer: int,
-        prev1_experts: Sequence[int] | np.ndarray,
-        step: int,
-        prev2_experts: Optional[Sequence[int] | np.ndarray] = None,
-        zeroshot_gate_scores: Optional[np.ndarray] = None,
-    ) -> List[int]:
-        """Issue zero-parameter clique lookahead prefetch into `dst_layer` before it executes."""
+    def prefetch_for_layer(self, dst_layer: int, prev1_experts, step: int, prev2_experts=None, zeroshot_gate_scores=None) -> List[int]:
         pf_k = int(self.cfg.prefetch_k)
-        if pf_k <= 0 or dst_layer <= 0 or dst_layer >= self.n_layers:
+        if pf_k <= 0 or dst_layer <= 0 or dst_layer >= self.n_layers or int(self.capacities[dst_layer]) <= 0:
             return []
-        if int(self.capacities[dst_layer]) <= 0:
-            return []
-
         if zeroshot_gate_scores is not None:
-            sc_vec = self.tracker.hybrid_prefetch_scores(
-                dst_layer=dst_layer,
-                prev1_experts=prev1_experts,
-                step=step,
-                zeroshot_gate_scores=zeroshot_gate_scores,
-                prev2_experts=prev2_experts,
-            )
-            cold_mask = ~self.resident[dst_layer]
-            cand_scores = np.where(cold_mask, sc_vec, np.float32(-1.0))
+            sc_vec = self.tracker.hybrid_prefetch_scores(dst_layer, prev1_experts, step, zeroshot_gate_scores, prev2_experts=prev2_experts)
+            cand_scores = np.where(~self.resident[dst_layer], sc_vec, np.float32(-1.0))
             k_eff = min(pf_k, self.n_experts)
             top_idx = np.argpartition(-cand_scores, k_eff - 1)[:k_eff]
             top_idx = top_idx[np.argsort(-cand_scores[top_idx])]
             chosen = [int(e) for e in top_idx if float(cand_scores[e]) >= self.cfg.prefetch_threshold]
         else:
-            probs = self.tracker.predict_downstream_probs(
-                dst_layer=dst_layer,
-                prev1_experts=prev1_experts,
-                step=step,
-                prev2_experts=prev2_experts,
-            )
-            # Filter to cold experts above Empirical-Bayes Noisy-OR threshold
-            cold_cands = [
-                (p, d)
-                for d, p in probs.items()
-                if (not self.resident[dst_layer, d]) and (p >= self.cfg.prefetch_threshold)
-            ]
-            if not cold_cands:
-                return []
-            cold_cands.sort(reverse=True)
+            probs = self.tracker.predict_downstream_probs(dst_layer, prev1_experts, step, prev2_experts)
+            cold_cands = sorted(((p, d) for d, p in probs.items() if not self.resident[dst_layer, d] and p >= self.cfg.prefetch_threshold), reverse=True)
             chosen = [d for _, d in cold_cands[:pf_k]]
-
-        prefetched: List[int] = []
         for c_e in chosen:
             self._admit(dst_layer, c_e, step, is_prefetch=True)
-            prefetched.append(c_e)
-        return prefetched
+        return chosen
 
-    def step_token(
-        self,
-        layer_experts: Sequence[Sequence[int] | np.ndarray],
-        zeroshot_gate_scores: Optional[Sequence[Optional[np.ndarray]]] = None,
-    ) -> Tuple[int, int, List[List[int]]]:
-        """Process one forward pass (all `n_layers`) for a token or speculative verify batch.
-
-        Args:
-            layer_experts: Sequence of length `n_layers`; each item is a 1D or 2D array of
-                selected expert IDs (if 2D `[nb, topk]`, deduplicated union is processed
-                per layer matching Batch-Union semantics, while total_refs counts unique
-                expert fetches per layer).
-            zeroshot_gate_scores: Optional per-layer zero-shot gate lookahead scores.
-
-        Returns:
-            (step_demand_misses, step_refs, prefetched_by_layer)
-        """
+    def step_token(self, layer_experts, zeroshot_gate_scores=None) -> Tuple[int, int, List[List[int]]]:
         if len(layer_experts) != self.n_layers:
             raise ValueError(f"Expected {self.n_layers} layers, got {len(layer_experts)}")
-
         t = self.step
         self.act_fast *= np.float32(self.cfg.clique_fast_gamma)
         gamma_rec = float(self.cfg.lrfu_gamma)
-
-        step_misses = 0
-        step_refs = 0
+        step_misses = step_refs = 0
         prefetched_by_layer: List[List[int]] = [[] for _ in range(self.n_layers)]
-        prev1: Optional[np.ndarray] = None
-        prev2: Optional[np.ndarray] = None
-
+        prev1 = prev2 = None
         for l in range(self.n_layers):  # noqa: E741
-            raw = np.asarray(layer_experts[l], dtype=np.int64).ravel()
-            # Deduplicate within the layer (a speculative batch shares loaded experts)
-            uniq_ex = np.unique(raw)
-            l_misses = 0
+            uniq_ex = np.unique(np.asarray(layer_experts[l], dtype=np.int64).ravel())
             l_refs = int(uniq_ex.size)
             step_refs += l_refs
             self.stats.total_refs += l_refs
+            res_l = self.resident[l, uniq_ex]
+            miss_ex = uniq_ex[~res_l]
+            l_misses = int(miss_ex.size)
+            step_misses += l_misses
+            self.stats.demand_misses += l_misses
+            if l_misses > 0:
+                cap = int(self.capacities[l])
+                if cap > 0:
+                    need_evict = max(0, int(self.res_count[l]) + min(l_misses, cap) - cap)
+                    if need_evict > 0:
+                        self._evict_n(l, t, need_evict)
+                    admit_ex = miss_ex[-cap:] if l_misses > cap else miss_ex
+                    self.resident[l, admit_ex] = True
+                    self.res_count[l] = int(np.sum(self.resident[l]))
+            hit_ex = uniq_ex[res_l]
+            if hit_ex.size > 0:
+                imm = self.pf_pin_step[l, hit_ex] == t
+                self.stats.prefetch_immediate_hits += int(np.sum(imm))
+                p_ts = self.pf_pending_step[l, hit_ex]
+                win = (p_ts >= 0) & ((t - p_ts) <= self.prefetch_window_horizon)
+                self.stats.prefetch_window_hits += int(np.sum(win))
+                self.pf_pending_step[l, hit_ex[win]] = -1
+            last_u = self.last_used[l, uniq_ex]
+            dt_e = np.where(last_u >= 0, np.maximum(t - last_u, 0), 0).astype(np.float64)
+            self.crf[l, uniq_ex] = (self.crf[l, uniq_ex].astype(np.float64) * np.power(gamma_rec, dt_e) + 1.0).astype(np.float32)
+            self.last_used[l, uniq_ex] = t
+            self.act_fast[l, uniq_ex] += np.float32(1.0)
 
-            for e_raw in uniq_ex:
-                e = int(e_raw)
-                if not self.resident[l, e]:
-                    l_misses += 1
-                    step_misses += 1
-                    self.stats.demand_misses += 1
-                    self._admit(l, e, t, is_prefetch=False)
-                else:
-                    if self.pf_pin_step[l, e] == t:
-                        self.stats.prefetch_immediate_hits += 1
-                    p_ts = int(self.pf_pending_step[l, e])
-                    if p_ts >= 0 and (t - p_ts) <= self.prefetch_window_horizon:
-                        self.stats.prefetch_window_hits += 1
-                        self.pf_pending_step[l, e] = -1
-
-                dt_e = max(t - int(self.last_used[l, e]), 0) if self.last_used[l, e] >= 0 else 0
-                self.crf[l, e] = np.float32(float(self.crf[l, e]) * (gamma_rec ** dt_e) + 1.0)
-                self.last_used[l, e] = t
-                self.act_fast[l, e] += np.float32(1.0)
-
-            # Update per-layer topic-switch detector
             l_mr = l_misses / max(l_refs, 1)
             prev_short = self._miss_ema_short[l]
             self._miss_ema_short[l] = 0.80 * self._miss_ema_short[l] + 0.20 * l_mr
             self._miss_ema_long[l] = 0.985 * self._miss_ema_long[l] + 0.015 * l_mr
-            if (
-                prev_short <= self.cfg.switch_miss_ratio * max(self._miss_ema_long[l], 0.02)
-                and self._miss_ema_short[l] > self.cfg.switch_miss_ratio * max(self._miss_ema_long[l], 0.02)
-            ):
+            thresh = self.cfg.switch_miss_ratio * max(self._miss_ema_long[l], 0.02)
+            if prev_short <= thresh and self._miss_ema_short[l] > thresh:
                 self.stats.switch_events += 1
-
-            # Update cross-layer co-activation graph causally AFTER layer l executes
             if prev1 is not None and l >= 1:
                 self.tracker.update(l - 1, prev1, uniq_ex, step=t, horizon=1)
             if prev2 is not None and l >= 2:
                 self.tracker.update(l - 2, prev2, uniq_ex, step=t, horizon=2)
-
-            # Issue zero-parameter clique lookahead prefetch for layer l + 1
             if l + 1 < self.n_layers:
                 zs_next = None if zeroshot_gate_scores is None else zeroshot_gate_scores[l + 1]
-                prefetched_by_layer[l + 1] = self.prefetch_for_layer(
-                    dst_layer=l + 1,
-                    prev1_experts=uniq_ex,
-                    step=t,
-                    prev2_experts=prev1,
-                    zeroshot_gate_scores=zs_next,
-                )
-
-            prev2 = prev1
-            prev1 = uniq_ex
-
+                prefetched_by_layer[l + 1] = self.prefetch_for_layer(l + 1, uniq_ex, t, prev2_experts=prev1, zeroshot_gate_scores=zs_next)
+            prev2, prev1 = prev1, uniq_ex
         self.step += 1
         return step_misses, step_refs, prefetched_by_layer
