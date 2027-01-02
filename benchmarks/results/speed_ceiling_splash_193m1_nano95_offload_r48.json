@@ -1,0 +1,114 @@
+{
+  "tag": "splash_193m1_nano95_offload_r48",
+  "summary": {
+    "cold_measured_mean_tok_s": 91.99,
+    "warm_measured_mean_tok_s": 94.31,
+    "warm_peak_tok_s": 106.44,
+    "swap_delta_mb": 0.0,
+    "all_sane": true
+  },
+  "cold_rows": [
+    {
+      "name": "warmup",
+      "measured": false,
+      "completion_tokens": 16,
+      "ttft_ms": 176.3,
+      "decode_tok_s": 137.28,
+      "wall_tok_s": 64.56,
+      "non_empty": true,
+      "char_len": 60
+    },
+    {
+      "name": "coding_warm",
+      "measured": true,
+      "completion_tokens": 160,
+      "ttft_ms": 190.8,
+      "decode_tok_s": 72.28,
+      "wall_tok_s": 67.8,
+      "non_empty": true,
+      "char_len": 755
+    },
+    {
+      "name": "code_edit_burst",
+      "measured": true,
+      "completion_tokens": 200,
+      "ttft_ms": 357.0,
+      "decode_tok_s": 102.47,
+      "wall_tok_s": 88.32,
+      "non_empty": true,
+      "char_len": 852
+    },
+    {
+      "name": "topic_switch_zh",
+      "measured": true,
+      "completion_tokens": 160,
+      "ttft_ms": 310.6,
+      "decode_tok_s": 100.31,
+      "wall_tok_s": 87.75,
+      "non_empty": true,
+      "char_len": 573
+    },
+    {
+      "name": "prefix_prime",
+      "measured": false,
+      "completion_tokens": 16,
+      "ttft_ms": 1824.5,
+      "decode_tok_s": 85.66,
+      "wall_tok_s": 8.16,
+      "non_empty": true,
+      "char_len": 79
+    },
+    {
+      "name": "prefix_suffix",
+      "measured": true,
+      "completion_tokens": 96,
+      "ttft_ms": 138.9,
+      "decode_tok_s": 92.91,
+      "wall_tok_s": 85.19,
+      "non_empty": true,
+      "char_len": 480
+    }
+  ],
+  "warm_rows": [
+    {
+      "name": "coding_warm",
+      "measured": true,
+      "completion_tokens": 160,
+      "ttft_ms": 110.2,
+      "decode_tok_s": 78.88,
+      "wall_tok_s": 76.45,
+      "non_empty": true,
+      "char_len": 713
+    },
+    {
+      "name": "code_edit_burst",
+      "measured": true,
+      "completion_tokens": 200,
+      "ttft_ms": 107.4,
+      "decode_tok_s": 106.44,
+      "wall_tok_s": 102.94,
+      "non_empty": true,
+      "char_len": 848
+    },
+    {
+      "name": "topic_switch_zh",
+      "measured": true,
+      "completion_tokens": 160,
+      "ttft_ms": 144.6,
+      "decode_tok_s": 99.55,
+      "wall_tok_s": 95.92,
+      "non_empty": true,
+      "char_len": 573
+    },
+    {
+      "name": "prefix_suffix",
+      "measured": true,
+      "completion_tokens": 96,
+      "ttft_ms": 146.1,
+      "decode_tok_s": 92.39,
+      "wall_tok_s": 84.43,
+      "non_empty": true,
+      "char_len": 480
+    }
+  ]
+}
