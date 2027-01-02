@@ -5,7 +5,7 @@ Passing ``k_eff < 6`` shrinks Metal grids/simdgroups directly while renormalizin
 """
 from __future__ import annotations
 from dataclasses import dataclass, field
-from functools import cache
+from functools import cache, update_wrapper
 import importlib, logging, os, re, sys, threading
 from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
 import numpy as np
@@ -289,6 +289,7 @@ def _wrap_attr(key: str, target: Any, attr: str, make_fn: Any, hooks: list[str],
         if not getattr(orig, "_lr_prune_wrapped", False):
             _PATCH_ORIGINALS[key] = (target, attr, orig)
             w = make_fn(orig)
+            update_wrapper(w, orig)
             setattr(w, "_lr_prune_wrapped", True)
             setattr(target, attr, w)
         hooks.append(label)
@@ -390,7 +391,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     from luckyroute import omlx_accel_0810
     omlx_accel_0810.install_patches()
     install_deep_pruning_patch()
-    return int(omlx_accel_0810.main(args))
+    from omlx.cli import main as omlx_main  # type: ignore
+    sys.argv = ["omlx", *args]
+    res = omlx_main()
+    return int(res) if isinstance(res, int) else 0
 
 if __name__ == "__main__":
     raise SystemExit(main())

@@ -724,6 +724,74 @@ def test_standalone_offloaded_adaptive_and_zero_sync_no_host_sync(monkeypatch) -
         uninstall_deep_pruning_patch()
 
 
+def test_second_install_patches_call_does_not_clobber_deep_pruning_hooks() -> None:
+    """Regression test for #250/#251: update_wrapper preserves _lr_0810_fused_parts across re-install."""
+    mx = pytest.importorskip("mlx.core")
+
+    observed_k: list[int] = []
+
+    def _sim_omlx0810_install_v41_fused(dm_mod, lm_mod):
+        # Mirrors luckyroute/omlx_accel_0810.py:_install_v41_fused_decode_moe idempotency guard
+        if not getattr(lm_mod.MoE.__call__, "_lr_0810_moe_call", False):
+            orig_c = lm_mod.MoE.__call__
+            def _wrapped_c(self, x):
+                return orig_c(self, x)
+            _wrapped_c._lr_0810_moe_call = True
+            lm_mod.MoE.__call__ = _wrapped_c
+
+        if getattr(dm_mod.decode_moe_parts, "_lr_0810_fused_parts", False):
+            return True
+
+        def _fused_parts(moe, x, config, mma=None, xq=None, normed=None, own_xq=None, beside=()):
+            k_u = int(config.n_activated_experts)
+            observed_k.append(k_u)
+            nb = int(x.shape[0])
+            return mx.zeros_like(x), None, mx.zeros((nb, k_u), dtype=mx.int32), mx.ones((nb, k_u), dtype=mx.float32)
+
+        def _fused_1(moe, x, config):
+            k_u = int(config.n_activated_experts)
+            observed_k.append(k_u)
+            return mx.zeros_like(x), mx.zeros((k_u,), dtype=mx.int32), mx.ones((k_u,), dtype=mx.float32)
+
+        _fused_parts._lr_0810_fused_parts = True
+        dm_mod.decode_moe_parts = _fused_parts
+        dm_mod.fused_decode_moe = _fused_1
+        return True
+
+    class FakeMoE:
+        def __call__(self, x):
+            return x
+
+    dm_mod = SimpleNamespace(decode_moe_parts=lambda *a, **kw: None, fused_decode_moe=lambda *a, **kw: None)
+    lm_mod = SimpleNamespace(MoE=FakeMoE)
+
+    # 1st install_patches() -> install_deep_pruning_patch() -> 2nd install_patches()!
+    _sim_omlx0810_install_v41_fused(dm_mod, lm_mod)
+    try:
+        install_deep_pruning_patch(DeepPruningConfig.from_tier("moderate"), decode_moe_mod=dm_mod, language_mod=lm_mod)
+        parts_after_dp = dm_mod.decode_moe_parts
+        fused_after_dp = dm_mod.fused_decode_moe
+        moe_call_after_dp = lm_mod.MoE.__call__
+
+        assert getattr(parts_after_dp, "_lr_0810_fused_parts", False) is True
+        assert getattr(parts_after_dp, "_lr_prune_wrapped", False) is True
+        assert getattr(moe_call_after_dp, "_lr_0810_moe_call", False) is True
+
+        # Calling omlx_accel_0810's installer a 2nd time MUST NOT clobber deep_pruning!
+        _sim_omlx0810_install_v41_fused(dm_mod, lm_mod)
+        assert dm_mod.decode_moe_parts is parts_after_dp
+        assert dm_mod.fused_decode_moe is fused_after_dp
+        assert lm_mod.MoE.__call__ is moe_call_after_dp
+
+        base_cfg = SimpleNamespace(n_activated_experts=6)
+        moe_deep = SimpleNamespace(experts=SimpleNamespace(slots=SimpleNamespace(prefix="language_model.layers.28.ffn.experts")))
+        dm_mod.decode_moe_parts(moe_deep, mx.zeros((8, 16), dtype=mx.bfloat16), base_cfg)
+        dm_mod.fused_decode_moe(moe_deep, mx.zeros((1, 1, 16), dtype=mx.bfloat16), base_cfg)
+        assert observed_k == [4, 4]
+    finally:
+        uninstall_deep_pruning_patch()
+
+
 # ---------------------------------------------------------------------------
 # 5. Analytical Evaluator Sanity & Monotonicity Checks
 # ---------------------------------------------------------------------------
