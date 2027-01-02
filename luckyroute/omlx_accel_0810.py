@@ -407,42 +407,33 @@ def _install_v41_deferred_hot_init_hooks(moe_offload_mod: Any) -> None:
         _wrapped_expert_call._lr_0810_deferred_fwd = True  # type: ignore[attr-defined]
         offloaded_cls.__call__ = _wrapped_expert_call
 def _install_v41_moe_offload(moe_offload_mod: Any) -> bool:
-    plan_cls = getattr(moe_offload_mod, "ExpertOffloadPlan", None)
-    slots_cls = getattr(moe_offload_mod, "_ExpertSlots", None)
+    plan_cls, slots_cls = getattr(moe_offload_mod, "ExpertOffloadPlan", None), getattr(moe_offload_mod, "_ExpertSlots", None)
     if plan_cls is None or slots_cls is None:
         return False
-    nocache_enabled = _env_bool("OMLX_LR_NOCACHE", True)
-    hot_init_enabled = _env_bool("OMLX_LR_HOT_INIT", True)
-    sync_k = _env_int("OMLX_LR_HOT_INIT_SYNC_K", 32)
-    async_enabled = _env_bool("OMLX_LR_HOT_INIT_ASYNC", True)
+    nocache_enabled, hot_init_enabled = _env_bool("OMLX_LR_NOCACHE", True), _env_bool("OMLX_LR_HOT_INIT", True)
+    sync_k, async_enabled = _env_int("OMLX_LR_HOT_INIT_SYNC_K", 32), _env_bool("OMLX_LR_HOT_INIT_ASYNC", True)
     io_workers = _env_int("OMLX_LR_IO_WORKERS", 32)
-    hot_path = Path(os.environ.get("OMLX_LR_HOT_EXPERTS", str(DEFAULT_HOT_EXPERTS_PATH)))
-    seed = HotExpertSeed.from_json(hot_path) if hot_init_enabled else None
-    if hasattr(moe_offload_mod, "_EXPERT_IO_POOL") and io_workers > 0:
-        pool = moe_offload_mod._EXPERT_IO_POOL
-        if getattr(pool, "_max_workers", 0) < io_workers:
-            moe_offload_mod._EXPERT_IO_POOL = ThreadPoolExecutor( max_workers=io_workers, thread_name_prefix="lr-0810-io" )
+    seed = HotExpertSeed.from_json(Path(os.environ.get("OMLX_LR_HOT_EXPERTS", str(DEFAULT_HOT_EXPERTS_PATH)))) if hot_init_enabled else None
+    if hasattr(moe_offload_mod, "_EXPERT_IO_POOL") and io_workers > 0 and getattr(moe_offload_mod._EXPERT_IO_POOL, "_max_workers", 0) < io_workers:
+        moe_offload_mod._EXPERT_IO_POOL = ThreadPoolExecutor(max_workers=io_workers, thread_name_prefix="lr-0810-io")
     _install_v41_deferred_hot_init_hooks(moe_offload_mod)
+    def _apply_nocache(fd: Any) -> None:
+        if nocache_enabled and isinstance(fd, int) and fd >= 0:
+            apply_darwin_fd_hints(fd, nocache=True, rdahead_off=True)
     orig_init = plan_cls.__init__
     if not getattr(orig_init, "_lr_0810_rlock", False):
         def _wrapped_init(self: Any, *args: Any, **kwargs: Any) -> None:
             orig_init(self, *args, **kwargs)
-            self._lock = threading.RLock()
-            self._luckyroute_rt = None
-            self._layer_capacities = {}
-            self._lr_0810_resolved = False
-            if nocache_enabled and isinstance(getattr(self, "_fds", None), dict):
-                for fd in self._fds.values():
-                    if isinstance(fd, int) and fd >= 0:
-                        apply_darwin_fd_hints(fd, nocache=True, rdahead_off=True)
+            self._lock, self._luckyroute_rt, self._layer_capacities, self._lr_0810_resolved = threading.RLock(), None, {}, False
+            for fd in (getattr(self, "_fds", None) or {}).values():
+                _apply_nocache(fd)
         _wrapped_init._lr_0810_rlock = True  # type: ignore[attr-defined]
         plan_cls.__init__ = _wrapped_init
     orig_fd = getattr(plan_cls, "_fd", None)
     if callable(orig_fd) and not getattr(orig_fd, "_lr_0810_fd", False):
         def _wrapped_fd(self: Any, filename: Any, *args: Any, **kwargs: Any) -> Any:
             fd = orig_fd(self, filename, *args, **kwargs)
-            if nocache_enabled and isinstance(fd, int) and fd >= 0:
-                apply_darwin_fd_hints(fd, nocache=True, rdahead_off=True)
+            _apply_nocache(fd)
             return fd
         _wrapped_fd._lr_0810_fd = True  # type: ignore[attr-defined]
         plan_cls._fd = _wrapped_fd
@@ -456,27 +447,24 @@ def _install_v41_moe_offload(moe_offload_mod: Any) -> bool:
             if is_routing_enabled() and capacity is None and not getattr(self, "_lr_0810_resolved", True):
                 self._lr_0810_resolved = True
                 get_rt, resolve_caps = _load_plugin_helpers()
-                n_layers = len(getattr(self, "layers", {}) or {})
-                n_experts = int(getattr(self, "count", 0) or 0)
-                floor = int(getattr(self, "floor", 0) or 0)
-                model_path = getattr(self, "path", Path("."))
-                if callable(resolve_caps) and n_layers > 0 and n_experts > 0:
-                    try:
-                        plan_cap = getattr(self, "capacity", None)
-                        rf = (float(plan_cap) / float(n_experts)) if (isinstance(plan_cap, (int, float)) and plan_cap > 0) else 0.48
-                        rf = max(0.0, min(1.0, rf))
-                        caps = resolve_caps(Path(model_path), "deepseek_v41", n_layers, n_experts, rf, floor)
-                        if caps and len(caps) == n_layers:
-                            self._layer_capacities = { f"language_model.layers.{i}.ffn.experts": int(c) for i, c in enumerate(caps) }
-                    except Exception as exc:
-                        _LOG.debug("resolve_layer_capacities skipped: %s", exc)
-                if callable(get_rt) and n_layers > 0 and n_experts > 0:
-                    try:
-                        self._luckyroute_rt = get_rt(Path(model_path), "deepseek_v41", n_layers, n_experts)
-                    except Exception as exc:
-                        _LOG.debug("get_luckyroute_runtime skipped: %s", exc)
-            layer_caps = getattr(self, "_layer_capacities", None) or {}
-            target_cap = capacity if capacity is not None else layer_caps.get(prefix)
+                n_layers, n_experts, floor = len(getattr(self, "layers", {}) or {}), int(getattr(self, "count", 0) or 0), int(getattr(self, "floor", 0) or 0)
+                model_path = Path(getattr(self, "path", Path(".")))
+                if n_layers > 0 and n_experts > 0:
+                    if callable(resolve_caps):
+                        try:
+                            plan_cap = getattr(self, "capacity", None)
+                            rf = max(0.0, min(1.0, (float(plan_cap) / float(n_experts)) if (isinstance(plan_cap, (int, float)) and plan_cap > 0) else 0.48))
+                            caps = resolve_caps(model_path, "deepseek_v41", n_layers, n_experts, rf, floor)
+                            if caps and len(caps) == n_layers:
+                                self._layer_capacities = {f"language_model.layers.{i}.ffn.experts": int(c) for i, c in enumerate(caps)}
+                        except Exception as exc:
+                            _LOG.debug("resolve_layer_capacities skipped: %s", exc)
+                    if callable(get_rt):
+                        try:
+                            self._luckyroute_rt = get_rt(model_path, "deepseek_v41", n_layers, n_experts)
+                        except Exception as exc:
+                            _LOG.debug("get_luckyroute_runtime skipped: %s", exc)
+            target_cap = capacity if capacity is not None else (getattr(self, "_layer_capacities", None) or {}).get(prefix)
             saved_cap = getattr(self, "capacity", None)
             if bind_accepts_cap:
                 wrapped, slots = orig_bind(self, expert, prefix, capacity=target_cap)
@@ -489,58 +477,33 @@ def _install_v41_moe_offload(moe_offload_mod: Any) -> bool:
             else:
                 wrapped, slots = orig_bind(self, expert, prefix)
             setattr(slots, "_layer_id", parse_layer_id(prefix))
-            rt = getattr(self, "_luckyroute_rt", None)
-            if rt is not None:
-                setattr(slots, "_luckyroute_rt", rt)
+            if getattr(self, "_luckyroute_rt", None) is not None:
+                setattr(slots, "_luckyroute_rt", self._luckyroute_rt)
             _refresh_slot_table(slots)
             if hot_init_enabled:
-                cur_sync_k = _env_int("OMLX_LR_HOT_INIT_SYNC_K", sync_k)
-                cur_chunk_size = max(1, _env_int("OMLX_LR_HOT_INIT_CHUNK_SIZE", 16))
-                deferred_enabled = _env_bool("OMLX_LR_HOT_INIT_DEFERRED", False)
+                cur_sync_k, cur_chunk_size = _env_int("OMLX_LR_HOT_INIT_SYNC_K", sync_k), max(1, _env_int("OMLX_LR_HOT_INIT_CHUNK_SIZE", 16))
                 v41_seeded = False
                 try:
                     from luckyroute import omlx_accel_0810_v41 as _v41_mod  # type: ignore
-                    seed_fn = getattr(_v41_mod, "seed_slots_v41_0810", None)
-                    layer_map = getattr(seed, "layers", None) if seed is not None else None
+                    seed_fn, layer_map = getattr(_v41_mod, "seed_slots_v41_0810", None), getattr(seed, "layers", None) if seed is not None else None
                     if callable(seed_fn) and isinstance(layer_map, dict):
-                        lid_for_seed = parse_layer_id(prefix)
-                        layer_hot_ids = layer_map.get(lid_for_seed)
-                        if deferred_enabled:
-                            queued_ids = list(layer_hot_ids) if layer_hot_ids else list(BOS_SINK_EXPERTS)
+                        layer_hot_ids = layer_map.get(parse_layer_id(prefix))
+                        if _env_bool("OMLX_LR_HOT_INIT_DEFERRED", False):
                             pending = getattr(self, "_lr_deferred_hot_init", None)
                             if not isinstance(pending, list):
                                 pending = []
                                 setattr(self, "_lr_deferred_hot_init", pending)
-                            pending.append((slots, prefix, queued_ids, cur_sync_k))
+                            pending.append((slots, prefix, list(layer_hot_ids) if layer_hot_ids else list(BOS_SINK_EXPERTS), cur_sync_k))
                             setattr(slots, "_lr_hot_init_pending", True)
                             v41_seeded = True
                         elif layer_hot_ids:
-                            seed_fn(
-                                self,
-                                slots,
-                                prefix,
-                                layer_hot_ids,
-                                sync_k=cur_sync_k,
-                                async_enabled=async_enabled,
-                                executor=_get_hot_init_executor(),
-                                chunk_size=cur_chunk_size,
-                            )
+                            seed_fn(self, slots, prefix, layer_hot_ids, sync_k=cur_sync_k, async_enabled=async_enabled, executor=_get_hot_init_executor(), chunk_size=cur_chunk_size)
                             setattr(slots, "_lr_0810_seeded", True)
                             v41_seeded = True
                 except Exception as exc:
                     _LOG.warning("HOT_INIT_0810 v41 seed fallback for %s: %s", prefix, exc)
-                    v41_seeded = False
                 if not v41_seeded:
-                    _seed_slots_coalesced(
-                        self,
-                        slots,
-                        prefix,
-                        seed,
-                        sync_k=cur_sync_k,
-                        async_enabled=async_enabled,
-                        nocache_enabled=nocache_enabled,
-                        io_workers=io_workers,
-                    )
+                    _seed_slots_coalesced(self, slots, prefix, seed, sync_k=cur_sync_k, async_enabled=async_enabled, nocache_enabled=nocache_enabled, io_workers=io_workers)
             return wrapped, slots
         _wrapped_bind._lr_0810_bind = True  # type: ignore[attr-defined]
         plan_cls.bind = _wrapped_bind
@@ -823,36 +786,26 @@ def _install_v41_fused_decode_moe() -> bool:
     if not _env_bool("OMLX_LR_FUSED_OFFLOAD_MOE", True):
         return False
     try:
-        decode_moe = importlib.import_module("omlx.patches.deepseek_v41.decode_moe")
-        moe_offload = importlib.import_module("omlx.patches.deepseek_v41.moe_offload")
+        decode_moe, moe_offload = importlib.import_module("omlx.patches.deepseek_v41.decode_moe"), importlib.import_module("omlx.patches.deepseek_v41.moe_offload")
     except ImportError:
         return False
-    offloaded_cls = getattr(moe_offload, "OffloadedExpert", None)
-    mx = getattr(decode_moe, "mx", None)
+    offloaded_cls, mx = getattr(moe_offload, "OffloadedExpert", None), getattr(decode_moe, "mx", None)
     if offloaded_cls is None or mx is None:
         return False
     try:
-        lang_mod = importlib.import_module("omlx.patches.deepseek_v41.language")
-        moe_cls = getattr(lang_mod, "MoE", None)
+        moe_cls = getattr(importlib.import_module("omlx.patches.deepseek_v41.language"), "MoE", None)
         if moe_cls is not None and not getattr(moe_cls.__call__, "_lr_0810_moe_call", False):
             orig_moe_call = moe_cls.__call__
             def _wrapped_moe_call(self: Any, x: Any, image_mask: Any, sequence_start: bool = False, *, routing: Any = None) -> Any:
-                if (
-                    routing is None
-                    and not sequence_start
-                    and image_mask is None
-                    and isinstance(getattr(self, "experts", None), offloaded_cls)
-                ):
-                    slots = self.experts.slots
+                if routing is None and not sequence_start and image_mask is None and isinstance(getattr(self, "experts", None), offloaded_cls):
                     c = getattr(self.gate, "_config", None)
                     if c is not None and getattr(c, "score_func", "sqrtsoftplus") == "sqrtsoftplus":
                         nb = int(x.size // c.dim) if getattr(x, "size", 0) and c.dim else 0
                         scores, _ = decode_moe._gate(self, x.reshape(nb, c.dim), c)
-                        routed = _route_union_or_none( self, slots, scores, nb, c.n_routed_experts, c.n_activated_experts, c.route_scale )
+                        routed = _route_union_or_none(self, self.experts.slots, scores, nb, c.n_routed_experts, c.n_activated_experts, c.route_scale)
                         if routed is not None:
-                            idx_2d, w_2d = routed
-                            target_shape = (*x.shape[:-1], c.n_activated_experts)
-                            routing = (idx_2d.reshape(target_shape), w_2d.reshape(target_shape))
+                            shape = (*x.shape[:-1], c.n_activated_experts)
+                            routing = (routed[0].reshape(shape), routed[1].reshape(shape))
                 return orig_moe_call(self, x, image_mask, sequence_start, routing=routing)
             _wrapped_moe_call._lr_0810_moe_call = True  # type: ignore[attr-defined]
             moe_cls.__call__ = _wrapped_moe_call
@@ -863,297 +816,107 @@ def _install_v41_fused_decode_moe() -> bool:
         return False
     if getattr(decode_moe.decode_moe_parts, "_lr_0810_fused_parts", False):
         return True
-    orig_formats = decode_moe._formats
     def _patched_formats(moe: Any) -> Any:
-        e = moe.experts
-        if isinstance(e, offloaded_cls):
-            e = e.slots.expert
-        s = moe.shared_experts
-        return tuple(decode_moe.weight_format(getattr(m, n, None)) for m in (e, s) for n in ("w1", "w3", "w2"))
+        e = moe.experts.slots.expert if isinstance(moe.experts, offloaded_cls) else moe.experts
+        return tuple(decode_moe.weight_format(getattr(m, n, None)) for m in (e, moe.shared_experts) for n in ("w1", "w3", "w2"))
     try:
-        up_slots_src = _build_slot_up_source(decode_moe._UP_NB)
-        up_slots_mma_src = _build_slot_up_source(decode_moe._UP_NB_MMA)
-        up_slots_routed_src = _build_slot_up_source(decode_moe._UP_NB_ROUTED)
+        slot_srcs = {k: _build_slot_up_source(getattr(decode_moe, k)) for k in ("_UP_NB", "_UP_NB_MMA", "_UP_NB_ROUTED")}
     except Exception as exc:
         _LOG.warning("Skipping slot-indexed decode_moe kernels (fallback to MoE.__call__): %s", exc)
         return False
     try:
-        zs_up_src = _build_zero_sync_up_source(decode_moe._UP_NB)
-        zs_up_mma_src = _build_zero_sync_up_source(decode_moe._UP_NB_MMA)
-        zs_up_routed_src = _build_zero_sync_up_source(decode_moe._UP_NB_ROUTED)
+        zs_srcs = {k: _build_zero_sync_up_source(getattr(decode_moe, k)) for k in ("_UP_NB", "_UP_NB_MMA", "_UP_NB_ROUTED")}
     except Exception:
-        zs_up_src = zs_up_mma_src = zs_up_routed_src = None
-    @cache
-    def _zero_sync_routed_up_kernel(formats: Any) -> Any:
-        if zs_up_routed_src is None:
-            raise RuntimeError("zero-sync routed up source unavailable")
+        zs_srcs = None
+    def _mk_kernel(name: str, src: str, formats: Any, inputs: list, outputs: list) -> Any:
         header = decode_moe.format_macros(zip(decode_moe._ROLES, formats)) + decode_moe._HEADER
-        tag = decode_moe.format_tag(formats)
         rot_x, rot_h = decode_moe._oqh_io(formats)
-        up_inputs = ["scores", "bias", "route_scale", "limit", "st_mx", "xq", "w1", "s1p", "b1p", "w3", "s3p", "b3p"] + ["xr"] * rot_x
-        up_outputs = ["hq", "out_idx", "out_w"] + ["hb"] * rot_h
-        return mx.fast.metal_kernel(
-            name=f"lr0810_decode_moe_zs_up_routed_nb_{tag}",
-            input_names=up_inputs,
-            output_names=up_outputs,
-            source=zs_up_routed_src,
-            header=header,
-        )
+        return mx.fast.metal_kernel(name=f"{name}_{decode_moe.format_tag(formats)}", input_names=inputs + ["xr"] * rot_x, output_names=outputs + ["hb"] * rot_h, source=src, header=header)
     @cache
-    def _zero_sync_up_kernel(mma: bool, formats: Any) -> Any:
-        src = zs_up_mma_src if mma else zs_up_src
-        if src is None:
-            raise RuntimeError("zero-sync up source unavailable")
-        header = decode_moe.format_macros(zip(decode_moe._ROLES, formats)) + decode_moe._HEADER
-        tag = decode_moe.format_tag(formats)
-        rot_x, rot_h = decode_moe._oqh_io(formats)
-        up_inputs = [
-            "scores", "bias", "route_scale", "limit", "st_mx", "xq",
-            "w1", "s1p", "b1p", "w3", "s3p", "b3p",
-            "sw1", "ss1", "sb1", "sw3", "ss3", "sb3",
-        ] + ["xr"] * rot_x
-        up_outputs = ["hq", "hqs", "out_idx", "out_w"] + ["hb"] * rot_h
-        return mx.fast.metal_kernel(
-            name=f"lr0810_decode_moe_zs_up_nb_{'mma_' if mma else ''}{tag}",
-            input_names=up_inputs,
-            output_names=up_outputs,
-            source=src,
-            header=header,
-        )
+    def _zs_routed_up(formats: Any) -> Any:
+        if not zs_srcs: raise RuntimeError("zero-sync routed up source unavailable")
+        return _mk_kernel("lr0810_decode_moe_zs_up_routed_nb", zs_srcs["_UP_NB_ROUTED"], formats, ["scores", "bias", "route_scale", "limit", "st_mx", "xq", "w1", "s1p", "b1p", "w3", "s3p", "b3p"], ["hq", "out_idx", "out_w"])
     @cache
-    def _slot_routed_up_kernel(formats: Any) -> Any:
-        header = decode_moe.format_macros(zip(decode_moe._ROLES, formats)) + decode_moe._HEADER
-        tag = decode_moe.format_tag(formats)
-        rot_x, rot_h = decode_moe._oqh_io(formats)
-        up_inputs = ["in_slots", "in_w", "limit", "xq", "w1", "s1p", "b1p", "w3", "s3p", "b3p"] + ["xr"] * rot_x
-        up_outputs = ["hq"] + ["hb"] * rot_h
-        return mx.fast.metal_kernel(
-            name=f"lr0810_decode_moe_up_slots_routed_nb_{tag}",
-            input_names=up_inputs,
-            output_names=up_outputs,
-            source=up_slots_routed_src,
-            header=header,
-        )
+    def _zs_up(mma: bool, formats: Any) -> Any:
+        if not zs_srcs: raise RuntimeError("zero-sync up source unavailable")
+        k = "_UP_NB_MMA" if mma else "_UP_NB"
+        return _mk_kernel(("lr0810_decode_moe_zs_up_nb_mma_" if mma else "lr0810_decode_moe_zs_up_nb_"), zs_srcs[k], formats, ["scores", "bias", "route_scale", "limit", "st_mx", "xq", "w1", "s1p", "b1p", "w3", "s3p", "b3p", "sw1", "ss1", "sb1", "sw3", "ss3", "sb3"], ["hq", "hqs", "out_idx", "out_w"])
     @cache
-    def _slot_up_kernel(mma: bool, formats: Any) -> Any:
-        header = decode_moe.format_macros(zip(decode_moe._ROLES, formats)) + decode_moe._HEADER
-        tag = decode_moe.format_tag(formats)
-        rot_x, rot_h = decode_moe._oqh_io(formats)
-        up_inputs = [
-            "in_slots", "in_w", "limit", "xq",
-            "w1", "s1p", "b1p", "w3", "s3p", "b3p",
-            "sw1", "ss1", "sb1", "sw3", "ss3", "sb3",
-        ] + ["xr"] * rot_x
-        up_outputs = ["hq", "hqs"] + ["hb"] * rot_h
-        return mx.fast.metal_kernel(
-            name=f"lr0810_decode_moe_up_slots_nb_{'mma_' if mma else ''}{tag}",
-            input_names=up_inputs,
-            output_names=up_outputs,
-            source=up_slots_mma_src if mma else up_slots_src,
-            header=header,
-        )
-    orig_parts = decode_moe.decode_moe_parts
-    orig_fused_1 = decode_moe.fused_decode_moe
-    def _patched_decode_moe_parts(
-        moe: Any, x: Any, config: Any, mma: Any = None, xq: Any = None, normed: Any = None, own_xq: Any = None, beside: Any = ()
-    ) -> Any:
+    def _slot_routed_up(formats: Any) -> Any:
+        return _mk_kernel("lr0810_decode_moe_up_slots_routed_nb", slot_srcs["_UP_NB_ROUTED"], formats, ["in_slots", "in_w", "limit", "xq", "w1", "s1p", "b1p", "w3", "s3p", "b3p"], ["hq"])
+    @cache
+    def _slot_up(mma: bool, formats: Any) -> Any:
+        k = "_UP_NB_MMA" if mma else "_UP_NB"
+        return _mk_kernel(("lr0810_decode_moe_up_slots_nb_mma_" if mma else "lr0810_decode_moe_up_slots_nb_"), slot_srcs[k], formats, ["in_slots", "in_w", "limit", "xq", "w1", "s1p", "b1p", "w3", "s3p", "b3p", "sw1", "ss1", "sb1", "sw3", "ss3", "sb3"], ["hq", "hqs"])
+    def _run_down(down_r: Any, down_s: Any, hq: Any, hqs: Any, slot_idx: Any, hb: list, e: Any, s: Any, nb: int, topk: int, dim: int, inter: int, use_nax: bool, xq: Any, xq_all: Any, lim: Any, config: Any) -> Any:
+        partial = down_r(inputs=[hq, slot_idx.reshape(-1), *decode_moe._parts(e.w2)] + [e.w2.rotate(h.reshape(nb * topk, inter)) for h in hb], template=[("TOPK", topk), ("DIM", dim), ("INTER", inter)], grid=(nb * topk * 32, dim // 4, 1), threadgroup=(topk * 32, 1, 1), output_shapes=[(nb * dim,)], output_dtypes=[mx.float32])[0]
+        if use_nax:
+            return dn_mod.shared_down_nax(dn_mod.shared_up_nax(xq_all.reshape(nb, dim) if xq is None else xq, s, lim, config), partial, s, config)
+        return down_s(inputs=[hqs, partial, *decode_moe._parts(s.w2)], template=[("DIM", dim), ("INTER", inter), ("NB", nb)], grid=(dim // 8 * 64, 1, 1), threadgroup=(64, 1, 1), output_shapes=[(nb, dim)], output_dtypes=[mx.bfloat16])[0]
+    orig_parts, orig_fused_1 = decode_moe.decode_moe_parts, decode_moe.fused_decode_moe
+    def _patched_decode_moe_parts(moe: Any, x: Any, config: Any, mma: Any = None, xq: Any = None, normed: Any = None, own_xq: Any = None, beside: Any = ()) -> Any:
         if not isinstance(moe.experts, offloaded_cls):
             return orig_parts(moe, x, config, mma=mma, xq=xq, normed=normed, own_xq=own_xq, beside=beside)
-        slots = moe.experts.slots
-        e = slots.expert
-        s = moe.shared_experts
-        nb = int(x.shape[0])
-        formats = _patched_formats(moe)
-        use_mma_flag = (decode_moe.use_mma(nb) if mma is None else bool(mma)) and all( f[0] in ("mxfp8", "affine") for f in formats[3:] )
+        slots, s, nb = moe.experts.slots, moe.shared_experts, int(x.shape[0])
+        e, formats = slots.expert, _patched_formats(moe)
         dim, inter, ne, topk = config.dim, config.moe_inter_dim, config.n_routed_experts, config.n_activated_experts
         dn_mod = decode_moe.DN
-        use_nax = (
-            use_mma_flag
-            and nb <= dn_mod.MAX_ROWS
-            and dn_mod.nax_enabled()
-            and dn_mod.format_supported(formats[3], inter, dim)
-            and dn_mod.format_supported(formats[4], inter, dim)
-            and dn_mod.format_supported(formats[5], dim, inter)
-        )
+        use_mma_flag = (decode_moe.use_mma(nb) if mma is None else bool(mma)) and all(f[0] in ("mxfp8", "affine") for f in formats[3:])
+        use_nax = use_mma_flag and nb <= dn_mod.MAX_ROWS and dn_mod.nax_enabled() and all(dn_mod.format_supported(formats[i], *dims) for i, dims in ((3, (inter, dim)), (4, (inter, dim)), (5, (dim, inter))))
         rot_x, rot_h = decode_moe._oqh_io(formats)
         scores, xq_all = decode_moe._gate(moe, x, config, xq_dtype=mx.bfloat16 if use_nax else mx.float32)
-        zero_sync_from = _env_int("OMLX_LR_ZERO_SYNC_FROM_LAYER", -1)
-        lid = getattr(slots, "_layer_id", None)
-        st_mx = getattr(slots, "_slot_table_mx", None)
+        lim, rscale, rot_in = decode_moe._const((config.swiglu_limit,)), decode_moe._const((config.route_scale,)), ([e.w1.rotate(x)] if rot_x else [])
+        zero_sync_from, lid, st_mx = _env_int("OMLX_LR_ZERO_SYNC_FROM_LAYER", -1), getattr(slots, "_layer_id", None), getattr(slots, "_slot_table_mx", None)
         bypass_nb = _env_int("OMLX_HOTROUTE_PREFILL_BYPASS_NB", 16)
-        zero_sync_active = (
-            zero_sync_from >= 0
-            and lid is not None
-            and int(lid) >= zero_sync_from
-            and not getattr(slots, "free", True)
-            and st_mx is not None
-            and 1 <= nb <= bypass_nb
-        )
-        if zero_sync_active:
+        if zero_sync_from >= 0 and lid is not None and int(lid) >= zero_sync_from and not getattr(slots, "free", True) and st_mx is not None and 1 <= nb <= bypass_nb:
             base_bias = moe.gate.routing_bias()
             bias_key = (getattr(slots, "_slot_table_key", None), id(base_bias))
             if getattr(slots, "_lr_masked_bias_key", None) != bias_key:
-                masked_bias = mx.where(st_mx >= 0, base_bias, mx.array(-1e9, dtype=base_bias.dtype))
                 setattr(slots, "_lr_masked_bias_key", bias_key)
-                setattr(slots, "_lr_masked_bias", masked_bias)
-            else:
-                masked_bias = getattr(slots, "_lr_masked_bias")
-            lim = decode_moe._const((config.swiglu_limit,))
+                setattr(slots, "_lr_masked_bias", mx.where(st_mx >= 0, base_bias, mx.array(-1e9, dtype=base_bias.dtype)))
+            masked_bias = getattr(slots, "_lr_masked_bias")
             slots.hits = int(getattr(slots, "hits", 0)) + int(nb * topk)
             if not getattr(decode_moe, "_lr_v41_zero_sync_logged", False):
                 decode_moe._lr_v41_zero_sync_logged = True  # type: ignore[attr-defined]
                 _LOG.info("V41_ZERO_SYNC_ACTIVE: from_layer=%d lid=%d nb=%d", zero_sync_from, int(lid), nb)
-            fused_zs_ok = False
-            if zs_up_src is not None and hasattr(mx, "fast") and hasattr(mx.fast, "metal_kernel"):
+            if zs_srcs and hasattr(mx, "fast") and hasattr(mx.fast, "metal_kernel"):
                 try:
                     if use_nax:
                         _, down_r, _ = decode_moe._kernels_nb(False, formats)
-                        zs_up_r = _zero_sync_routed_up_kernel(formats)
-                        hq, slot_idx, w, *hb = zs_up_r(
-                            inputs=[
-                                scores, masked_bias, decode_moe._const((config.route_scale,)), lim, st_mx, xq_all,
-                                *decode_moe._parts(e.w1), *decode_moe._parts(e.w3),
-                            ] + ([e.w1.rotate(x)] if rot_x else []),
-                            template=[("NE", ne), ("TOPK", topk), ("DIM", dim), ("INTER", inter), ("NB", nb)],
-                            grid=(nb * topk * 256, inter // 32, 1),
-                            threadgroup=(256, 1, 1),
-                            output_shapes=[(nb * topk * inter,), (nb * topk,), (nb * topk,)] + [(nb * topk * inter,)] * rot_h,
-                            output_dtypes=[mx.float32, mx.int32, mx.float32] + [mx.bfloat16] * rot_h,
-                        )
-                        hqs = dn_mod.shared_up_nax(xq_all.reshape(nb, dim) if xq is None else xq, s, lim, config)
-                        partial = down_r(
-                            inputs=[hq, slot_idx.reshape(-1), *decode_moe._parts(e.w2)] + [e.w2.rotate(h.reshape(nb * topk, inter)) for h in hb],
-                            template=[("TOPK", topk), ("DIM", dim), ("INTER", inter)],
-                            grid=(nb * topk * 32, dim // 4, 1),
-                            threadgroup=(topk * 32, 1, 1),
-                            output_shapes=[(nb * dim,)],
-                            output_dtypes=[mx.float32],
-                        )[0]
-                        out = dn_mod.shared_down_nax(hqs, partial, s, config)
-                        return out.reshape(nb, dim), None, slot_idx.reshape(nb, topk), w.reshape(nb, topk)
-                    _, down_r, down_s = decode_moe._kernels_nb(use_mma_flag, formats)
-                    zs_up_k = _zero_sync_up_kernel(use_mma_flag, formats)
-                    hq, hqs, slot_idx, w, *hb = zs_up_k(
-                        inputs=[
-                            scores, masked_bias, decode_moe._const((config.route_scale,)), lim, st_mx, xq_all,
-                            *decode_moe._parts(e.w1), *decode_moe._parts(e.w3),
-                            *decode_moe._parts(s.w1), *decode_moe._parts(s.w3),
-                        ] + ([e.w1.rotate(x)] if rot_x else []),
-                        template=[("NE", ne), ("TOPK", topk), ("DIM", dim), ("INTER", inter), ("NB", nb)],
-                        grid=((nb * topk + 1) * 256, inter // 32, 1),
-                        threadgroup=(256, 1, 1),
-                        output_shapes=[(nb * topk * inter,), (nb * inter,), (nb * topk,), (nb * topk,)] + [(nb * topk * inter,)] * rot_h,
-                        output_dtypes=[mx.float32, mx.float32, mx.int32, mx.float32] + [mx.bfloat16] * rot_h,
-                    )
-                    partial = down_r(
-                        inputs=[hq, slot_idx.reshape(-1), *decode_moe._parts(e.w2)] + [e.w2.rotate(h.reshape(nb * topk, inter)) for h in hb],
-                        template=[("TOPK", topk), ("DIM", dim), ("INTER", inter)],
-                        grid=(nb * topk * 32, dim // 4, 1),
-                        threadgroup=(topk * 32, 1, 1),
-                        output_shapes=[(nb * dim,)],
-                        output_dtypes=[mx.float32],
-                    )[0]
-                    out = down_s(
-                        inputs=[hqs, partial, *decode_moe._parts(s.w2)],
-                        template=[("DIM", dim), ("INTER", inter), ("NB", nb)],
-                        grid=(dim // 8 * 64, 1, 1),
-                        threadgroup=(64, 1, 1),
-                        output_shapes=[(nb, dim)],
-                        output_dtypes=[mx.bfloat16],
-                    )[0]
+                        hq, slot_idx, w, *hb = _zs_routed_up(formats)(inputs=[scores, masked_bias, rscale, lim, st_mx, xq_all, *decode_moe._parts(e.w1), *decode_moe._parts(e.w3)] + rot_in, template=[("NE", ne), ("TOPK", topk), ("DIM", dim), ("INTER", inter), ("NB", nb)], grid=(nb * topk * 256, inter // 32, 1), threadgroup=(256, 1, 1), output_shapes=[(nb * topk * inter,), (nb * topk,), (nb * topk,)] + [(nb * topk * inter,)] * rot_h, output_dtypes=[mx.float32, mx.int32, mx.float32] + [mx.bfloat16] * rot_h)
+                        out = _run_down(down_r, None, hq, None, slot_idx, hb, e, s, nb, topk, dim, inter, True, xq, xq_all, lim, config)
+                    else:
+                        _, down_r, down_s = decode_moe._kernels_nb(use_mma_flag, formats)
+                        hq, hqs, slot_idx, w, *hb = _zs_up(use_mma_flag, formats)(inputs=[scores, masked_bias, rscale, lim, st_mx, xq_all, *decode_moe._parts(e.w1), *decode_moe._parts(e.w3), *decode_moe._parts(s.w1), *decode_moe._parts(s.w3)] + rot_in, template=[("NE", ne), ("TOPK", topk), ("DIM", dim), ("INTER", inter), ("NB", nb)], grid=((nb * topk + 1) * 256, inter // 32, 1), threadgroup=(256, 1, 1), output_shapes=[(nb * topk * inter,), (nb * inter,), (nb * topk,), (nb * topk,)] + [(nb * topk * inter,)] * rot_h, output_dtypes=[mx.float32, mx.float32, mx.int32, mx.float32] + [mx.bfloat16] * rot_h)
+                        out = _run_down(down_r, down_s, hq, hqs, slot_idx, hb, e, s, nb, topk, dim, inter, False, xq, xq_all, lim, config)
                     return out.reshape(nb, dim), None, slot_idx.reshape(nb, topk), w.reshape(nb, topk)
                 except Exception:
-                    fused_zs_ok = False
-            if not fused_zs_ok:
-                expert_idx, w = decode_moe._route_kernel()(
-                    inputs=[scores, masked_bias, decode_moe._const((config.route_scale,))],
-                    template=[("NE", ne), ("TOPK", topk)],
-                    grid=(32, nb, 1),
-                    threadgroup=(32, 1, 1),
-                    output_shapes=[(nb, topk), (nb, topk)],
-                    output_dtypes=[mx.uint32, mx.float32],
-                )
-                slot_idx = mx.take(st_mx, expert_idx.reshape(-1)).astype(mx.int32)
+                    pass
+            expert_idx, w = decode_moe._route_kernel()(inputs=[scores, masked_bias, rscale], template=[("NE", ne), ("TOPK", topk)], grid=(32, nb, 1), threadgroup=(32, 1, 1), output_shapes=[(nb, topk), (nb, topk)], output_dtypes=[mx.uint32, mx.float32])
+            slot_idx = mx.take(st_mx, expert_idx.reshape(-1)).astype(mx.int32)
+            out_idx = slot_idx.reshape(nb, topk)
         else:
             routed = _route_union_or_none(moe, slots, scores, nb, ne, topk, config.route_scale)
-            if routed is not None:
-                expert_idx, w = routed
-            else:
-                expert_idx, w = decode_moe._route_kernel()(
-                    inputs=[scores, moe.gate.routing_bias(), decode_moe._const((config.route_scale,))],
-                    template=[("NE", ne), ("TOPK", topk)],
-                    grid=(32, nb, 1),
-                    threadgroup=(32, 1, 1),
-                    output_shapes=[(nb, topk), (nb, topk)],
-                    output_dtypes=[mx.uint32, mx.float32],
-                )
+            expert_idx, w = routed if routed is not None else decode_moe._route_kernel()(inputs=[scores, moe.gate.routing_bias(), rscale], template=[("NE", ne), ("TOPK", topk)], grid=(32, nb, 1), threadgroup=(32, 1, 1), output_shapes=[(nb, topk), (nb, topk)], output_dtypes=[mx.uint32, mx.float32])
             slot_idx = slots.route(expert_idx).reshape(-1).astype(mx.int32)
+            out_idx = expert_idx.reshape(nb, topk)
         w_flat = w.reshape(-1).astype(mx.float32)
-        lim = decode_moe._const((config.swiglu_limit,))
         if use_nax:
             _, down_r, _ = decode_moe._kernels_nb(False, formats)
-            up_r = _slot_routed_up_kernel(formats)
-            hq, *hb = up_r(
-                inputs=[slot_idx, w_flat, lim, xq_all, *decode_moe._parts(e.w1), *decode_moe._parts(e.w3)]
-                + ([e.w1.rotate(x)] if rot_x else []),
-                template=[("TOPK", topk), ("DIM", dim), ("INTER", inter), ("NB", nb)],
-                grid=(nb * topk * 256, inter // 32, 1),
-                threadgroup=(256, 1, 1),
-                output_shapes=[(nb * topk * inter,)] + [(nb * topk * inter,)] * rot_h,
-                output_dtypes=[mx.float32] + [mx.bfloat16] * rot_h,
-            )
-            hqs = dn_mod.shared_up_nax(xq_all.reshape(nb, dim) if xq is None else xq, s, lim, config)
-            partial = down_r(
-                inputs=[hq, slot_idx, *decode_moe._parts(e.w2)] + [e.w2.rotate(h.reshape(nb * topk, inter)) for h in hb],
-                template=[("TOPK", topk), ("DIM", dim), ("INTER", inter)],
-                grid=(nb * topk * 32, dim // 4, 1),
-                threadgroup=(topk * 32, 1, 1),
-                output_shapes=[(nb * dim,)],
-                output_dtypes=[mx.float32],
-            )[0]
-            out = dn_mod.shared_down_nax(hqs, partial, s, config)
-            return out.reshape(nb, dim), None, expert_idx.reshape(nb, topk), w.reshape(nb, topk)
-        _, down_r, down_s = decode_moe._kernels_nb(use_mma_flag, formats)
-        up_k = _slot_up_kernel(use_mma_flag, formats)
-        hq, hqs, *hb = up_k(
-            inputs=[
-                slot_idx, w_flat, lim, xq_all,
-                *decode_moe._parts(e.w1), *decode_moe._parts(e.w3),
-                *decode_moe._parts(s.w1), *decode_moe._parts(s.w3),
-            ] + ([e.w1.rotate(x)] if rot_x else []),
-            template=[("TOPK", topk), ("DIM", dim), ("INTER", inter), ("NB", nb)],
-            grid=((nb * topk + 1) * 256, inter // 32, 1),
-            threadgroup=(256, 1, 1),
-            output_shapes=[(nb * topk * inter,), (nb * inter,)] + [(nb * topk * inter,)] * rot_h,
-            output_dtypes=[mx.float32, mx.float32] + [mx.bfloat16] * rot_h,
-        )
-        partial = down_r(
-            inputs=[hq, slot_idx, *decode_moe._parts(e.w2)] + [e.w2.rotate(h.reshape(nb * topk, inter)) for h in hb],
-            template=[("TOPK", topk), ("DIM", dim), ("INTER", inter)],
-            grid=(nb * topk * 32, dim // 4, 1),
-            threadgroup=(topk * 32, 1, 1),
-            output_shapes=[(nb * dim,)],
-            output_dtypes=[mx.float32],
-        )[0]
-        out = down_s(
-            inputs=[hqs, partial, *decode_moe._parts(s.w2)],
-            template=[("DIM", dim), ("INTER", inter), ("NB", nb)],
-            grid=(dim // 8 * 64, 1, 1),
-            threadgroup=(64, 1, 1),
-            output_shapes=[(nb, dim)],
-            output_dtypes=[mx.bfloat16],
-        )[0]
-        return out.reshape(nb, dim), None, expert_idx.reshape(nb, topk), w.reshape(nb, topk)
+            hq, *hb = _slot_routed_up(formats)(inputs=[slot_idx, w_flat, lim, xq_all, *decode_moe._parts(e.w1), *decode_moe._parts(e.w3)] + rot_in, template=[("TOPK", topk), ("DIM", dim), ("INTER", inter), ("NB", nb)], grid=(nb * topk * 256, inter // 32, 1), threadgroup=(256, 1, 1), output_shapes=[(nb * topk * inter,)] + [(nb * topk * inter,)] * rot_h, output_dtypes=[mx.float32] + [mx.bfloat16] * rot_h)
+            out = _run_down(down_r, None, hq, None, slot_idx, hb, e, s, nb, topk, dim, inter, True, xq, xq_all, lim, config)
+        else:
+            _, down_r, down_s = decode_moe._kernels_nb(use_mma_flag, formats)
+            hq, hqs, *hb = _slot_up(use_mma_flag, formats)(inputs=[slot_idx, w_flat, lim, xq_all, *decode_moe._parts(e.w1), *decode_moe._parts(e.w3), *decode_moe._parts(s.w1), *decode_moe._parts(s.w3)] + rot_in, template=[("TOPK", topk), ("DIM", dim), ("INTER", inter), ("NB", nb)], grid=((nb * topk + 1) * 256, inter // 32, 1), threadgroup=(256, 1, 1), output_shapes=[(nb * topk * inter,), (nb * inter,)] + [(nb * topk * inter,)] * rot_h, output_dtypes=[mx.float32, mx.float32] + [mx.bfloat16] * rot_h)
+            out = _run_down(down_r, down_s, hq, hqs, slot_idx, hb, e, s, nb, topk, dim, inter, False, xq, xq_all, lim, config)
+        return out.reshape(nb, dim), None, out_idx, w.reshape(nb, topk)
     def _patched_fused_decode_moe(moe: Any, x: Any, config: Any) -> Any:
         if not isinstance(moe.experts, offloaded_cls):
             return orig_fused_1(moe, x, config)
         out, routed, idx, w = _patched_decode_moe_parts(moe, x.reshape(1, -1), config, mma=False)
-        combined = decode_moe.whole_output(out, routed)
-        return combined.reshape(x.shape), idx.reshape(-1), w.reshape(-1)
+        return decode_moe.whole_output(out, routed).reshape(x.shape), idx.reshape(-1), w.reshape(-1)
     _patched_decode_moe_parts._lr_0810_fused_parts = True  # type: ignore[attr-defined]
-    decode_moe._formats = _patched_formats
-    decode_moe.decode_moe_parts = _patched_decode_moe_parts
-    decode_moe.fused_decode_moe = _patched_fused_decode_moe
+    decode_moe._formats, decode_moe.decode_moe_parts, decode_moe.fused_decode_moe = _patched_formats, _patched_decode_moe_parts, _patched_fused_decode_moe
     return True
 def _patch_generic_expert_cache(cache_cls: Any) -> bool:
     if not _env_bool("OMLX_LR_GENERIC_HOT_INIT", True):
