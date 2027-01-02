@@ -241,3 +241,48 @@ def test_install_v41_verify_mma_patch_and_v2_bundle(monkeypatch: pytest.MonkeyPa
         ("attn_out", False, False),
         ("ffn_half", False, None),
     ]
+
+    # Permanent wrappers are installed once and not mutated per verify call.
+    q_kv_wrapper = decode_fused_mod._q_kv_mixes
+    attn_out_wrapper = decode_fused_mod._attn_out
+    ffn_half_wrapper = decode_fused_mod._ffn_half
+    assert getattr(q_kv_wrapper, "_lr_verify_mma_wrapped", False) is True
+    assert getattr(attn_out_wrapper, "_lr_verify_mma_wrapped", False) is True
+    assert getattr(ffn_half_wrapper, "_lr_verify_mma_wrapped", False) is True
+
+    seen_calls.clear()
+    decode_fused_mod.decode_block_verify_nb(blk, h_mma, None, None, {}, 0, None)
+    assert decode_fused_mod._q_kv_mixes is q_kv_wrapper
+    assert decode_fused_mod._attn_out is attn_out_wrapper
+    assert decode_fused_mod._ffn_half is ffn_half_wrapper
+    assert seen_calls == [
+        ("q_kv", True, False),
+        ("attn_out", True, True),
+        ("ffn_half", True, None),
+    ]
+
+    # decode_block with _omlx_verify_exact=True also activates MMA.
+    decode_block_calls: list[dict[str, object]] = []
+
+    def _fake_decode_block(b, *args, **kwargs):
+        decode_block_calls.append(kwargs)
+        decode_fused_mod._q_kv_mixes(b, h_scalar, h_scalar, h_scalar, None, None, None, False, False)
+        decode_fused_mod._attn_out(b, h_scalar, h_scalar, None, None, False, False, False)
+        return decode_fused_mod._ffn_half(b, h_scalar, h_scalar, None, False, None, {})
+
+    decode_fused_mod.decode_block = _fake_decode_block
+    monkeypatch.delenv("OMLX_LR_VERIFY_MMA", raising=False)
+    accel._V41_PATCH_STATE["verify_mma"] = False
+    # Re-install on fresh mock by clearing wrapper flag on verify_nb.
+    delattr(decode_fused_mod.decode_block_verify_nb, "_lr_verify_mma_wrapped")
+    monkeypatch.setenv("OMLX_LR_VERIFY_MMA", "1")
+    assert accel.install_v41_verify_mma_patch() is True
+
+    seen_calls.clear()
+    decode_fused_mod.decode_block(blk, _omlx_verify_exact=True)
+    assert seen_calls == [
+        ("q_kv", True, False),
+        ("attn_out", True, True),
+        ("ffn_half", True, None),
+    ]
+

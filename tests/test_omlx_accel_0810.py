@@ -120,6 +120,57 @@ def test_checkpoint_expert_store_preadv_patch(tmp_path: Path) -> None:
         os.close(fd)
 
 
+def test_glm5_decode_fusion_kda_512_toggle_and_transform(monkeypatch: pytest.MonkeyPatch) -> None:
+    dk_mod = types.ModuleType("omlx.patches.mlx_vlm_glm5_next_compat.decode_kernels")
+    dk_mod.fused_decode_supported = lambda: False
+    dk_mod.kda_decode_step = lambda *args, **kwargs: ("orig",)
+    monkeypatch.setitem(sys.modules, "omlx.patches.mlx_vlm_glm5_next_compat.decode_kernels", dk_mod)
+
+    vendor_lang = types.ModuleType(
+        "omlx.patches.mlx_vlm_glm5_next_compat.vendor.mlx_vlm.models.glm5_next.language"
+    )
+    vendor_lang._DECODE_FUSION = False
+    monkeypatch.setitem(sys.modules, vendor_lang.__name__, vendor_lang)
+
+    monkeypatch.setenv("OMLX_LR_GLM5_DECODE_FUSION", "1")
+    monkeypatch.setenv("OMLX_LR_GLM5_KDA_512", "0")
+    assert accel._install_glm5_decode_fusion() is True
+    assert dk_mod.hc_defer_supported() is False
+    assert dk_mod.hc_pre_fused() is None
+    assert dk_mod.dsa_select_topk() is None
+    assert dk_mod.kda_decode_step() is None
+    assert vendor_lang._DECODE_FUSION is True
+
+    sample_src = (
+        "e += 1024\n"
+        "for (int sg = 0; sg < (2 * DK) / 32; sg++) { int o = sg * 32; }\n"
+        "    const int quad = int(tid) / 4;\n"
+        "    const int ql = int(tid) % 4;\n"
+        "    const int which = quad / DK;\n"
+        "    const int i = quad % DK;\n"
+        "    }\n"
+        "  }\n"
+        "#endif\n"
+        "  if (tid < uint(TOK * DK)) {\n"
+        "    const int t = int(tid) / DK;\n"
+        "    const int i = int(tid) % DK;\n"
+        "  }\n"
+        "  for (int j = 0; j < DK / 32; j++) {\n"
+        "    const int dv_idx = int(sg) + 32 * j;\n"
+        "    constexpr int n_per_t = DK / 32;\n"
+        "  }\n"
+    )
+    transformed = accel._transform_kda_source_512(sample_src)
+    assert transformed is not None
+    assert "e += 512" in transformed
+    assert "(2 * DK) / 16" in transformed
+    assert "for (int which = 0; which < 2; ++which) {" in transformed
+    assert "for (int e = int(tid); e < TOK * DK; e += 512) {" in transformed
+    assert "for (int j = 0; j < DK / 16; j++) {\n    const int dv_idx = int(sg) + 16 * j;" in transformed
+    assert "constexpr int n_per_t = DK / 32;" in transformed
+    assert accel._transform_kda_source_512("missing anchor") is None
+
+
 def test_build_slot_up_source_replaces_routing() -> None:
     src = (
         "    threadgroup int chosen[8];\n"
@@ -264,6 +315,82 @@ def test_get_cache_slot_table_prefers_slot_cache_map(monkeypatch: pytest.MonkeyP
     mx_arr = types.SimpleNamespace(shape=(64,))
     cache_mx = types.SimpleNamespace(_slot_table_mx=mx_arr)
     assert accel._get_cache_slot_table(cache_mx) is mx_arr
+
+
+def test_glm5_exec_routed_fused_decode_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    decode_calls = []
+    glu_calls = []
+
+    class _FakeArray:
+        def __init__(self, shape, dtype="float32"):
+            self.shape = shape
+            self.ndim = len(shape)
+            self.dtype = dtype
+
+        def __mul__(self, other):
+            return self
+
+        def sum(self, axis=-2):
+            return self
+
+        def astype(self, dtype):
+            return self
+
+    fake_mx = types.SimpleNamespace(
+        take=lambda table, idx: _FakeArray(tuple(idx.shape)),
+    )
+    fake_mlx = types.ModuleType("mlx")
+    fake_mlx.core = fake_mx  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "mlx", fake_mlx)
+    monkeypatch.setitem(sys.modules, "mlx.core", fake_mx)
+
+    class _Glu:
+        def __call__(self, x, indices, scores=None, weighted_sum=True):
+            glu_calls.append((x, indices, scores))
+            return _FakeArray(x.shape, dtype=x.dtype)
+
+    class _SwitchMLP:
+        def __init__(self):
+            self.calls = []
+
+        def __call__(self, x, indices, scores=None, weighted_sum=True):
+            self.calls.append((x, indices, scores))
+            return _FakeArray(x.shape, dtype=x.dtype)
+
+    class _MoE:
+        def __init__(self):
+            self.switch_mlp = _SwitchMLP()
+            self.shared_experts = None
+            self._luckyroute_layer_id = 0
+
+        def _decode_experts(self, x, slots_idx, scores):
+            decode_calls.append((x, slots_idx, scores))
+            return _FakeArray(x.shape, dtype=x.dtype)
+
+    cache = types.SimpleNamespace(
+        map=_FakeArray((8,)),
+        glu=_Glu(),
+        hits=0,
+        ensure=lambda idx: None,
+    )
+    x = _FakeArray((1, 2, 16), dtype="float16")
+    indices = _FakeArray((1, 2, 2))
+    scores = _FakeArray((1, 2, 2))
+
+    # OMLX_LR_GLM5_DECODE_FUSION=1 with OMLX_LR_GLM5_FUSED_DECODE unset must NOT invoke _decode_experts.
+    monkeypatch.setenv("OMLX_LR_GLM5_DECODE_FUSION", "1")
+    monkeypatch.delenv("OMLX_LR_GLM5_FUSED_DECODE", raising=False)
+    moe = _MoE()
+    accel._glm5_exec_routed(moe, x, indices, scores, cache, zero_sync=False, nb=2, top_k=2)
+    assert decode_calls == []
+    assert len(moe.switch_mlp.calls) == 1
+
+    # Explicit OMLX_LR_GLM5_FUSED_DECODE=1 must invoke _decode_experts.
+    monkeypatch.setenv("OMLX_LR_GLM5_FUSED_DECODE", "1")
+    moe2 = _MoE()
+    accel._glm5_exec_routed(moe2, x, indices, scores, cache, zero_sync=False, nb=2, top_k=2)
+    assert len(decode_calls) == 1
+    assert moe2.switch_mlp.calls == []
 
     glm_recorded = []
 
@@ -736,4 +863,103 @@ def test_attach_propagates_target_miss_and_lam_init(monkeypatch: pytest.MonkeyPa
     assert fake_rt._online_lam_miss == 1.25
     assert fake_rt.cfg.online_lam_miss_init == 1.25
     assert fake_rt.online_controller.lam_miss == 1.25
+
+
+def test_glm5_decode_fusion_opt_in_and_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    cache_cleared = []
+
+    def _supported():
+        return False
+
+    _supported.cache_clear = lambda: cache_cleared.append(True)  # type: ignore[attr-defined]
+
+    dk_mod = types.ModuleType("omlx.patches.mlx_vlm_glm5_next_compat.decode_kernels")
+    dk_mod.fused_decode_supported = _supported
+    monkeypatch.setitem(sys.modules, "omlx.patches.mlx_vlm_glm5_next_compat.decode_kernels", dk_mod)
+
+    glm_mod = types.ModuleType("mlx_vlm.models.glm5_next.language")
+    glm_mod._DECODE_FUSION = False
+    monkeypatch.setitem(sys.modules, "mlx_vlm.models.glm5_next.language", glm_mod)
+
+    monkeypatch.delenv("OMLX_LR_GLM5_DECODE_FUSION", raising=False)
+    assert accel._install_glm5_decode_fusion() is False
+    assert glm_mod._DECODE_FUSION is False
+    assert cache_cleared == []
+
+    monkeypatch.setenv("OMLX_LR_GLM5_DECODE_FUSION", "1")
+    monkeypatch.delenv("OMLX_LR_GLM5_FUSED_DECODE", raising=False)
+    assert accel._install_glm5_decode_fusion() is True
+    assert cache_cleared == [True]
+    assert sys.modules["omlx.patches.mlx_vlm_glm5_next_compat.decode_kernels"].fused_decode_supported() is True
+    assert glm_mod._DECODE_FUSION is True
+    assert accel._APPLIED_STATE["glm5_decode_fusion"] is True
+
+    decode_calls = []
+
+    glu_calls = []
+
+    class _Cache:
+        def __init__(self):
+            self.map = types.SimpleNamespace(shape=(8,))
+            self.glu = lambda *a, **kw: (glu_calls.append((a, kw)), "glu_fallback")[1]
+            self.hits = 0
+            self.misses = 0
+
+    class _Moe:
+        def __init__(self):
+            self.switch_mlp = object()
+            self._luckyroute_layer_id = 4
+
+        def _decode_experts(self, x, slots_idx, scores):
+            decode_calls.append((x, slots_idx, scores))
+            return "fused_from_opt_in"
+
+    fake_mx = types.SimpleNamespace(take=lambda tbl, idx: ("taken", tbl, idx))
+    fake_mlx = types.ModuleType("mlx")
+    fake_mlx.core = fake_mx  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "mlx", fake_mlx)
+    monkeypatch.setitem(sys.modules, "mlx.core", fake_mx)
+
+    x = types.SimpleNamespace(shape=(1, 2, 8), ndim=3, dtype="bfloat16")
+    out = accel._glm5_exec_routed(_Moe(), x, [0, 1], [0.5, 0.5], _Cache(), zero_sync=True, nb=2, top_k=2)
+    assert out == "glu_fallback"
+    assert decode_calls == []
+    assert len(glu_calls) == 1
+
+    monkeypatch.setenv("OMLX_LR_GLM5_FUSED_DECODE", "1")
+    out_opt_in = accel._glm5_exec_routed(_Moe(), x, [0, 1], [0.5, 0.5], _Cache(), zero_sync=True, nb=2, top_k=2)
+    assert out_opt_in == "fused_from_opt_in"
+    assert len(decode_calls) == 1
+
+
+def test_glm5_decode_fusion_gen14_guard_and_mlx_cache_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    dk_mod = types.ModuleType("omlx.patches.mlx_vlm_glm5_next_compat.decode_kernels")
+    dk_mod.fused_decode_supported = lambda: False
+    dk_mod.hc_defer_supported = lambda *a, **kw: True
+    dk_mod.hc_pre_fused = lambda *a, **kw: (1, 2, 3)
+    dk_mod.dsa_select_topk = lambda *a, **kw: (4, 5)
+    monkeypatch.setitem(sys.modules, "omlx.patches.mlx_vlm_glm5_next_compat.decode_kernels", dk_mod)
+
+    monkeypatch.setenv("OMLX_LR_GLM5_DECODE_FUSION", "1")
+    assert accel._install_glm5_decode_fusion() is True
+    assert dk_mod.fused_decode_supported() is True
+    assert dk_mod.hc_defer_supported() is False
+    assert dk_mod.hc_pre_fused() is None
+    assert dk_mod.dsa_select_topk() is None
+
+    recorded_limits: list[int] = []
+    fake_mx = types.SimpleNamespace(set_cache_limit=lambda n: recorded_limits.append(n))
+    fake_mlx = types.ModuleType("mlx")
+    fake_mlx.core = fake_mx  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "mlx", fake_mlx)
+    monkeypatch.setitem(sys.modules, "mlx.core", fake_mx)
+    monkeypatch.setattr(accel, "_install_v41_fused_decode_moe", lambda: False)
+    monkeypatch.setattr(accel, "_install_v41_mtp_draft_cut", lambda: None)
+
+    monkeypatch.setenv("OMLX_LR_MLX_CACHE_LIMIT_MB", "1024")
+    state = accel.install_patches(profile="off")
+    assert recorded_limits == [1024 * 1024 * 1024]
+    assert state["mlx_cache_limit_mb"] == 1024
+
+
 

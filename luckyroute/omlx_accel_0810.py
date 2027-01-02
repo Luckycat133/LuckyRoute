@@ -1913,8 +1913,283 @@ def _patch_apply_moe_expert_offload(offload_mod: Any, fn_name: str = "apply_moe_
     return True
 
 
+def _transform_kda_source_512(kda_source: str) -> Optional[str]:
+    """Transform GLM-5.3 _KDA_SOURCE from 1024-thread to 512-thread (16-simdgroup)."""
+    if not isinstance(kda_source, str) or not kda_source:
+        return None
+    src = kda_source
+
+    # 1. PRE_AG loop stride
+    anchor_pre_ag = "e += 1024"
+    if anchor_pre_ag not in src:
+        return None
+    src = src.replace(anchor_pre_ag, "e += 512")
+
+    # 2. GATE5 simdgroup tile counts (16 simdgroups instead of 32)
+    anchor_gate5_loop = "(2 * DK) / 32"
+    if anchor_gate5_loop not in src:
+        return None
+    src = src.replace(anchor_gate5_loop, "(2 * DK) / 16")
+    src = src.replace("sg * 32", "sg * 16")
+
+    # 3. qmv_quad (4/8-bit) branch: loop over which=0..1 with 512 threads (128 quads)
+    anchor_quad = (
+        "    const int quad = int(tid) / 4;\n"
+        "    const int ql = int(tid) % 4;\n"
+        "    const int which = quad / DK;\n"
+        "    const int i = quad % DK;"
+    )
+    if anchor_quad not in src:
+        return None
+    src = src.replace(
+        anchor_quad,
+        "    const int i = int(tid) / 4;\n"
+        "    const int ql = int(tid) % 4;\n"
+        "    for (int which = 0; which < 2; ++which) {",
+        1,
+    )
+    quad_start = src.index("    const int i = int(tid) / 4;\n    const int ql = int(tid) % 4;\n    for (int which = 0; which < 2; ++which) {")
+    close_anchor = "    }\n  }\n#endif"
+    close_idx = src.find(close_anchor, quad_start)
+    if close_idx == -1:
+        return None
+    src = (
+        src[:close_idx]
+        + "    }\n    }\n  }\n#endif"
+        + src[close_idx + len(close_anchor) :]
+    )
+
+    # 4. Step 3b (g calculation)
+    anchor_g = (
+        "  if (tid < uint(TOK * DK)) {\n"
+        "    const int t = int(tid) / DK;\n"
+        "    const int i = int(tid) % DK;"
+    )
+    if anchor_g not in src:
+        return None
+    src = src.replace(
+        anchor_g,
+        "  for (int e = int(tid); e < TOK * DK; e += 512) {\n"
+        "    const int t = e / DK;\n"
+        "    const int i = e % DK;",
+        1,
+    )
+
+    # 5. Step 4 (vector-gated delta rule outer j loop only; keep n_per_t = DK / 32)
+    anchor_step4 = (
+        "  for (int j = 0; j < DK / 32; j++) {\n"
+        "    const int dv_idx = int(sg) + 32 * j;"
+    )
+    if anchor_step4 not in src:
+        return None
+    src = src.replace(
+        anchor_step4,
+        "  for (int j = 0; j < DK / 16; j++) {\n"
+        "    const int dv_idx = int(sg) + 16 * j;",
+        1,
+    )
+    return src
+
+
+def _build_kda_512_step(dk_mod: Any) -> Any:
+    """Build a 512-thread replacement for dk_mod.kda_decode_step."""
+    kda_source = getattr(dk_mod, "_KDA_SOURCE", None)
+    qmv_header = getattr(dk_mod, "_QMV_HEADER", "")
+    source_fn = getattr(dk_mod, "_source", None)
+    affine_parts_fn = getattr(dk_mod, "_affine_parts", None)
+    stats = getattr(dk_mod, "STATS", None)
+    if not callable(source_fn) or not callable(affine_parts_fn):
+        return None
+    transformed = _transform_kda_source_512(kda_source)
+    if transformed is None:
+        return None
+
+    import functools
+    import mlx.core as mx  # type: ignore
+
+    @functools.lru_cache(maxsize=None)
+    def _cached_kernel(has_conv_state: bool, has_state: bool, pre_ag: bool, gate5: bool):
+        inputs = ["proj_rows", "conv_w", "a_log", "dt_bias", "norm_w", "consts"]
+        if has_conv_state:
+            inputs.append("conv_state_rows")
+        if has_state:
+            inputs.append("state_in_rows")
+        if pre_ag:
+            inputs += ["a_pre_rows", "gate_pre_rows"]
+        else:
+            inputs += ["fb_w", "fb_s", "fb_b", "gb_w", "gb_s", "gb_b"]
+        return mx.fast.metal_kernel(
+            name=(
+                f"glm5_kda_decode512_c{int(has_conv_state)}_s{int(has_state)}_p{int(pre_ag)}"
+                f"{'_q5' if gate5 else ''}"
+            ),
+            input_names=inputs,
+            output_names=["y_rows", "conv_state_out_rows", "state_out_rows"],
+            header=qmv_header,
+            source=source_fn(
+                transformed,
+                HAS_CONV_STATE=int(has_conv_state),
+                HAS_STATE=int(has_state),
+                PRE_AG=int(pre_ag),
+                GATE5=int(gate5),
+            ),
+        )
+
+    def _kda_decode_step_512(
+        proj: Any,
+        conv_state: Any,
+        conv_w: Any,
+        a_log: Any,
+        dt_bias: Any,
+        state: Any,
+        norm_w: Any,
+        *,
+        heads: int,
+        head_dim: int,
+        off_fa: int,
+        off_ga: int,
+        off_b: int,
+        q_scale: float,
+        l2_eps: float,
+        norm_eps: float,
+        lower_bound: float,
+        f_b: Any = None,
+        g_b: Any = None,
+        a_pre: Any = None,
+        gate_pre: Any = None,
+    ):
+        if proj.ndim != 3 or proj.dtype not in (mx.bfloat16, mx.float16):
+            return None
+        B, T, width = proj.shape
+        qkv = heads * head_dim
+        if not 1 <= T <= 8 or head_dim != 128 or heads < 1:
+            return None
+        if conv_w.shape != (3 * qkv, 4, 1) or conv_w.dtype != proj.dtype:
+            return None
+        if norm_w.shape != (head_dim,) or norm_w.dtype != proj.dtype:
+            return None
+        if a_log.size != heads or a_log.dtype != mx.float32:
+            return None
+        if dt_bias.size != qkv or dt_bias.dtype != mx.float32:
+            return None
+        if conv_state is not None and (
+            conv_state.shape != (B, 3, 3 * qkv) or conv_state.dtype != proj.dtype
+        ):
+            return None
+        if state is not None and (
+            state.shape != (B, heads, head_dim, head_dim) or state.dtype != mx.float32
+        ):
+            return None
+        pre = a_pre is not None
+        inputs_extra = []
+        template = [
+            ("T", proj.dtype),
+            ("TOK", T),
+            ("DK", head_dim),
+            ("QKV", qkv),
+            ("PROJ_W", width),
+            ("OFF_FA", off_fa),
+            ("OFF_GA", off_ga),
+            ("OFF_B", off_b),
+        ]
+        if pre:
+            if gate_pre is None or a_pre.shape != (B, T, qkv) or gate_pre.shape != (B, T, qkv):
+                return None
+            if a_pre.dtype != proj.dtype or gate_pre.dtype != proj.dtype:
+                return None
+            inputs_extra = [a_pre, gate_pre]
+            template += [("BITS", 8), ("GS", 64)]
+        else:
+            parts = [affine_parts_fn(m) for m in (f_b, g_b)]
+            if any(p is None for p in parts):
+                return None
+            (fw, fs, fbias, fbits, fgs), (gw, gs_, gbias, gbits, ggs) = parts
+            if (fbits, fgs) != (gbits, ggs) or fgs not in (32, 64, 128):
+                return None
+            if fbits not in (4, 8) and not (fbits == 5 and T == 1):
+                return None
+            if fw.shape != (qkv, 128 * fbits // 32) or gw.shape != fw.shape:
+                return None
+            if fs.dtype != proj.dtype or gs_.dtype != proj.dtype:
+                return None
+            inputs_extra = [fw, fs, fbias, gw, gs_, gbias]
+            template += [("BITS", fbits), ("GS", fgs)]
+        consts = mx.array(
+            [q_scale, l2_eps, norm_eps, lower_bound, 1.0 / head_dim], dtype=mx.float32
+        )
+        inputs = [proj, conv_w, a_log.reshape(-1), dt_bias.reshape(-1), norm_w, consts]
+        if conv_state is not None:
+            inputs.append(conv_state)
+        if state is not None:
+            inputs.append(state)
+        inputs += inputs_extra
+        gate5 = not pre and dict(template)["BITS"] == 5
+        kernel = _cached_kernel(conv_state is not None, state is not None, pre, gate5)
+        if isinstance(stats, dict):
+            stats["kda"] = stats.get("kda", 0) + 1
+            if gate5:
+                stats["kda_gate5"] = stats.get("kda_gate5", 0) + 1
+        y, conv_out, state_out = kernel(
+            inputs=inputs,
+            template=template,
+            grid=(512 * heads, B, 1),
+            threadgroup=(512, 1, 1),
+            output_shapes=[(B, T, qkv), (B, 3, 3 * qkv), (B, heads, head_dim, head_dim)],
+            output_dtypes=[proj.dtype, proj.dtype, mx.float32],
+        )
+        return y, conv_out, state_out
+
+    return _kda_decode_step_512
+
+
+def _install_glm5_decode_fusion() -> bool:
+    """Opt-in unlock for GLM-5.3 _DECODE_FUSION via OMLX_LR_GLM5_DECODE_FUSION."""
+    if not _env_bool("OMLX_LR_GLM5_DECODE_FUSION", False):
+        return False
+    unlocked = False
+    try:
+        dk_mod = importlib.import_module("omlx.patches.mlx_vlm_glm5_next_compat.decode_kernels")
+        supported_fn = getattr(dk_mod, "fused_decode_supported", None)
+        orig_supported = False
+        if callable(supported_fn):
+            try:
+                orig_supported = bool(supported_fn())
+            except Exception:
+                orig_supported = False
+        if callable(getattr(supported_fn, "cache_clear", None)):
+            supported_fn.cache_clear()
+        setattr(dk_mod, "fused_decode_supported", lambda: True)
+        if not orig_supported:
+            setattr(dk_mod, "hc_defer_supported", lambda *args, **kwargs: False)
+            setattr(dk_mod, "hc_pre_fused", lambda *args, **kwargs: None)
+            setattr(dk_mod, "dsa_select_topk", lambda *args, **kwargs: None)
+            kda_512_enabled = _env_bool("OMLX_LR_GLM5_KDA_512", True)
+            kda_512_fn = _build_kda_512_step(dk_mod) if kda_512_enabled else None
+            if callable(kda_512_fn):
+                setattr(dk_mod, "kda_decode_step", kda_512_fn)
+            else:
+                setattr(dk_mod, "kda_decode_step", lambda *args, **kwargs: None)
+        unlocked = True
+    except ImportError:
+        pass
+    try:
+        for mod_name, lang_mod in list(sys.modules.items()):
+            if lang_mod is not None and (
+                mod_name == "mlx_vlm.models.glm5_next.language"
+                or mod_name.endswith("glm5_next.language")
+            ):
+                setattr(lang_mod, "_DECODE_FUSION", True)
+                unlocked = True
+    except Exception:
+        pass
+    if unlocked:
+        _APPLIED_STATE["glm5_decode_fusion"] = True
+    return unlocked
+
+
 def _install_glm5_routing(profile: str, target_miss: Optional[float]) -> Optional[str]:
     patched = False
+    _install_glm5_decode_fusion()
     get_rt, _ = _load_plugin_helpers()
     for mod_name in ("mlx_vlm.models.glm5_next.language", "omlx.patches.mlx_vlm_glm5_next_compat"):
         try:
@@ -1925,7 +2200,9 @@ def _install_glm5_routing(profile: str, target_miss: Optional[float]) -> Optiona
             apply_fn = getattr(mod, "apply_mlx_vlm_glm5_next_compat_patch", None)
             if callable(apply_fn) and not getattr(apply_fn, "_lr_0810_glm5_hook", False):
                 def _wrapped_apply(*args: Any, **kwargs: Any) -> Any:
+                    _install_glm5_decode_fusion()
                     res = apply_fn(*args, **kwargs)
+                    _install_glm5_decode_fusion()
                     if is_routing_enabled():
                         _install_glm5_routing(profile, target_miss)
                     return res
@@ -2380,6 +2657,27 @@ def install_patches(profile: Optional[str] = None) -> Dict[str, Any]:
 
     _APPLIED_STATE["v41_fused_decode_moe"] = _install_v41_fused_decode_moe()
     _APPLIED_STATE["v41_draft_cut"] = _install_v41_mtp_draft_cut()
+
+    raw_cache_limit = os.environ.get("OMLX_LR_MLX_CACHE_LIMIT_MB", "").strip()
+    if raw_cache_limit:
+        try:
+            cache_limit_mb = int(raw_cache_limit)
+            if cache_limit_mb > 0:
+                try:
+                    import mlx.core as mx  # type: ignore
+
+                    limit_bytes = cache_limit_mb * 1024 * 1024
+                    set_limit = getattr(mx, "set_cache_limit", None)
+                    if not callable(set_limit):
+                        metal_mod = getattr(mx, "metal", None)
+                        set_limit = getattr(metal_mod, "set_cache_limit", None)
+                    if callable(set_limit):
+                        set_limit(limit_bytes)
+                        _APPLIED_STATE["mlx_cache_limit_mb"] = cache_limit_mb
+                except Exception:
+                    pass
+        except ValueError:
+            pass
     try:
         from luckyroute import omlx_accel_0810_v41 as _v41_accel  # type: ignore
 

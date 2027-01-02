@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 
 _DARWIN_F_NOCACHE = 48
 _V41_FIRST_VERIFY_LOGGED = False
+_VERIFY_MMA_ACTIVE = threading.local()
 _V41_PATCH_STATE: dict[str, Any] = {
     "warm_depth": None,
     "verify_mma": False,
@@ -314,6 +315,48 @@ def install_v41_verify_mma_patch() -> bool:
     dm_mod = getattr(decode_fused_mod, "DM", None)
     mma_min_batch = int(getattr(dm_mod, "MMA_MIN_BATCH", 4))
 
+    orig_q_kv = getattr(decode_fused_mod, "_q_kv_mixes", None)
+    if callable(orig_q_kv) and not getattr(orig_q_kv, "_lr_verify_mma_wrapped", False):
+        def _permanent_q_kv(b: Any, x: Any, xq: Any, h_in: Any, cos: Any, sin: Any, cfg: Any, mma: Any, exact: Any = False) -> Any:
+            if getattr(_VERIFY_MMA_ACTIVE, "on", False):
+                mma = True
+            return orig_q_kv(b, x, xq, h_in, cos, sin, cfg, mma, exact)
+        setattr(_permanent_q_kv, "_lr_verify_mma_wrapped", True)
+        decode_fused_mod._q_kv_mixes = _permanent_q_kv
+
+    orig_attn_out = getattr(decode_fused_mod, "_attn_out", None)
+    if callable(orig_attn_out) and not getattr(orig_attn_out, "_lr_verify_mma_wrapped", False):
+        def _permanent_attn_out(b: Any, oq: Any, h_in: Any, coef: Any, cfg: Any, tiles: Any, mma: Any, exact: Any = False) -> Any:
+            if getattr(_VERIFY_MMA_ACTIVE, "on", False):
+                tiles = True
+                mma = True
+            return orig_attn_out(b, oq, h_in, coef, cfg, tiles, mma, exact)
+        setattr(_permanent_attn_out, "_lr_verify_mma_wrapped", True)
+        decode_fused_mod._attn_out = _permanent_attn_out
+
+    orig_ffn_half = getattr(decode_fused_mod, "_ffn_half", None)
+    if callable(orig_ffn_half) and not getattr(orig_ffn_half, "_lr_verify_mma_wrapped", False):
+        def _permanent_ffn_half(b: Any, normed: Any, h_in: Any, cfg: Any, tiles: Any, shape_arg: Any, shared_arg: Any) -> Any:
+            if getattr(_VERIFY_MMA_ACTIVE, "on", False):
+                tiles = True
+            return orig_ffn_half(b, normed, h_in, cfg, tiles, shape_arg, shared_arg)
+        setattr(_permanent_ffn_half, "_lr_verify_mma_wrapped", True)
+        decode_fused_mod._ffn_half = _permanent_ffn_half
+
+    orig_decode_block = getattr(decode_fused_mod, "decode_block", None)
+    if callable(orig_decode_block) and not getattr(orig_decode_block, "_lr_verify_mma_wrapped", False):
+        def _wrapped_decode_block(blk: Any, *args: Any, **kwargs: Any) -> Any:
+            if not kwargs.get("_omlx_verify_exact", False):
+                return orig_decode_block(blk, *args, **kwargs)
+            prev = getattr(_VERIFY_MMA_ACTIVE, "on", False)
+            _VERIFY_MMA_ACTIVE.on = True
+            try:
+                return orig_decode_block(blk, *args, **kwargs)
+            finally:
+                _VERIFY_MMA_ACTIVE.on = prev
+        setattr(_wrapped_decode_block, "_lr_verify_mma_wrapped", True)
+        decode_fused_mod.decode_block = _wrapped_decode_block
+
     def _run_with_mma(blk: Any, h: Any, invoke_orig: Any) -> Any:
         global _V41_FIRST_VERIFY_LOGGED
         shape = getattr(h, "shape", None) or ()
@@ -338,33 +381,12 @@ def install_v41_verify_mma_patch() -> bool:
         if not use_mma:
             return invoke_orig()
 
-        orig_q_kv = getattr(decode_fused_mod, "_q_kv_mixes", None)
-        orig_attn_out = getattr(decode_fused_mod, "_attn_out", None)
-        orig_ffn_half = getattr(decode_fused_mod, "_ffn_half", None)
+        prev = getattr(_VERIFY_MMA_ACTIVE, "on", False)
+        _VERIFY_MMA_ACTIVE.on = True
         try:
-            if callable(orig_q_kv):
-                def _mma_q_kv(b: Any, x: Any, xq: Any, h_in: Any, cos: Any, sin: Any, cfg: Any, mma: Any, exact: Any = False) -> Any:
-                    return orig_q_kv(b, x, xq, h_in, cos, sin, cfg, True, exact)
-                decode_fused_mod._q_kv_mixes = _mma_q_kv
-
-            if callable(orig_attn_out):
-                def _mma_attn_out(b: Any, oq: Any, h_in: Any, coef: Any, cfg: Any, tiles: Any, mma: Any, exact: Any = False) -> Any:
-                    return orig_attn_out(b, oq, h_in, coef, cfg, True, True, exact)
-                decode_fused_mod._attn_out = _mma_attn_out
-
-            if callable(orig_ffn_half):
-                def _mma_ffn_half(b: Any, normed: Any, h_in: Any, cfg: Any, tiles: Any, shape_arg: Any, shared_arg: Any) -> Any:
-                    return orig_ffn_half(b, normed, h_in, cfg, True, shape_arg, shared_arg)
-                decode_fused_mod._ffn_half = _mma_ffn_half
-
             return invoke_orig()
         finally:
-            if callable(orig_q_kv):
-                decode_fused_mod._q_kv_mixes = orig_q_kv
-            if callable(orig_attn_out):
-                decode_fused_mod._attn_out = orig_attn_out
-            if callable(orig_ffn_half):
-                decode_fused_mod._ffn_half = orig_ffn_half
+            _VERIFY_MMA_ACTIVE.on = prev
 
     if has_nb:
         def _wrapped_verify_nb(
