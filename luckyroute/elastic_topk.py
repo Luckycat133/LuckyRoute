@@ -1,10 +1,11 @@
 """3-Action Elastic-K LuckyRoute: Joint Fetch / Substitute / Drop Co-Design."""
 from __future__ import annotations
-import json, math
+import json, math, ctypes
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Optional
 import numpy as np
+from luckyroute._fastcore import LIB as _FC_LIB
 
 ACTION_KEEP, ACTION_SUBSTITUTE, ACTION_DROP = 0, 1, 2
 
@@ -59,6 +60,40 @@ def route_three_action_batch_union_numpy(lid, scores, bias, resident_mask, layer
     k_min = compute_layer_k_min(lid, cfg.n_layers, topk, cfg.shallow_protected_layers, cfg.k_min_deep)
     a_l, p = max(1e-9, float(layer_sensitivity)), float(cfg.kl_power)
     gates = compute_token_entropy_gate(eff, cfg.entropy_inv_temp, cfg.entropy_g_min, cfg.entropy_eta) if cfg.use_entropy_gate else np.ones(nb, np.float32)
+    if _FC_LIB is not None and hasattr(_FC_LIB, "fast_elastic_topk_f32"):
+        scores_c = np.ascontiguousarray(scores_2d, np.float32)
+        eff_c = np.ascontiguousarray(eff, np.float32)
+        exact_norm_w_c = np.ascontiguousarray(exact_norm_w, np.float32)
+        exact_idx_c = np.ascontiguousarray(exact_idx, np.uint32)
+        res_mask_c = np.ascontiguousarray(res_mask, np.uint8)
+        gates_c = np.ascontiguousarray(gates, np.float32)
+        sim_c = np.ascontiguousarray(sim_matrix, np.float32) if sim_matrix is not None else np.empty((1, 1), np.float32)
+        out_idx = np.empty((nb, topk), np.uint32)
+        out_w = np.empty((nb, topk), np.float32)
+        out_actions = np.empty((nb, topk), np.int8)
+        out_active = np.empty((nb, topk), np.uint8)
+        out_dist = np.empty((nb, topk), np.float64)
+        out_stats = np.zeros(6, np.int32)
+        _FC_LIB.fast_elastic_topk_f32(
+            nb, ne, topk, int(k_min), int(bool(cfg.rank0_protected)), int(bool(allow_drop)),
+            int(bool(allow_substitute)), int(bool(cfg.batch_union)), int(sim_matrix is not None),
+            float(a_l), float(p), float(cfg.lam_ssd), float(cfg.lam_ram),
+            float(cfg.drop_distortion_scale), float(cfg.sub_score_weight),
+            float(cfg.sub_sim_weight), float(cfg.max_drop_weight), float(route_scale),
+            scores_c.ctypes.data, eff_c.ctypes.data, exact_norm_w_c.ctypes.data, exact_idx_c.ctypes.data,
+            res_mask_c.ctypes.data, gates_c.ctypes.data, sim_c.ctypes.data,
+            out_idx.ctypes.data, out_w.ctypes.data, out_actions.ctypes.data,
+            out_active.ctypes.data, out_dist.ctypes.data, out_stats.ctypes.data,
+        )
+        active_bool = out_active.astype(bool)
+        routed_cold = {int(e) for e in np.unique(out_idx[active_bool]) if not res_mask[int(e)]}
+        n_kept, n_sub, n_drop, free_rides = (int(out_stats[0]), int(out_stats[1]), int(out_stats[2]), int(out_stats[3]))
+        total_dist = float(np.frombuffer(out_stats.tobytes()[16:24], dtype=np.float64)[0])
+        return ThreeActionBatchResult(
+            out_idx, out_w, out_actions, active_bool,
+            len(exact_set), int(np.unique(out_idx[active_bool]).size), len(exact_cold), len(routed_cold),
+            n_kept, n_sub, n_drop, free_rides, total_dist,
+        )
     committed, routed_idx = set(), exact_idx.copy()
     actions, active, dist = np.zeros((nb, topk), np.int8), np.ones((nb, topk), bool), np.zeros((nb, topk), np.float64)
     res_ids = np.flatnonzero(res_mask)

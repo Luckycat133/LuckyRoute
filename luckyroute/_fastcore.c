@@ -1249,3 +1249,316 @@ void fast_online_clique_step_all_layers(
         if (heap_snap) free(heap_snap);
     }
 }
+
+LR_EXPORT void fast_elastic_topk_f32(
+    int32_t nb,
+    int32_t ne,
+    int32_t topk,
+    int32_t k_min,
+    int32_t rank0_protected,
+    int32_t allow_drop,
+    int32_t allow_substitute,
+    int32_t batch_union,
+    int32_t has_sim,
+    double a_l,
+    double p_exp,
+    double lam_ssd,
+    double lam_ram,
+    double drop_dist_scale,
+    double sub_score_w,
+    double sub_sim_w,
+    double max_drop_w,
+    double route_scale,
+    const float *scores,
+    const float *eff,
+    const float *exact_norm_w,
+    const uint32_t *exact_idx,
+    const uint8_t *res_mask,
+    const float *gates,
+    const float *sim_matrix,
+    uint32_t *out_idx,
+    float *out_w,
+    int8_t *out_actions,
+    uint8_t *out_active,
+    double *out_dist,
+    int32_t *out_stats
+) {
+    if (nb <= 0 || ne <= 0 || topk <= 0) return;
+    if (topk > ne) topk = ne;
+    int64_t nbt = (int64_t)nb * topk;
+    int32_t *committed = (int32_t *)calloc((size_t)ne, sizeof(int32_t));
+    int32_t *comm_res_list = (int32_t *)malloc((size_t)ne * sizeof(int32_t));
+    if (!committed || !comm_res_list) { free(committed); free(comm_res_list); return; }
+
+    for (int64_t i = 0; i < nbt; ++i) {
+        out_idx[i] = exact_idx[i];
+        out_actions[i] = 0;
+        out_active[i] = 1;
+        out_dist[i] = 0.0;
+    }
+
+    int32_t n_kept = 0, n_sub = 0, n_drop = 0, free_rides = 0;
+    double total_dist = 0.0;
+
+    if (lam_ssd <= 0.0 && lam_ram <= 0.0) {
+        for (int32_t b = 0; b < nb; ++b) {
+            double sum = 1e-20;
+            for (int32_t r = 0; r < topk; ++r) sum += (double)scores[(int64_t)b * ne + exact_idx[(int64_t)b * topk + r]];
+            double scale = route_scale / sum;
+            for (int32_t r = 0; r < topk; ++r) {
+                out_w[(int64_t)b * topk + r] = (float)((double)scores[(int64_t)b * ne + exact_idx[(int64_t)b * topk + r]] * scale);
+            }
+        }
+        out_stats[0] = nbt; out_stats[1] = 0; out_stats[2] = 0; out_stats[3] = 0;
+        free(committed); free(comm_res_list);
+        return;
+    }
+
+    /* Rank 0 */
+    for (int32_t b = 0; b < nb; ++b) {
+        const float *eff_b = eff + (int64_t)b * ne;
+        uint32_t e0 = exact_idx[(int64_t)b * topk];
+        if (res_mask[e0] || rank0_protected || !allow_substitute) {
+            committed[e0] = 1;
+        } else {
+            double g = gates[b] > 1e-4 ? (double)gates[b] : 1e-4;
+            double inv_g = 1.0 / g;
+            int32_t best_e = -1;
+            float best_val = -INFINITY;
+            for (int32_t e = 0; e < ne; ++e) {
+                if (res_mask[e] && (uint32_t)e != e0 && eff_b[e] > best_val) { best_val = eff_b[e]; best_e = e; }
+            }
+            if (best_e >= 0) {
+                double s_gap = (double)eff_b[e0] - (double)best_val;
+                if (s_gap < 0.0) s_gap = 0.0;
+                double sim = 0.25;
+                if (has_sim && sim_matrix) {
+                    sim = (double)sim_matrix[(int64_t)e0 * ne + best_e];
+                    if (sim < 0.0) sim = 0.0; else if (sim > 1.0) sim = 1.0;
+                }
+                double mag = sub_score_w * s_gap + sub_sim_w * (double)exact_norm_w[(int64_t)b * topk] * (1.0 - sim);
+                double d_sub = a_l * inv_g * pow(mag, p_exp);
+                double c_sub = d_sub + (committed[best_e] ? 0.0 : lam_ram);
+                double c_keep = committed[e0] ? 0.0 : (lam_ram + lam_ssd);
+                if (c_sub < c_keep) {
+                    out_idx[(int64_t)b * topk] = (uint32_t)best_e;
+                    out_actions[(int64_t)b * topk] = 1;
+                    out_dist[(int64_t)b * topk] = d_sub;
+                    committed[best_e] = 1;
+                    continue;
+                }
+            }
+            committed[e0] = 1;
+        }
+    }
+
+    /* Ranks 1..topk-1 */
+    for (int32_t r = 1; r < topk; ++r) {
+        int32_t can_drop = allow_drop && (r >= k_min);
+        for (int32_t b = 0; b < nb; ++b) {
+            const float *eff_b = eff + (int64_t)b * ne;
+            uint32_t e_orig = exact_idx[(int64_t)b * topk + r];
+            double w_r = (double)exact_norm_w[(int64_t)b * topk + r];
+            double g = gates[b] > 1e-4 ? (double)gates[b] : 1e-4;
+            double inv_g = 1.0 / g;
+            int32_t in_u = committed[e_orig];
+            double c_keep = in_u ? 0.0 : (lam_ram + (res_mask[e_orig] ? 0.0 : lam_ssd));
+            double c_sub = INFINITY, sub_dist = 0.0;
+            int32_t sub_e = -1;
+            if (allow_substitute && !in_u) {
+                int32_t best_e = -1;
+                float best_val = -INFINITY;
+                for (int32_t e = 0; e < ne; ++e) {
+                    if (!res_mask[e] || (uint32_t)e == e_orig) continue;
+                    int32_t used = 0;
+                    for (int32_t k = 0; k < r; ++k) {
+                        if (out_active[(int64_t)b * topk + k] && out_idx[(int64_t)b * topk + k] == (uint32_t)e) { used = 1; break; }
+                    }
+                    if (!used && eff_b[e] > best_val) { best_val = eff_b[e]; best_e = e; }
+                }
+                if (best_e >= 0) {
+                    double s_gap = (double)eff_b[e_orig] - (double)best_val;
+                    if (s_gap < 0.0) s_gap = 0.0;
+                    double sim = 0.25;
+                    if (has_sim && sim_matrix) {
+                        sim = (double)sim_matrix[(int64_t)e_orig * ne + best_e];
+                        if (sim < 0.0) sim = 0.0; else if (sim > 1.0) sim = 1.0;
+                    }
+                    double mag = sub_score_w * s_gap + sub_sim_w * w_r * (1.0 - sim);
+                    sub_dist = a_l * inv_g * pow(mag, p_exp);
+                    c_sub = sub_dist + (committed[best_e] ? 0.0 : lam_ram);
+                    sub_e = best_e;
+                }
+                for (int32_t e = 0; e < ne; ++e) {
+                    if (!committed[e] || !res_mask[e] || (uint32_t)e == e_orig) continue;
+                    int32_t used = 0;
+                    for (int32_t k = 0; k < r; ++k) {
+                        if (out_active[(int64_t)b * topk + k] && out_idx[(int64_t)b * topk + k] == (uint32_t)e) { used = 1; break; }
+                    }
+                    if (used) continue;
+                    double s_gap = (double)eff_b[e_orig] - (double)eff_b[e];
+                    if (s_gap < 0.0) s_gap = 0.0;
+                    double sim = 0.25;
+                    if (has_sim && sim_matrix) {
+                        sim = (double)sim_matrix[(int64_t)e_orig * ne + e];
+                        if (sim < 0.0) sim = 0.0; else if (sim > 1.0) sim = 1.0;
+                    }
+                    double mag = sub_score_w * s_gap + sub_sim_w * w_r * (1.0 - sim);
+                    double ce_dist = a_l * inv_g * pow(mag, p_exp);
+                    if (ce_dist < c_sub) { c_sub = sub_dist = ce_dist; sub_e = e; }
+                }
+            }
+            double drop_dist = a_l * inv_g * pow(drop_dist_scale * w_r, p_exp);
+            double c_drop = (can_drop && w_r <= max_drop_w) ? drop_dist : INFINITY;
+            if (c_keep <= c_sub && c_keep <= c_drop) {
+                committed[e_orig] = 1;
+            } else if (c_drop <= c_sub) {
+                out_idx[(int64_t)b * topk + r] = out_idx[(int64_t)b * topk];
+                out_actions[(int64_t)b * topk + r] = 2;
+                out_active[(int64_t)b * topk + r] = 0;
+                out_dist[(int64_t)b * topk + r] = drop_dist;
+            } else {
+                out_idx[(int64_t)b * topk + r] = (uint32_t)sub_e;
+                out_actions[(int64_t)b * topk + r] = 1;
+                out_dist[(int64_t)b * topk + r] = sub_dist;
+                committed[(uint32_t)sub_e] = 1;
+            }
+        }
+    }
+
+    if (batch_union && nb > 1) {
+        for (int32_t b = 0; b < nb; ++b) {
+            for (int32_t r = 0; r < topk; ++r) {
+                if (out_actions[(int64_t)b * topk + r] != 0) {
+                    uint32_t e_orig = exact_idx[(int64_t)b * topk + r];
+                    if (!committed[e_orig]) continue;
+                    int32_t used = 0;
+                    for (int32_t k = 0; k < topk; ++k) {
+                        if (out_active[(int64_t)b * topk + k] && out_idx[(int64_t)b * topk + k] == e_orig) { used = 1; break; }
+                    }
+                    if (!used) {
+                        out_idx[(int64_t)b * topk + r] = e_orig;
+                        out_actions[(int64_t)b * topk + r] = 0;
+                        out_active[(int64_t)b * topk + r] = 1;
+                        out_dist[(int64_t)b * topk + r] = 0.0;
+                        free_rides++;
+                    }
+                }
+            }
+        }
+    }
+
+    for (int32_t b = 0; b < nb; ++b) {
+        double sum = 1e-20;
+        for (int32_t r = 0; r < topk; ++r) {
+            int64_t off = (int64_t)b * topk + r;
+            int8_t act = out_actions[off];
+            if (act == 0) n_kept++; else if (act == 1) n_sub++; else n_drop++;
+            total_dist += out_dist[off];
+            if (out_active[off]) sum += (double)scores[(int64_t)b * ne + out_idx[off]];
+        }
+        double scale = route_scale / sum;
+        for (int32_t r = 0; r < topk; ++r) {
+            int64_t off = (int64_t)b * topk + r;
+            out_w[off] = out_active[off] ? (float)((double)scores[(int64_t)b * ne + out_idx[off]] * scale) : 0.0f;
+        }
+    }
+    out_stats[0] = n_kept; out_stats[1] = n_sub; out_stats[2] = n_drop; out_stats[3] = free_rides;
+    *(double *)(out_stats + 4) = total_dist;
+    free(committed); free(comm_res_list);
+}
+
+LR_EXPORT void fast_dynamic_gates_union_f32(
+    int32_t nb,
+    int32_t ne,
+    int32_t topk,
+    int32_t batch_union,
+    int32_t causal_batch_union,
+    const float *base,
+    const float *penalty,
+    const uint8_t *resident,
+    const float *rank_scale,
+    uint32_t *out_idx
+) {
+    if (nb <= 0 || ne <= 0 || topk <= 0) return;
+    if (topk > ne) topk = ne;
+    uint8_t *taken = (uint8_t *)calloc((size_t)nb * ne, sizeof(uint8_t));
+    uint8_t *picked = (uint8_t *)calloc((size_t)ne, sizeof(uint8_t));
+    if (!taken || !picked) { free(taken); free(picked); return; }
+
+    for (int32_t rank = 0; rank < topk; ++rank) {
+        float rs = rank_scale[rank];
+        for (int32_t b = 0; b < nb; ++b) {
+            const float *base_b = base + (int64_t)b * ne;
+            const float *pen_b = penalty + (int64_t)b * ne;
+            uint8_t *taken_b = taken + (int64_t)b * ne;
+            int32_t best_e = 0;
+            float best_val = -INFINITY;
+            for (int32_t e = 0; e < ne; ++e) {
+                if (taken_b[e]) continue;
+                float v = base_b[e] - rs * pen_b[e];
+                if (v > best_val) { best_val = v; best_e = e; }
+            }
+            out_idx[(int64_t)b * topk + rank] = (uint32_t)best_e;
+            taken_b[best_e] = 1;
+        }
+    }
+
+    if (batch_union && (nb > 1 || causal_batch_union)) {
+        int32_t all_hot = 1;
+        for (int32_t b = 0; b < nb && all_hot; ++b) {
+            for (int32_t r = 0; r < topk; ++r) {
+                if (!resident[out_idx[(int64_t)b * topk + r]]) { all_hot = 0; break; }
+            }
+        }
+        if (!all_hot) {
+            if (causal_batch_union) {
+                for (int32_t b = 0; b < nb; ++b) {
+                    uint8_t *taken_b = taken + (int64_t)b * ne;
+                    for (int32_t e = 0; e < ne; ++e) {
+                        if (taken_b[e]) picked[e] = 1;
+                    }
+                    const float *base_sb = base + (int64_t)b * ne;
+                    uint32_t *row_out = out_idx + (int64_t)b * topk;
+                    for (int32_t r = 0; r < topk; ++r) {
+                        int32_t best_e = -1;
+                        float best_val = -INFINITY;
+                        for (int32_t e = 0; e < ne; ++e) {
+                            if (!(picked[e] || resident[e])) continue;
+                            int32_t already = 0;
+                            for (int32_t prev = 0; prev < r; ++prev) if (row_out[prev] == (uint32_t)e) { already = 1; break; }
+                            if (already) continue;
+                            if (base_sb[e] > best_val) { best_val = base_sb[e]; best_e = e; }
+                        }
+                        if (best_e >= 0) row_out[r] = (uint32_t)best_e;
+                    }
+                }
+            } else {
+                for (int32_t b = 0; b < nb; ++b) {
+                    uint8_t *taken_b = taken + (int64_t)b * ne;
+                    for (int32_t e = 0; e < ne; ++e) {
+                        if (taken_b[e]) picked[e] = 1;
+                    }
+                }
+                for (int32_t sb = 0; sb < nb; ++sb) {
+                    const float *base_sb = base + (int64_t)sb * ne;
+                    uint32_t *row_out = out_idx + (int64_t)sb * topk;
+                    uint8_t *row_taken = taken + (int64_t)sb * ne;
+                    for (int32_t r = 0; r < topk; ++r) {
+                        int32_t best_e = -1;
+                        float best_val = -INFINITY;
+                        for (int32_t e = 0; e < ne; ++e) {
+                            if (!(picked[e] || resident[e])) continue;
+                            int32_t already = 0;
+                            for (int32_t prev = 0; prev < r; ++prev) if (row_out[prev] == (uint32_t)e) { already = 1; break; }
+                            if (already) continue;
+                            if (base_sb[e] > best_val) { best_val = base_sb[e]; best_e = e; }
+                        }
+                        if (best_e >= 0) row_out[r] = (uint32_t)best_e;
+                    }
+                }
+            }
+        }
+    }
+    free(taken); free(picked);
+}
