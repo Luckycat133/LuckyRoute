@@ -1,10 +1,11 @@
 """LuckyRoute v2 Pillar A: 1-2% Async Shadow-Probe SafeOpt Online RSI Controller."""
 from __future__ import annotations
-import math, threading
+import ctypes, math, threading
 from collections import namedtuple
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
+from . import _fastcore
 
 SafeOptPosteriorEstimate = namedtuple("SafeOptPosteriorEstimate", "theta_key mu_kl sigma_kl ucb_kl lcb_kl is_safe beta_t mu_tps sigma_tps ucb_tps")
 ShadowProbeSample = namedtuple("ShadowProbeSample", "step nvme_idle probed p_probe raw_kl_grad ht_kl_grad shadow_kl", defaults=(None,))
@@ -130,8 +131,19 @@ class SPRTReplayGate:
         arr = np.asarray(token_kls, dtype=np.float64).ravel()
         if arr.size == 0: return self.decision()
         if not np.all(np.isfinite(arr)) or np.any(arr < -1e-9): raise ValueError("token_kls must be finite and >= 0")
-        arr = np.maximum(arr, 0.0); self._n_tokens += int(arr.size); self._sum_kl += float(np.sum(arr)); self._sum_kl_sq += float(np.sum(arr * arr))
-        self._llr += float(((self.tau_1 - self.tau_0) / float(self.cfg.sprt_token_kl_std ** 2)) * np.sum(arr - 0.5 * (self.tau_0 + self.tau_1))); return self.decision()
+        arr = np.maximum(arr, 0.0); n_add = int(arr.size)
+        lib = _fastcore.LIB
+        if lib is not None and hasattr(lib, "fast_sprt_observe_kls"):
+            c_arr = np.ascontiguousarray(arr, dtype=np.float64)
+            n_t = ctypes.c_double(float(self._n_tokens)); s_kl = ctypes.c_double(float(self._sum_kl))
+            s_sq = ctypes.c_double(float(self._sum_kl_sq)); llr = ctypes.c_double(float(self._llr))
+            coeff = float((self.tau_1 - self.tau_0) / float(self.cfg.sprt_token_kl_std ** 2)); mid = 0.5 * (self.tau_0 + self.tau_1)
+            lib.fast_sprt_observe_kls(n_add, c_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_double)), coeff, mid, ctypes.byref(n_t), ctypes.byref(s_kl), ctypes.byref(s_sq), ctypes.byref(llr))
+            self._n_tokens, self._sum_kl, self._sum_kl_sq, self._llr = int(n_t.value), float(s_kl.value), float(s_sq.value), float(llr.value)
+        else:
+            self._n_tokens += n_add; self._sum_kl += float(np.sum(arr)); self._sum_kl_sq += float(np.sum(arr * arr))
+            self._llr += float(((self.tau_1 - self.tau_0) / float(self.cfg.sprt_token_kl_std ** 2)) * np.sum(arr - 0.5 * (self.tau_0 + self.tau_1)))
+        return self.decision()
     def observe_logit_chunk(self, exact_logits: np.ndarray, candidate_logits: np.ndarray, labels: np.ndarray) -> SPRTDecision:
         ex, ca, y = np.asarray(exact_logits, dtype=np.float64), np.asarray(candidate_logits, dtype=np.float64), np.asarray(labels, dtype=np.int64).ravel()
         if ex.ndim != 2 or ca.shape != ex.shape or y.size != ex.shape[0] or not (np.all(np.isfinite(ex)) and np.all(np.isfinite(ca))) or np.any(y < 0) or np.any(y >= ex.shape[1]): raise ValueError("Invalid logits/labels")

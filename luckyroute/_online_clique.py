@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-import math
+import ctypes, math
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Tuple
-
 import numpy as np
+from . import _fastcore
 
 
 @dataclass(frozen=True)
@@ -62,6 +62,17 @@ class OnlineCoActivationTracker:
         dst_arr = np.asarray(dst_experts, dtype=np.intp).ravel()
         if src_arr.size == 0 or dst_arr.size == 0:
             return
+        lib = _fastcore.LIB
+        if lib is not None and hasattr(lib, "fast_clique_edge_update"):
+            s32 = np.ascontiguousarray(src_arr, dtype=np.int32)
+            d32 = np.ascontiguousarray(dst_arr, dtype=np.int32)
+            ids_c = np.ascontiguousarray(ids[src_layer], dtype=np.int16)
+            w_c = np.ascontiguousarray(weights[src_layer], dtype=np.float32)
+            rw_c = np.ascontiguousarray(row_w[src_layer], dtype=np.float32)
+            ts_c = np.ascontiguousarray(row_ts[src_layer], dtype=np.int32)
+            lib.fast_clique_edge_update(self.n_experts, self.top_b, ctypes.c_float(self.edge_decay), ctypes.c_int32(step), s32.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)), s32.size, d32.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)), d32.size, ids_c.ctypes.data_as(ctypes.POINTER(ctypes.c_int16)), w_c.ctypes.data_as(ctypes.POINTER(ctypes.c_float)), rw_c.ctypes.data_as(ctypes.POINTER(ctypes.c_float)), ts_c.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)))
+            ids[src_layer], weights[src_layer], row_w[src_layer], row_ts[src_layer] = ids_c, w_c, rw_c, ts_c
+            return
         decay = np.float32(self.edge_decay)
         row_w[src_layer, src_arr] = row_w[src_layer, src_arr] * decay + np.float32(1.0)
         weights[src_layer, src_arr] *= decay
@@ -113,6 +124,16 @@ class OnlineCoActivationTracker:
         if not np.any(keep):
             return {}
         src_k = src_arr[keep]
+        lib = _fastcore.LIB
+        if lib is not None and hasattr(lib, "fast_clique_noisy_or"):
+            s32 = np.ascontiguousarray(src_k, dtype=np.int32)
+            ids_c = np.ascontiguousarray(ids[src_layer], dtype=np.int16)
+            w_c = np.ascontiguousarray(weights[src_layer], dtype=np.float32)
+            rw_c = np.ascontiguousarray(row_w[src_layer], dtype=np.float32)
+            out = np.empty(self.n_experts, dtype=np.float32)
+            lib.fast_clique_noisy_or(self.n_experts, self.top_b, ctypes.c_float(self.kappa), s32.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)), s32.size, ids_c.ctypes.data_as(ctypes.POINTER(ctypes.c_int16)), w_c.ctypes.data_as(ctypes.POINTER(ctypes.c_float)), rw_c.ctypes.data_as(ctypes.POINTER(ctypes.c_float)), out.ctypes.data_as(ctypes.POINTER(ctypes.c_float)))
+            nz = np.flatnonzero(out > 0.0)
+            return {int(d): float(out[d]) for d in nz}
         denom = (rw[keep] + np.float32(self.kappa))[:, None]
         r_ids = ids[src_layer, src_k].ravel()
         p_u = (weights[src_layer, src_k] / denom).ravel()

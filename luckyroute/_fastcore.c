@@ -525,3 +525,184 @@ LR_EXPORT void fast_online_clique_step(
         }
     }
 }
+
+LR_EXPORT void fast_clique_edge_update(
+    int32_t n_experts,
+    int32_t top_b,
+    float decay,
+    int32_t step,
+    const int32_t *src_ids,
+    int32_t n_src,
+    const int32_t *dst_ids,
+    int32_t n_dst,
+    int16_t *ids,
+    float *weights,
+    float *row_w,
+    int32_t *row_ts
+) {
+    if (n_experts <= 0 || top_b <= 0 || n_src <= 0 || n_dst <= 0) return;
+    for (int32_t si = 0; si < n_src; si++) {
+        int32_t s = src_ids[si];
+        if (s < 0 || s >= n_experts) continue;
+        size_t base = (size_t)s * (size_t)top_b;
+        row_w[s] = row_w[s] * decay + 1.0f;
+        row_ts[s] = step;
+        for (int32_t j = 0; j < top_b; j++) weights[base + j] *= decay;
+        for (int32_t di = 0; di < n_dst; di++) {
+            int32_t d = dst_ids[di];
+            if (d < 0 || d >= n_experts) continue;
+            int32_t hit = -1, empty = -1, min_j = 0;
+            float min_w = weights[base];
+            for (int32_t j = 0; j < top_b; j++) {
+                int16_t cur = ids[base + j];
+                if (cur == (int16_t)d) { hit = j; break; }
+                if (cur < 0 && empty < 0) empty = j;
+                if (weights[base + j] < min_w) { min_w = weights[base + j]; min_j = j; }
+            }
+            if (hit >= 0) {
+                weights[base + hit] += 1.0f;
+            } else if (empty >= 0) {
+                ids[base + empty] = (int16_t)d;
+                weights[base + empty] = 1.0f;
+            } else if (min_w <= 1.0f) {
+                ids[base + min_j] = (int16_t)d;
+                weights[base + min_j] = 1.0f;
+            } else {
+                weights[base + min_j] -= 0.5f;
+            }
+        }
+    }
+}
+
+LR_EXPORT void fast_clique_noisy_or(
+    int32_t n_experts,
+    int32_t top_b,
+    float kappa,
+    const int32_t *src_ids,
+    int32_t n_src,
+    const int16_t *ids,
+    const float *weights,
+    const float *row_w,
+    float *out_probs
+) {
+    if (n_experts <= 0) return;
+    memset(out_probs, 0, (size_t)n_experts * sizeof(float));
+    if (top_b <= 0 || n_src <= 0) return;
+    double *log_not = (double *)calloc((size_t)n_experts, sizeof(double));
+    if (!log_not) return;
+    for (int32_t si = 0; si < n_src; si++) {
+        int32_t s = src_ids[si];
+        if (s < 0 || s >= n_experts) continue;
+        float rw = row_w[s];
+        if (rw <= 1e-9f) continue;
+        double denom = (double)rw + (double)kappa;
+        size_t base = (size_t)s * (size_t)top_b;
+        for (int32_t j = 0; j < top_b; j++) {
+            int32_t d = (int32_t)ids[base + j];
+            if (d < 0 || d >= n_experts) continue;
+            double p_u = (double)weights[base + j] / denom;
+            if (p_u > 1e-6) {
+                if (p_u > 0.999) p_u = 0.999;
+                log_not[d] += log(1.0 - p_u);
+            }
+        }
+    }
+    for (int32_t d = 0; d < n_experts; d++) {
+        if (log_not[d] < 0.0) out_probs[d] = (float)(1.0 - exp(log_not[d]));
+    }
+    free(log_not);
+}
+
+LR_EXPORT void fast_sprt_observe_kls(
+    int64_t n,
+    const double *kls,
+    double coeff,
+    double mid,
+    double *io_n_tokens,
+    double *io_sum_kl,
+    double *io_sum_kl_sq,
+    double *io_llr
+) {
+    if (n <= 0) return;
+    double sum_kl = 0.0, sum_sq = 0.0, sum_dev = 0.0;
+    for (int64_t i = 0; i < n; i++) {
+        double v = kls[i];
+        if (v < 0.0) v = 0.0;
+        sum_kl += v;
+        sum_sq += v * v;
+        sum_dev += v - mid;
+    }
+    *io_n_tokens += (double)n;
+    *io_sum_kl += sum_kl;
+    *io_sum_kl_sq += sum_sq;
+    *io_llr += coeff * sum_dev;
+}
+
+LR_EXPORT void fast_elastic_sim_profile(
+    int32_t n_layers,
+    int32_t n_steps,
+    int32_t batch_size,
+    int32_t reclaim_band,
+    int32_t restore_band,
+    double slot_gib,
+    double kv_gib_per_tok,
+    double usable_gib,
+    double kl_scale,
+    double kl_convex_power,
+    const int32_t *grid_ctx,
+    const int64_t *base_caps,
+    const int64_t *min_caps,
+    const double *layer_sens,
+    int64_t *out_final_caps,
+    int32_t *out_rebalance_count,
+    int32_t *out_all_conserved
+) {
+    if (n_layers <= 0 || n_steps <= 0) return;
+    int64_t *caps = (int64_t *)malloc((size_t)n_layers * sizeof(int64_t));
+    if (!caps) return;
+    memcpy(caps, base_caps, (size_t)n_layers * sizeof(int64_t));
+    int64_t base_sum = 0, min_sum = 0;
+    for (int32_t l = 0; l < n_layers; l++) { base_sum += base_caps[l]; min_sum += min_caps[l]; }
+    double min_exp_gib = (double)min_sum * slot_gib;
+    int64_t high_water = 0;
+    int32_t rebal = 0, conserved = 1;
+    for (int32_t s = 0; s < n_steps; s++) {
+        int32_t ctx = grid_ctx[s] > 0 ? grid_ctx[s] : 0;
+        int64_t total_kv = (int64_t)ctx * (int64_t)batch_size;
+        double kv_gib = (double)total_kv * kv_gib_per_tok;
+        int64_t cur_sum = 0;
+        for (int32_t l = 0; l < n_layers; l++) cur_sum += caps[l];
+        double cur_exp_gib = (double)cur_sum * slot_gib;
+        if (kv_gib + cur_exp_gib > usable_gib + 1e-12) {
+            double band_kv = (double)(total_kv + reclaim_band) * kv_gib_per_tok;
+            double max_kv = usable_gib - min_exp_gib;
+            double target_kv = band_kv < max_kv ? band_kv : max_kv;
+            if (target_kv < kv_gib) target_kv = kv_gib;
+            double need_gib = (target_kv + cur_exp_gib) - usable_gib;
+            int32_t slots_needed = need_gib > 0.0 ? (int32_t)ceil(need_gib / slot_gib) : 0;
+            if (slots_needed > 0 && fast_elastic_reclaim(n_layers, slots_needed, 1, base_caps, min_caps, layer_sens, kl_scale, kl_convex_power, caps) > 0) {
+                rebal++;
+                if (total_kv > high_water) high_water = total_kv;
+            }
+        } else {
+            if (total_kv > high_water) high_water = total_kv;
+            int64_t rem_slots = base_sum - cur_sum;
+            if (rem_slots > 0 && (total_kv == 0 || (high_water - total_kv) >= restore_band)) {
+                double cushioned_kv = total_kv == 0 ? 0.0 : (double)(total_kv + reclaim_band) * kv_gib_per_tok;
+                double surplus = usable_gib - (cushioned_kv + cur_exp_gib);
+                int32_t n_rest = (int32_t)floor((surplus + 1e-12) / slot_gib);
+                if (n_rest > 0 && fast_elastic_reclaim(n_layers, n_rest, 0, base_caps, min_caps, layer_sens, kl_scale, kl_convex_power, caps) > 0) {
+                    rebal++;
+                    high_water = total_kv;
+                }
+            }
+        }
+        int64_t final_sum = 0;
+        for (int32_t l = 0; l < n_layers; l++) final_sum += caps[l];
+        if (kv_gib + (double)final_sum * slot_gib > usable_gib + 1e-9) conserved = 0;
+    }
+    memcpy(out_final_caps, caps, (size_t)n_layers * sizeof(int64_t));
+    *out_rebalance_count = rebal;
+    *out_all_conserved = conserved;
+    free(caps);
+}
