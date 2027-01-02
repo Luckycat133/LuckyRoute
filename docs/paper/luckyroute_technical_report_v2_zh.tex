@@ -8,7 +8,7 @@
 
 \usepackage[a4paper,left=2.1cm,right=2.1cm,top=2.3cm,bottom=2.3cm]{geometry}
 \usepackage{amsmath,amssymb}
-\usepackage{booktabs,array}
+\usepackage{booktabs,array,graphicx}
 \usepackage[dvipsnames]{xcolor}
 \definecolor{LinkBlue}{HTML}{1B4F72}
 \usepackage[font=small,labelfont=bf,skip=6pt]{caption}
@@ -50,6 +50,7 @@
 \caption{M2 Ultra（192\,GB，\texttt{oMLX 0.8.10rc1}）多模型纯无损加速实测汇总}
 \label{tab:lossless}
 \small
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{@{}llrrrrr@{}}
 \toprule
 模型与版本 & 核心纯无损改动 & 冷均值 & 热均值 & 峰值 & 热命中/SSD & Swap \\
@@ -60,7 +61,7 @@ Mistral-5-Nano (\texttt{r=0.48, v9b}) & 直接槽位零同步 + MTP 解锁 & 76.
 \DS{} (\texttt{r=0.43, v12a}) & \texttt{v11c} + 短窗口 \texttt{queue\_block} + copy & 37.43 & 38.55 & 59.30 & 100\% / 0\,MB & 0.0\,MB \\
 \DS{} (\texttt{r=0.43, v12b}) & \texttt{v12a} + 延迟分块热预热 (K=128) & 38.05 & 30.30 & 59.60 & 100\% / 0\,MB & $-8.00$\,MB \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \par\vspace{3pt}\footnotesize{单位：tok/s。*GLM-5.3 同系列 \texttt{v10f} 实测峰值达 44.90 tok/s（5.77$\times$ 基线）。}
 \end{table}
 
@@ -84,6 +85,7 @@ Mistral-5-Nano (\texttt{r=0.48, v9b}) & 直接槽位零同步 + MTP 解锁 & 76.
 \caption{\DS{}（M2 Ultra, \texttt{r=0.43}）深层剪枝真机质量与服务速度对照}
 \label{tab:pruning}
 \small
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{@{}lrrrrrrr@{}}
 \toprule
 档位 & WikiText-2 PPL ($\Delta$\%) & 实测 KL & Top-1 / Top-5 & PPL 耗时 & 热均值 tok/s & 热 \texttt{bb/c} & Token 相似度 \\
@@ -92,7 +94,7 @@ Mistral-5-Nano (\texttt{r=0.48, v9b}) & 直接槽位零同步 + MTP 解锁 & 76.
 \textbf{\texttt{conservative} ($L\ge 28, k=5$)} & \textbf{3.0433 (+1.73\%)} & \textbf{0.0134} & \textbf{97.41 / 99.95\%} & 49.71\,s & \textbf{41.23 (+7.1\%)} & \textbf{70.69\,ms} & 0.765 \\
 \texttt{moderate} ($L\ge 24, k=4$) & 3.1148 (+4.12\%) & 0.0374 & 94.97 / 99.80\% & 45.79\,s & 37.93* & 78.63\,ms* & 0.680 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \par\vspace{3pt}\footnotesize{*\texttt{moderate} 处于连续第 3 次 140\,GB 满载，受热节流影响，热吞吐标记为待冷静单测；其 WikiText-2 PPL/KL 为干净实测。}
 \end{table}
 
