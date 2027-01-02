@@ -815,6 +815,76 @@ def _route_union_or_none(moe: Any, slots: Any, scores: Any, nb: int, ne: int, to
     except Exception as exc:
         _LOG.debug("LuckyRoute union routing fallback: %s", exc)
         return None
+
+def _set_attr_soft(obj: Any, attr: str, val: Any) -> None:
+    try:
+        object.__setattr__(obj, attr, val)
+    except Exception:
+        setattr(obj, attr, val)
+
+def _resolve_layer_rt_cache(obj: Any, *, allow_cache_attr: bool = True) -> Tuple[Any, Any, Optional[int]]:
+    cache = getattr(getattr(obj, "switch_mlp", None), "cache", None)
+    rt = getattr(obj, "_luckyroute_runtime", None) or getattr(cache, "_luckyroute_runtime", None)
+    lid = getattr(obj, "_luckyroute_layer_id", None)
+    if lid is None and allow_cache_attr and cache is not None:
+        lid = getattr(cache, "_luckyroute_layer_id", None)
+    return cache, rt, lid
+
+def _compute_logits_f32(mx: Any, gate: Any, x: Any, decode_fn: Any = None) -> Any:
+    if callable(decode_fn) and gate is not None:
+        return decode_fn(gate, x).astype(mx.float32)
+    if callable(gate):
+        return gate(x).astype(mx.float32)
+    gw = getattr(gate, "weight", None) if gate is not None else None
+    if gw is not None:
+        gw_key = id(gw)
+        if getattr(gate, "_lr_w_f32_t_key", None) != gw_key:
+            _set_attr_soft(gate, "_lr_w_f32_t", gw.astype(mx.float32).T)
+            _set_attr_soft(gate, "_lr_w_f32_t_key", gw_key)
+        gw_t = getattr(gate, "_lr_w_f32_t", None)
+        return x.astype(mx.float32) @ (gw_t if gw_t is not None else gw.astype(mx.float32).T)
+    return x.astype(mx.float32)
+
+def _wrap_once(target: Any, attr: str, flag: str, builder: Any, *, is_static: bool = False) -> bool:
+    orig = getattr(target, attr, None)
+    raw = getattr(orig, "__func__", orig)
+    if not callable(orig) or getattr(raw, flag, False):
+        return False
+    wrapped = builder(orig)
+    setattr(wrapped, flag, True)
+    setattr(target, attr, staticmethod(wrapped) if is_static else wrapped)
+    return True
+def _glm5_call_routed(self: Any, x: Any, orig_call: Any, args: tuple, kwargs: dict, rt_local: Any, cache: Any, lid: Any, gate: Any, nb: int, warn_flag: str) -> Any:
+    try:
+        import mlx.core as mx  # type: ignore
+        logits = _compute_logits_f32(mx, gate, x)
+        slot_table = _get_cache_slot_table(cache)
+        top_k = int(getattr(gate, "top_k", 8) or 8)
+        zs_from = _env_int("OMLX_LR_ZERO_SYNC_FROM_LAYER", -1)
+        do_zero_sync = zs_from >= 0 and int(lid) >= zs_from and slot_table is not None and getattr(cache, "glu", None) is not None and _cache_ready_for_zero_sync(cache, top_k)
+        h0, m0 = getattr(cache, "hits", 0), getattr(cache, "misses", 0)
+        precomputed_slots = None
+        if do_zero_sync:
+            inds, slots_idx, norm_w = _fused_sigmoid_zero_sync_route(logits, getattr(gate, "e_score_correction_bias", None), slot_table, top_k, float(getattr(gate, "routed_scaling_factor", 1.0) or 1.0))
+            scores, indices, precomputed_slots = norm_w.reshape(*x.shape[:-1], top_k), inds.reshape(*x.shape[:-1], top_k), slots_idx.reshape(*x.shape[:-1], top_k)
+        else:
+            inds, scores = rt_local.route_speculative_batch_union(lid, mx.sigmoid(logits).reshape(nb, -1), getattr(gate, "e_score_correction_bias", None), None, top_k, getattr(gate, "routed_scaling_factor", 1.0), cache_ver=int(getattr(cache, "misses", 0)), slot_table=slot_table)
+            indices, scores = inds.reshape(*x.shape[:-1], top_k), scores.reshape(*x.shape[:-1], top_k)
+        y = _glm5_exec_routed(self, x, indices, scores, cache, zero_sync=do_zero_sync, nb=nb, top_k=top_k, precomputed_slots=precomputed_slots)
+        dh, dm = getattr(cache, "hits", 0) - h0, getattr(cache, "misses", 0) - m0
+        _observe_online_cache(rt_local, lid, cache, nb, top_k, dh=dh, dm=dm)
+        if int(lid) == 0 and not getattr(rt_local, "_lr_glm5_logged", False):
+            _set_attr_soft(rt_local, "_lr_glm5_logged", True)
+            _LOG.info("GLM5_LR_ACTIVE: lid=0 nb=%d dh=%d dm=%d st_ok=%s", nb, dh, dm, slot_table is not None)
+        safe_async_eval(y)
+        return y
+    except Exception:
+        if not getattr(rt_local, warn_flag, False):
+            _set_attr_soft(rt_local, warn_flag, True)
+            _LOG.warning("GLM5_LR_FALLBACK: live call failed", exc_info=True)
+    out = orig_call(self, x, *args, **kwargs)
+    if isinstance(out, tuple): safe_async_eval(*[a for a in out if a is not None])
+    return out
 def _install_v41_fused_decode_moe() -> bool:
     if not _env_bool("OMLX_LR_FUSED_OFFLOAD_MOE", True):
         return False
@@ -1493,99 +1563,18 @@ def _attach_luckyroute_to_offloaded_model(model: Any, model_path: Any) -> int:
         orig_glm_call = getattr(live_cls, "__call__", None)
         if callable(orig_glm_call):
             def _wrapped_live_glm_call(self: Any, x: Any, *args: Any, **kwargs: Any) -> Any:
-                cache = getattr(getattr(self, "switch_mlp", None), "cache", None)
-                rt_local = getattr(self, "_luckyroute_runtime", None) or getattr(cache, "_luckyroute_runtime", None)
-                lid = getattr(self, "_luckyroute_layer_id", None)
-                if lid is None:
-                    lid = getattr(cache, "_luckyroute_layer_id", None)
+                cache, rt_local, lid = _resolve_layer_rt_cache(self)
                 gate = getattr(self, "gate", None)
                 nb = int(x.shape[0] * x.shape[1]) if getattr(x, "ndim", 0) == 3 else int(x.shape[0])
-                if (
-                    is_routing_enabled()
-                    and cache is not None
-                    and rt_local is not None
-                    and lid is not None
-                    and gate is not None
-                    and getattr(gate, "n_group", 1) == 1
-                    and 1 <= nb <= 16
-                    and callable(getattr(rt_local, "route_speculative_batch_union", None))
-                ):
-                    try:
-                        import mlx.core as mx  # type: ignore
-                        gw = getattr(gate, "weight", None)
-                        gw_key = id(gw) if gw is not None else None
-                        if gw is not None and getattr(gate, "_lr_w_f32_t_key", None) != gw_key:
-                            setattr(gate, "_lr_w_f32_t", gw.astype(mx.float32).T)
-                            setattr(gate, "_lr_w_f32_t_key", gw_key)
-                        gw_t = getattr(gate, "_lr_w_f32_t", None)
-                        logits = x.astype(mx.float32) @ (gw_t if gw_t is not None else gw.astype(mx.float32).T)
-                        slot_table = _get_cache_slot_table(cache)
-                        top_k = int(getattr(gate, "top_k", 8) or 8)
-                        zero_sync_from = _env_int("OMLX_LR_ZERO_SYNC_FROM_LAYER", -1)
-                        do_zero_sync = (
-                            zero_sync_from >= 0
-                            and int(lid) >= zero_sync_from
-                            and slot_table is not None
-                            and getattr(cache, "glu", None) is not None
-                            and _cache_ready_for_zero_sync(cache, top_k)
-                        )
-                        h0 = getattr(cache, "hits", 0)
-                        m0 = getattr(cache, "misses", 0)
-                        precomputed_slots = None
-                        if do_zero_sync:
-                            bias = getattr(gate, "e_score_correction_bias", None)
-                            scale = float(getattr(gate, "routed_scaling_factor", 1.0) or 1.0)
-                            inds, slots_idx, norm_w = _fused_sigmoid_zero_sync_route( logits, bias, slot_table, top_k, scale )
-                            scores = norm_w.reshape(*x.shape[:-1], top_k)
-                            indices = inds.reshape(*x.shape[:-1], top_k)
-                            precomputed_slots = slots_idx.reshape(*x.shape[:-1], top_k)
-                        else:
-                            raw_scores = mx.sigmoid(logits)
-                            inds, scores = rt_local.route_speculative_batch_union(
-                                lid,
-                                raw_scores.reshape(nb, -1),
-                                getattr(gate, "e_score_correction_bias", None),
-                                None,
-                                top_k,
-                                getattr(gate, "routed_scaling_factor", 1.0),
-                                cache_ver=int(getattr(cache, "misses", 0)),
-                                slot_table=slot_table,
-                            )
-                            indices = inds.reshape(*x.shape[:-1], top_k)
-                            scores = scores.reshape(*x.shape[:-1], top_k)
-                        y = _glm5_exec_routed(
-                            self,
-                            x,
-                            indices,
-                            scores,
-                            cache,
-                            zero_sync=do_zero_sync,
-                            nb=nb,
-                            top_k=top_k,
-                            precomputed_slots=precomputed_slots,
-                        )
-                        dh = getattr(cache, "hits", 0) - h0
-                        dm = getattr(cache, "misses", 0) - m0
-                        _observe_online_cache( rt_local, lid, cache, nb, int(getattr(gate, "top_k", 8) or 8), dh=dh, dm=dm, )
-                        if int(lid) == 0 and not getattr(rt_local, "_lr_glm5_logged", False):
-                            setattr(rt_local, "_lr_glm5_logged", True)
-                            _LOG.info("GLM5_LR_ACTIVE: lid=0 nb=%d dh=%d dm=%d st_ok=%s", nb, dh, dm, slot_table is not None)
-                        safe_async_eval(y)
-                        return y
-                    except Exception:
-                        if not getattr(rt_local, "_lr_live_glm_warned", False):
-                            setattr(rt_local, "_lr_live_glm_warned", True)
-                            _LOG.warning("GLM5_LR_FALLBACK: live call failed", exc_info=True)
+                if is_routing_enabled() and cache is not None and rt_local is not None and lid is not None and gate is not None and getattr(gate, "n_group", 1) == 1 and 1 <= nb <= 16 and callable(getattr(rt_local, "route_speculative_batch_union", None)):
+                    return _glm5_call_routed(self, x, orig_glm_call, args, kwargs, rt_local, cache, lid, gate, nb, "_lr_live_glm_warned")
                 out = orig_glm_call(self, x, *args, **kwargs)
-                if isinstance(out, tuple):
-                    safe_async_eval(*[a for a in out if a is not None])
+                if isinstance(out, tuple): safe_async_eval(*[a for a in out if a is not None])
                 return out
             _wrapped_live_glm_call._lr_0810_routed = True  # type: ignore[attr-defined]
             _wrapped_live_glm_call._lr_0810_safe_call = True  # type: ignore[attr-defined]
             live_cls.__call__ = _wrapped_live_glm_call
-            setattr(live_cls, "_lr_0810_live_glm", True)
-            setattr(live_cls, "_lr_0810_routed", True)
-            setattr(live_cls, "_lr_0810_safe_call", True)
+            for _a in ("_lr_0810_live_glm", "_lr_0810_routed", "_lr_0810_safe_call"): setattr(live_cls, _a, True)
     elif (
         cls_name == "MistralLatentMoE"
         and not getattr(live_cls, "_lr_0810_live_mistral", False)
@@ -1968,92 +1957,13 @@ def _install_glm5_routing(profile: str, target_miss: Optional[float]) -> Optiona
                 orig_call = getattr(moe_cls, "__call__", None)
                 if callable(orig_call):
                     def _wrapped_glm_call(self: Any, x: Any, *args: Any, **kwargs: Any) -> Any:
-                        cache = getattr(getattr(self, "switch_mlp", None), "cache", None)
-                        rt = getattr(self, "_luckyroute_runtime", None) or getattr(cache, "_luckyroute_runtime", None)
-                        lid = getattr(self, "_luckyroute_layer_id", None)
-                        if lid is None:
-                            lid = getattr(cache, "_luckyroute_layer_id", None)
+                        cache, rt_l, lid = _resolve_layer_rt_cache(self)
                         gate = getattr(self, "gate", None)
                         nb = int(x.shape[0] * x.shape[1]) if getattr(x, "ndim", 0) == 3 else int(x.shape[0])
-                        if (
-                            is_routing_enabled()
-                            and cache is not None
-                            and rt is not None
-                            and lid is not None
-                            and gate is not None
-                            and getattr(gate, "n_group", 1) == 1
-                            and 1 <= nb <= 16
-                            and callable(getattr(rt, "route_speculative_batch_union", None))
-                        ):
-                            try:
-                                import mlx.core as mx  # type: ignore
-                                gw = getattr(gate, "weight", None)
-                                gw_key = id(gw) if gw is not None else None
-                                if gw is not None and getattr(gate, "_lr_w_f32_t_key", None) != gw_key:
-                                    setattr(gate, "_lr_w_f32_t", gw.astype(mx.float32).T)
-                                    setattr(gate, "_lr_w_f32_t_key", gw_key)
-                                gw_t = getattr(gate, "_lr_w_f32_t", None)
-                                logits = x.astype(mx.float32) @ (gw_t if gw_t is not None else gw.astype(mx.float32).T)
-                                slot_table = _get_cache_slot_table(cache)
-                                top_k = int(getattr(gate, "top_k", 8) or 8)
-                                zero_sync_from = _env_int("OMLX_LR_ZERO_SYNC_FROM_LAYER", -1)
-                                do_zero_sync = (
-                                    zero_sync_from >= 0
-                                    and int(lid) >= zero_sync_from
-                                    and slot_table is not None
-                                    and getattr(cache, "glu", None) is not None
-                                    and _cache_ready_for_zero_sync(cache, top_k)
-                                )
-                                h0 = getattr(cache, "hits", 0)
-                                m0 = getattr(cache, "misses", 0)
-                                precomputed_slots = None
-                                if do_zero_sync:
-                                    bias = getattr(gate, "e_score_correction_bias", None)
-                                    scale = float(getattr(gate, "routed_scaling_factor", 1.0) or 1.0)
-                                    inds, slots_idx, norm_w = _fused_sigmoid_zero_sync_route( logits, bias, slot_table, top_k, scale )
-                                    scores = norm_w.reshape(*x.shape[:-1], top_k)
-                                    indices = inds.reshape(*x.shape[:-1], top_k)
-                                    precomputed_slots = slots_idx.reshape(*x.shape[:-1], top_k)
-                                else:
-                                    raw_scores = mx.sigmoid(logits)
-                                    inds, scores = rt.route_speculative_batch_union(
-                                        lid,
-                                        raw_scores.reshape(nb, -1),
-                                        getattr(gate, "e_score_correction_bias", None),
-                                        None,
-                                        top_k,
-                                        getattr(gate, "routed_scaling_factor", 1.0),
-                                        cache_ver=int(getattr(cache, "misses", 0)),
-                                        slot_table=slot_table,
-                                    )
-                                    indices = inds.reshape(*x.shape[:-1], top_k)
-                                    scores = scores.reshape(*x.shape[:-1], top_k)
-                                y = _glm5_exec_routed(
-                                    self,
-                                    x,
-                                    indices,
-                                    scores,
-                                    cache,
-                                    zero_sync=do_zero_sync,
-                                    nb=nb,
-                                    top_k=top_k,
-                                    precomputed_slots=precomputed_slots,
-                                )
-                                dh = getattr(cache, "hits", 0) - h0
-                                dm = getattr(cache, "misses", 0) - m0
-                                _observe_online_cache( rt, lid, cache, nb, int(getattr(gate, "top_k", 8) or 8), dh=dh, dm=dm, )
-                                if int(lid) == 0 and not getattr(rt, "_lr_glm5_logged", False):
-                                    setattr(rt, "_lr_glm5_logged", True)
-                                    _LOG.info("GLM5_LR_ACTIVE: lid=0 nb=%d dh=%d dm=%d st_ok=%s", nb, dh, dm, slot_table is not None)
-                                safe_async_eval(y)
-                                return y
-                            except Exception:
-                                if not getattr(rt, "_lr_glm5_warned", False):
-                                    setattr(rt, "_lr_glm5_warned", True)
-                                    _LOG.warning("GLM5_LR_FALLBACK: glm call failed", exc_info=True)
+                        if is_routing_enabled() and cache is not None and rt_l is not None and lid is not None and gate is not None and getattr(gate, "n_group", 1) == 1 and 1 <= nb <= 16 and callable(getattr(rt_l, "route_speculative_batch_union", None)):
+                            return _glm5_call_routed(self, x, orig_call, args, kwargs, rt_l, cache, lid, gate, nb, "_lr_glm5_warned")
                         out = orig_call(self, x, *args, **kwargs)
-                        if isinstance(out, tuple):
-                            safe_async_eval(*[a for a in out if a is not None])
+                        if isinstance(out, tuple): safe_async_eval(*[a for a in out if a is not None])
                         return out
                     _wrapped_glm_call._lr_0810_routed = True  # type: ignore[attr-defined]
                     _wrapped_glm_call._lr_0810_safe_call = True  # type: ignore[attr-defined]
